@@ -1,0 +1,169 @@
+package catalog
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/KostyaTarasov/shavometrbot/internal/domain"
+)
+
+const (
+	maxNameLen    = 100
+	maxAddressLen = 200
+	nearbyRadiusM = 3000
+	listLimit     = 20
+)
+
+type Repository interface {
+	UpsertCity(context.Context, domain.GeoCity, time.Time) (domain.City, error)
+	PlaceCountry(ctx context.Context, placeID int64) (domain.Country, error)
+	AddPlace(ctx context.Context, p domain.Place, userID int64, now time.Time) (int64, error)
+	Place(ctx context.Context, id int64) (domain.Place, error)
+	Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error)
+	Dish(ctx context.Context, id int64) (domain.Dish, error)
+	AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error)
+	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, now time.Time) error
+	RateDish(ctx context.Context, dishID, userID int64, s domain.Score, now time.Time) error
+	Nearby(ctx context.Context, p domain.Point, radiusM, limit int) ([]domain.Place, error)
+	Cities(ctx context.Context, limit int) ([]domain.CityStat, error)
+	City(ctx context.Context, id int64) (domain.City, error)
+	TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error)
+}
+
+type Geocoder interface {
+	Reverse(context.Context, domain.Point) (domain.GeoCity, error)
+	Search(ctx context.Context, query string) (domain.Point, error)
+}
+
+type Service struct {
+	repo Repository
+	geo  Geocoder
+	now  func() time.Time
+}
+
+func New(repo Repository, geo Geocoder) *Service {
+	return &Service{repo: repo, geo: geo, now: time.Now}
+}
+
+func (s *Service) Locate(ctx context.Context, p domain.Point) (domain.City, error) {
+	if p.Lat < -90 || p.Lat > 90 || p.Lon < -180 || p.Lon > 180 {
+		return domain.City{}, fmt.Errorf("%w: некорректные координаты", domain.ErrValidation)
+	}
+	gc, err := s.geo.Reverse(ctx, p)
+	if err != nil {
+		return domain.City{}, geoError("определение города", err)
+	}
+	return s.repo.UpsertCity(ctx, gc, s.now())
+}
+
+func (s *Service) FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error) {
+	address, err := text(address, maxAddressLen, "адрес")
+	if err != nil {
+		return domain.Point{}, domain.City{}, err
+	}
+	p, err := s.geo.Search(ctx, address)
+	if err != nil {
+		return domain.Point{}, domain.City{}, geoError("поиск адреса", err)
+	}
+	c, err := s.Locate(ctx, p)
+	return p, c, err
+}
+
+func (s *Service) Nearby(ctx context.Context, p domain.Point) ([]domain.Place, error) {
+	return s.repo.Nearby(ctx, p, nearbyRadiusM, listLimit)
+}
+
+func (s *Service) AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error) {
+	name, err := text(name, maxNameLen, "название")
+	if err != nil {
+		return 0, err
+	}
+	address = strings.TrimSpace(address)
+	if utf8.RuneCountInString(address) > maxAddressLen {
+		return 0, fmt.Errorf("%w: адрес длиннее %d символов", domain.ErrValidation, maxAddressLen)
+	}
+	return s.repo.AddPlace(ctx, domain.Place{CityID: cityID, Name: name, Address: address, Point: p}, userID, s.now())
+}
+
+func (s *Service) AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error) {
+	name, err := text(name, maxNameLen, "название")
+	if err != nil {
+		return 0, err
+	}
+	d := domain.Dish{PlaceID: placeID, Name: name}
+	if price = strings.TrimSpace(price); price != "" && price != "-" {
+		c, err := s.repo.PlaceCountry(ctx, placeID)
+		if err != nil {
+			return 0, err
+		}
+		m, err := domain.ParseMoney(price, c)
+		if err != nil {
+			return 0, err
+		}
+		d.Price = &m
+	}
+	return s.repo.AddDish(ctx, d, userID, s.now())
+}
+
+func (s *Service) RatePlace(ctx context.Context, userID, placeID int64, score domain.Score) error {
+	if score < domain.MinScore || score > domain.MaxScore {
+		return fmt.Errorf("%w: оценка вне шкалы", domain.ErrValidation)
+	}
+	return s.repo.RatePlace(ctx, placeID, userID, score, s.now())
+}
+
+func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score domain.Score) error {
+	if score < domain.MinScore || score > domain.MaxScore {
+		return fmt.Errorf("%w: оценка вне шкалы", domain.ErrValidation)
+	}
+	return s.repo.RateDish(ctx, dishID, userID, score, s.now())
+}
+
+func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error) {
+	p, err := s.repo.Place(ctx, id)
+	if err != nil {
+		return domain.Place{}, nil, err
+	}
+	dishes, err := s.repo.Dishes(ctx, id)
+	return p, dishes, err
+}
+
+func (s *Service) Dish(ctx context.Context, id int64) (domain.Dish, error) {
+	return s.repo.Dish(ctx, id)
+}
+
+func (s *Service) Cities(ctx context.Context) ([]domain.CityStat, error) {
+	return s.repo.Cities(ctx, listLimit)
+}
+
+func (s *Service) CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error) {
+	c, err := s.repo.City(ctx, cityID)
+	if err != nil {
+		return domain.City{}, nil, err
+	}
+	places, err := s.repo.TopPlaces(ctx, cityID, listLimit)
+	return c, places, err
+}
+
+func geoError(op string, err error) error {
+	if errors.Is(err, domain.ErrNotFound) {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return fmt.Errorf("%s: %w: %w", op, domain.ErrGeoUnavailable, err)
+}
+
+func text(s string, limit int, field string) (string, error) {
+	s = strings.Join(strings.Fields(s), " ")
+	n := utf8.RuneCountInString(s)
+	if n == 0 {
+		return "", fmt.Errorf("%w: пустое %s", domain.ErrValidation, field)
+	}
+	if n > limit {
+		return "", fmt.Errorf("%w: %s длиннее %d символов", domain.ErrValidation, field, limit)
+	}
+	return s, nil
+}

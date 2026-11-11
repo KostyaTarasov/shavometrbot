@@ -1,0 +1,94 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/KostyaTarasov/shavometrbot/internal/domain"
+)
+
+func TestCatalogQueries(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL не задан")
+	}
+	ctx := context.Background()
+	s, err := Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now()
+	for _, id := range []int64{1, 2} {
+		if err := s.UpsertUser(ctx, domain.User{ID: id}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 9, CountryCode: "XX", Name: "Нигде"}, now); !errors.Is(err, domain.ErrUnsupportedCountry) {
+		t.Fatalf("неизвестная страна: %v", err)
+	}
+	city, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 2555133, CountryCode: "RU", Name: "Москва"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	near, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Рядом", Point: &domain.Point{Lat: 55.751, Lon: 37.618}}, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Далеко", Point: &domain.Point{Lat: 55.9, Lon: 37.9}}, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Без точки", Address: "Тверская, 1"}, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	for user, score := range map[int64]domain.Score{1: 44, 2: 41} {
+		if err := s.RatePlace(ctx, near, user, score, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.RatePlace(ctx, near, 1, 45, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RatePlace(ctx, 999, 1, 45, now); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("оценка несуществующего: %v", err)
+	}
+
+	places, err := s.Nearby(ctx, domain.Point{Lat: 55.75, Lon: 37.62}, 3000, 20)
+	if err != nil || len(places) != 1 || places[0].ID != near || places[0].Rating != (domain.Rating{Score: 43, Count: 2}) || places[0].Distance <= 0 {
+		t.Fatalf("рядом: %+v, %v", places, err)
+	}
+	top, err := s.TopPlaces(ctx, city.ID, 20)
+	if err != nil || len(top) != 3 || top[0].ID != near || top[1].Rating.Count != 0 {
+		t.Fatalf("топ: %+v, %v", top, err)
+	}
+
+	price := domain.Money{Minor: 29050, Currency: "RUB", Digits: 2}
+	dish, err := s.AddDish(ctx, domain.Dish{PlaceID: near, Name: "Классика", Price: &price}, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddDish(ctx, domain.Dish{PlaceID: near, Name: "классика"}, 1, now); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("дубль блюда: %v", err)
+	}
+	if err := s.RateDish(ctx, dish, 2, 50, now); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.Dish(ctx, dish)
+	if err != nil || d.Price == nil || d.Price.String() != "290.50 ₽" || d.Rating.Score != 50 || d.PlaceName != "Рядом" {
+		t.Fatalf("блюдо: %+v, %v", d, err)
+	}
+	c, err := s.PlaceCountry(ctx, near)
+	if err != nil || c.Currency != "RUB" || c.Digits != 2 {
+		t.Fatalf("страна заведения: %+v, %v", c, err)
+	}
+	cities, err := s.Cities(ctx, 20)
+	if err != nil || len(cities) != 1 || cities[0].Places != 3 || cities[0].Rating != (domain.Rating{Score: 43, Count: 2}) {
+		t.Fatalf("города: %+v, %v", cities, err)
+	}
+	if _, err := s.Place(ctx, 999); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("несуществующее заведение: %v", err)
+	}
+}

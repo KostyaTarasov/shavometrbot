@@ -1,0 +1,252 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/KostyaTarasov/shavometrbot/internal/domain"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+const metersPerDegree = 111320.0
+
+const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon,
+	coalesce(round(avg(r.score))::int, 0), count(r.score)`
+
+const placeJoins = `FROM places p
+	JOIN cities c ON c.id = p.city_id
+	LEFT JOIN place_ratings r ON r.place_id = p.id`
+
+func (s *Store) UpsertCity(ctx context.Context, gc domain.GeoCity, now time.Time) (domain.City, error) {
+	c := domain.City{Name: gc.Name, CountryCode: gc.CountryCode}
+	err := s.pool.QueryRow(ctx, `INSERT INTO cities (osm_type, osm_id, country_code, name, created_at)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (osm_type, osm_id) DO UPDATE SET name = EXCLUDED.name
+		RETURNING id`, gc.OSMType, gc.OSMID, gc.CountryCode, gc.Name, now).Scan(&c.ID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return domain.City{}, fmt.Errorf("%w: %s", domain.ErrUnsupportedCountry, gc.CountryCode)
+	}
+	return c, err
+}
+
+func (s *Store) City(ctx context.Context, id int64) (domain.City, error) {
+	c := domain.City{ID: id}
+	err := s.pool.QueryRow(ctx, `SELECT name, country_code FROM cities WHERE id = $1`, id).Scan(&c.Name, &c.CountryCode)
+	return c, notFound(err)
+}
+
+func (s *Store) PlaceCountry(ctx context.Context, placeID int64) (domain.Country, error) {
+	var c domain.Country
+	err := s.pool.QueryRow(ctx, `SELECT co.code, co.name, co.currency, co.currency_minor
+		FROM places p JOIN cities ci ON ci.id = p.city_id JOIN countries co ON co.code = ci.country_code
+		WHERE p.id = $1`, placeID).Scan(&c.Code, &c.Name, &c.Currency, &c.Digits)
+	return c, notFound(err)
+}
+
+func (s *Store) AddPlace(ctx context.Context, p domain.Place, userID int64, now time.Time) (int64, error) {
+	var lat, lon *float64
+	if p.Point != nil {
+		lat, lon = &p.Point.Lat, &p.Point.Lon
+	}
+	var id int64
+	err := s.pool.QueryRow(ctx, `INSERT INTO places (city_id, name, address, lat, lon, created_by, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, p.CityID, p.Name, p.Address, lat, lon, userID, now).Scan(&id)
+	return id, err
+}
+
+func (s *Store) Place(ctx context.Context, id int64) (domain.Place, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
+		WHERE p.id = $1 AND p.hidden_at IS NULL GROUP BY p.id, c.name`, id)
+	if err != nil {
+		return domain.Place{}, err
+	}
+	places, err := scanPlaces(rows)
+	if err != nil {
+		return domain.Place{}, err
+	}
+	if len(places) == 0 {
+		return domain.Place{}, domain.ErrNotFound
+	}
+	return places[0], nil
+}
+
+func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM, limit int) ([]domain.Place, error) {
+	dLat := float64(radiusM) / metersPerDegree
+	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, round(d.m)::int `+placeJoins+`
+		CROSS JOIN LATERAL (SELECT 6371000 * 2 * asin(sqrt(
+			power(sin(radians(p.lat - $1) / 2), 2) +
+			cos(radians($1)) * cos(radians(p.lat)) * power(sin(radians(p.lon - $2) / 2), 2)
+		)) AS m) d
+		WHERE p.hidden_at IS NULL AND p.lat BETWEEN $1 - $3 AND $1 + $3 AND p.lon BETWEEN $2 - $4 AND $2 + $4
+			AND d.m <= $5
+		GROUP BY p.id, c.name, d.m
+		ORDER BY d.m
+		LIMIT $6`, p.Lat, p.Lon, dLat, dLon, radiusM, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanPlaces(rows)
+}
+
+func (s *Store) TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
+		WHERE p.city_id = $1 AND p.hidden_at IS NULL
+		GROUP BY p.id, c.name
+		ORDER BY count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, p.name
+		LIMIT $2`, cityID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanPlaces(rows)
+}
+
+func (s *Store) Cities(ctx context.Context, limit int) ([]domain.CityStat, error) {
+	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.country_code,
+			count(DISTINCT p.id), coalesce(round(avg(r.score))::int, 0), count(r.score)
+		FROM cities c
+		LEFT JOIN places p ON p.city_id = c.id AND p.hidden_at IS NULL
+		LEFT JOIN place_ratings r ON r.place_id = p.id
+		GROUP BY c.id
+		ORDER BY count(r.score) DESC, count(DISTINCT p.id) DESC, c.name
+		LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.CityStat
+	for rows.Next() {
+		var c domain.CityStat
+		if err := rows.Scan(&c.ID, &c.Name, &c.CountryCode, &c.Places, &c.Rating.Score, &c.Rating.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error) {
+	var price *int64
+	var currency *string
+	if d.Price != nil {
+		price, currency = &d.Price.Minor, &d.Price.Currency
+	}
+	var id int64
+	err := s.pool.QueryRow(ctx, `INSERT INTO dishes (place_id, name, price_minor, currency, created_by, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, d.PlaceID, d.Name, price, currency, userID, now).Scan(&id)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return 0, fmt.Errorf("%w: такое блюдо уже есть", domain.ErrValidation)
+	}
+	return id, err
+}
+
+const dishSelect = `SELECT d.id, d.place_id, p.name, d.name, d.price_minor, d.currency,
+		coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score)
+	FROM dishes d
+	JOIN places p ON p.id = d.place_id
+	LEFT JOIN LATERAL (SELECT currency_minor FROM countries WHERE currency = d.currency LIMIT 1) co ON true
+	LEFT JOIN dish_ratings r ON r.dish_id = d.id`
+
+func (s *Store) Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error) {
+	rows, err := s.pool.Query(ctx, dishSelect+`
+		WHERE d.place_id = $1 AND d.hidden_at IS NULL
+		GROUP BY d.id, p.name, co.currency_minor
+		ORDER BY avg(r.score) DESC NULLS LAST, d.name`, placeID)
+	if err != nil {
+		return nil, err
+	}
+	return scanDishes(rows)
+}
+
+func (s *Store) Dish(ctx context.Context, id int64) (domain.Dish, error) {
+	rows, err := s.pool.Query(ctx, dishSelect+`
+		WHERE d.id = $1 AND d.hidden_at IS NULL
+		GROUP BY d.id, p.name, co.currency_minor`, id)
+	if err != nil {
+		return domain.Dish{}, err
+	}
+	dishes, err := scanDishes(rows)
+	if err != nil {
+		return domain.Dish{}, err
+	}
+	if len(dishes) == 0 {
+		return domain.Dish{}, domain.ErrNotFound
+	}
+	return dishes[0], nil
+}
+
+func (s *Store) RatePlace(ctx context.Context, placeID, userID int64, score domain.Score, now time.Time) error {
+	return s.rate(ctx, `INSERT INTO place_ratings (place_id, user_id, score, created_at, updated_at)
+		SELECT $1, $2, $3, $4, $4 FROM places WHERE id = $1 AND hidden_at IS NULL
+		ON CONFLICT (place_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at`,
+		placeID, userID, score, now)
+}
+
+func (s *Store) RateDish(ctx context.Context, dishID, userID int64, score domain.Score, now time.Time) error {
+	return s.rate(ctx, `INSERT INTO dish_ratings (dish_id, user_id, score, created_at, updated_at)
+		SELECT $1, $2, $3, $4, $4 FROM dishes WHERE id = $1 AND hidden_at IS NULL
+		ON CONFLICT (dish_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at`,
+		dishID, userID, score, now)
+}
+
+func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score domain.Score, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, sql, id, userID, score, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func scanPlaces(rows pgx.Rows) ([]domain.Place, error) {
+	defer rows.Close()
+	var out []domain.Place
+	for rows.Next() {
+		var p domain.Place
+		var lat, lon *float64
+		if err := rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon,
+			&p.Rating.Score, &p.Rating.Count, &p.Distance); err != nil {
+			return nil, err
+		}
+		if lat != nil && lon != nil {
+			p.Point = &domain.Point{Lat: *lat, Lon: *lon}
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func scanDishes(rows pgx.Rows) ([]domain.Dish, error) {
+	defer rows.Close()
+	var out []domain.Dish
+	for rows.Next() {
+		var d domain.Dish
+		var price *int64
+		var currency *string
+		var digits int
+		if err := rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.Name, &price, &currency, &digits,
+			&d.Rating.Score, &d.Rating.Count); err != nil {
+			return nil, err
+		}
+		if price != nil && currency != nil {
+			d.Price = &domain.Money{Minor: *price, Currency: *currency, Digits: digits}
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func notFound(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	return err
+}
