@@ -8,7 +8,9 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/KostyaTarasov/shavometrbot/internal/adapters/nominatim"
 	"github.com/KostyaTarasov/shavometrbot/internal/adapters/postgres"
+	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
 	"github.com/KostyaTarasov/shavometrbot/internal/transport/telegram"
 	"github.com/go-telegram/bot"
@@ -37,7 +39,8 @@ func run(logger *slog.Logger) error {
 	}
 	defer store.Close()
 
-	handler := telegram.New(user.New(store), logger)
+	geo := nominatim.New(nominatim.DefaultBaseURL)
+	handler := telegram.New(user.New(store), catalog.New(store, geo), logger)
 	b, err := bot.New(token, bot.WithDefaultHandler(handler.Handle))
 	if err != nil {
 		return err
