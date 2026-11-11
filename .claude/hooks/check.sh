@@ -22,6 +22,9 @@ fail() {
 touch "$stamp.new"
 gofmt -w cmd internal 2>/dev/null
 out=$(go vet ./... 2>&1) || fail "go vet:" "$out"
+if command -v golangci-lint >/dev/null; then
+  out=$(golangci-lint run ./... 2>&1) || fail "golangci-lint:" "$out"
+fi
 out=$(go test ./... 2>&1) || fail "go test:" "$(grep -v -e '^ok' -e 'no test files' <<<"$out")"
 mv "$stamp.new" "$stamp"
 rm -f "$stamp.fail"
