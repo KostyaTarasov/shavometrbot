@@ -1,0 +1,10 @@
+.env
+.idea/
+.vscode/
+.vs/
+.cursor/
+.DS_Store
+bin/
+coverage.out
+notes-todo.md
+.claude/settings.local.json
