@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/KostyaTarasov/shavometrbot/internal/adapters/googleplaces"
 	"github.com/KostyaTarasov/shavometrbot/internal/adapters/nominatim"
 	"github.com/KostyaTarasov/shavometrbot/internal/adapters/postgres"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
@@ -48,7 +49,11 @@ func run(logger *slog.Logger) error {
 	defer store.Close()
 
 	geo := nominatim.New(nominatim.DefaultBaseURL)
-	handler := telegram.New(user.New(store, adminIDs), catalog.New(store, geo), logger)
+	cat := catalog.New(store, geo)
+	if gp := googleplaces.New(googleplaces.DefaultBaseURL, os.Getenv("GOOGLE_PLACES_API_KEY")); gp != nil {
+		cat.WithEnricher(gp)
+	}
+	handler := telegram.New(user.New(store, adminIDs), cat, logger)
 	b, err := bot.New(token, bot.WithDefaultHandler(handler.Handle), bot.WithErrorsHandler(func(err error) {
 		logger.Warn("ошибка Telegram API", "event", "telegram_api_failed", "error_kind", telegram.ErrorKind(err))
 	}))

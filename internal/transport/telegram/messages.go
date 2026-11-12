@@ -23,6 +23,7 @@ const (
 	placeCardTitle = "🌯 <b>%s</b>"
 	placeCardWhere = "📍 %s"
 	ratingLine     = "★ <b>%s</b> · %d %s"
+	googleRateLine = "🌐 Google: ★ <b>%s</b> (%d)"
 	dishLine       = "• %s"
 	dishCardTitle  = "🍽 <b>%s</b>"
 	dishCardPlace  = "🌯 %s"
@@ -96,6 +97,7 @@ type texts struct {
 	dishesEmpty        string
 	reviewsTitle       string
 	anonymousAuthor    string
+	googleAvgCheck     string
 	metersText         string
 	kilometersText     string
 	ratingWords        [3]string
@@ -175,6 +177,7 @@ var locales = map[domain.Lang]texts{
 		dishesEmpty:      "\nБлюд пока нет — добавьте первое",
 		reviewsTitle:     "\n<b>Отзывы:</b>",
 		anonymousAuthor:  "Гость",
+		googleAvgCheck:   "🌐 Средний чек по Google: %s",
 		metersText:       "%d м",
 		kilometersText:   "%d.%d км",
 		ratingWords:      [3]string{"оценка", "оценки", "оценок"},
@@ -252,6 +255,7 @@ var locales = map[domain.Lang]texts{
 		dishesEmpty:      "\nNo dishes yet — add the first one",
 		reviewsTitle:     "\n<b>Reviews:</b>",
 		anonymousAuthor:  "Guest",
+		googleAvgCheck:   "🌐 Avg check on Google: %s",
 		metersText:       "%d m",
 		kilometersText:   "%d.%d km",
 		ratingWords:      [3]string{"rating", "ratings", "ratings"},
@@ -329,6 +333,7 @@ var locales = map[domain.Lang]texts{
 		dishesEmpty:      "\nკერძები ჯერ არ არის — დაამატეთ პირველი",
 		reviewsTitle:     "\n<b>მიმოხილვები:</b>",
 		anonymousAuthor:  "სტუმარი",
+		googleAvgCheck:   "🌐 საშუალო ჩეკი Google-ით: %s",
 		metersText:       "%d მ",
 		kilometersText:   "%d.%d კმ",
 		ratingWords:      [3]string{"შეფასება", "შეფასება", "შეფასება"},

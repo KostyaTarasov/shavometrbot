@@ -14,7 +14,7 @@ import (
 
 const metersPerDegree = 111320.0
 
-const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
+const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0), p.google_place_id,
 	coalesce(round(avg(r.score))::int, 0), count(r.score)`
 
 const placeJoins = `FROM places p
@@ -426,6 +426,11 @@ func (s *Store) HideDishReview(ctx context.Context, dishID, userID int64, now ti
 	return nil
 }
 
+func (s *Store) SetGooglePlaceID(ctx context.Context, placeID int64, googlePlaceID string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE places SET google_place_id = $2 WHERE id = $1`, placeID, googlePlaceID)
+	return err
+}
+
 func scanReviews(rows pgx.Rows) ([]domain.Review, error) {
 	defer rows.Close()
 	var out []domain.Review
@@ -456,7 +461,7 @@ func scanPlaces(rows pgx.Rows) ([]domain.Place, error) {
 	for rows.Next() {
 		var p domain.Place
 		var lat, lon *float64
-		if err := rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
+		if err := rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID, &p.GooglePlaceID,
 			&p.Rating.Score, &p.Rating.Count, &p.Distance); err != nil {
 			return nil, err
 		}

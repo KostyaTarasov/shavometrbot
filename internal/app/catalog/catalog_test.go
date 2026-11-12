@@ -23,6 +23,7 @@ type fakeRepo struct {
 	reports      []string
 	review       string
 	photo        string
+	googleID     string
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -46,6 +47,29 @@ func (f *fakeRepo) PlaceCountry(context.Context, int64) (domain.Country, error) 
 
 func (f *fakeRepo) Place(_ context.Context, id int64) (domain.Place, error) {
 	return domain.Place{ID: id, CityID: 7, Name: "Шаурма"}, nil
+}
+
+func (f *fakeRepo) Dishes(context.Context, int64) ([]domain.Dish, error) {
+	return nil, nil
+}
+
+func (f *fakeRepo) PlaceReviews(context.Context, int64, int) ([]domain.Review, error) {
+	return nil, nil
+}
+
+func (f *fakeRepo) SetGooglePlaceID(_ context.Context, _ int64, googlePlaceID string) error {
+	f.googleID = googlePlaceID
+	return nil
+}
+
+type fakeEnricher struct{}
+
+func (fakeEnricher) Lookup(context.Context, domain.Place) (domain.GoogleInfo, error) {
+	return domain.GoogleInfo{
+		PlaceID:    "ChIJ999",
+		Rating:     domain.Rating{Score: 47, Count: 85},
+		PriceRange: "10–20 ₾",
+	}, nil
 }
 
 func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
@@ -233,6 +257,11 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 	})
 	if err != nil || n != 1 || len(repo.places) != 1 || repo.places[0].Name != "Шаурма №1" {
 		t.Fatalf("импорт OSM: %d, %+v, %v", n, repo.places, err)
+	}
+	svc.WithEnricher(fakeEnricher{})
+	p, _, err := svc.Place(t.Context(), 1)
+	if err != nil || p.Google == nil || p.Google.Rating.Score != 47 || repo.googleID != "ChIJ999" {
+		t.Fatalf("обогащение из Google Places: %+v, %q, %v", p.Google, repo.googleID, err)
 	}
 }
 

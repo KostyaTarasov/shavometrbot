@@ -53,17 +53,25 @@ type Review struct {
 	PhotoFileID string
 }
 
+type GoogleInfo struct {
+	PlaceID    string
+	Rating     Rating
+	PriceRange string
+}
+
 type Place struct {
-	ID       int64
-	CityID   int64
-	CityName string
-	Name     string
-	Address  string
-	Point    *Point
-	Rating   Rating
-	Distance int
-	OSMID    int64
-	Reviews  []Review
+	ID            int64
+	CityID        int64
+	CityName      string
+	Name          string
+	Address       string
+	Point         *Point
+	Rating        Rating
+	Distance      int
+	OSMID         int64
+	GooglePlaceID string
+	Google        *GoogleInfo
+	Reviews       []Review
 }
 
 type Dish struct {

@@ -30,12 +30,18 @@ func TestDistance(t *testing.T) {
 }
 
 func TestPlaceViewEscapesUserText(t *testing.T) {
-	v := placeView(domain.LangRU, domain.Place{ID: 1, CityName: "Москва", Name: "<b>Ашот</b> & Co", Rating: domain.Rating{Score: 44, Count: 2}}, nil, false)
+	v := placeView(domain.LangRU, domain.Place{
+		ID:       1,
+		CityName: "Москва",
+		Name:     "<b>Ашот</b> & Co",
+		Rating:   domain.Rating{Score: 44, Count: 2},
+		Google:   &domain.GoogleInfo{PlaceID: "g1", Rating: domain.Rating{Score: 47, Count: 90}, PriceRange: "10–20 ₾"},
+	}, nil, false)
 	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") {
 		t.Errorf("текст не экранирован: %s", v.text)
 	}
-	if !strings.Contains(v.text, "★ <b>4.4</b> · 2 оценки") {
-		t.Errorf("нет рейтинга: %s", v.text)
+	if !strings.Contains(v.text, "★ <b>4.4</b> · 2 оценки") || !strings.Contains(v.text, "Google: ★ <b>4.7</b> (90)") || !strings.Contains(v.text, "10–20 ₾") {
+		t.Errorf("нет рейтинга или данных Google: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	if len(rows) != 2 || rows[1][0].CallbackData != "fgp:1" {

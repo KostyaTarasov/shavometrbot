@@ -140,6 +140,14 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin boo
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
 		ratingText(lang, p.Rating),
 	}
+	if p.Google != nil {
+		if p.Google.Rating.Count > 0 {
+			lines = append(lines, fmt.Sprintf(googleRateLine, p.Google.Rating.Score, p.Google.Rating.Count))
+		}
+		if p.Google.PriceRange != "" {
+			lines = append(lines, fmt.Sprintf(t.googleAvgCheck, html.EscapeString(p.Google.PriceRange)))
+		}
+	}
 	id := strconv.FormatInt(p.ID, 10)
 	rows := [][]models.InlineKeyboardButton{{
 		{Text: t.btnRate, CallbackData: "rp:" + id},
