@@ -165,6 +165,22 @@ func (c *stubCatalog) FindAddress(context.Context, string) (domain.Point, domain
 	return domain.Point{Lat: 41.7, Lon: 44.8}, domain.City{ID: 1, Name: "Тбилиси"}, nil
 }
 
+func (c *stubCatalog) SimilarPlaces(_ context.Context, _ int64, name, _ string, _ *domain.Point) ([]domain.Place, error) {
+	var out []domain.Place
+	for _, p := range c.places {
+		if strings.Contains(strings.ToLower(p.Name), strings.ToLower(name)) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func (c *stubCatalog) AddPlace(_ context.Context, _, cityID int64, name, address string, p *domain.Point) (int64, error) {
+	id := int64(len(c.places) + 1)
+	c.places = append(c.places, domain.Place{ID: id, CityID: cityID, CityName: "Тбилиси", Name: name, Address: address, Point: p})
+	return id, nil
+}
+
 func TestHandlerDeepLinkStart(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
@@ -312,6 +328,36 @@ func TestHandlerSendPhotoCoverCard(t *testing.T) {
 	calls := fb.listCalls()
 	if len(calls) != 2 || calls[1].method != "sendPhoto" || calls[1].body["photo"] != "file_abc" {
 		t.Fatalf("ожидалась отправка карточки с фото обложкой: %+v", calls)
+	}
+}
+
+func TestHandlerDuplicateCheckWhenAddingPlace(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:   domain.LangRU,
+		dialog: domain.Dialog{Step: domain.StepPlaceName, City: domain.City{ID: 1, Name: "Тбилиси"}},
+	}
+	cat := &stubCatalog{
+		places: []domain.Place{{ID: 1, CityID: 1, CityName: "Тбилиси", Name: "Шаурма у Гиви", Distance: 60}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "Шаурма",
+		},
+	})
+	if users.dialog.Step != domain.StepConfirmPlace || users.dialog.PlaceName != "Шаурма" || len(cat.places) != 1 {
+		t.Fatalf("ожидался шаг подтверждения дубля без сохранения: dialog=%+v places=%d", users.dialog, len(cat.places))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q_new", From: models.User{ID: 10}, Data: "apf"},
+	})
+	if len(cat.places) != 2 || cat.places[1].Name != "Шаурма" || users.dialog.Step != domain.StepNone {
+		t.Fatalf("ожидалось создание нового заведения после подтверждения: places=%+v step=%q", cat.places, users.dialog.Step)
 	}
 }
 

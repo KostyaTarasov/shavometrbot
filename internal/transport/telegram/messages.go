@@ -51,101 +51,105 @@ const (
 )
 
 type texts struct {
-	welcomeText        string
-	helpText           string
-	commandHelpText    string
-	askNearbyText      string
-	cancelledText      string
-	botName            string
-	botShortDesc       string
-	botDesc            string
-	cmdNearbyDesc      string
-	cmdTopDesc         string
-	cmdAddDesc         string
-	cmdLangDesc        string
-	cmdHelpDesc        string
-	searchPlaceholder  string
-	phPlaceWhere       string
-	phPlaceName        string
-	phDishName         string
-	phDishPrice        string
-	phReview           string
-	searchTitle        string
-	searchPlacesTitle  string
-	searchEmptyText    string
-	searchPlaceUnrated string
-	btnNearby          string
-	btnCities          string
-	btnAdd             string
-	btnLang            string
-	btnAddHere         string
-	btnRate            string
-	btnAddDish         string
-	btnMap             string
-	btnBack            string
-	btnCancel          string
-	btnAllCities       string
-	btnShare           string
-	btnReport          string
-	btnReview          string
-	btnPhoto           string
-	btnHide            string
-	btnHideReview      string
-	btnMerge           string
-	askLangText        string
-	langSavedText      string
-	askPlaceWhereText  string
-	askPlaceNameText   string
-	askDishNameText    string
-	askDishPriceText   string
-	askRateText        string
-	askReviewText      string
-	askConfirmCityText string
-	cityMismatchText   string
-	rateLimitText      string
-	askMergeTargetText string
-	mergeNoTargetsText string
-	addressNotFound    string
-	rateSavedText      string
-	reviewSavedText    string
-	placeSavedText     string
-	dishSavedText      string
-	reportSavedText    string
-	placeHiddenText    string
-	dishHiddenText     string
-	reviewHiddenText   string
-	placeMergedText    string
-	unsupportedText    string
-	notFoundText       string
-	geoFailedText      string
-	internalErrorText  string
-	nearbyTitle        string
-	nearbyEmptyCity    string
-	nearbyEmpty        string
-	citiesTitle        string
-	citiesEmpty        string
-	cityTitle          string
-	cityEmpty          string
-	cityNoPlaces       string
-	noRatings          string
-	placeLineUnrated   string
-	unratedLine        string
-	dishesTitle        string
-	dishesEmpty        string
-	reviewsTitle       string
-	anonymousAuthor    string
-	googleAvgCheck     string
-	metersText         string
-	kilometersText     string
-	wPresetGreat       string
-	wPresetOkay        string
-	wPresetMeh         string
-	wBtnRate           string
-	wBtnChange         string
-	wSaving            string
-	wSavedPrefix       string
-	ratingWords        [3]string
-	placeWords         [3]string
+	welcomeText         string
+	helpText            string
+	commandHelpText     string
+	askNearbyText       string
+	cancelledText       string
+	botName             string
+	botShortDesc        string
+	botDesc             string
+	cmdNearbyDesc       string
+	cmdTopDesc          string
+	cmdAddDesc          string
+	cmdLangDesc         string
+	cmdHelpDesc         string
+	searchPlaceholder   string
+	phPlaceWhere        string
+	phPlaceName         string
+	phDishName          string
+	phDishPrice         string
+	phReview            string
+	searchTitle         string
+	searchPlacesTitle   string
+	searchEmptyText     string
+	searchPlaceUnrated  string
+	btnNearby           string
+	btnCities           string
+	btnAdd              string
+	btnLang             string
+	btnAddHere          string
+	btnRate             string
+	btnAddDish          string
+	btnMap              string
+	btnBack             string
+	btnCancel           string
+	btnAllCities        string
+	btnShare            string
+	btnReport           string
+	btnReview           string
+	btnPhoto            string
+	btnHide             string
+	btnHideReview       string
+	btnMerge            string
+	btnDupMatchPrefix   string
+	btnDupCreateNew     string
+	duplicatePlacesText string
+	dupOpenedText       string
+	askLangText         string
+	langSavedText       string
+	askPlaceWhereText   string
+	askPlaceNameText    string
+	askDishNameText     string
+	askDishPriceText    string
+	askRateText         string
+	askReviewText       string
+	askConfirmCityText  string
+	cityMismatchText    string
+	rateLimitText       string
+	askMergeTargetText  string
+	mergeNoTargetsText  string
+	addressNotFound     string
+	rateSavedText       string
+	reviewSavedText     string
+	placeSavedText      string
+	dishSavedText       string
+	reportSavedText     string
+	placeHiddenText     string
+	dishHiddenText      string
+	reviewHiddenText    string
+	placeMergedText     string
+	unsupportedText     string
+	notFoundText        string
+	geoFailedText       string
+	internalErrorText   string
+	nearbyTitle         string
+	nearbyEmptyCity     string
+	nearbyEmpty         string
+	citiesTitle         string
+	citiesEmpty         string
+	cityTitle           string
+	cityEmpty           string
+	cityNoPlaces        string
+	noRatings           string
+	placeLineUnrated    string
+	unratedLine         string
+	dishesTitle         string
+	dishesEmpty         string
+	reviewsTitle        string
+	anonymousAuthor     string
+	googleAvgCheck      string
+	metersText          string
+	kilometersText      string
+	wPresetGreat        string
+	wPresetOkay         string
+	wPresetMeh          string
+	wBtnRate            string
+	wBtnChange          string
+	wSaving             string
+	wSavedPrefix        string
+	ratingWords         [3]string
+	placeWords          [3]string
 }
 
 var locales = map[domain.Lang]texts{
@@ -184,24 +188,28 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 По запросу «%s» ничего не нашлось.\nНе нашли? Добавьте заведение!",
 		searchPlaceUnrated: "• %s (%s) — пока без оценок",
 
-		btnNearby:     "📍 Рядом со мной",
-		btnCities:     "🏙 Города",
-		btnAdd:        "➕ Добавить заведение",
-		btnLang:       "🌐 Язык",
-		btnAddHere:    "➕ Добавить заведение здесь",
-		btnRate:       "⭐ Оценить",
-		btnAddDish:    "➕ Блюдо",
-		btnMap:        "🗺 На карте",
-		btnBack:       "← К заведению",
-		btnCancel:     "✖️ Отмена",
-		btnAllCities:  "🏙 Все города",
-		btnShare:      "📤 Поделиться",
-		btnReport:     "🚩 Пожаловаться",
-		btnReview:     "💬 Отзыв / фото",
-		btnPhoto:      "📷 Фото",
-		btnHide:       "🙈 Скрыть",
-		btnHideReview: "🧹 Скрыть отзыв",
-		btnMerge:      "🔀 Объединить",
+		btnNearby:           "📍 Рядом со мной",
+		btnCities:           "🏙 Города",
+		btnAdd:              "➕ Добавить заведение",
+		btnLang:             "🌐 Язык",
+		btnAddHere:          "➕ Добавить заведение здесь",
+		btnRate:             "⭐ Оценить",
+		btnAddDish:          "➕ Блюдо",
+		btnMap:              "🗺 На карте",
+		btnBack:             "← К заведению",
+		btnCancel:           "✖️ Отмена",
+		btnAllCities:        "🏙 Все города",
+		btnShare:            "📤 Поделиться",
+		btnReport:           "🚩 Пожаловаться",
+		btnReview:           "💬 Отзыв / фото",
+		btnPhoto:            "📷 Фото",
+		btnHide:             "🙈 Скрыть",
+		btnHideReview:       "🧹 Скрыть отзыв",
+		btnMerge:            "🔀 Объединить",
+		btnDupMatchPrefix:   "✅ Да, это %s",
+		btnDupCreateNew:     "➕ Нет, добавить новое",
+		duplicatePlacesText: "🤔 Похожее место рядом уже может быть в каталоге для «%s».\nЭто одно из них?",
+		dupOpenedText:       "Открываю карточку заведения",
 
 		askLangText:   "🌐 Выберите язык интерфейса:",
 		langSavedText: "✅ Язык изменён на русский",
@@ -297,24 +305,28 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 Nothing found for \"%s\".\nDidn't find it? Add the place!",
 		searchPlaceUnrated: "• %s (%s) — no ratings yet",
 
-		btnNearby:     "📍 Nearby",
-		btnCities:     "🏙 Cities",
-		btnAdd:        "➕ Add place",
-		btnLang:       "🌐 Language",
-		btnAddHere:    "➕ Add place here",
-		btnRate:       "⭐ Rate",
-		btnAddDish:    "➕ Dish",
-		btnMap:        "🗺 On map",
-		btnBack:       "← Back to place",
-		btnCancel:     "✖️ Cancel",
-		btnAllCities:  "🏙 All cities",
-		btnShare:      "📤 Share",
-		btnReport:     "🚩 Report",
-		btnReview:     "💬 Review / photo",
-		btnPhoto:      "📷 Photo",
-		btnHide:       "🙈 Hide",
-		btnHideReview: "🧹 Hide review",
-		btnMerge:      "🔀 Merge",
+		btnNearby:           "📍 Nearby",
+		btnCities:           "🏙 Cities",
+		btnAdd:              "➕ Add place",
+		btnLang:             "🌐 Language",
+		btnAddHere:          "➕ Add place here",
+		btnRate:             "⭐ Rate",
+		btnAddDish:          "➕ Dish",
+		btnMap:              "🗺 On map",
+		btnBack:             "← Back to place",
+		btnCancel:           "✖️ Cancel",
+		btnAllCities:        "🏙 All cities",
+		btnShare:            "📤 Share",
+		btnReport:           "🚩 Report",
+		btnReview:           "💬 Review / photo",
+		btnPhoto:            "📷 Photo",
+		btnHide:             "🙈 Hide",
+		btnHideReview:       "🧹 Hide review",
+		btnMerge:            "🔀 Merge",
+		btnDupMatchPrefix:   "✅ Yes, %s",
+		btnDupCreateNew:     "➕ No, add as new",
+		duplicatePlacesText: "🤔 A similar spot nearby may already exist for \"%s\".\nIs it one of these?",
+		dupOpenedText:       "Opening place card",
 
 		askLangText:   "🌐 Choose your language:",
 		langSavedText: "✅ Language switched to English",
@@ -410,24 +422,28 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 «%s»-ით ვერაფერი მოიძებნა.\nვერ იპოვეთ? დაამატეთ ობიექტი!",
 		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
 
-		btnNearby:     "📍 ჩემთან ახლოს",
-		btnCities:     "🏙 ქალაქები",
-		btnAdd:        "➕ ობიექტის დამატება",
-		btnLang:       "🌐 ენა",
-		btnAddHere:    "➕ ობიექტის დამატება აქ",
-		btnRate:       "⭐ შეფასება",
-		btnAddDish:    "➕ კერძი",
-		btnMap:        "🗺 რუკაზე",
-		btnBack:       "← ობიექტზე",
-		btnCancel:     "✖️ გაუქმება",
-		btnAllCities:  "🏙 ყველა ქალაქი",
-		btnShare:      "📤 გაზიარება",
-		btnReport:     "🚩 გასაჩივრება",
-		btnReview:     "💬 მიმოხილვა / ფოტო",
-		btnPhoto:      "📷 ფოტო",
-		btnHide:       "🙈 დამალვა",
-		btnHideReview: "🧹 მიმოხილვის დამალვა",
-		btnMerge:      "🔀 გაერთიანება",
+		btnNearby:           "📍 ჩემთან ახლოს",
+		btnCities:           "🏙 ქალაქები",
+		btnAdd:              "➕ ობიექტის დამატება",
+		btnLang:             "🌐 ენა",
+		btnAddHere:          "➕ ობიექტის დამატება აქ",
+		btnRate:             "⭐ შეფასება",
+		btnAddDish:          "➕ კერძი",
+		btnMap:              "🗺 რუკაზე",
+		btnBack:             "← ობიექტზე",
+		btnCancel:           "✖️ გაუქმება",
+		btnAllCities:        "🏙 ყველა ქალაქი",
+		btnShare:            "📤 გაზიარება",
+		btnReport:           "🚩 გასაჩივრება",
+		btnReview:           "💬 მიმოხილვა / ფოტო",
+		btnPhoto:            "📷 ფოტო",
+		btnHide:             "🙈 დამალვა",
+		btnHideReview:       "🧹 მიმოხილვის დამალვა",
+		btnMerge:            "🔀 გაერთიანება",
+		btnDupMatchPrefix:   "✅ დიახ, %s",
+		btnDupCreateNew:     "➕ არა, ახლის დამატება",
+		duplicatePlacesText: "🤔 მსგავსი ადგილი ახლოს უკვე შეიძლება იყოს «%s»-ისთვის.\nეს ერთ-ერთი მათგანია?",
+		dupOpenedText:       "ვხსნი ობიექტის ბარათს",
 
 		askLangText:   "🌐 აირჩიეთ ინტერფეისის ენა:",
 		langSavedText: "✅ ენა შეიცვალა ქართულზე",

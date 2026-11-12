@@ -17,8 +17,10 @@ const (
 	maxReviewLen     = 300
 	maxPhotoIDLen    = 256
 	nearbyRadiusM    = 3000
+	duplicateRadiusM = 150
 	listLimit        = 20
 	searchLimit      = 10
+	similarLimit     = 5
 	reviewLimit      = 3
 	dailyRatingLimit = 20
 )
@@ -42,6 +44,7 @@ type Repository interface {
 	HidePlaceReview(ctx context.Context, placeID, userID int64, now time.Time) error
 	HideDishReview(ctx context.Context, dishID, userID int64, now time.Time) error
 	Nearby(ctx context.Context, p domain.Point, radiusM, limit int) ([]domain.Place, error)
+	SimilarPlaces(ctx context.Context, cityID int64, name string, p *domain.Point, radiusM, limit int) ([]domain.Place, error)
 	Cities(ctx context.Context, limit int) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
 	TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error)
@@ -156,15 +159,31 @@ func (s *Service) Search(ctx context.Context, userID int64, query string) ([]dom
 }
 
 func (s *Service) AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error) {
-	name, err := text(name, maxNameLen, "название")
+	name, address, err := cleanPlaceInput(name, address)
 	if err != nil {
 		return 0, err
 	}
+	return s.repo.AddPlace(ctx, domain.Place{CityID: cityID, Name: name, Address: address, Point: p}, userID, s.now())
+}
+
+func (s *Service) SimilarPlaces(ctx context.Context, cityID int64, name, address string, p *domain.Point) ([]domain.Place, error) {
+	name, _, err := cleanPlaceInput(name, address)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.SimilarPlaces(ctx, cityID, name, p, duplicateRadiusM, similarLimit)
+}
+
+func cleanPlaceInput(name, address string) (string, string, error) {
+	name, err := text(name, maxNameLen, "название")
+	if err != nil {
+		return "", "", err
+	}
 	address = strings.TrimSpace(address)
 	if utf8.RuneCountInString(address) > maxAddressLen {
-		return 0, fmt.Errorf("%w: адрес длиннее %d символов", domain.ErrValidation, maxAddressLen)
+		return "", "", fmt.Errorf("%w: адрес длиннее %d символов", domain.ErrValidation, maxAddressLen)
 	}
-	return s.repo.AddPlace(ctx, domain.Place{CityID: cityID, Name: name, Address: address, Point: p}, userID, s.now())
+	return name, address, nil
 }
 
 func (s *Service) ImportOSM(ctx context.Context, gc domain.GeoCity, items []domain.OSMPlace) (int, error) {

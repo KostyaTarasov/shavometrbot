@@ -39,6 +39,7 @@ type Catalog interface {
 	FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error)
 	Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, error)
 	Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error)
+	SimilarPlaces(ctx context.Context, cityID int64, name, address string, p *domain.Point) ([]domain.Place, error)
 	AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error)
 	AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error)
 	CanRate(ctx context.Context, userID, cityID int64) error
@@ -237,7 +238,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			return
 		}
 		h.askPlaceName(ctx, b, userID, lang, domain.Dialog{Step: domain.StepPlaceName, City: city, Point: &p, Address: text})
-	case domain.StepPlaceName:
+	case domain.StepPlaceName, domain.StepConfirmPlace:
 		h.savePlace(ctx, b, userID, lang, d, text)
 	case domain.StepDishName:
 		d.Step, d.DishName = domain.StepDishPrice, text
@@ -307,6 +308,17 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.showDish(ctx, b, userID, lang, id)
 	case "ap":
 		h.startPlace(ctx, b, userID, lang)
+	case "apf":
+		d := h.dialog(ctx, userID)
+		if d.Step != domain.StepConfirmPlace || d.PlaceName == "" {
+			h.startPlace(ctx, b, userID, lang)
+			return
+		}
+		h.createPlace(ctx, b, userID, lang, d, d.PlaceName)
+	case "dupopen":
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.dupOpenedText, markup: mainMenu(lang)})
+		h.showPlace(ctx, b, userID, lang, id)
 	case "ah":
 		h.addHere(ctx, b, userID, lang)
 	case "ad":
@@ -571,6 +583,22 @@ func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, la
 }
 
 func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, name string) {
+	similar, err := h.catalog.SimilarPlaces(ctx, d.City.ID, name, d.Address, d.Point)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	if len(similar) > 0 {
+		d.Step = domain.StepConfirmPlace
+		d.PlaceName = name
+		h.setDialog(ctx, userID, d)
+		h.send(ctx, b, userID, duplicatePlacesView(lang, name, similar))
+		return
+	}
+	h.createPlace(ctx, b, userID, lang, d, name)
+}
+
+func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, name string) {
 	id, err := h.catalog.AddPlace(ctx, userID, d.City.ID, name, d.Address, d.Point)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)

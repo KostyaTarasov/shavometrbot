@@ -34,6 +34,10 @@ func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.T
 	return int64(len(f.places)), nil
 }
 
+func (f *fakeRepo) SimilarPlaces(context.Context, int64, string, *domain.Point, int, int) ([]domain.Place, error) {
+	return f.places, nil
+}
+
 func (f *fakeRepo) UpsertOSMPlace(_ context.Context, cityID int64, item domain.OSMPlace, _ time.Time) (bool, error) {
 	f.places = append(f.places, domain.Place{CityID: cityID, Name: item.Name, Address: item.Address, Point: &item.Point, OSMID: item.OSMID})
 	return true, nil
@@ -197,6 +201,15 @@ func TestAddPlace(t *testing.T) {
 		if !tt.ok && (!errors.Is(err, domain.ErrValidation) || len(repo.places) != 0) {
 			t.Errorf("%s: ожидалась ошибка валидации без сохранения: %v", tt.name, err)
 		}
+	}
+	simRepo := &fakeRepo{places: []domain.Place{{ID: 9, CityID: 7, Name: "Шаурма №1"}}}
+	simSvc := New(simRepo, fakeGeo{})
+	if _, err := simSvc.SimilarPlaces(t.Context(), 7, "   ", "", nil); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась валидация названия в SimilarPlaces: %v", err)
+	}
+	sim, err := simSvc.SimilarPlaces(t.Context(), 7, "Шаурма", "", nil)
+	if err != nil || len(sim) != 1 || sim[0].ID != 9 {
+		t.Fatalf("похожие заведения: %+v, %v", sim, err)
 	}
 }
 

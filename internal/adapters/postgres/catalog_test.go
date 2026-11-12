@@ -200,4 +200,9 @@ func TestCatalogQueries(t *testing.T) {
 	if hiddenFound, err := s.SearchPlaces(ctx, "Рядом", lastCity, 10); err != nil || len(hiddenFound) != 0 {
 		t.Fatalf("скрытое заведение в поиске: %+v, %v", hiddenFound, err)
 	}
+	ptNearOSM := domain.Point{Lat: 55.7502, Lon: 37.6002}
+	sim, err := s.SimilarPlaces(ctx, city.ID, "Новая точка", &ptNearOSM, 150, 5)
+	if err != nil || len(sim) == 0 || sim[0].Name != "OSM Шаурма" {
+		t.Fatalf("поиск дублей рядом: %+v, %v", sim, err)
+	}
 }

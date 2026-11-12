@@ -88,10 +88,10 @@ func (s *Store) Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
 	var step string
 	var lat, lon, lastLat, lastLon *float64
 	err := s.pool.QueryRow(ctx, `SELECT step, city_id, city_name, country_code, lat, lon,
-			address, target_id, dish_name, rate_place, last_lat, last_lon
+			address, place_name, target_id, dish_name, rate_place, last_lat, last_lon
 		FROM user_dialogs WHERE user_id = $1`, userID).Scan(
 		&step, &d.City.ID, &d.City.Name, &d.City.CountryCode, &lat, &lon,
-		&d.Address, &d.TargetID, &d.DishName, &d.RatePlace, &lastLat, &lastLon,
+		&d.Address, &d.PlaceName, &d.TargetID, &d.DishName, &d.RatePlace, &lastLat, &lastLon,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Dialog{}, nil
@@ -119,8 +119,8 @@ func (s *Store) SaveDialog(ctx context.Context, userID int64, d domain.Dialog, n
 	}
 	_, err := s.pool.Exec(ctx, `INSERT INTO user_dialogs (
 			user_id, step, city_id, city_name, country_code, lat, lon,
-			address, target_id, dish_name, rate_place, last_lat, last_lon, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			address, place_name, target_id, dish_name, rate_place, last_lat, last_lon, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		ON CONFLICT (user_id) DO UPDATE SET
 			step = EXCLUDED.step,
 			city_id = EXCLUDED.city_id,
@@ -129,6 +129,7 @@ func (s *Store) SaveDialog(ctx context.Context, userID int64, d domain.Dialog, n
 			lat = EXCLUDED.lat,
 			lon = EXCLUDED.lon,
 			address = EXCLUDED.address,
+			place_name = EXCLUDED.place_name,
 			target_id = EXCLUDED.target_id,
 			dish_name = EXCLUDED.dish_name,
 			rate_place = EXCLUDED.rate_place,
@@ -136,6 +137,6 @@ func (s *Store) SaveDialog(ctx context.Context, userID int64, d domain.Dialog, n
 			last_lon = EXCLUDED.last_lon,
 			updated_at = EXCLUDED.updated_at`,
 		userID, string(d.Step), d.City.ID, d.City.Name, d.City.CountryCode, lat, lon,
-		d.Address, d.TargetID, d.DishName, d.RatePlace, lastLat, lastLon, now)
+		d.Address, d.PlaceName, d.TargetID, d.DishName, d.RatePlace, lastLat, lastLon, now)
 	return err
 }

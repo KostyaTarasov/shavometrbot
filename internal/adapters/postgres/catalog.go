@@ -116,6 +116,36 @@ func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM, limit int) 
 	return scanPlaces(rows)
 }
 
+func (s *Store) SimilarPlaces(ctx context.Context, cityID int64, name string, p *domain.Point, radiusM, limit int) ([]domain.Place, error) {
+	pattern := ilikePattern(name)
+	const nameMatch = `(lower(p.name) = lower($2) OR (char_length($2) >= 3 AND (p.name ILIKE $3 ESCAPE '\' OR (char_length(p.name) >= 3 AND strpos(lower($2), lower(p.name)) > 0) OR word_similarity($2, p.name) >= 0.45)))`
+	if p == nil {
+		rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
+			WHERE p.city_id = $1 AND p.hidden_at IS NULL AND `+nameMatch+`
+			GROUP BY p.id, c.name
+			ORDER BY (lower(p.name) = lower($2)) DESC, word_similarity($2, p.name) DESC, count(r.score) DESC, p.name
+			LIMIT $4`, cityID, name, pattern, limit)
+		if err != nil {
+			return nil, err
+		}
+		return scanPlaces(rows)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, coalesce(round(d.m)::int, 0) `+placeJoins+`
+		LEFT JOIN LATERAL (SELECT CASE WHEN p.lat IS NULL THEN NULL ELSE 6371000 * 2 * asin(sqrt(
+			power(sin(radians(p.lat - $4) / 2), 2) +
+			cos(radians($4)) * cos(radians(p.lat)) * power(sin(radians(p.lon - $5) / 2), 2)
+		)) END AS m) d ON true
+		WHERE p.city_id = $1 AND p.hidden_at IS NULL
+			AND ((d.m IS NOT NULL AND d.m <= $6) OR `+nameMatch+`)
+		GROUP BY p.id, c.name, d.m
+		ORDER BY (d.m IS NOT NULL AND d.m <= $6) DESC, coalesce(d.m, 1e9) ASC, word_similarity($2, p.name) DESC, count(r.score) DESC, p.name
+		LIMIT $7`, cityID, name, pattern, p.Lat, p.Lon, radiusM, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanPlaces(rows)
+}
+
 func (s *Store) TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
 		WHERE p.city_id = $1 AND p.hidden_at IS NULL

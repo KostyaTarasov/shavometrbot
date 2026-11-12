@@ -399,6 +399,33 @@ func mergeView(lang domain.Lang, source domain.Place, places []domain.Place) vie
 	return view{text: fmt.Sprintf(t.askMergeTargetText, html.EscapeString(source.Name)), markup: inline(rows...)}
 }
 
+func duplicatePlacesView(lang domain.Lang, name string, candidates []domain.Place) view {
+	t := tr(lang)
+	lines := []string{fmt.Sprintf(t.duplicatePlacesText, html.EscapeString(name)), ""}
+	var rows [][]models.InlineKeyboardButton
+	for i, p := range candidates {
+		line := fmt.Sprintf(t.placeLineUnrated, i+1, html.EscapeString(p.Name))
+		if p.Rating.Count > 0 {
+			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(p.Name), p.Rating.Score, p.Rating.Count)
+		}
+		if p.Distance > 0 {
+			line += fmt.Sprintf(distanceSuffix, distance(lang, p.Distance))
+		}
+		lines = append(lines, line)
+		btn := models.InlineKeyboardButton{
+			Text:         fmt.Sprintf(t.btnDupMatchPrefix, p.Name),
+			CallbackData: "dupopen:" + strconv.FormatInt(p.ID, 10),
+		}
+		if len(candidates) == 1 {
+			btn.Style = btnStylePrimary
+		}
+		rows = append(rows, []models.InlineKeyboardButton{btn})
+	}
+	rows = append(rows, button(t.btnDupCreateNew, "apf"))
+	rows = append(rows, button(t.btnCancel, "x"))
+	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+}
+
 func rateView(lang domain.Lang, name, kind string, id int64) view {
 	t := tr(lang)
 	data := "s" + kind + ":" + strconv.FormatInt(id, 10) + ":"
