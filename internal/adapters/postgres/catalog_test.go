@@ -177,4 +177,10 @@ func TestCatalogQueries(t *testing.T) {
 	if dlg, err := s.Dialog(ctx, 1); err != nil || dlg.Step != domain.StepDishPrice || dlg.DishName != "Сырная" || dlg.LastPoint == nil || *dlg.LastPoint != pt {
 		t.Fatalf("диалог: %+v, %v", dlg, err)
 	}
+	ok, err := s.UpsertOSMPlace(ctx, city.ID, domain.OSMPlace{
+		OSMType: "N", OSMID: 777, Name: "OSM Шаурма", Address: "Арбат, 1", Point: domain.Point{Lat: 55.75, Lon: 37.6},
+	}, now)
+	if err != nil || !ok {
+		t.Fatalf("импорт OSM: %v, %v", ok, err)
+	}
 }

@@ -26,6 +26,7 @@ type Repository interface {
 	UpsertCity(context.Context, domain.GeoCity, time.Time) (domain.City, error)
 	PlaceCountry(ctx context.Context, placeID int64) (domain.Country, error)
 	AddPlace(ctx context.Context, p domain.Place, userID int64, now time.Time) (int64, error)
+	UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OSMPlace, now time.Time) (bool, error)
 	Place(ctx context.Context, id int64) (domain.Place, error)
 	Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
@@ -126,6 +127,34 @@ func (s *Service) AddPlace(ctx context.Context, userID, cityID int64, name, addr
 		return 0, fmt.Errorf("%w: адрес длиннее %d символов", domain.ErrValidation, maxAddressLen)
 	}
 	return s.repo.AddPlace(ctx, domain.Place{CityID: cityID, Name: name, Address: address, Point: p}, userID, s.now())
+}
+
+func (s *Service) ImportOSM(ctx context.Context, gc domain.GeoCity, items []domain.OSMPlace) (int, error) {
+	city, err := s.repo.UpsertCity(ctx, gc, s.now())
+	if err != nil {
+		return 0, err
+	}
+	now := s.now()
+	imported := 0
+	for _, item := range items {
+		name, err := text(item.Name, maxNameLen, "название")
+		if err != nil {
+			continue
+		}
+		item.Name = name
+		item.Address = strings.TrimSpace(item.Address)
+		if utf8.RuneCountInString(item.Address) > maxAddressLen {
+			item.Address = ""
+		}
+		ok, err := s.repo.UpsertOSMPlace(ctx, city.ID, item, now)
+		if err != nil {
+			return imported, err
+		}
+		if ok {
+			imported++
+		}
+	}
+	return imported, nil
 }
 
 func (s *Service) AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error) {

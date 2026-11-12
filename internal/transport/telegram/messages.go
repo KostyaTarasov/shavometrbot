@@ -29,6 +29,7 @@ const (
 	reviewLine     = "💬 <b>%s</b> ★%s%s"
 	reviewTextPart = " — %s"
 	reviewPhotoTag = " 📷"
+	osmAttribution = "\n<i>© OpenStreetMap</i>"
 	invalidText    = "⚠️ %s"
 )
 

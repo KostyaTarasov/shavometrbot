@@ -14,7 +14,7 @@ import (
 
 const metersPerDegree = 111320.0
 
-const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon,
+const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
 	coalesce(round(avg(r.score))::int, 0), count(r.score)`
 
 const placeJoins = `FROM places p
@@ -57,6 +57,27 @@ func (s *Store) AddPlace(ctx context.Context, p domain.Place, userID int64, now 
 	err := s.pool.QueryRow(ctx, `INSERT INTO places (city_id, name, address, lat, lon, created_by, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, p.CityID, p.Name, p.Address, lat, lon, userID, now).Scan(&id)
 	return id, err
+}
+
+func (s *Store) UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OSMPlace, now time.Time) (bool, error) {
+	epoch := time.Unix(0, 0).UTC()
+	if _, err := s.pool.Exec(ctx, `INSERT INTO users (telegram_id, username, first_name, created_at, last_seen_at)
+		VALUES (0, 'openstreetmap', 'OpenStreetMap', $1, $1)
+		ON CONFLICT (telegram_id) DO NOTHING`, epoch); err != nil {
+		return false, err
+	}
+	tag, err := s.pool.Exec(ctx, `INSERT INTO places (city_id, name, address, lat, lon, osm_type, osm_id, created_by, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8)
+		ON CONFLICT (osm_type, osm_id) WHERE osm_id IS NOT NULL DO UPDATE SET
+			name = EXCLUDED.name,
+			address = CASE WHEN places.address = '' THEN EXCLUDED.address ELSE places.address END,
+			lat = EXCLUDED.lat,
+			lon = EXCLUDED.lon`,
+		cityID, item.Name, item.Address, item.Point.Lat, item.Point.Lon, item.OSMType, item.OSMID, now)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func (s *Store) Place(ctx context.Context, id int64) (domain.Place, error) {
@@ -435,7 +456,7 @@ func scanPlaces(rows pgx.Rows) ([]domain.Place, error) {
 	for rows.Next() {
 		var p domain.Place
 		var lat, lon *float64
-		if err := rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon,
+		if err := rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
 			&p.Rating.Score, &p.Rating.Count, &p.Distance); err != nil {
 			return nil, err
 		}

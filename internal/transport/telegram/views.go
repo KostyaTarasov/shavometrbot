@@ -155,6 +155,9 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin boo
 		rows = append(rows, button("🍽 "+dishSummary(d), "d:"+strconv.FormatInt(d.ID, 10)))
 	}
 	lines, hasPhoto := appendReviews(lang, lines, p.Reviews)
+	if p.OSMID > 0 {
+		lines = append(lines, osmAttribution)
+	}
 	if hasPhoto {
 		rows = append(rows, button(t.btnPhoto, "php:"+id))
 	}

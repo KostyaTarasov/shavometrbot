@@ -26,6 +26,14 @@ type GeoCity struct {
 	Name        string
 }
 
+type OSMPlace struct {
+	OSMType string
+	OSMID   int64
+	Name    string
+	Address string
+	Point   Point
+}
+
 type City struct {
 	ID          int64
 	Name        string
@@ -54,6 +62,7 @@ type Place struct {
 	Point    *Point
 	Rating   Rating
 	Distance int
+	OSMID    int64
 	Reviews  []Review
 }
 

@@ -30,6 +30,11 @@ func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.T
 	return int64(len(f.places)), nil
 }
 
+func (f *fakeRepo) UpsertOSMPlace(_ context.Context, cityID int64, item domain.OSMPlace, _ time.Time) (bool, error) {
+	f.places = append(f.places, domain.Place{CityID: cityID, Name: item.Name, Address: item.Address, Point: &item.Point, OSMID: item.OSMID})
+	return true, nil
+}
+
 func (f *fakeRepo) AddDish(_ context.Context, d domain.Dish, _ int64, _ time.Time) (int64, error) {
 	f.dishes = append(f.dishes, d)
 	return int64(len(f.dishes)), nil
@@ -221,6 +226,13 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 	}
 	if err := svc.HidePlaceReview(t.Context(), 1, 2); err != nil || len(repo.hidden) != 1 {
 		t.Fatalf("скрытие отзыва: %v", err)
+	}
+	n, err := svc.ImportOSM(t.Context(), domain.GeoCity{OSMType: "R", OSMID: 1, CountryCode: "GE", Name: "Тбилиси"}, []domain.OSMPlace{
+		{OSMType: "N", OSMID: 10, Name: "  Шаурма №1 ", Address: "Руставели, 5", Point: domain.Point{Lat: 41.7, Lon: 44.8}},
+		{OSMType: "N", OSMID: 11, Name: "   "},
+	})
+	if err != nil || n != 1 || len(repo.places) != 1 || repo.places[0].Name != "Шаурма №1" {
+		t.Fatalf("импорт OSM: %d, %+v, %v", n, repo.places, err)
 	}
 }
 
