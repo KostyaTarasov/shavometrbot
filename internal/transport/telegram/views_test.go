@@ -11,23 +11,26 @@ import (
 func TestPlural(t *testing.T) {
 	tests := map[int]string{1: "оценка", 2: "оценки", 5: "оценок", 11: "оценок", 12: "оценок", 21: "оценка", 22: "оценки", 111: "оценок"}
 	for n, want := range tests {
-		if got := plural(n, ratingWords); got != want {
+		if got := plural(domain.LangRU, n, tr(domain.LangRU).ratingWords); got != want {
 			t.Errorf("plural(%d) = %q, want %q", n, got, want)
 		}
+	}
+	if got := plural(domain.LangEN, 21, tr(domain.LangEN).placeWords); got != "places" {
+		t.Errorf("plural EN(21) = %q, want places", got)
 	}
 }
 
 func TestDistance(t *testing.T) {
 	tests := map[int]string{0: "0 м", 350: "350 м", 1000: "1.0 км", 1250: "1.2 км", 2999: "2.9 км"}
 	for m, want := range tests {
-		if got := distance(m); got != want {
+		if got := distance(domain.LangRU, m); got != want {
 			t.Errorf("distance(%d) = %q, want %q", m, got, want)
 		}
 	}
 }
 
 func TestPlaceViewEscapesUserText(t *testing.T) {
-	v := placeView(domain.Place{ID: 1, CityName: "Москва", Name: "<b>Ашот</b> & Co", Rating: domain.Rating{Score: 44, Count: 2}}, nil, false)
+	v := placeView(domain.LangRU, domain.Place{ID: 1, CityName: "Москва", Name: "<b>Ашот</b> & Co", Rating: domain.Rating{Score: 44, Count: 2}}, nil, false)
 	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") {
 		t.Errorf("текст не экранирован: %s", v.text)
 	}
@@ -38,7 +41,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 	if len(rows) != 2 || rows[1][0].CallbackData != "fgp:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
-	adminView := placeView(domain.Place{ID: 1, CityName: "Москва", Name: "Шаурма"}, nil, true)
+	adminView := placeView(domain.LangRU, domain.Place{ID: 1, CityName: "Москва", Name: "Шаурма"}, nil, true)
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	if len(adminRows) != 3 || adminRows[2][0].CallbackData != "hp:1" || adminRows[2][1].CallbackData != "mp:1" {
 		t.Fatalf("нет кнопок модерации для администратора: %+v", adminRows)
@@ -47,7 +50,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 
 func TestMergeViewExcludesSourcePlace(t *testing.T) {
 	source := domain.Place{ID: 2, Name: "Shaurma 3"}
-	v := mergeView(source, []domain.Place{
+	v := mergeView(domain.LangRU, source, []domain.Place{
 		{ID: 1, Name: "Шаурма №1", Rating: domain.Rating{Score: 46, Count: 5}},
 		source,
 	})
@@ -58,7 +61,7 @@ func TestMergeViewExcludesSourcePlace(t *testing.T) {
 }
 
 func TestCitiesViewShowsEmptyCities(t *testing.T) {
-	v := citiesView([]domain.CityStat{
+	v := citiesView(domain.LangRU, []domain.CityStat{
 		{City: domain.City{ID: 1, Name: "Москва"}, Places: 12, Rating: domain.Rating{Score: 43, Count: 30}},
 		{City: domain.City{ID: 2, Name: "Тбилиси"}, Places: 3},
 		{City: domain.City{ID: 3, Name: "Ереван"}},
@@ -69,5 +72,17 @@ func TestCitiesViewShowsEmptyCities(t *testing.T) {
 		if rows[i][0].Text != w {
 			t.Errorf("строка %d = %q, want %q", i, rows[i][0].Text, w)
 		}
+	}
+}
+
+func TestLangViewAndMenu(t *testing.T) {
+	v := langView(domain.LangKA)
+	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][2].CallbackData != "lang:ka" {
+		t.Fatalf("неожиданная клавиатура языка: %+v", rows)
+	}
+	menu := mainMenu(domain.LangEN)
+	if len(menu.Keyboard) != 3 || !isLangButton(menu.Keyboard[2][0].Text) {
+		t.Fatalf("нет кнопки смены языка в меню: %+v", menu.Keyboard)
 	}
 }

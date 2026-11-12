@@ -32,14 +32,27 @@ func statsView(stats domain.UserStats) view {
 	return view{text: text.String()}
 }
 
-func mainMenu() *models.ReplyKeyboardMarkup {
+func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
+	t := tr(lang)
 	return &models.ReplyKeyboardMarkup{
 		Keyboard: [][]models.KeyboardButton{
-			{{Text: btnNearby, RequestLocation: true}},
-			{{Text: btnCities}, {Text: btnAdd}},
+			{{Text: t.btnNearby, RequestLocation: true}},
+			{{Text: t.btnCities}, {Text: t.btnAdd}},
+			{{Text: t.btnLang}},
 		},
 		ResizeKeyboard: true,
 		IsPersistent:   true,
+	}
+}
+
+func langView(lang domain.Lang) view {
+	return view{
+		text: tr(lang).askLangText,
+		markup: inline([]models.InlineKeyboardButton{
+			{Text: btnLangRU, CallbackData: "lang:ru"},
+			{Text: btnLangEN, CallbackData: "lang:en"},
+			{Text: btnLangKA, CallbackData: "lang:ka"},
+		}),
 	}
 }
 
@@ -51,20 +64,23 @@ func button(text, data string) []models.InlineKeyboardButton {
 	return []models.InlineKeyboardButton{{Text: text, CallbackData: data}}
 }
 
-func cancelKeyboard() *models.InlineKeyboardMarkup { return inline(button(btnCancel, "x")) }
+func cancelKeyboard(lang domain.Lang) *models.InlineKeyboardMarkup {
+	return inline(button(tr(lang).btnCancel, "x"))
+}
 
-func placeList(title string, places []domain.Place, withDistance bool) (string, [][]models.InlineKeyboardButton) {
+func placeList(lang domain.Lang, title string, places []domain.Place, withDistance bool) (string, [][]models.InlineKeyboardButton) {
+	t := tr(lang)
 	lines := []string{title, ""}
 	var rows [][]models.InlineKeyboardButton
 	for i, p := range places {
-		line := fmt.Sprintf(placeLineUnrated, i+1, html.EscapeString(p.Name))
+		line := fmt.Sprintf(t.placeLineUnrated, i+1, html.EscapeString(p.Name))
 		label := p.Name
 		if p.Rating.Count > 0 {
 			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(p.Name), p.Rating.Score, p.Rating.Count)
 			label = fmt.Sprintf("%s ★%s", p.Name, p.Rating.Score)
 		}
 		if withDistance {
-			line += fmt.Sprintf(distanceSuffix, distance(p.Distance))
+			line += fmt.Sprintf(distanceSuffix, distance(lang, p.Distance))
 		}
 		lines = append(lines, line)
 		rows = append(rows, button(label, "p:"+strconv.FormatInt(p.ID, 10)))
@@ -72,45 +88,49 @@ func placeList(title string, places []domain.Place, withDistance bool) (string, 
 	return strings.Join(lines, "\n"), rows
 }
 
-func nearbyView(places []domain.Place, city string) view {
+func nearbyView(lang domain.Lang, places []domain.Place, city string) view {
+	t := tr(lang)
 	if len(places) == 0 {
-		text := nearbyEmpty
+		text := t.nearbyEmpty
 		if city != "" {
-			text = fmt.Sprintf(nearbyEmptyCity, html.EscapeString(city))
+			text = fmt.Sprintf(t.nearbyEmptyCity, html.EscapeString(city))
 		}
-		return view{text, inline(button(btnAddHere, "ah"))}
+		return view{text, inline(button(t.btnAddHere, "ah"))}
 	}
-	text, rows := placeList(nearbyTitle, places, true)
-	return view{text, inline(append(rows, button(btnAddHere, "ah"))...)}
+	text, rows := placeList(lang, t.nearbyTitle, places, true)
+	return view{text, inline(append(rows, button(t.btnAddHere, "ah"))...)}
 }
 
-func citiesView(cities []domain.CityStat) view {
+func citiesView(lang domain.Lang, cities []domain.CityStat) view {
+	t := tr(lang)
 	if len(cities) == 0 {
-		return view{citiesEmpty, nil}
+		return view{t.citiesEmpty, nil}
 	}
 	var rows [][]models.InlineKeyboardButton
 	for _, c := range cities {
-		label := c.Name + " · " + cityNoPlaces
+		label := c.Name + " · " + t.cityNoPlaces
 		switch {
 		case c.Rating.Count > 0:
-			label = fmt.Sprintf("%s · %d %s · ★%s", c.Name, c.Places, plural(c.Places, placeWords), c.Rating.Score)
+			label = fmt.Sprintf("%s · %d %s · ★%s", c.Name, c.Places, plural(lang, c.Places, t.placeWords), c.Rating.Score)
 		case c.Places > 0:
-			label = fmt.Sprintf("%s · %d %s · %s", c.Name, c.Places, plural(c.Places, placeWords), noRatings)
+			label = fmt.Sprintf("%s · %d %s · %s", c.Name, c.Places, plural(lang, c.Places, t.placeWords), t.noRatings)
 		}
 		rows = append(rows, button(label, "c:"+strconv.FormatInt(c.ID, 10)))
 	}
-	return view{citiesTitle, inline(rows...)}
+	return view{t.citiesTitle, inline(rows...)}
 }
 
-func cityView(c domain.City, places []domain.Place) view {
+func cityView(lang domain.Lang, c domain.City, places []domain.Place) view {
+	t := tr(lang)
 	if len(places) == 0 {
-		return view{fmt.Sprintf(cityEmpty, html.EscapeString(c.Name)), inline(button(btnAdd, "ap"), button(btnAllCities, "cities"))}
+		return view{fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), inline(button(t.btnAdd, "ap"), button(t.btnAllCities, "cities"))}
 	}
-	text, rows := placeList(fmt.Sprintf(cityTitle, html.EscapeString(c.Name)), places, false)
-	return view{text, inline(append(rows, button(btnAllCities, "cities"))...)}
+	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places, false)
+	return view{text, inline(append(rows, button(t.btnAllCities, "cities"))...)}
 }
 
-func placeView(p domain.Place, dishes []domain.Dish, admin bool) view {
+func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin bool) view {
+	t := tr(lang)
 	where := p.CityName
 	if p.Address != "" {
 		where += ", " + p.Address
@@ -118,17 +138,17 @@ func placeView(p domain.Place, dishes []domain.Dish, admin bool) view {
 	lines := []string{
 		fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
-		ratingText(p.Rating),
+		ratingText(lang, p.Rating),
 	}
 	id := strconv.FormatInt(p.ID, 10)
 	rows := [][]models.InlineKeyboardButton{{
-		{Text: btnRate, CallbackData: "rp:" + id},
-		{Text: btnAddDish, CallbackData: "ad:" + id},
+		{Text: t.btnRate, CallbackData: "rp:" + id},
+		{Text: t.btnAddDish, CallbackData: "ad:" + id},
 	}}
 	if len(dishes) == 0 {
-		lines = append(lines, dishesEmpty)
+		lines = append(lines, t.dishesEmpty)
 	} else {
-		lines = append(lines, dishesTitle)
+		lines = append(lines, t.dishesTitle)
 	}
 	for _, d := range dishes {
 		lines = append(lines, fmt.Sprintf(dishLine, html.EscapeString(dishSummary(d))))
@@ -137,22 +157,23 @@ func placeView(p domain.Place, dishes []domain.Dish, admin bool) view {
 	if p.Point != nil {
 		url := fmt.Sprintf("https://maps.google.com/?q=%.6f,%.6f", p.Point.Lat, p.Point.Lon)
 		rows = append(rows, []models.InlineKeyboardButton{
-			{Text: btnMap, URL: url},
-			{Text: btnReport, CallbackData: "fgp:" + id},
+			{Text: t.btnMap, URL: url},
+			{Text: t.btnReport, CallbackData: "fgp:" + id},
 		})
 	} else {
-		rows = append(rows, button(btnReport, "fgp:"+id))
+		rows = append(rows, button(t.btnReport, "fgp:"+id))
 	}
 	if admin {
 		rows = append(rows, []models.InlineKeyboardButton{
-			{Text: btnHide, CallbackData: "hp:" + id},
-			{Text: btnMerge, CallbackData: "mp:" + id},
+			{Text: t.btnHide, CallbackData: "hp:" + id},
+			{Text: t.btnMerge, CallbackData: "mp:" + id},
 		})
 	}
 	return view{strings.Join(lines, "\n"), inline(rows...)}
 }
 
-func dishView(d domain.Dish, admin bool) view {
+func dishView(lang domain.Lang, d domain.Dish, admin bool) view {
+	t := tr(lang)
 	title := d.Name
 	if d.Price != nil {
 		title += " — " + d.Price.String()
@@ -160,23 +181,24 @@ func dishView(d domain.Dish, admin bool) view {
 	text := strings.Join([]string{
 		fmt.Sprintf(dishCardTitle, html.EscapeString(title)),
 		fmt.Sprintf(dishCardPlace, html.EscapeString(d.PlaceName)),
-		ratingText(d.Rating),
+		ratingText(lang, d.Rating),
 	}, "\n")
 	id := strconv.FormatInt(d.ID, 10)
 	rows := [][]models.InlineKeyboardButton{
 		{
-			{Text: btnRate, CallbackData: "rd:" + id},
-			{Text: btnReport, CallbackData: "fgd:" + id},
+			{Text: t.btnRate, CallbackData: "rd:" + id},
+			{Text: t.btnReport, CallbackData: "fgd:" + id},
 		},
-		button(btnBack, "p:"+strconv.FormatInt(d.PlaceID, 10)),
+		button(t.btnBack, "p:"+strconv.FormatInt(d.PlaceID, 10)),
 	}
 	if admin {
-		rows = append(rows, button(btnHide, "hd:"+id))
+		rows = append(rows, button(t.btnHide, "hd:"+id))
 	}
 	return view{text, inline(rows...)}
 }
 
-func mergeView(source domain.Place, places []domain.Place) view {
+func mergeView(lang domain.Lang, source domain.Place, places []domain.Place) view {
+	t := tr(lang)
 	sourceID := strconv.FormatInt(source.ID, 10)
 	var rows [][]models.InlineKeyboardButton
 	for _, p := range places {
@@ -190,19 +212,20 @@ func mergeView(source domain.Place, places []domain.Place) view {
 		rows = append(rows, button(label, "mto:"+sourceID+":"+strconv.FormatInt(p.ID, 10)))
 	}
 	if len(rows) == 0 {
-		return view{mergeNoTargetsText, inline(button(btnBack, "p:"+sourceID))}
+		return view{t.mergeNoTargetsText, inline(button(t.btnBack, "p:"+sourceID))}
 	}
-	rows = append(rows, button(btnCancel, "p:"+sourceID))
-	return view{fmt.Sprintf(askMergeTargetText, html.EscapeString(source.Name)), inline(rows...)}
+	rows = append(rows, button(t.btnCancel, "p:"+sourceID))
+	return view{fmt.Sprintf(t.askMergeTargetText, html.EscapeString(source.Name)), inline(rows...)}
 }
 
-func rateView(name, kind string, id int64) view {
+func rateView(lang domain.Lang, name, kind string, id int64) view {
+	t := tr(lang)
 	data := "s" + kind + ":" + strconv.FormatInt(id, 10) + ":"
 	stars := make([]models.InlineKeyboardButton, 0, 5)
 	for n := 1; n <= 5; n++ {
 		stars = append(stars, models.InlineKeyboardButton{Text: "★" + strconv.Itoa(n), CallbackData: data + strconv.Itoa(n)})
 	}
-	return view{fmt.Sprintf(askRateText, html.EscapeString(name)), inline(stars, button(btnCancel, "x"))}
+	return view{fmt.Sprintf(t.askRateText, html.EscapeString(name)), inline(stars, button(t.btnCancel, "x"))}
 }
 
 func dishSummary(d domain.Dish) string {
@@ -216,21 +239,29 @@ func dishSummary(d domain.Dish) string {
 	return s
 }
 
-func ratingText(r domain.Rating) string {
+func ratingText(lang domain.Lang, r domain.Rating) string {
+	t := tr(lang)
 	if r.Count == 0 {
-		return unratedLine
+		return t.unratedLine
 	}
-	return fmt.Sprintf(ratingLine, r.Score, r.Count, plural(r.Count, ratingWords))
+	return fmt.Sprintf(ratingLine, r.Score, r.Count, plural(lang, r.Count, t.ratingWords))
 }
 
-func distance(m int) string {
+func distance(lang domain.Lang, m int) string {
+	t := tr(lang)
 	if m < 1000 {
-		return fmt.Sprintf(metersText, m)
+		return fmt.Sprintf(t.metersText, m)
 	}
-	return fmt.Sprintf(kilometersText, m/1000, m%1000/100)
+	return fmt.Sprintf(t.kilometersText, m/1000, m%1000/100)
 }
 
-func plural(n int, words [3]string) string {
+func plural(lang domain.Lang, n int, words [3]string) string {
+	if lang != "" && lang != domain.LangRU {
+		if n == 1 {
+			return words[0]
+		}
+		return words[1]
+	}
 	switch {
 	case n%10 == 1 && n%100 != 11:
 		return words[0]

@@ -23,9 +23,15 @@ func TestCatalogQueries(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	for _, id := range []int64{1, 2} {
-		if err := s.UpsertUser(ctx, domain.User{ID: id}, "", now); err != nil {
+		if _, err := s.UpsertUser(ctx, domain.User{ID: id}, domain.LangRU, "", now); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := s.SetUserLang(ctx, 1, domain.LangKA); err != nil {
+		t.Fatal(err)
+	}
+	if lang, err := s.UpsertUser(ctx, domain.User{ID: 1}, domain.LangEN, "", now); err != nil || lang != domain.LangKA {
+		t.Fatalf("ручной язык перезаписан: %q, %v", lang, err)
 	}
 	if _, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 9, CountryCode: "XX", Name: "Нигде"}, now); !errors.Is(err, domain.ErrUnsupportedCountry) {
 		t.Fatalf("неизвестная страна: %v", err)

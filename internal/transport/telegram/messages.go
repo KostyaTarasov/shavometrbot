@@ -1,13 +1,8 @@
 package telegram
 
-const (
-	welcomeText = "🌯 <b>Шавометр</b> — народный рейтинг шаурмы.\n\n" +
-		"📍 <b>Рядом со мной</b> — отправьте геопозицию и увидите оценки поблизости\n" +
-		"🏙 <b>Города</b> — где уже есть оценки, а где пока пусто\n" +
-		"➕ <b>Добавить заведение</b> — если вашей шаурмы ещё нет"
-	helpText      = "Выберите действие в меню снизу или отправьте геопозицию 📍"
-	cancelledText = "Отменено"
+import "github.com/KostyaTarasov/shavometrbot/internal/domain"
 
+const (
 	statsForbiddenText = "Статистика доступна только администраторам."
 	statsText          = "📊 <b>Шавометр в цифрах</b>\n\n" +
 		"Всего пользователей: <b>%d</b>\n" +
@@ -19,72 +14,322 @@ const (
 	statsSourceLine  = "\n%s: %d"
 	statsUntagged    = "Без метки"
 
-	btnNearby    = "📍 Рядом со мной"
-	btnCities    = "🏙 Города"
-	btnAdd       = "➕ Добавить заведение"
-	btnAddHere   = "➕ Добавить заведение здесь"
-	btnRate      = "⭐ Оценить"
-	btnAddDish   = "➕ Блюдо"
-	btnMap       = "🗺 На карте"
-	btnBack      = "← К заведению"
-	btnCancel    = "✖️ Отмена"
-	btnAllCities = "🏙 Все города"
-	btnReport    = "🚩 Пожаловаться"
-	btnHide      = "🙈 Скрыть"
-	btnMerge     = "🔀 Объединить"
+	btnLangRU = "🇷🇺 Русский"
+	btnLangEN = "🇬🇧 English"
+	btnLangKA = "🇬🇪 ქართული"
 
-	askPlaceWhereText = "Где находится заведение?\n\n" +
-		"📎 → <b>Геопозиция</b> — можно выбрать точку на карте или место из списка\n" +
-		"или просто напишите адрес, например: <i>Москва, Тверская 7</i>"
-	askPlaceNameText   = "📍 %s\n\nКак называется заведение?"
-	askDishNameText    = "Какое блюдо добавить в «%s»? Например: <i>Шаурма классическая</i>"
-	askDishPriceText   = "Сколько стоит «%s»? Напишите число, например <i>290</i>\nНе знаете — отправьте «-»"
-	askRateText        = "Оцените «%s» от 1 до 5\nМожно точнее — просто напишите, например <b>4.4</b>"
-	askConfirmCityText = "📍 Чтобы ставить оценки в городе <b>%s</b>, один раз отправьте геопозицию из любой точки этого города — например, кнопкой «📍 Рядом со мной»"
-	cityMismatchText   = "📍 Геопозиция в городе <b>%s</b>, а заведение находится в городе <b>%s</b>"
-	rateLimitText      = "⏳ Достигнут дневной лимит оценок. Попробуйте завтра"
-	askMergeTargetText = "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется"
-	mergeNoTargetsText = "В этом городе пока нет других заведений для объединения"
-	addressNotFound    = "Не нашёл такой адрес 🤔 Уточните его или отправьте геопозицию через 📎"
-	rateSavedText      = "✅ Оценка %s сохранена"
-	placeSavedText     = "✅ Заведение добавлено. Поставьте первую оценку!"
-	dishSavedText      = "✅ Блюдо добавлено"
-	reportSavedText    = "🚩 Жалоба отправлена модераторам"
-	placeHiddenText    = "🙈 Заведение скрыто"
-	dishHiddenText     = "🙈 Блюдо скрыто"
-	placeMergedText    = "🔀 Заведения объединены"
-	unsupportedText    = "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней"
-	notFoundText       = "Не нашёл — возможно, запись скрыли"
-	geoFailedText      = "Не получилось определить город, попробуйте ещё раз чуть позже"
-	internalErrorText  = "Что-то пошло не так, попробуйте ещё раз"
-	invalidText        = "⚠️ %s"
-
-	nearbyTitle      = "📍 <b>Рядом с вами</b>"
-	nearbyEmptyCity  = "📍 <b>%s</b>: рядом пока никто не оценивал шаурму.\nСтаньте первым!"
-	nearbyEmpty      = "📍 Рядом пока никто не оценивал шаурму.\nСтаньте первым!"
-	citiesTitle      = "🏙 <b>Города</b>\n\nВ скобках — сколько мест уже оценили"
-	citiesEmpty      = "🏙 Пока ни одного города.\nОтправьте геопозицию или добавьте первое заведение!"
-	cityTitle        = "🏆 <b>%s</b>"
-	cityEmpty        = "🏙 <b>%s</b>: пока нет заведений.\nСтаньте первым!"
-	cityNoPlaces     = "пока нет заведений"
-	noRatings        = "пока без оценок"
-	placeLineRated   = "%d. %s — ★%s (%d)"
-	placeLineUnrated = "%d. %s — " + noRatings
-	distanceSuffix   = " · %s"
-	placeCardTitle   = "🌯 <b>%s</b>"
-	placeCardWhere   = "📍 %s"
-	ratingLine       = "★ <b>%s</b> · %d %s"
-	unratedLine      = "☆ " + noRatings
-	dishesTitle      = "\n<b>Блюда:</b>"
-	dishesEmpty      = "\nБлюд пока нет — добавьте первое"
-	dishLine         = "• %s"
-	dishCardTitle    = "🍽 <b>%s</b>"
-	dishCardPlace    = "🌯 %s"
-	metersText       = "%d м"
-	kilometersText   = "%d.%d км"
+	placeLineRated = "%d. %s — ★%s (%d)"
+	distanceSuffix = " · %s"
+	placeCardTitle = "🌯 <b>%s</b>"
+	placeCardWhere = "📍 %s"
+	ratingLine     = "★ <b>%s</b> · %d %s"
+	dishLine       = "• %s"
+	dishCardTitle  = "🍽 <b>%s</b>"
+	dishCardPlace  = "🌯 %s"
+	invalidText    = "⚠️ %s"
 )
 
-var (
-	ratingWords = [3]string{"оценка", "оценки", "оценок"}
-	placeWords  = [3]string{"место", "места", "мест"}
-)
+type texts struct {
+	welcomeText        string
+	helpText           string
+	cancelledText      string
+	btnNearby          string
+	btnCities          string
+	btnAdd             string
+	btnLang            string
+	btnAddHere         string
+	btnRate            string
+	btnAddDish         string
+	btnMap             string
+	btnBack            string
+	btnCancel          string
+	btnAllCities       string
+	btnReport          string
+	btnHide            string
+	btnMerge           string
+	askLangText        string
+	langSavedText      string
+	askPlaceWhereText  string
+	askPlaceNameText   string
+	askDishNameText    string
+	askDishPriceText   string
+	askRateText        string
+	askConfirmCityText string
+	cityMismatchText   string
+	rateLimitText      string
+	askMergeTargetText string
+	mergeNoTargetsText string
+	addressNotFound    string
+	rateSavedText      string
+	placeSavedText     string
+	dishSavedText      string
+	reportSavedText    string
+	placeHiddenText    string
+	dishHiddenText     string
+	placeMergedText    string
+	unsupportedText    string
+	notFoundText       string
+	geoFailedText      string
+	internalErrorText  string
+	nearbyTitle        string
+	nearbyEmptyCity    string
+	nearbyEmpty        string
+	citiesTitle        string
+	citiesEmpty        string
+	cityTitle          string
+	cityEmpty          string
+	cityNoPlaces       string
+	noRatings          string
+	placeLineUnrated   string
+	unratedLine        string
+	dishesTitle        string
+	dishesEmpty        string
+	metersText         string
+	kilometersText     string
+	ratingWords        [3]string
+	placeWords         [3]string
+}
+
+var locales = map[domain.Lang]texts{
+	domain.LangRU: {
+		welcomeText: "🌯 <b>Шавометр</b> — народный рейтинг шаурмы.\n\n" +
+			"📍 <b>Рядом со мной</b> — отправьте геопозицию и увидите оценки поблизости\n" +
+			"🏙 <b>Города</b> — где уже есть оценки, а где пока пусто\n" +
+			"➕ <b>Добавить заведение</b> — если вашей шаурмы ещё нет",
+		helpText:      "Выберите действие в меню снизу или отправьте геопозицию 📍",
+		cancelledText: "Отменено",
+
+		btnNearby:    "📍 Рядом со мной",
+		btnCities:    "🏙 Города",
+		btnAdd:       "➕ Добавить заведение",
+		btnLang:      "🌐 Язык",
+		btnAddHere:   "➕ Добавить заведение здесь",
+		btnRate:      "⭐ Оценить",
+		btnAddDish:   "➕ Блюдо",
+		btnMap:       "🗺 На карте",
+		btnBack:      "← К заведению",
+		btnCancel:    "✖️ Отмена",
+		btnAllCities: "🏙 Все города",
+		btnReport:    "🚩 Пожаловаться",
+		btnHide:      "🙈 Скрыть",
+		btnMerge:     "🔀 Объединить",
+
+		askLangText:   "🌐 Выберите язык интерфейса:",
+		langSavedText: "✅ Язык изменён на русский",
+
+		askPlaceWhereText: "Где находится заведение?\n\n" +
+			"📎 → <b>Геопозиция</b> — можно выбрать точку на карте или место из списка\n" +
+			"или просто напишите адрес, например: <i>Москва, Тверская 7</i>",
+		askPlaceNameText:   "📍 %s\n\nКак называется заведение?",
+		askDishNameText:    "Какое блюдо добавить в «%s»? Например: <i>Шаурма классическая</i>",
+		askDishPriceText:   "Сколько стоит «%s»? Напишите число, например <i>290</i>\nНе знаете — отправьте «-»",
+		askRateText:        "Оцените «%s» от 1 до 5\nМожно точнее — просто напишите, например <b>4.4</b>",
+		askConfirmCityText: "📍 Чтобы ставить оценки в городе <b>%s</b>, один раз отправьте геопозицию из любой точки этого города — например, кнопкой «📍 Рядом со мной»",
+		cityMismatchText:   "📍 Геопозиция в городе <b>%s</b>, а заведение находится в городе <b>%s</b>",
+		rateLimitText:      "⏳ Достигнут дневной лимит оценок. Попробуйте завтра",
+		askMergeTargetText: "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
+		mergeNoTargetsText: "В этом городе пока нет других заведений для объединения",
+		addressNotFound:    "Не нашёл такой адрес 🤔 Уточните его или отправьте геопозицию через 📎",
+		rateSavedText:      "✅ Оценка %s сохранена",
+		placeSavedText:     "✅ Заведение добавлено. Поставьте первую оценку!",
+		dishSavedText:      "✅ Блюдо добавлено",
+		reportSavedText:    "🚩 Жалоба отправлена модераторам",
+		placeHiddenText:    "🙈 Заведение скрыто",
+		dishHiddenText:     "🙈 Блюдо скрыто",
+		placeMergedText:    "🔀 Заведения объединены",
+		unsupportedText:    "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
+		notFoundText:       "Не нашёл — возможно, запись скрыли",
+		geoFailedText:      "Не получилось определить город, попробуйте ещё раз чуть позже",
+		internalErrorText:  "Что-то пошло не так, попробуйте ещё раз",
+
+		nearbyTitle:      "📍 <b>Рядом с вами</b>",
+		nearbyEmptyCity:  "📍 <b>%s</b>: рядом пока никто не оценивал шаурму.\nСтаньте первым!",
+		nearbyEmpty:      "📍 Рядом пока никто не оценивал шаурму.\nСтаньте первым!",
+		citiesTitle:      "🏙 <b>Города</b>\n\nВ скобках — сколько мест уже оценили",
+		citiesEmpty:      "🏙 Пока ни одного города.\nОтправьте геопозицию или добавьте первое заведение!",
+		cityTitle:        "🏆 <b>%s</b>",
+		cityEmpty:        "🏙 <b>%s</b>: пока нет заведений.\nСтаньте первым!",
+		cityNoPlaces:     "пока нет заведений",
+		noRatings:        "пока без оценок",
+		placeLineUnrated: "%d. %s — пока без оценок",
+		unratedLine:      "☆ пока без оценок",
+		dishesTitle:      "\n<b>Блюда:</b>",
+		dishesEmpty:      "\nБлюд пока нет — добавьте первое",
+		metersText:       "%d м",
+		kilometersText:   "%d.%d км",
+		ratingWords:      [3]string{"оценка", "оценки", "оценок"},
+		placeWords:       [3]string{"место", "места", "мест"},
+	},
+	domain.LangEN: {
+		welcomeText: "🌯 <b>Shavometr</b> — community shawarma ratings.\n\n" +
+			"📍 <b>Nearby</b> — share your location to see rated spots around you\n" +
+			"🏙 <b>Cities</b> — see where spots are already rated\n" +
+			"➕ <b>Add place</b> — if your favorite shawarma isn't listed yet",
+		helpText:      "Choose an action from the menu below or send your location 📍",
+		cancelledText: "Cancelled",
+
+		btnNearby:    "📍 Nearby",
+		btnCities:    "🏙 Cities",
+		btnAdd:       "➕ Add place",
+		btnLang:      "🌐 Language",
+		btnAddHere:   "➕ Add place here",
+		btnRate:      "⭐ Rate",
+		btnAddDish:   "➕ Dish",
+		btnMap:       "🗺 On map",
+		btnBack:      "← Back to place",
+		btnCancel:    "✖️ Cancel",
+		btnAllCities: "🏙 All cities",
+		btnReport:    "🚩 Report",
+		btnHide:      "🙈 Hide",
+		btnMerge:     "🔀 Merge",
+
+		askLangText:   "🌐 Choose your language:",
+		langSavedText: "✅ Language switched to English",
+
+		askPlaceWhereText: "Where is the place located?\n\n" +
+			"📎 → <b>Location</b> — pick a point on the map or a venue from the list\n" +
+			"or type the address, for example: <i>Tbilisi, Rustaveli 1</i>",
+		askPlaceNameText:   "📍 %s\n\nWhat is the name of the place?",
+		askDishNameText:    "Which dish to add to \"%s\"? For example: <i>Classic shawarma</i>",
+		askDishPriceText:   "How much does \"%s\" cost? Enter a number, e.g. <i>14</i>\nIf unknown, send \"-\"",
+		askRateText:        "Rate \"%s\" from 1 to 5\nFor a precise score, just type it, e.g. <b>4.4</b>",
+		askConfirmCityText: "📍 To rate places in <b>%s</b>, share your location once from anywhere in this city — for example via \"📍 Nearby\"",
+		cityMismatchText:   "📍 Your location is in <b>%s</b>, while the place is in <b>%s</b>",
+		rateLimitText:      "⏳ Daily rating limit reached. Please try again tomorrow",
+		askMergeTargetText: "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
+		mergeNoTargetsText: "No other places in this city to merge with",
+		addressNotFound:    "Couldn't find that address 🤔 Try refining it or send a location via 📎",
+		rateSavedText:      "✅ Rating %s saved",
+		placeSavedText:     "✅ Place added. Leave the first rating!",
+		dishSavedText:      "✅ Dish added",
+		reportSavedText:    "🚩 Report sent to moderators",
+		placeHiddenText:    "🙈 Place hidden",
+		dishHiddenText:     "🙈 Dish hidden",
+		placeMergedText:    "🔀 Places merged",
+		unsupportedText:    "This country is not supported yet 🙏 We're already aware of it",
+		notFoundText:       "Not found — it may have been hidden",
+		geoFailedText:      "Couldn't detect the city, please try again in a moment",
+		internalErrorText:  "Something went wrong, please try again",
+
+		nearbyTitle:      "📍 <b>Near you</b>",
+		nearbyEmptyCity:  "📍 <b>%s</b>: no shawarma rated nearby yet.\nBe the first!",
+		nearbyEmpty:      "📍 No shawarma rated nearby yet.\nBe the first!",
+		citiesTitle:      "🏙 <b>Cities</b>\n\nRated places are shown for each city",
+		citiesEmpty:      "🏙 No cities yet.\nShare your location or add the first place!",
+		cityTitle:        "🏆 <b>%s</b>",
+		cityEmpty:        "🏙 <b>%s</b>: no places yet.\nBe the first!",
+		cityNoPlaces:     "no places yet",
+		noRatings:        "no ratings yet",
+		placeLineUnrated: "%d. %s — no ratings yet",
+		unratedLine:      "☆ no ratings yet",
+		dishesTitle:      "\n<b>Dishes:</b>",
+		dishesEmpty:      "\nNo dishes yet — add the first one",
+		metersText:       "%d m",
+		kilometersText:   "%d.%d km",
+		ratingWords:      [3]string{"rating", "ratings", "ratings"},
+		placeWords:       [3]string{"place", "places", "places"},
+	},
+	domain.LangKA: {
+		welcomeText: "🌯 <b>შავომეტრი</b> — შაურმის სახალხო რეიტინგი.\n\n" +
+			"📍 <b>ჩემთან ახლოს</b> — გაგზავნეთ მდებარეობა და ნახეთ შეფასებები ახლოს\n" +
+			"🏙 <b>ქალაქები</b> — სად არის უკვე შეფასებები\n" +
+			"➕ <b>ობიექტის დამატება</b> — თუ თქვენი შაურმა ჯერ არ არის სიაში",
+		helpText:      "აირჩიეთ მოქმედება ქვედა მენიუში ან გაგზავნეთ მდებარეობა 📍",
+		cancelledText: "გაუქმებულია",
+
+		btnNearby:    "📍 ჩემთან ახლოს",
+		btnCities:    "🏙 ქალაქები",
+		btnAdd:       "➕ ობიექტის დამატება",
+		btnLang:      "🌐 ენა",
+		btnAddHere:   "➕ ობიექტის დამატება აქ",
+		btnRate:      "⭐ შეფასება",
+		btnAddDish:   "➕ კერძი",
+		btnMap:       "🗺 რუკაზე",
+		btnBack:      "← ობიექტზე",
+		btnCancel:    "✖️ გაუქმება",
+		btnAllCities: "🏙 ყველა ქალაქი",
+		btnReport:    "🚩 გასაჩივრება",
+		btnHide:      "🙈 დამალვა",
+		btnMerge:     "🔀 გაერთიანება",
+
+		askLangText:   "🌐 აირჩიეთ ინტერფეისის ენა:",
+		langSavedText: "✅ ენა შეიცვალა ქართულზე",
+
+		askPlaceWhereText: "სად მდებარეობს ობიექტი?\n\n" +
+			"📎 → <b>მდებარეობა</b> — აირჩიეთ წერტილი რუკაზე\n" +
+			"ან მოგვწერეთ მისამართი, მაგალითად: <i>თბილისი, რუსთაველის 1</i>",
+		askPlaceNameText:   "📍 %s\n\nრა ჰქვია ობიექტს?",
+		askDishNameText:    "რომელი კერძი დავამატოთ «%s»-ში? მაგალითად: <i>კლასიკური შაურმა</i>",
+		askDishPriceText:   "რა ღირს «%s»? დაწერეთ რიცხვი, მაგალითად <i>14</i>\nთუ არ იცით — გაგზავნეთ «-»",
+		askRateText:        "შეაფასეთ «%s» 1-დან 5-მდე\nუფრო ზუსტად — უბრალოდ მოგვწერეთ, მაგალითად <b>4.4</b>",
+		askConfirmCityText: "📍 ქალაქ <b>%s</b>-ში შესაფასებლად ერთხელ გაგზავნეთ მდებარეობა ამ ქალაქის ნებისმიერი წერტილიდან — მაგალითად ღილაკით «📍 ჩემთან ახლოს»",
+		cityMismatchText:   "📍 მდებარეობა არის ქალაქში <b>%s</b>, ხოლო ობიექტი მდებარეობს ქალაქში <b>%s</b>",
+		rateLimitText:      "⏳ შეფასებების დღიური ლიმიტი ამოიწურა. სცადეთ ხვალ",
+		askMergeTargetText: "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
+		mergeNoTargetsText: "ამ ქალაქში გასაერთიანებელი სხვა ობიექტები არ არის",
+		addressNotFound:    "მისამართი ვერ მოიძებნა 🤔 დააზუსტეთ ან გაგზავნეთ მდებარეობა 📎-ით",
+		rateSavedText:      "✅ შეფასება %s შენახულია",
+		placeSavedText:     "✅ ობიექტი დამატებულია. დაწერეთ პირველი შეფასება!",
+		dishSavedText:      "✅ კერძი დამატებულია",
+		reportSavedText:    "🚩 საჩივარი გაეგზავნა მოდერატორებს",
+		placeHiddenText:    "🙈 ობიექტი დამალულია",
+		dishHiddenText:     "🙈 კერძი დამალულია",
+		placeMergedText:    "🔀 ობიექტები გაერთიანდა",
+		unsupportedText:    "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏",
+		notFoundText:       "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
+		geoFailedText:      "ქალაქის განსაზღვრა ვერ მოხერხდა, სცადეთ მოგვიანებით",
+		internalErrorText:  "დაფიქსირდა შეცდომა, სცადეთ თავიდან",
+
+		nearbyTitle:      "📍 <b>თქვენთან ახლოს</b>",
+		nearbyEmptyCity:  "📍 <b>%s</b>: ახლოს შაურმა ჯერ არავის შეუფასებია.\nიყავით პირველი!",
+		nearbyEmpty:      "📍 ახლოს შაურმა ჯერ არავის შეუფასებია.\nიყავით პირველი!",
+		citiesTitle:      "🏙 <b>ქალაქები</b>\n\nფრჩხილებში — რამდენი ადგილია შეფასებული",
+		citiesEmpty:      "🏙 ჯერ არცერთი ქალაქი არ არის.\nგაგზავნეთ მდებარეობა ან დაამატეთ პირველი ობიექტი!",
+		cityTitle:        "🏆 <b>%s</b>",
+		cityEmpty:        "🏙 <b>%s</b>: ჯერ არ არის ობიექტები.\nიყავით პირველი!",
+		cityNoPlaces:     "ჯერ არ არის ობიექტები",
+		noRatings:        "ჯერ შეფასების გარეშე",
+		placeLineUnrated: "%d. %s — ჯერ შეფასების გარეშე",
+		unratedLine:      "☆ ჯერ შეფასების გარეშე",
+		dishesTitle:      "\n<b>კერძები:</b>",
+		dishesEmpty:      "\nკერძები ჯერ არ არის — დაამატეთ პირველი",
+		metersText:       "%d მ",
+		kilometersText:   "%d.%d კმ",
+		ratingWords:      [3]string{"შეფასება", "შეფასება", "შეფასება"},
+		placeWords:       [3]string{"ადგილი", "ადგილი", "ადგილი"},
+	},
+}
+
+func tr(lang domain.Lang) texts {
+	if t, ok := locales[lang]; ok {
+		return t
+	}
+	return locales[domain.LangRU]
+}
+
+func isCitiesButton(text string) bool {
+	for _, t := range locales {
+		if text == t.btnCities {
+			return true
+		}
+	}
+	return false
+}
+
+func isAddButton(text string) bool {
+	for _, t := range locales {
+		if text == t.btnAdd {
+			return true
+		}
+	}
+	return false
+}
+
+func isLangButton(text string) bool {
+	for _, t := range locales {
+		if text == t.btnLang {
+			return true
+		}
+	}
+	return false
+}

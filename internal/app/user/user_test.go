@@ -14,6 +14,7 @@ import (
 
 type fakeRepo struct {
 	saved  []domain.User
+	lang   domain.Lang
 	source string
 	bounds []time.Time
 }
@@ -23,15 +24,21 @@ func (f *fakeRepo) Stats(_ context.Context, today, weekStart, previousWeekStart 
 	return domain.UserStats{Total: 10}, nil
 }
 
-func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, source string, _ time.Time) error {
+func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, lang domain.Lang, source string, _ time.Time) (domain.Lang, error) {
 	f.saved = append(f.saved, u)
+	f.lang = lang
 	f.source = source
+	return lang, nil
+}
+
+func (f *fakeRepo) SetUserLang(_ context.Context, _ int64, lang domain.Lang) error {
+	f.lang = lang
 	return nil
 }
 
 func TestRegisterRejectsEmptyID(t *testing.T) {
 	repo := &fakeRepo{}
-	err := New(repo, nil).Register(context.Background(), domain.User{}, "")
+	_, err := New(repo, nil).Register(context.Background(), domain.User{}, "")
 	if !errors.Is(err, domain.ErrValidation) || len(repo.saved) != 0 {
 		t.Fatalf("ожидалась ошибка валидации без сохранения, получено %v, %d", err, len(repo.saved))
 	}
@@ -40,7 +47,7 @@ func TestRegisterRejectsEmptyID(t *testing.T) {
 func TestRegisterTrimsAndClipsNames(t *testing.T) {
 	repo := &fakeRepo{}
 	long := strings.Repeat("ш", maxNameLen+10)
-	if err := New(repo, nil).Register(context.Background(), domain.User{ID: 1, Username: " kostya ", FirstName: long}, ""); err != nil {
+	if _, err := New(repo, nil).Register(context.Background(), domain.User{ID: 1, Username: " kostya ", FirstName: long}, ""); err != nil {
 		t.Fatal(err)
 	}
 	got := repo.saved[0]
@@ -61,13 +68,42 @@ func TestRegisterSource(t *testing.T) {
 	} {
 		t.Run(tc.payload, func(t *testing.T) {
 			repo := &fakeRepo{}
-			if err := New(repo, nil).Register(t.Context(), domain.User{ID: 1}, tc.payload); err != nil {
+			if _, err := New(repo, nil).Register(t.Context(), domain.User{ID: 1}, tc.payload); err != nil {
 				t.Fatal(err)
 			}
 			if repo.source != tc.want {
 				t.Errorf("источник: %q, ожидался %q", repo.source, tc.want)
 			}
 		})
+	}
+}
+
+func TestLanguageDetectionAndSwitch(t *testing.T) {
+	for _, tc := range []struct {
+		code string
+		want domain.Lang
+	}{
+		{"", domain.LangRU},
+		{"ru", domain.LangRU},
+		{"de", domain.LangRU},
+		{"en", domain.LangEN},
+		{"en-US", domain.LangEN},
+		{"ka", domain.LangKA},
+		{"ka-GE", domain.LangKA},
+	} {
+		repo := &fakeRepo{}
+		got, err := New(repo, nil).Register(t.Context(), domain.User{ID: 1, LanguageCode: tc.code}, "")
+		if err != nil || got != tc.want {
+			t.Fatalf("код %q: получено %q, %v", tc.code, got, err)
+		}
+	}
+	repo := &fakeRepo{}
+	svc := New(repo, nil)
+	if _, err := svc.SetLang(t.Context(), 1, "de"); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("неподдерживаемый язык: %v", err)
+	}
+	if got, err := svc.SetLang(t.Context(), 1, "ka"); err != nil || got != domain.LangKA || repo.lang != domain.LangKA {
+		t.Fatalf("смена языка: %q, %v", got, err)
 	}
 }
 

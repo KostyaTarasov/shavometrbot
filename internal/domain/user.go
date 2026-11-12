@@ -1,13 +1,51 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
 
 var ErrValidation = errors.New("некорректные данные")
 
+type Lang string
+
+const (
+	LangRU Lang = "ru"
+	LangEN Lang = "en"
+	LangKA Lang = "ka"
+)
+
+func ParseLang(code string) (Lang, error) {
+	switch Lang(strings.ToLower(strings.TrimSpace(code))) {
+	case LangRU:
+		return LangRU, nil
+	case LangEN:
+		return LangEN, nil
+	case LangKA:
+		return LangKA, nil
+	default:
+		return "", fmt.Errorf("%w: неподдерживаемый язык", ErrValidation)
+	}
+}
+
+func DetectLang(code string) Lang {
+	code = strings.ToLower(strings.TrimSpace(code))
+	switch {
+	case code == "en" || strings.HasPrefix(code, "en-"):
+		return LangEN
+	case code == "ka" || strings.HasPrefix(code, "ka-"):
+		return LangKA
+	default:
+		return LangRU
+	}
+}
+
 type User struct {
-	ID        int64
-	Username  string
-	FirstName string
+	ID           int64
+	Username     string
+	FirstName    string
+	LanguageCode string
 }
 
 type UserStats struct {

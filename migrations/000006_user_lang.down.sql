@@ -1,0 +1,3 @@
+ALTER TABLE users
+    DROP COLUMN IF EXISTS lang_manual,
+    DROP COLUMN IF EXISTS lang;

@@ -42,7 +42,7 @@ func TestUserStats(t *testing.T) {
 		{80004, "", weekStart.Add(-time.Second)},
 		{80005, "", previousStart.Add(-time.Second)},
 	} {
-		if err := s.UpsertUser(ctx, domain.User{ID: visit.id}, visit.source, visit.at); err != nil {
+		if _, err := s.UpsertUser(ctx, domain.User{ID: visit.id}, domain.LangRU, visit.source, visit.at); err != nil {
 			t.Fatal(err)
 		}
 	}
