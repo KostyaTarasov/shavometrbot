@@ -93,3 +93,17 @@ type SourceCount struct {
 	Name  string
 	Users int64
 }
+
+type DeepLinkKind string
+
+const (
+	DeepLinkNone  DeepLinkKind = ""
+	DeepLinkPlace DeepLinkKind = "p"
+	DeepLinkDish  DeepLinkKind = "d"
+	DeepLinkCity  DeepLinkKind = "c"
+)
+
+type DeepLink struct {
+	Kind DeepLinkKind
+	ID   int64
+}

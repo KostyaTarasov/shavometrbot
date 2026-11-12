@@ -30,7 +30,7 @@ func TestDistance(t *testing.T) {
 }
 
 func TestPlaceViewEscapesUserText(t *testing.T) {
-	v := placeView(domain.LangRU, domain.Place{
+	v := placeView(domain.LangRU, "shavometrbot", domain.Place{
 		ID:       1,
 		CityName: "Москва",
 		Name:     "<b>Ашот</b> & Co",
@@ -44,10 +44,10 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Errorf("нет рейтинга или данных Google: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 2 || rows[1][0].CallbackData != "fgp:1" {
+	if len(rows) != 2 || !strings.Contains(rows[1][0].URL, "start%3Dp_1") || rows[1][1].CallbackData != "fgp:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
-	adminView := placeView(domain.LangRU, domain.Place{
+	adminView := placeView(domain.LangRU, "shavometrbot", domain.Place{
 		ID:       1,
 		CityName: "Москва",
 		Name:     "Шаурма",

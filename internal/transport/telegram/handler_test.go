@@ -147,6 +147,48 @@ func (c *stubCatalog) Search(_ context.Context, _ int64, query string) ([]domain
 	return c.places, c.dishes, nil
 }
 
+func (c *stubCatalog) Place(_ context.Context, id int64) (domain.Place, []domain.Dish, error) {
+	for _, p := range c.places {
+		if p.ID == id {
+			return p, c.dishes, nil
+		}
+	}
+	return domain.Place{}, nil, domain.ErrNotFound
+}
+
+func TestHandlerDeepLinkStart(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{{ID: 5, Name: "Шаурма №1", CityName: "Тбилиси"}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithUsername("shavometrbot")
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/start p_5",
+		},
+	})
+	calls := fb.listCalls()
+	if users.payload != "p_5" || len(calls) != 1 || !strings.Contains(calls[0].body["text"].(string), "Шаурма №1") {
+		t.Fatalf("ожидалось открытие карточки по ссылке: payload=%q calls=%+v", users.payload, calls)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/start p_999",
+		},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 2 || calls[1].body["text"] != tr(domain.LangRU).notFoundText {
+		t.Fatalf("скрытое заведение не должно открываться: %+v", calls)
+	}
+}
+
 func TestHandlerFreeTextSearch(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}

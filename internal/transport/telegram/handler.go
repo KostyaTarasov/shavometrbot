@@ -60,13 +60,21 @@ type Catalog interface {
 }
 
 type Handler struct {
-	users   Users
-	catalog Catalog
-	logger  *slog.Logger
+	users    Users
+	catalog  Catalog
+	username string
+	logger   *slog.Logger
 }
 
 func New(users Users, catalog Catalog, logger *slog.Logger) *Handler {
-	return &Handler{users: users, catalog: catalog, logger: logger}
+	return &Handler{users: users, catalog: catalog, username: defaultBotUsername, logger: logger}
+}
+
+func (h *Handler) WithUsername(username string) *Handler {
+	if username != "" {
+		h.username = username
+	}
+	return h
 }
 
 func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update) {
@@ -133,6 +141,10 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.logger.InfoContext(ctx, "пользователь запустил бота", "event", "bot_start", "user_id", userID)
 		h.reset(ctx, userID)
 		h.resetWidgetProbe(ctx, userID)
+		if link, ok := user.ParseDeepLink(payload); ok {
+			h.openDeepLink(ctx, b, userID, lang, link)
+			return
+		}
 		h.send(ctx, b, userID, view{text: t.welcomeText, markup: mainMenu(lang)})
 		return
 	}
@@ -240,13 +252,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	case "cities":
 		h.cities(ctx, b, userID, lang)
 	case "c":
-		c, places, err := h.catalog.CityTop(ctx, id)
-		if err != nil {
-			h.fail(ctx, b, userID, lang, err)
-			return
-		}
-		h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
-		h.send(ctx, b, userID, cityView(lang, c, places))
+		h.showCity(ctx, b, userID, lang, id)
 	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
 	case "d":
@@ -587,6 +593,27 @@ func (h *Handler) showPhoto(ctx context.Context, b *bot.Bot, userID int64, lang 
 	h.send(ctx, b, userID, view{text: tr(lang).notFoundText})
 }
 
+func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, link domain.DeepLink) {
+	switch link.Kind {
+	case domain.DeepLinkPlace:
+		h.showPlace(ctx, b, userID, lang, link.ID)
+	case domain.DeepLinkDish:
+		h.showDish(ctx, b, userID, lang, link.ID)
+	case domain.DeepLinkCity:
+		h.showCity(ctx, b, userID, lang, link.ID)
+	}
+}
+
+func (h *Handler) showCity(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
+	c, places, err := h.catalog.CityTop(ctx, id)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
+	h.send(ctx, b, userID, cityView(lang, h.username, c, places))
+}
+
 func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
 	place, dishes, err := h.catalog.Place(ctx, id)
 	if err != nil {
@@ -594,7 +621,7 @@ func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang 
 		return
 	}
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", id)
-	h.send(ctx, b, userID, placeView(lang, place, dishes, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, placeView(lang, h.username, place, dishes, h.users.IsAdmin(userID)))
 }
 
 func (h *Handler) showDish(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
@@ -604,7 +631,7 @@ func (h *Handler) showDish(ctx context.Context, b *bot.Bot, userID int64, lang d
 		return
 	}
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
-	h.send(ctx, b, userID, dishView(lang, dish, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, dishView(lang, h.username, dish, h.users.IsAdmin(userID)))
 }
 
 func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, err error) {

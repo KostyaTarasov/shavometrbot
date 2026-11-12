@@ -18,24 +18,32 @@ const (
 	btnLangEN = "🇬🇧 English"
 	btnLangKA = "🇬🇪 ქართული"
 
-	placeLineRated   = "%d. %s — ★%s (%d)"
-	searchPlaceRated = "• %s (%s) — ★%s (%d)"
-	searchDishLine   = "• %s — %s (%s)"
-	distanceSuffix   = " · %s"
-	placeCardTitle   = "🌯 <b>%s</b>"
-	placeCardWhere   = "📍 %s"
-	ratingLine       = "★ <b>%s</b> · %d %s"
-	googleRateLine   = "🌐 Google: ★ <b>%s</b> (%d)"
-	dishLine         = "• %s"
-	dishCardTitle    = "🍽 <b>%s</b>"
-	dishCardPlace    = "🌯 %s"
-	reviewLine       = "💬 <b>%s</b> ★%s%s"
-	reviewTextPart   = " — %s"
-	reviewPhotoTag   = " 📷"
-	osmAttribution   = "\n<i>© OpenStreetMap</i>"
-	invalidText      = "⚠️ %s"
-	btnPlacePrefix   = "🌯 "
-	btnDishPrefix    = "🍽 "
+	placeLineRated     = "%d. %s — ★%s (%d)"
+	searchPlaceRated   = "• %s (%s) — ★%s (%d)"
+	searchDishLine     = "• %s — %s (%s)"
+	distanceSuffix     = " · %s"
+	placeCardTitle     = "🌯 <b>%s</b>"
+	placeCardWhere     = "📍 %s"
+	ratingLine         = "★ <b>%s</b> · %d %s"
+	googleRateLine     = "🌐 Google: ★ <b>%s</b> (%d)"
+	dishLine           = "• %s"
+	dishCardTitle      = "🍽 <b>%s</b>"
+	dishCardPlace      = "🌯 %s"
+	reviewLine         = "💬 <b>%s</b> ★%s%s"
+	reviewTextPart     = " — %s"
+	reviewPhotoTag     = " 📷"
+	osmAttribution     = "\n<i>© OpenStreetMap</i>"
+	invalidText        = "⚠️ %s"
+	btnPlacePrefix     = "🌯 "
+	btnDishPrefix      = "🍽 "
+	defaultBotUsername = "shavometrbot"
+	deepLinkFormat     = "https://t.me/%s?start=%s_%d"
+	shareLinkPrefix    = "https://t.me/share/url?url="
+	shareLinkTextParam = "&text="
+	sharePlaceText     = "🌯 %s (%s)"
+	sharePlaceRated    = "🌯 %s (%s) — ★%s"
+	shareDishText      = "🍽 %s — %s"
+	shareCityText      = "🏆 %s"
 )
 
 type texts struct {
@@ -58,6 +66,7 @@ type texts struct {
 	btnBack            string
 	btnCancel          string
 	btnAllCities       string
+	btnShare           string
 	btnReport          string
 	btnReview          string
 	btnPhoto           string
@@ -145,6 +154,7 @@ var locales = map[domain.Lang]texts{
 		btnBack:       "← К заведению",
 		btnCancel:     "✖️ Отмена",
 		btnAllCities:  "🏙 Все города",
+		btnShare:      "📤 Поделиться",
 		btnReport:     "🚩 Пожаловаться",
 		btnReview:     "💬 Отзыв / фото",
 		btnPhoto:      "📷 Фото",
@@ -235,6 +245,7 @@ var locales = map[domain.Lang]texts{
 		btnBack:       "← Back to place",
 		btnCancel:     "✖️ Cancel",
 		btnAllCities:  "🏙 All cities",
+		btnShare:      "📤 Share",
 		btnReport:     "🚩 Report",
 		btnReview:     "💬 Review / photo",
 		btnPhoto:      "📷 Photo",
@@ -325,6 +336,7 @@ var locales = map[domain.Lang]texts{
 		btnBack:       "← ობიექტზე",
 		btnCancel:     "✖️ გაუქმება",
 		btnAllCities:  "🏙 ყველა ქალაქი",
+		btnShare:      "📤 გაზიარება",
 		btnReport:     "🚩 გასაჩივრება",
 		btnReview:     "💬 მიმოხილვა / ფოტო",
 		btnPhoto:      "📷 ფოტო",

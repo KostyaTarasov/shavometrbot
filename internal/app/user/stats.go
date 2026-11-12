@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,7 +13,23 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
-var ErrForbidden = errors.New("требуются права администратора")
+const defaultBotUsername = "shavometrbot"
+
+var (
+	ErrForbidden       = errors.New("требуются права администратора")
+	botUsernamePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{4,31}$`)
+)
+
+func ParseBotUsername(raw string) (string, error) {
+	name := strings.TrimPrefix(strings.TrimSpace(raw), "@")
+	if name == "" {
+		return defaultBotUsername, nil
+	}
+	if !botUsernamePattern.MatchString(name) {
+		return "", fmt.Errorf("TELEGRAM_BOT_USERNAME: %w: некорректное имя бота", domain.ErrValidation)
+	}
+	return name, nil
+}
 
 func ParseAdminIDs(raw string) ([]int64, error) {
 	if strings.TrimSpace(raw) == "" {

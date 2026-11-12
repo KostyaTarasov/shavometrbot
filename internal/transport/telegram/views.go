@@ -3,6 +3,7 @@ package telegram
 import (
 	"fmt"
 	"html"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -122,13 +123,18 @@ func citiesView(lang domain.Lang, cities []domain.CityStat) view {
 	return view{text: t.citiesTitle, markup: inline(rows...)}
 }
 
-func cityView(lang domain.Lang, c domain.City, places []domain.Place) view {
+func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place) view {
 	t := tr(lang)
 	if len(places) == 0 {
 		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnAllCities, "cities"))}
 	}
 	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places, false)
-	return view{text: text, markup: inline(append(rows, button(t.btnAllCities, "cities"))...)}
+	share := shareButton(lang, botUsername, string(domain.DeepLinkCity), c.ID, fmt.Sprintf(shareCityText, c.Name))
+	rows = append(rows, []models.InlineKeyboardButton{
+		share,
+		{Text: t.btnAllCities, CallbackData: "cities"},
+	})
+	return view{text: text, markup: inline(rows...)}
 }
 
 func searchView(lang domain.Lang, query string, places []domain.Place, dishes []domain.Dish) view {
@@ -166,7 +172,7 @@ func searchView(lang domain.Lang, query string, places []domain.Place, dishes []
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin bool) view {
+func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, admin bool) view {
 	t := tr(lang)
 	where := p.CityName
 	if p.Address != "" {
@@ -207,14 +213,17 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin boo
 		rows = append(rows, button(t.btnPhoto, "php:"+id))
 	}
 	if p.Point != nil {
-		url := fmt.Sprintf("https://maps.google.com/?q=%.6f,%.6f", p.Point.Lat, p.Point.Lon)
-		rows = append(rows, []models.InlineKeyboardButton{
-			{Text: t.btnMap, URL: url},
-			{Text: t.btnReport, CallbackData: "fgp:" + id},
-		})
-	} else {
-		rows = append(rows, button(t.btnReport, "fgp:"+id))
+		mapURL := fmt.Sprintf("https://maps.google.com/?q=%.6f,%.6f", p.Point.Lat, p.Point.Lon)
+		rows = append(rows, []models.InlineKeyboardButton{{Text: t.btnMap, URL: mapURL}})
 	}
+	shareText := fmt.Sprintf(sharePlaceText, p.Name, p.CityName)
+	if p.Rating.Count > 0 {
+		shareText = fmt.Sprintf(sharePlaceRated, p.Name, p.CityName, p.Rating.Score)
+	}
+	rows = append(rows, []models.InlineKeyboardButton{
+		shareButton(lang, botUsername, string(domain.DeepLinkPlace), p.ID, shareText),
+		{Text: t.btnReport, CallbackData: "fgp:" + id},
+	})
 	if admin {
 		rows = append(rows, []models.InlineKeyboardButton{
 			{Text: t.btnHide, CallbackData: "hp:" + id},
@@ -227,7 +236,7 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin boo
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func dishView(lang domain.Lang, d domain.Dish, admin bool) view {
+func dishView(lang domain.Lang, botUsername string, d domain.Dish, admin bool) view {
 	t := tr(lang)
 	title := d.Name
 	if d.Price != nil {
@@ -240,16 +249,20 @@ func dishView(lang domain.Lang, d domain.Dish, admin bool) view {
 	}
 	lines, hasPhoto := appendReviews(lang, lines, d.Reviews)
 	id := strconv.FormatInt(d.ID, 10)
+	share := shareButton(lang, botUsername, string(domain.DeepLinkDish), d.ID, fmt.Sprintf(shareDishText, dishSummary(d), d.PlaceName))
 	rows := [][]models.InlineKeyboardButton{
 		{
 			{Text: t.btnRate, CallbackData: "rd:" + id},
-			{Text: t.btnReport, CallbackData: "fgd:" + id},
+			share,
 		},
 	}
 	if hasPhoto {
 		rows = append(rows, button(t.btnPhoto, "phd:"+id))
 	}
-	rows = append(rows, button(t.btnBack, "p:"+strconv.FormatInt(d.PlaceID, 10)))
+	rows = append(rows, []models.InlineKeyboardButton{
+		{Text: t.btnBack, CallbackData: "p:" + strconv.FormatInt(d.PlaceID, 10)},
+		{Text: t.btnReport, CallbackData: "fgd:" + id},
+	})
 	if admin {
 		rows = append(rows, button(t.btnHide, "hd:"+id))
 		if len(d.Reviews) > 0 {
@@ -257,6 +270,15 @@ func dishView(lang domain.Lang, d domain.Dish, admin bool) view {
 		}
 	}
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+}
+
+func shareButton(lang domain.Lang, botUsername, kind string, id int64, shareText string) models.InlineKeyboardButton {
+	if botUsername == "" {
+		botUsername = defaultBotUsername
+	}
+	deep := fmt.Sprintf(deepLinkFormat, botUsername, kind, id)
+	fullURL := shareLinkPrefix + url.QueryEscape(deep) + shareLinkTextParam + url.QueryEscape(shareText)
+	return models.InlineKeyboardButton{Text: tr(lang).btnShare, URL: fullURL}
 }
 
 func appendReviews(lang domain.Lang, lines []string, reviews []domain.Review) ([]string, bool) {

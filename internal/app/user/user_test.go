@@ -85,6 +85,13 @@ func TestRegisterSource(t *testing.T) {
 		{"src_" + strings.Repeat("a", 33), ""},
 		{"src_", ""},
 		{"src_test <b>", ""},
+		{"p_42", "share"},
+		{"d_7", "share"},
+		{"c_15", "share"},
+		{"p_0", ""},
+		{"p_-1", ""},
+		{"p_01", ""},
+		{"p_abc", ""},
 		{"other_campaign", ""},
 		{"", ""},
 	} {
@@ -215,6 +222,22 @@ func TestParseAdminIDs(t *testing.T) {
 				t.Errorf("Telegram ID: %v, ошибка: %v", got, err)
 			}
 		})
+	}
+	for _, tc := range []struct {
+		raw  string
+		want string
+		err  bool
+	}{
+		{raw: "", want: "shavometrbot"},
+		{raw: " @My_Bot123 ", want: "My_Bot123"},
+		{raw: "ab", err: true},
+		{raw: "1botname", err: true},
+		{raw: "bad-name", err: true},
+	} {
+		got, err := ParseBotUsername(tc.raw)
+		if (err != nil) != tc.err || got != tc.want {
+			t.Errorf("ParseBotUsername(%q) = (%q, %v), want (%q, err=%v)", tc.raw, got, err, tc.want, tc.err)
+		}
 	}
 }
 

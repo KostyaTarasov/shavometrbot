@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -13,11 +14,39 @@ import (
 
 const (
 	maxNameLen            = 64
+	maxPayloadLen         = 64
+	shareSource           = "share"
 	widgetProbeTimeout    = 10 * time.Second
 	widgetRecheckInterval = 30 * 24 * time.Hour
 )
 
 var sourcePattern = regexp.MustCompile(`^src_[a-z0-9][a-z0-9_-]{0,31}$`)
+
+func ParseDeepLink(payload string) (domain.DeepLink, bool) {
+	payload = strings.TrimSpace(payload)
+	if payload == "" || len(payload) > maxPayloadLen {
+		return domain.DeepLink{}, false
+	}
+	prefix, rawID, ok := strings.Cut(payload, "_")
+	if !ok || rawID == "" || rawID[0] < '1' || rawID[0] > '9' {
+		return domain.DeepLink{}, false
+	}
+	for i := 0; i < len(rawID); i++ {
+		if rawID[i] < '0' || rawID[i] > '9' {
+			return domain.DeepLink{}, false
+		}
+	}
+	id, err := strconv.ParseInt(rawID, 10, 64)
+	if err != nil || id <= 0 {
+		return domain.DeepLink{}, false
+	}
+	switch domain.DeepLinkKind(prefix) {
+	case domain.DeepLinkPlace, domain.DeepLinkDish, domain.DeepLinkCity:
+		return domain.DeepLink{Kind: domain.DeepLinkKind(prefix), ID: id}, true
+	default:
+		return domain.DeepLink{}, false
+	}
+}
 
 type Repository interface {
 	UpsertUser(ctx context.Context, u domain.User, lang domain.Lang, source string, now time.Time) (domain.Lang, error)
@@ -48,6 +77,8 @@ func (s *Service) Register(ctx context.Context, u domain.User, payload string) (
 	source := ""
 	if sourcePattern.MatchString(payload) {
 		source = strings.TrimPrefix(payload, "src_")
+	} else if _, ok := ParseDeepLink(payload); ok {
+		source = shareSource
 	}
 	lang, err := s.repo.UpsertUser(ctx, u, domain.DetectLang(u.LanguageCode), source, s.now())
 	if err != nil {

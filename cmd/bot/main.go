@@ -40,6 +40,11 @@ func run(logger *slog.Logger) error {
 		logger.Error("неверный формат ADMIN_TELEGRAM_IDS", "event", "config_invalid")
 		return err
 	}
+	botUsername, err := user.ParseBotUsername(os.Getenv("TELEGRAM_BOT_USERNAME"))
+	if err != nil {
+		logger.Error("неверный формат TELEGRAM_BOT_USERNAME", "event", "config_invalid")
+		return err
+	}
 
 	store, err := postgres.Open(ctx, dbURL)
 	if err != nil {
@@ -53,7 +58,7 @@ func run(logger *slog.Logger) error {
 	if gp := googleplaces.New(googleplaces.DefaultBaseURL, os.Getenv("GOOGLE_PLACES_API_KEY")); gp != nil {
 		cat.WithEnricher(gp)
 	}
-	handler := telegram.New(user.New(store, adminIDs), cat, logger)
+	handler := telegram.New(user.New(store, adminIDs), cat, logger).WithUsername(botUsername)
 	b, err := bot.New(
 		token,
 		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "widget_query"}),
