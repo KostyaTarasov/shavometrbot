@@ -18,6 +18,8 @@ var sourcePattern = regexp.MustCompile(`^src_[a-z0-9][a-z0-9_-]{0,31}$`)
 type Repository interface {
 	UpsertUser(ctx context.Context, u domain.User, lang domain.Lang, source string, now time.Time) (domain.Lang, error)
 	SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error
+	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
+	SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error
 	Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error)
 }
 
@@ -60,6 +62,38 @@ func (s *Service) SetLang(ctx context.Context, userID int64, code string) (domai
 		return "", fmt.Errorf("смена языка пользователя: %w", err)
 	}
 	return lang, nil
+}
+
+func (s *Service) Dialog(ctx context.Context, userID int64) (domain.Dialog, error) {
+	if userID <= 0 {
+		return domain.Dialog{}, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	return s.repo.Dialog(ctx, userID)
+}
+
+func (s *Service) SaveDialog(ctx context.Context, userID int64, d domain.Dialog) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	if d.LastPoint == nil {
+		prev, err := s.repo.Dialog(ctx, userID)
+		if err != nil {
+			return err
+		}
+		d.LastPoint = prev.LastPoint
+	}
+	return s.repo.SaveDialog(ctx, userID, d, s.now())
+}
+
+func (s *Service) ResetDialog(ctx context.Context, userID int64) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	prev, err := s.repo.Dialog(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return s.repo.SaveDialog(ctx, userID, domain.Dialog{LastPoint: prev.LastPoint}, s.now())
 }
 
 func clip(s string) string {

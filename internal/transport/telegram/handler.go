@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
@@ -22,6 +21,9 @@ const updateTimeout = 15 * time.Second
 type Users interface {
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, error)
 	SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error)
+	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
+	SaveDialog(ctx context.Context, userID int64, d domain.Dialog) error
+	ResetDialog(ctx context.Context, userID int64) error
 	Stats(ctx context.Context, userID int64) (domain.UserStats, error)
 	IsAdmin(userID int64) bool
 }
@@ -47,41 +49,14 @@ type Catalog interface {
 	MergePlace(ctx context.Context, targetID, duplicateID int64) error
 }
 
-type step int
-
-const (
-	stepNone step = iota
-	stepPlaceWhere
-	stepPlaceName
-	stepDishName
-	stepDishPrice
-	stepConfirmCity
-	stepPlaceScore
-	stepDishScore
-)
-
-type dialog struct {
-	step      step
-	city      domain.City
-	point     *domain.Point
-	address   string
-	targetID  int64
-	dishName  string
-	ratePlace bool
-	last      *domain.Point
-}
-
 type Handler struct {
 	users   Users
 	catalog Catalog
 	logger  *slog.Logger
-
-	mu      sync.Mutex
-	dialogs map[int64]dialog
 }
 
 func New(users Users, catalog Catalog, logger *slog.Logger) *Handler {
-	return &Handler{users: users, catalog: catalog, logger: logger, dialogs: map[int64]dialog{}}
+	return &Handler{users: users, catalog: catalog, logger: logger}
 }
 
 func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update) {
@@ -126,16 +101,16 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		return
 	}
 	t := tr(lang)
-	d := h.dialog(userID)
+	d := h.dialog(ctx, userID)
 	if msg.Venue != nil {
 		msg.Location = &msg.Venue.Location
 	}
 	if msg.Location != nil {
 		p := domain.Point{Lat: msg.Location.Latitude, Lon: msg.Location.Longitude}
-		switch d.step {
-		case stepPlaceWhere:
+		switch d.Step {
+		case domain.StepPlaceWhere:
 			h.placeAt(ctx, b, userID, lang, p, msg.Venue)
-		case stepConfirmCity:
+		case domain.StepConfirmCity:
 			h.confirmCity(ctx, b, userID, lang, d, p)
 		default:
 			h.nearby(ctx, b, userID, lang, p)
@@ -144,7 +119,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	}
 	if command == "/start" {
 		h.logger.InfoContext(ctx, "пользователь запустил бота", "event", "bot_start", "user_id", userID)
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{t.welcomeText, mainMenu(lang)})
 		return
 	}
@@ -162,23 +137,23 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		return
 	case text == "/cancel":
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{t.cancelledText, mainMenu(lang)})
 		return
 	case text == "/lang" || isLangButton(text):
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, langView(lang))
 		return
 	case isCitiesButton(text):
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.cities(ctx, b, userID, lang)
 		return
 	case isAddButton(text):
 		h.startPlace(ctx, b, userID, lang)
 		return
 	}
-	switch d.step {
-	case stepPlaceWhere:
+	switch d.Step {
+	case domain.StepPlaceWhere:
 		p, city, err := h.catalog.FindAddress(ctx, text)
 		if errors.Is(err, domain.ErrNotFound) {
 			h.send(ctx, b, userID, view{t.addressNotFound, cancelKeyboard(lang)})
@@ -188,30 +163,30 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.askPlaceName(ctx, b, userID, lang, dialog{step: stepPlaceName, city: city, point: &p, address: text})
-	case stepPlaceName:
+		h.askPlaceName(ctx, b, userID, lang, domain.Dialog{Step: domain.StepPlaceName, City: city, Point: &p, Address: text})
+	case domain.StepPlaceName:
 		h.savePlace(ctx, b, userID, lang, d, text)
-	case stepDishName:
-		d.step, d.dishName = stepDishPrice, text
-		h.setDialog(userID, d)
+	case domain.StepDishName:
+		d.Step, d.DishName = domain.StepDishPrice, text
+		h.setDialog(ctx, userID, d)
 		h.send(ctx, b, userID, view{fmt.Sprintf(t.askDishPriceText, html.EscapeString(text)), cancelKeyboard(lang)})
-	case stepDishPrice:
-		id, err := h.catalog.AddDish(ctx, userID, d.targetID, d.dishName, text)
+	case domain.StepDishPrice:
+		id, err := h.catalog.AddDish(ctx, userID, d.TargetID, d.DishName, text)
 		if err != nil {
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.logger.InfoContext(ctx, "добавлено блюдо", "event", "dish_added", "user_id", userID, "place_id", d.targetID, "dish_id", id)
-		h.reset(userID)
+		h.logger.InfoContext(ctx, "добавлено блюдо", "event", "dish_added", "user_id", userID, "place_id", d.TargetID, "dish_id", id)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{t.dishSavedText, mainMenu(lang)})
-		h.showPlace(ctx, b, userID, lang, d.targetID)
-	case stepPlaceScore, stepDishScore:
+		h.showPlace(ctx, b, userID, lang, d.TargetID)
+	case domain.StepPlaceScore, domain.StepDishScore:
 		score, err := domain.ParseScore(text)
 		if err != nil {
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.saveScore(ctx, b, userID, lang, d.step == stepPlaceScore, d.targetID, score)
+		h.saveScore(ctx, b, userID, lang, d.Step == domain.StepPlaceScore, d.TargetID, score)
 	default:
 		h.send(ctx, b, userID, view{t.helpText, mainMenu(lang)})
 	}
@@ -224,7 +199,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	id, _ := strconv.ParseInt(idText, 10, 64)
 	switch action {
 	case "x":
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{t.cancelledText, mainMenu(lang)})
 	case "lang":
 		newLang, err := h.users.SetLang(ctx, userID, idText)
@@ -233,7 +208,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			return
 		}
 		h.logger.InfoContext(ctx, "изменён язык", "event", "language_changed", "user_id", userID, "lang", newLang)
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{tr(newLang).langSavedText, mainMenu(newLang)})
 	case "cities":
 		h.cities(ctx, b, userID, lang)
@@ -259,7 +234,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.setDialog(userID, dialog{step: stepDishName, targetID: id})
+		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepDishName, TargetID: id})
 		h.send(ctx, b, userID, view{fmt.Sprintf(t.askDishNameText, html.EscapeString(place.Name)), cancelKeyboard(lang)})
 	case "rp":
 		place, _, err := h.catalog.Place(ctx, id)
@@ -301,7 +276,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 			return
 		}
 		h.logger.InfoContext(ctx, "заведение скрыто", "event", "place_hidden", "user_id", userID, "place_id", id)
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{t.placeHiddenText, mainMenu(lang)})
 	case "hd":
 		dish, err := h.catalog.Dish(ctx, id)
@@ -314,7 +289,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 			return
 		}
 		h.logger.InfoContext(ctx, "блюдо скрыто", "event", "dish_hidden", "user_id", userID, "dish_id", id, "place_id", dish.PlaceID)
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{t.dishHiddenText, mainMenu(lang)})
 		h.showPlace(ctx, b, userID, lang, dish.PlaceID)
 	case "mp":
@@ -339,14 +314,14 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 			return
 		}
 		h.logger.InfoContext(ctx, "заведения объединены", "event", "place_merged", "user_id", userID, "place_id", targetID, "duplicate_id", id)
-		h.reset(userID)
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{t.placeMergedText, mainMenu(lang)})
 		h.showPlace(ctx, b, userID, lang, targetID)
 	}
 }
 
 func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point) {
-	h.setDialog(userID, dialog{last: &p})
+	h.setDialog(ctx, userID, domain.Dialog{LastPoint: &p})
 	places, err := h.catalog.Nearby(ctx, userID, p)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
@@ -374,12 +349,12 @@ func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang dom
 }
 
 func (h *Handler) startPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
-	h.setDialog(userID, dialog{step: stepPlaceWhere})
+	h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepPlaceWhere})
 	h.send(ctx, b, userID, view{tr(lang).askPlaceWhereText, cancelKeyboard(lang)})
 }
 
 func (h *Handler) addHere(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
-	last := h.dialog(userID).last
+	last := h.dialog(ctx, userID).LastPoint
 	if last == nil {
 		h.startPlace(ctx, b, userID, lang)
 		return
@@ -393,9 +368,9 @@ func (h *Handler) placeAt(ctx context.Context, b *bot.Bot, userID int64, lang do
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	d := dialog{step: stepPlaceName, city: city, point: &p}
+	d := domain.Dialog{Step: domain.StepPlaceName, City: city, Point: &p, LastPoint: &p}
 	if venue != nil {
-		d.address = venue.Address
+		d.Address = venue.Address
 		if strings.TrimSpace(venue.Title) != "" {
 			h.savePlace(ctx, b, userID, lang, d, venue.Title)
 			return
@@ -408,7 +383,7 @@ func (h *Handler) startRate(ctx context.Context, b *bot.Bot, userID int64, lang 
 	err := h.catalog.CanRate(ctx, userID, city.ID)
 	switch {
 	case errors.Is(err, domain.ErrCityNotVisited):
-		h.setDialog(userID, dialog{step: stepConfirmCity, city: city, targetID: id, dishName: name, ratePlace: place})
+		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepConfirmCity, City: city, TargetID: id, DishName: name, RatePlace: place})
 		h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).askConfirmCityText, html.EscapeString(city.Name)), cancelKeyboard(lang)})
 	case err != nil:
 		h.fail(ctx, b, userID, lang, err)
@@ -417,26 +392,26 @@ func (h *Handler) startRate(ctx context.Context, b *bot.Bot, userID int64, lang 
 	}
 }
 
-func (h *Handler) confirmCity(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d dialog, p domain.Point) {
+func (h *Handler) confirmCity(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, p domain.Point) {
 	city, err := h.catalog.LocateUser(ctx, userID, p)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	if city.ID != d.city.ID {
-		h.reset(userID)
-		h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).cityMismatchText, html.EscapeString(city.Name), html.EscapeString(d.city.Name)), mainMenu(lang)})
+	if city.ID != d.City.ID {
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).cityMismatchText, html.EscapeString(city.Name), html.EscapeString(d.City.Name)), mainMenu(lang)})
 		return
 	}
-	h.promptRate(ctx, b, userID, lang, d.ratePlace, d.targetID, d.dishName)
+	h.promptRate(ctx, b, userID, lang, d.RatePlace, d.TargetID, d.DishName)
 }
 
 func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, name string) {
-	s, kind := stepDishScore, "d"
+	s, kind := domain.StepDishScore, "d"
 	if place {
-		s, kind = stepPlaceScore, "p"
+		s, kind = domain.StepPlaceScore, "p"
 	}
-	h.setDialog(userID, dialog{step: s, targetID: id})
+	h.setDialog(ctx, userID, domain.Dialog{Step: s, TargetID: id})
 	h.send(ctx, b, userID, rateView(lang, name, kind, id))
 }
 
@@ -453,23 +428,23 @@ func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	h.send(ctx, b, userID, view{tr(lang).reportSavedText, nil})
 }
 
-func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d dialog) {
-	h.setDialog(userID, d)
-	where := d.city.Name
-	if d.address != "" {
-		where += ", " + d.address
+func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog) {
+	h.setDialog(ctx, userID, d)
+	where := d.City.Name
+	if d.Address != "" {
+		where += ", " + d.Address
 	}
 	h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).askPlaceNameText, html.EscapeString(where)), cancelKeyboard(lang)})
 }
 
-func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d dialog, name string) {
-	id, err := h.catalog.AddPlace(ctx, userID, d.city.ID, name, d.address, d.point)
+func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, name string) {
+	id, err := h.catalog.AddPlace(ctx, userID, d.City.ID, name, d.Address, d.Point)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.city.ID)
-	h.reset(userID)
+	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.City.ID)
+	h.reset(ctx, userID)
 	h.send(ctx, b, userID, view{tr(lang).placeSavedText, mainMenu(lang)})
 	h.showPlace(ctx, b, userID, lang, id)
 }
@@ -486,7 +461,7 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 		return
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id)
-	h.reset(userID)
+	h.reset(ctx, userID)
 	h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).rateSavedText, score), mainMenu(lang)})
 	show(ctx, b, userID, lang, id)
 }
@@ -550,21 +525,22 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 	}
 }
 
-func (h *Handler) dialog(userID int64) dialog {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.dialogs[userID]
+func (h *Handler) dialog(ctx context.Context, userID int64) domain.Dialog {
+	d, err := h.users.Dialog(ctx, userID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "не удалось загрузить шаг диалога", "event", "dialog_load_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
+	return d
 }
 
-func (h *Handler) setDialog(userID int64, d dialog) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.dialogs[userID] = d
+func (h *Handler) setDialog(ctx context.Context, userID int64, d domain.Dialog) {
+	if err := h.users.SaveDialog(ctx, userID, d); err != nil {
+		h.logger.ErrorContext(ctx, "не удалось сохранить шаг диалога", "event", "dialog_save_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
 }
 
-func (h *Handler) reset(userID int64) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	last := h.dialogs[userID].last
-	h.dialogs[userID] = dialog{last: last}
+func (h *Handler) reset(ctx context.Context, userID int64) {
+	if err := h.users.ResetDialog(ctx, userID); err != nil {
+		h.logger.ErrorContext(ctx, "не удалось сбросить шаг диалога", "event", "dialog_reset_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
 }

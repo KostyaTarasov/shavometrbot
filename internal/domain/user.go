@@ -48,6 +48,30 @@ type User struct {
 	LanguageCode string
 }
 
+type Step string
+
+const (
+	StepNone        Step = ""
+	StepPlaceWhere  Step = "place_where"
+	StepPlaceName   Step = "place_name"
+	StepDishName    Step = "dish_name"
+	StepDishPrice   Step = "dish_price"
+	StepConfirmCity Step = "confirm_city"
+	StepPlaceScore  Step = "place_score"
+	StepDishScore   Step = "dish_score"
+)
+
+type Dialog struct {
+	Step      Step
+	City      City
+	Point     *Point
+	Address   string
+	TargetID  int64
+	DishName  string
+	RatePlace bool
+	LastPoint *Point
+}
+
 type UserStats struct {
 	Total, New7, PreviousNew7             int64
 	ActiveToday, Active7, PreviousActive7 int64

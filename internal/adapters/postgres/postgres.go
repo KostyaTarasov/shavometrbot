@@ -2,10 +2,12 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -55,4 +57,61 @@ func (s *Store) SetUserLang(ctx context.Context, userID int64, lang domain.Lang)
 		return domain.ErrNotFound
 	}
 	return nil
+}
+
+func (s *Store) Dialog(ctx context.Context, userID int64) (domain.Dialog, error) {
+	var d domain.Dialog
+	var step string
+	var lat, lon, lastLat, lastLon *float64
+	err := s.pool.QueryRow(ctx, `SELECT step, city_id, city_name, country_code, lat, lon,
+			address, target_id, dish_name, rate_place, last_lat, last_lon
+		FROM user_dialogs WHERE user_id = $1`, userID).Scan(
+		&step, &d.City.ID, &d.City.Name, &d.City.CountryCode, &lat, &lon,
+		&d.Address, &d.TargetID, &d.DishName, &d.RatePlace, &lastLat, &lastLon,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Dialog{}, nil
+	}
+	if err != nil {
+		return domain.Dialog{}, err
+	}
+	d.Step = domain.Step(step)
+	if lat != nil && lon != nil {
+		d.Point = &domain.Point{Lat: *lat, Lon: *lon}
+	}
+	if lastLat != nil && lastLon != nil {
+		d.LastPoint = &domain.Point{Lat: *lastLat, Lon: *lastLon}
+	}
+	return d, nil
+}
+
+func (s *Store) SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error {
+	var lat, lon, lastLat, lastLon *float64
+	if d.Point != nil {
+		lat, lon = &d.Point.Lat, &d.Point.Lon
+	}
+	if d.LastPoint != nil {
+		lastLat, lastLon = &d.LastPoint.Lat, &d.LastPoint.Lon
+	}
+	_, err := s.pool.Exec(ctx, `INSERT INTO user_dialogs (
+			user_id, step, city_id, city_name, country_code, lat, lon,
+			address, target_id, dish_name, rate_place, last_lat, last_lon, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		ON CONFLICT (user_id) DO UPDATE SET
+			step = EXCLUDED.step,
+			city_id = EXCLUDED.city_id,
+			city_name = EXCLUDED.city_name,
+			country_code = EXCLUDED.country_code,
+			lat = EXCLUDED.lat,
+			lon = EXCLUDED.lon,
+			address = EXCLUDED.address,
+			target_id = EXCLUDED.target_id,
+			dish_name = EXCLUDED.dish_name,
+			rate_place = EXCLUDED.rate_place,
+			last_lat = EXCLUDED.last_lat,
+			last_lon = EXCLUDED.last_lon,
+			updated_at = EXCLUDED.updated_at`,
+		userID, string(d.Step), d.City.ID, d.City.Name, d.City.CountryCode, lat, lon,
+		d.Address, d.TargetID, d.DishName, d.RatePlace, lastLat, lastLon, now)
+	return err
 }

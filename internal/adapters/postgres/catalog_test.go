@@ -157,4 +157,11 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.Report(ctx, 1, "place", near, now); err != nil {
 		t.Fatal(err)
 	}
+	pt := domain.Point{Lat: 41.7, Lon: 44.8}
+	if err := s.SaveDialog(ctx, 1, domain.Dialog{Step: domain.StepDishPrice, TargetID: 3, DishName: "Сырная", LastPoint: &pt}, now); err != nil {
+		t.Fatal(err)
+	}
+	if dlg, err := s.Dialog(ctx, 1); err != nil || dlg.Step != domain.StepDishPrice || dlg.DishName != "Сырная" || dlg.LastPoint == nil || *dlg.LastPoint != pt {
+		t.Fatalf("диалог: %+v, %v", dlg, err)
+	}
 }

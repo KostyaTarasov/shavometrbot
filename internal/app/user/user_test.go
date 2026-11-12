@@ -16,6 +16,7 @@ type fakeRepo struct {
 	saved  []domain.User
 	lang   domain.Lang
 	source string
+	dialog domain.Dialog
 	bounds []time.Time
 }
 
@@ -33,6 +34,15 @@ func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, lang domain.Lang
 
 func (f *fakeRepo) SetUserLang(_ context.Context, _ int64, lang domain.Lang) error {
 	f.lang = lang
+	return nil
+}
+
+func (f *fakeRepo) Dialog(context.Context, int64) (domain.Dialog, error) {
+	return f.dialog, nil
+}
+
+func (f *fakeRepo) SaveDialog(_ context.Context, _ int64, d domain.Dialog, _ time.Time) error {
+	f.dialog = d
 	return nil
 }
 
@@ -104,6 +114,29 @@ func TestLanguageDetectionAndSwitch(t *testing.T) {
 	}
 	if got, err := svc.SetLang(t.Context(), 1, "ka"); err != nil || got != domain.LangKA || repo.lang != domain.LangKA {
 		t.Fatalf("смена языка: %q, %v", got, err)
+	}
+}
+
+func TestDialogPreservesLastPoint(t *testing.T) {
+	repo := &fakeRepo{}
+	svc := New(repo, nil)
+	pt := domain.Point{Lat: 41.7, Lon: 44.8}
+	if err := svc.SaveDialog(t.Context(), 1, domain.Dialog{LastPoint: &pt}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SaveDialog(t.Context(), 1, domain.Dialog{Step: domain.StepPlaceName, TargetID: 5}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := svc.Dialog(t.Context(), 1)
+	if err != nil || d.Step != domain.StepPlaceName || d.LastPoint == nil || *d.LastPoint != pt {
+		t.Fatalf("состояние диалога: %+v, %v", d, err)
+	}
+	if err := svc.ResetDialog(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	d, err = svc.Dialog(t.Context(), 1)
+	if err != nil || d.Step != domain.StepNone || d.LastPoint == nil || *d.LastPoint != pt {
+		t.Fatalf("сброс диалога: %+v, %v", d, err)
 	}
 }
 
