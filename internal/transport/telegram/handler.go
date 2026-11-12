@@ -77,6 +77,41 @@ func (h *Handler) WithUsername(username string) *Handler {
 	return h
 }
 
+func (h *Handler) SetupProfile(ctx context.Context, b *bot.Bot) {
+	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
+	defer cancel()
+	for _, item := range []struct {
+		code string
+		lang domain.Lang
+	}{
+		{code: "", lang: domain.LangRU},
+		{code: string(domain.LangRU), lang: domain.LangRU},
+		{code: string(domain.LangEN), lang: domain.LangEN},
+		{code: string(domain.LangKA), lang: domain.LangKA},
+	} {
+		t := tr(item.lang)
+		cmds := []models.BotCommand{
+			{Command: "nearby", Description: t.cmdNearbyDesc},
+			{Command: "top", Description: t.cmdTopDesc},
+			{Command: "add", Description: t.cmdAddDesc},
+			{Command: "lang", Description: t.cmdLangDesc},
+			{Command: "help", Description: t.cmdHelpDesc},
+		}
+		if _, err := b.SetMyCommands(ctx, &bot.SetMyCommandsParams{Commands: cmds, LanguageCode: item.code}); err != nil {
+			h.logger.WarnContext(ctx, "не удалось обновить меню команд", "event", "bot_commands_failed", "lang", item.code, "error_kind", ErrorKind(err))
+		}
+		if _, err := b.SetMyName(ctx, &bot.SetMyNameParams{Name: t.botName, LanguageCode: item.code}); err != nil {
+			h.logger.WarnContext(ctx, "не удалось обновить имя бота", "event", "bot_profile_failed", "lang", item.code, "error_kind", ErrorKind(err))
+		}
+		if _, err := b.SetMyShortDescription(ctx, &bot.SetMyShortDescriptionParams{ShortDescription: t.botShortDesc, LanguageCode: item.code}); err != nil {
+			h.logger.WarnContext(ctx, "не удалось обновить короткое описание бота", "event", "bot_profile_failed", "lang", item.code, "error_kind", ErrorKind(err))
+		}
+		if _, err := b.SetMyDescription(ctx, &bot.SetMyDescriptionParams{Description: t.botDesc, LanguageCode: item.code}); err != nil {
+			h.logger.WarnContext(ctx, "не удалось обновить описание бота", "event", "bot_profile_failed", "lang", item.code, "error_kind", ErrorKind(err))
+		}
+	}
+}
+
 func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update) {
 	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
@@ -112,7 +147,11 @@ func (h *Handler) register(ctx context.Context, u *models.User, payload string) 
 func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message) {
 	userID := msg.From.ID
 	text := strings.TrimSpace(msg.Text)
-	command, payload, _ := strings.Cut(text, " ")
+	rawCmd, payload, _ := strings.Cut(text, " ")
+	command := ""
+	if strings.HasPrefix(rawCmd, "/") {
+		command, _, _ = strings.Cut(rawCmd, "@")
+	}
 	if command != "/start" {
 		payload = ""
 	}
@@ -149,7 +188,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		return
 	}
 	switch {
-	case text == "/stats":
+	case command == "/stats":
 		stats, err := h.users.Stats(ctx, userID)
 		switch {
 		case errors.Is(err, user.ErrForbidden):
@@ -161,19 +200,27 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			h.send(ctx, b, userID, statsView(stats))
 		}
 		return
-	case text == "/cancel":
+	case command == "/help":
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.commandHelpText, markup: mainMenu(lang)})
+		return
+	case command == "/nearby":
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.askNearbyText, markup: mainMenu(lang)})
+		return
+	case command == "/cancel":
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.cancelledText, markup: mainMenu(lang)})
 		return
-	case text == "/lang" || isLangButton(text):
+	case command == "/lang" || isLangButton(text):
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, langView(lang))
 		return
-	case isCitiesButton(text):
+	case command == "/top" || isCitiesButton(text):
 		h.reset(ctx, userID)
 		h.cities(ctx, b, userID, lang)
 		return
-	case isAddButton(text):
+	case command == "/add" || isAddButton(text):
 		h.startPlace(ctx, b, userID, lang)
 		return
 	}

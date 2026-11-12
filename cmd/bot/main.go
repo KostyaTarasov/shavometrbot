@@ -72,6 +72,7 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("инициализация Telegram: %w", err)
 	}
 	logger.Info("бот запущен", "event", "service_started")
+	handler.SetupProfile(ctx, b)
 	b.Start(ctx)
 	return nil
 }

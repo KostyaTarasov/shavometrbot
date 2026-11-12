@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 	"github.com/go-telegram/bot"
@@ -156,6 +157,10 @@ func (c *stubCatalog) Place(_ context.Context, id int64) (domain.Place, []domain
 	return domain.Place{}, nil, domain.ErrNotFound
 }
 
+func (c *stubCatalog) Cities(context.Context) ([]domain.CityStat, error) {
+	return []domain.CityStat{{City: domain.City{ID: 1, Name: "Тбилиси"}, Places: 3}}, nil
+}
+
 func TestHandlerDeepLinkStart(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
@@ -186,6 +191,43 @@ func TestHandlerDeepLinkStart(t *testing.T) {
 	calls = fb.listCalls()
 	if len(calls) != 2 || calls[1].body["text"] != tr(domain.LangRU).notFoundText {
 		t.Fatalf("скрытое заведение не должно открываться: %+v", calls)
+	}
+}
+
+func TestSetupProfileAndCommands(t *testing.T) {
+	for lang, loc := range locales {
+		if n := utf8.RuneCountInString(loc.botName); n == 0 || n > 64 {
+			t.Errorf("%s: длина имени %d вне 1..64", lang, n)
+		}
+		if n := utf8.RuneCountInString(loc.botShortDesc); n == 0 || n > 120 {
+			t.Errorf("%s: длина короткого описания %d вне 1..120", lang, n)
+		}
+		if n := utf8.RuneCountInString(loc.botDesc); n == 0 || n > 512 {
+			t.Errorf("%s: длина описания %d вне 1..512", lang, n)
+		}
+	}
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangEN}
+	cat := &stubCatalog{}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.SetupProfile(t.Context(), fb.bot)
+	setupCalls := fb.listCalls()
+	if len(setupCalls) != 16 {
+		t.Fatalf("ожидалось 16 вызовов настройки профиля и команд, получено %d", len(setupCalls))
+	}
+
+	for _, cmd := range []string{"/help", "/nearby", "/top", "/add@shavometrbot"} {
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			Message: &models.Message{
+				Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				From: &models.User{ID: 10},
+				Text: cmd,
+			},
+		})
+	}
+	allCalls := fb.listCalls()
+	if len(allCalls) != 20 || users.dialog.Step != domain.StepPlaceWhere {
+		t.Fatalf("неожиданная обработка команд: calls=%d step=%q", len(allCalls), users.dialog.Step)
 	}
 }
 

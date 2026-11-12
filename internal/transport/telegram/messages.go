@@ -49,7 +49,17 @@ const (
 type texts struct {
 	welcomeText        string
 	helpText           string
+	commandHelpText    string
+	askNearbyText      string
 	cancelledText      string
+	botName            string
+	botShortDesc       string
+	botDesc            string
+	cmdNearbyDesc      string
+	cmdTopDesc         string
+	cmdAddDesc         string
+	cmdLangDesc        string
+	cmdHelpDesc        string
 	searchPlaceholder  string
 	searchTitle        string
 	searchPlacesTitle  string
@@ -135,8 +145,25 @@ var locales = map[domain.Lang]texts{
 			"📍 <b>Рядом со мной</b> — отправьте геопозицию и увидите оценки поблизости\n" +
 			"🏙 <b>Города</b> — где уже есть оценки, а где пока пусто\n" +
 			"➕ <b>Добавить заведение</b> — если вашей шаурмы ещё нет",
-		helpText:           "Выберите действие в меню снизу, напишите название заведения или отправьте геопозицию 📍",
+		helpText: "Выберите действие в меню снизу, напишите название заведения или отправьте геопозицию 📍",
+		commandHelpText: "🌯 <b>Справка по Шавометру</b>\n\n" +
+			"• <b>Поиск по названию</b> — просто напишите название заведения или блюда в чат\n" +
+			"• /nearby — шаурмичные рядом по геопозиции\n" +
+			"• /top — города и лучшие места\n" +
+			"• /add — добавить новое заведение\n" +
+			"• /lang — сменить язык (RU / EN / KA)\n" +
+			"• /cancel — отменить текущий шаг\n\n" +
+			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
+		askNearbyText:      "📍 Нажмите кнопку «Рядом со мной» снизу или отправьте геопозицию через 📎",
 		cancelledText:      "Отменено",
+		botName:            "Шавометр: рейтинг шаурмы",
+		botShortDesc:       "Шаурма рядом 🌯 Топ шаурмичных, оценки и цены блюд.",
+		botDesc:            "🌯 Где шаурма вкуснее? Спроси Шавометр. Найди шаурмичные рядом и узнай, что заказать. Добавь любимое место и поставь свою оценку.",
+		cmdNearbyDesc:      "Шаурмичные рядом со мной",
+		cmdTopDesc:         "Города и топ заведений",
+		cmdAddDesc:         "Добавить заведение",
+		cmdLangDesc:        "Сменить язык интерфейса",
+		cmdHelpDesc:        "Справка и команды",
 		searchPlaceholder:  "Название шаурмичной…",
 		searchTitle:        "🔍 <b>Найдено по запросу «%s»</b>",
 		searchPlacesTitle:  "\n<b>Заведения:</b>",
@@ -226,8 +253,25 @@ var locales = map[domain.Lang]texts{
 			"📍 <b>Nearby</b> — share your location to see rated spots around you\n" +
 			"🏙 <b>Cities</b> — see where spots are already rated\n" +
 			"➕ <b>Add place</b> — if your favorite shawarma isn't listed yet",
-		helpText:           "Choose an action below, type a place name, or send your location 📍",
+		helpText: "Choose an action below, type a place name, or send your location 📍",
+		commandHelpText: "🌯 <b>Shavometr Help</b>\n\n" +
+			"• <b>Search by name</b> — type any place or dish name directly in chat\n" +
+			"• /nearby — find shawarma spots near your location\n" +
+			"• /top — browse cities and top-rated places\n" +
+			"• /add — add a new shawarma spot\n" +
+			"• /lang — switch language (RU / EN / KA)\n" +
+			"• /cancel — cancel the current step\n\n" +
+			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
+		askNearbyText:      "📍 Tap \"Nearby\" in the bottom menu or send your location via 📎",
 		cancelledText:      "Cancelled",
+		botName:            "Shavometr: Shawarma Ratings",
+		botShortDesc:       "Shawarma nearby 🌯 Top shawarma spots in Tbilisi & beyond, dish ratings and prices.",
+		botDesc:            "🌯 Where is the best shawarma? Ask Shavometr. Find shawarma spots nearby in Tbilisi and other cities, check ratings and prices, add your favorite place and leave a score.",
+		cmdNearbyDesc:      "Shawarma spots nearby",
+		cmdTopDesc:         "Cities and top places",
+		cmdAddDesc:         "Add a new place",
+		cmdLangDesc:        "Switch interface language",
+		cmdHelpDesc:        "Help and commands",
 		searchPlaceholder:  "Shawarma spot or dish…",
 		searchTitle:        "🔍 <b>Results for \"%s\"</b>",
 		searchPlacesTitle:  "\n<b>Places:</b>",
@@ -317,8 +361,25 @@ var locales = map[domain.Lang]texts{
 			"📍 <b>ჩემთან ახლოს</b> — გაგზავნეთ მდებარეობა და ნახეთ შეფასებები ახლოს\n" +
 			"🏙 <b>ქალაქები</b> — სად არის უკვე შეფასებები\n" +
 			"➕ <b>ობიექტის დამატება</b> — თუ თქვენი შაურმა ჯერ არ არის სიაში",
-		helpText:           "აირჩიეთ მოქმედება ქვედა მენიუში, მოგვწერეთ სახელი ან გაგზავნეთ მდებარეობა 📍",
+		helpText: "აირჩიეთ მოქმედება ქვედა მენიუში, მოგვწერეთ სახელი ან გაგზავნეთ მდებარეობა 📍",
+		commandHelpText: "🌯 <b>შავომეტრის დახმარება</b>\n\n" +
+			"• <b>ძებნა სახელით</b> — უბრალოდ მოგვწერეთ ობიექტის ან კერძის სახელი ჩატში\n" +
+			"• /nearby — საშაურმეები ახლოს მდებარეობით\n" +
+			"• /top — ქალაქები და საუკეთესო ობიექტები\n" +
+			"• /add — ახალი ობიექტის დამატება\n" +
+			"• /lang — ენის შეცვლა (RU / EN / KA)\n" +
+			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
+			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლიათ დაურთოთ მოკლე მიმოხილვა და ფოტო.",
+		askNearbyText:      "📍 დააჭირეთ ღილაკს «ჩემთან ახლოს» ქვემოთ ან გაგზავნეთ მდებარეობა 📎-ით",
 		cancelledText:      "გაუქმებულია",
+		botName:            "შავომეტრი: შაურმის რეიტინგი",
+		botShortDesc:       "შაურმა ახლოს 🌯 თბილისის და სხვა ქალაქების ტოპ საშაურმეები, შეფასებები და ფასები.",
+		botDesc:            "🌯 სად არის ყველაზე გემრიელი შაურმა? ჰკითხე შავომეტრს. იპოვე საშაურმეები ახლოს თბილისსა და სხვა ქალაქებში, ნახე შეფასებები და ფასები, დაამატე საყვარელი ადგილი და შეაფასე.",
+		cmdNearbyDesc:      "საშაურმეები ჩემთან ახლოს",
+		cmdTopDesc:         "ქალაქები და ტოპ ობიექტები",
+		cmdAddDesc:         "ობიექტის დამატება",
+		cmdLangDesc:        "ინტერფეისის ენის შეცვლა",
+		cmdHelpDesc:        "დახმარება და ბრძანებები",
 		searchPlaceholder:  "საშაურმის სახელი…",
 		searchTitle:        "🔍 <b>ნაპოვნია «%s»-ით</b>",
 		searchPlacesTitle:  "\n<b>ობიექტები:</b>",
