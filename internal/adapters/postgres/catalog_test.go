@@ -82,6 +82,19 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RateDish(ctx, dish, 2, 50, now); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SaveDishReview(ctx, dish, 2, "Лучшая в центре", "photo_1", now); err != nil {
+		t.Fatal(err)
+	}
+	revs, err := s.DishReviews(ctx, dish, 3)
+	if err != nil || len(revs) != 1 || revs[0].Text != "Лучшая в центре" || revs[0].PhotoFileID != "photo_1" {
+		t.Fatalf("отзывы блюда: %+v, %v", revs, err)
+	}
+	if err := s.HideDishReview(ctx, dish, 2, now); err != nil {
+		t.Fatal(err)
+	}
+	if revs, err := s.DishReviews(ctx, dish, 3); err != nil || len(revs) != 0 {
+		t.Fatalf("отзыв блюда не скрыт: %+v, %v", revs, err)
+	}
 	d, err := s.Dish(ctx, dish)
 	if err != nil || d.Price == nil || d.Price.String() != "290.50 ₽" || d.Rating.Score != 50 || d.PlaceName != "Рядом" {
 		t.Fatalf("блюдо: %+v, %v", d, err)

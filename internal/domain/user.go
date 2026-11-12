@@ -59,6 +59,8 @@ const (
 	StepConfirmCity Step = "confirm_city"
 	StepPlaceScore  Step = "place_score"
 	StepDishScore   Step = "dish_score"
+	StepPlaceReview Step = "place_review"
+	StepDishReview  Step = "dish_review"
 )
 
 type Dialog struct {

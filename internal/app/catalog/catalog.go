@@ -14,8 +14,11 @@ import (
 const (
 	maxNameLen       = 100
 	maxAddressLen    = 200
+	maxReviewLen     = 300
+	maxPhotoIDLen    = 256
 	nearbyRadiusM    = 3000
 	listLimit        = 20
+	reviewLimit      = 3
 	dailyRatingLimit = 20
 )
 
@@ -29,6 +32,12 @@ type Repository interface {
 	AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error)
 	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, now time.Time) error
 	RateDish(ctx context.Context, dishID, userID int64, s domain.Score, now time.Time) error
+	SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) error
+	SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, now time.Time) error
+	PlaceReviews(ctx context.Context, placeID int64, limit int) ([]domain.Review, error)
+	DishReviews(ctx context.Context, dishID int64, limit int) ([]domain.Review, error)
+	HidePlaceReview(ctx context.Context, placeID, userID int64, now time.Time) error
+	HideDishReview(ctx context.Context, dishID, userID int64, now time.Time) error
 	Nearby(ctx context.Context, p domain.Point, radiusM, limit int) ([]domain.Place, error)
 	Cities(ctx context.Context, limit int) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
@@ -201,17 +210,56 @@ func (s *Service) ReportDish(ctx context.Context, userID, dishID int64) error {
 	return s.repo.Report(ctx, userID, "dish", dishID, s.now())
 }
 
+func (s *Service) SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) error {
+	review, photoFileID, err := cleanReview(review, photoFileID)
+	if err != nil {
+		return err
+	}
+	return s.repo.SavePlaceReview(ctx, placeID, userID, review, photoFileID, s.now())
+}
+
+func (s *Service) SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) error {
+	review, photoFileID, err := cleanReview(review, photoFileID)
+	if err != nil {
+		return err
+	}
+	return s.repo.SaveDishReview(ctx, dishID, userID, review, photoFileID, s.now())
+}
+
+func (s *Service) HidePlaceReview(ctx context.Context, placeID, userID int64) error {
+	if placeID <= 0 || userID <= 0 {
+		return fmt.Errorf("%w: некорректный отзыв", domain.ErrValidation)
+	}
+	return s.repo.HidePlaceReview(ctx, placeID, userID, s.now())
+}
+
+func (s *Service) HideDishReview(ctx context.Context, dishID, userID int64) error {
+	if dishID <= 0 || userID <= 0 {
+		return fmt.Errorf("%w: некорректный отзыв", domain.ErrValidation)
+	}
+	return s.repo.HideDishReview(ctx, dishID, userID, s.now())
+}
+
 func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error) {
 	p, err := s.repo.Place(ctx, id)
 	if err != nil {
 		return domain.Place{}, nil, err
 	}
 	dishes, err := s.repo.Dishes(ctx, id)
+	if err != nil {
+		return domain.Place{}, nil, err
+	}
+	p.Reviews, err = s.repo.PlaceReviews(ctx, id, reviewLimit)
 	return p, dishes, err
 }
 
 func (s *Service) Dish(ctx context.Context, id int64) (domain.Dish, error) {
-	return s.repo.Dish(ctx, id)
+	d, err := s.repo.Dish(ctx, id)
+	if err != nil {
+		return domain.Dish{}, err
+	}
+	d.Reviews, err = s.repo.DishReviews(ctx, id, reviewLimit)
+	return d, err
 }
 
 func (s *Service) Cities(ctx context.Context) ([]domain.CityStat, error) {
@@ -265,4 +313,19 @@ func text(s string, limit int, field string) (string, error) {
 		return "", fmt.Errorf("%w: %s длиннее %d символов", domain.ErrValidation, field, limit)
 	}
 	return s, nil
+}
+
+func cleanReview(review, photoFileID string) (string, string, error) {
+	review = strings.Join(strings.Fields(review), " ")
+	photoFileID = strings.TrimSpace(photoFileID)
+	if utf8.RuneCountInString(review) > maxReviewLen {
+		return "", "", fmt.Errorf("%w: отзыв длиннее %d символов", domain.ErrValidation, maxReviewLen)
+	}
+	if len(photoFileID) > maxPhotoIDLen {
+		return "", "", fmt.Errorf("%w: некорректное фото", domain.ErrValidation)
+	}
+	if review == "" && photoFileID == "" {
+		return "", "", fmt.Errorf("%w: напишите отзыв или отправьте фото", domain.ErrValidation)
+	}
+	return review, photoFileID, nil
 }

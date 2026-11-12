@@ -26,6 +26,9 @@ const (
 	dishLine       = "• %s"
 	dishCardTitle  = "🍽 <b>%s</b>"
 	dishCardPlace  = "🌯 %s"
+	reviewLine     = "💬 <b>%s</b> ★%s%s"
+	reviewTextPart = " — %s"
+	reviewPhotoTag = " 📷"
 	invalidText    = "⚠️ %s"
 )
 
@@ -45,7 +48,10 @@ type texts struct {
 	btnCancel          string
 	btnAllCities       string
 	btnReport          string
+	btnReview          string
+	btnPhoto           string
 	btnHide            string
+	btnHideReview      string
 	btnMerge           string
 	askLangText        string
 	langSavedText      string
@@ -54,6 +60,7 @@ type texts struct {
 	askDishNameText    string
 	askDishPriceText   string
 	askRateText        string
+	askReviewText      string
 	askConfirmCityText string
 	cityMismatchText   string
 	rateLimitText      string
@@ -61,11 +68,13 @@ type texts struct {
 	mergeNoTargetsText string
 	addressNotFound    string
 	rateSavedText      string
+	reviewSavedText    string
 	placeSavedText     string
 	dishSavedText      string
 	reportSavedText    string
 	placeHiddenText    string
 	dishHiddenText     string
+	reviewHiddenText   string
 	placeMergedText    string
 	unsupportedText    string
 	notFoundText       string
@@ -84,6 +93,8 @@ type texts struct {
 	unratedLine        string
 	dishesTitle        string
 	dishesEmpty        string
+	reviewsTitle       string
+	anonymousAuthor    string
 	metersText         string
 	kilometersText     string
 	ratingWords        [3]string
@@ -99,20 +110,23 @@ var locales = map[domain.Lang]texts{
 		helpText:      "Выберите действие в меню снизу или отправьте геопозицию 📍",
 		cancelledText: "Отменено",
 
-		btnNearby:    "📍 Рядом со мной",
-		btnCities:    "🏙 Города",
-		btnAdd:       "➕ Добавить заведение",
-		btnLang:      "🌐 Язык",
-		btnAddHere:   "➕ Добавить заведение здесь",
-		btnRate:      "⭐ Оценить",
-		btnAddDish:   "➕ Блюдо",
-		btnMap:       "🗺 На карте",
-		btnBack:      "← К заведению",
-		btnCancel:    "✖️ Отмена",
-		btnAllCities: "🏙 Все города",
-		btnReport:    "🚩 Пожаловаться",
-		btnHide:      "🙈 Скрыть",
-		btnMerge:     "🔀 Объединить",
+		btnNearby:     "📍 Рядом со мной",
+		btnCities:     "🏙 Города",
+		btnAdd:        "➕ Добавить заведение",
+		btnLang:       "🌐 Язык",
+		btnAddHere:    "➕ Добавить заведение здесь",
+		btnRate:       "⭐ Оценить",
+		btnAddDish:    "➕ Блюдо",
+		btnMap:        "🗺 На карте",
+		btnBack:       "← К заведению",
+		btnCancel:     "✖️ Отмена",
+		btnAllCities:  "🏙 Все города",
+		btnReport:     "🚩 Пожаловаться",
+		btnReview:     "💬 Отзыв / фото",
+		btnPhoto:      "📷 Фото",
+		btnHide:       "🙈 Скрыть",
+		btnHideReview: "🧹 Скрыть отзыв",
+		btnMerge:      "🔀 Объединить",
 
 		askLangText:   "🌐 Выберите язык интерфейса:",
 		langSavedText: "✅ Язык изменён на русский",
@@ -124,6 +138,7 @@ var locales = map[domain.Lang]texts{
 		askDishNameText:    "Какое блюдо добавить в «%s»? Например: <i>Шаурма классическая</i>",
 		askDishPriceText:   "Сколько стоит «%s»? Напишите число, например <i>290</i>\nНе знаете — отправьте «-»",
 		askRateText:        "Оцените «%s» от 1 до 5\nМожно точнее — просто напишите, например <b>4.4</b>",
+		askReviewText:      "💬 Напишите короткий отзыв (до 300 символов) или пришлите фото шаурмы",
 		askConfirmCityText: "📍 Чтобы ставить оценки в городе <b>%s</b>, один раз отправьте геопозицию из любой точки этого города — например, кнопкой «📍 Рядом со мной»",
 		cityMismatchText:   "📍 Геопозиция в городе <b>%s</b>, а заведение находится в городе <b>%s</b>",
 		rateLimitText:      "⏳ Достигнут дневной лимит оценок. Попробуйте завтра",
@@ -131,11 +146,13 @@ var locales = map[domain.Lang]texts{
 		mergeNoTargetsText: "В этом городе пока нет других заведений для объединения",
 		addressNotFound:    "Не нашёл такой адрес 🤔 Уточните его или отправьте геопозицию через 📎",
 		rateSavedText:      "✅ Оценка %s сохранена",
+		reviewSavedText:    "✅ Отзыв сохранён",
 		placeSavedText:     "✅ Заведение добавлено. Поставьте первую оценку!",
 		dishSavedText:      "✅ Блюдо добавлено",
 		reportSavedText:    "🚩 Жалоба отправлена модераторам",
 		placeHiddenText:    "🙈 Заведение скрыто",
 		dishHiddenText:     "🙈 Блюдо скрыто",
+		reviewHiddenText:   "🧹 Отзыв скрыт",
 		placeMergedText:    "🔀 Заведения объединены",
 		unsupportedText:    "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
 		notFoundText:       "Не нашёл — возможно, запись скрыли",
@@ -155,6 +172,8 @@ var locales = map[domain.Lang]texts{
 		unratedLine:      "☆ пока без оценок",
 		dishesTitle:      "\n<b>Блюда:</b>",
 		dishesEmpty:      "\nБлюд пока нет — добавьте первое",
+		reviewsTitle:     "\n<b>Отзывы:</b>",
+		anonymousAuthor:  "Гость",
 		metersText:       "%d м",
 		kilometersText:   "%d.%d км",
 		ratingWords:      [3]string{"оценка", "оценки", "оценок"},
@@ -168,20 +187,23 @@ var locales = map[domain.Lang]texts{
 		helpText:      "Choose an action from the menu below or send your location 📍",
 		cancelledText: "Cancelled",
 
-		btnNearby:    "📍 Nearby",
-		btnCities:    "🏙 Cities",
-		btnAdd:       "➕ Add place",
-		btnLang:      "🌐 Language",
-		btnAddHere:   "➕ Add place here",
-		btnRate:      "⭐ Rate",
-		btnAddDish:   "➕ Dish",
-		btnMap:       "🗺 On map",
-		btnBack:      "← Back to place",
-		btnCancel:    "✖️ Cancel",
-		btnAllCities: "🏙 All cities",
-		btnReport:    "🚩 Report",
-		btnHide:      "🙈 Hide",
-		btnMerge:     "🔀 Merge",
+		btnNearby:     "📍 Nearby",
+		btnCities:     "🏙 Cities",
+		btnAdd:        "➕ Add place",
+		btnLang:       "🌐 Language",
+		btnAddHere:    "➕ Add place here",
+		btnRate:       "⭐ Rate",
+		btnAddDish:    "➕ Dish",
+		btnMap:        "🗺 On map",
+		btnBack:       "← Back to place",
+		btnCancel:     "✖️ Cancel",
+		btnAllCities:  "🏙 All cities",
+		btnReport:     "🚩 Report",
+		btnReview:     "💬 Review / photo",
+		btnPhoto:      "📷 Photo",
+		btnHide:       "🙈 Hide",
+		btnHideReview: "🧹 Hide review",
+		btnMerge:      "🔀 Merge",
 
 		askLangText:   "🌐 Choose your language:",
 		langSavedText: "✅ Language switched to English",
@@ -193,6 +215,7 @@ var locales = map[domain.Lang]texts{
 		askDishNameText:    "Which dish to add to \"%s\"? For example: <i>Classic shawarma</i>",
 		askDishPriceText:   "How much does \"%s\" cost? Enter a number, e.g. <i>14</i>\nIf unknown, send \"-\"",
 		askRateText:        "Rate \"%s\" from 1 to 5\nFor a precise score, just type it, e.g. <b>4.4</b>",
+		askReviewText:      "💬 Write a short review (up to 300 characters) or send a photo of the shawarma",
 		askConfirmCityText: "📍 To rate places in <b>%s</b>, share your location once from anywhere in this city — for example via \"📍 Nearby\"",
 		cityMismatchText:   "📍 Your location is in <b>%s</b>, while the place is in <b>%s</b>",
 		rateLimitText:      "⏳ Daily rating limit reached. Please try again tomorrow",
@@ -200,11 +223,13 @@ var locales = map[domain.Lang]texts{
 		mergeNoTargetsText: "No other places in this city to merge with",
 		addressNotFound:    "Couldn't find that address 🤔 Try refining it or send a location via 📎",
 		rateSavedText:      "✅ Rating %s saved",
+		reviewSavedText:    "✅ Review saved",
 		placeSavedText:     "✅ Place added. Leave the first rating!",
 		dishSavedText:      "✅ Dish added",
 		reportSavedText:    "🚩 Report sent to moderators",
 		placeHiddenText:    "🙈 Place hidden",
 		dishHiddenText:     "🙈 Dish hidden",
+		reviewHiddenText:   "🧹 Review hidden",
 		placeMergedText:    "🔀 Places merged",
 		unsupportedText:    "This country is not supported yet 🙏 We're already aware of it",
 		notFoundText:       "Not found — it may have been hidden",
@@ -224,6 +249,8 @@ var locales = map[domain.Lang]texts{
 		unratedLine:      "☆ no ratings yet",
 		dishesTitle:      "\n<b>Dishes:</b>",
 		dishesEmpty:      "\nNo dishes yet — add the first one",
+		reviewsTitle:     "\n<b>Reviews:</b>",
+		anonymousAuthor:  "Guest",
 		metersText:       "%d m",
 		kilometersText:   "%d.%d km",
 		ratingWords:      [3]string{"rating", "ratings", "ratings"},
@@ -237,20 +264,23 @@ var locales = map[domain.Lang]texts{
 		helpText:      "აირჩიეთ მოქმედება ქვედა მენიუში ან გაგზავნეთ მდებარეობა 📍",
 		cancelledText: "გაუქმებულია",
 
-		btnNearby:    "📍 ჩემთან ახლოს",
-		btnCities:    "🏙 ქალაქები",
-		btnAdd:       "➕ ობიექტის დამატება",
-		btnLang:      "🌐 ენა",
-		btnAddHere:   "➕ ობიექტის დამატება აქ",
-		btnRate:      "⭐ შეფასება",
-		btnAddDish:   "➕ კერძი",
-		btnMap:       "🗺 რუკაზე",
-		btnBack:      "← ობიექტზე",
-		btnCancel:    "✖️ გაუქმება",
-		btnAllCities: "🏙 ყველა ქალაქი",
-		btnReport:    "🚩 გასაჩივრება",
-		btnHide:      "🙈 დამალვა",
-		btnMerge:     "🔀 გაერთიანება",
+		btnNearby:     "📍 ჩემთან ახლოს",
+		btnCities:     "🏙 ქალაქები",
+		btnAdd:        "➕ ობიექტის დამატება",
+		btnLang:       "🌐 ენა",
+		btnAddHere:    "➕ ობიექტის დამატება აქ",
+		btnRate:       "⭐ შეფასება",
+		btnAddDish:    "➕ კერძი",
+		btnMap:        "🗺 რუკაზე",
+		btnBack:       "← ობიექტზე",
+		btnCancel:     "✖️ გაუქმება",
+		btnAllCities:  "🏙 ყველა ქალაქი",
+		btnReport:     "🚩 გასაჩივრება",
+		btnReview:     "💬 მიმოხილვა / ფოტო",
+		btnPhoto:      "📷 ფოტო",
+		btnHide:       "🙈 დამალვა",
+		btnHideReview: "🧹 მიმოხილვის დამალვა",
+		btnMerge:      "🔀 გაერთიანება",
 
 		askLangText:   "🌐 აირჩიეთ ინტერფეისის ენა:",
 		langSavedText: "✅ ენა შეიცვალა ქართულზე",
@@ -262,6 +292,7 @@ var locales = map[domain.Lang]texts{
 		askDishNameText:    "რომელი კერძი დავამატოთ «%s»-ში? მაგალითად: <i>კლასიკური შაურმა</i>",
 		askDishPriceText:   "რა ღირს «%s»? დაწერეთ რიცხვი, მაგალითად <i>14</i>\nთუ არ იცით — გაგზავნეთ «-»",
 		askRateText:        "შეაფასეთ «%s» 1-დან 5-მდე\nუფრო ზუსტად — უბრალოდ მოგვწერეთ, მაგალითად <b>4.4</b>",
+		askReviewText:      "💬 დაწერეთ მოკლე მიმოხილვა (300 სიმბოლომდე) ან გამოგზავნეთ შაურმის ფოტო",
 		askConfirmCityText: "📍 ქალაქ <b>%s</b>-ში შესაფასებლად ერთხელ გაგზავნეთ მდებარეობა ამ ქალაქის ნებისმიერი წერტილიდან — მაგალითად ღილაკით «📍 ჩემთან ახლოს»",
 		cityMismatchText:   "📍 მდებარეობა არის ქალაქში <b>%s</b>, ხოლო ობიექტი მდებარეობს ქალაქში <b>%s</b>",
 		rateLimitText:      "⏳ შეფასებების დღიური ლიმიტი ამოიწურა. სცადეთ ხვალ",
@@ -269,11 +300,13 @@ var locales = map[domain.Lang]texts{
 		mergeNoTargetsText: "ამ ქალაქში გასაერთიანებელი სხვა ობიექტები არ არის",
 		addressNotFound:    "მისამართი ვერ მოიძებნა 🤔 დააზუსტეთ ან გაგზავნეთ მდებარეობა 📎-ით",
 		rateSavedText:      "✅ შეფასება %s შენახულია",
+		reviewSavedText:    "✅ მიმოხილვა შენახულია",
 		placeSavedText:     "✅ ობიექტი დამატებულია. დაწერეთ პირველი შეფასება!",
 		dishSavedText:      "✅ კერძი დამატებულია",
 		reportSavedText:    "🚩 საჩივარი გაეგზავნა მოდერატორებს",
 		placeHiddenText:    "🙈 ობიექტი დამალულია",
 		dishHiddenText:     "🙈 კერძი დამალულია",
+		reviewHiddenText:   "🧹 მიმოხილვა დამალულია",
 		placeMergedText:    "🔀 ობიექტები გაერთიანდა",
 		unsupportedText:    "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏",
 		notFoundText:       "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
@@ -293,6 +326,8 @@ var locales = map[domain.Lang]texts{
 		unratedLine:      "☆ ჯერ შეფასების გარეშე",
 		dishesTitle:      "\n<b>კერძები:</b>",
 		dishesEmpty:      "\nკერძები ჯერ არ არის — დაამატეთ პირველი",
+		reviewsTitle:     "\n<b>მიმოხილვები:</b>",
+		anonymousAuthor:  "სტუმარი",
 		metersText:       "%d მ",
 		kilometersText:   "%d.%d კმ",
 		ratingWords:      [3]string{"შეფასება", "შეფასება", "შეფასება"},

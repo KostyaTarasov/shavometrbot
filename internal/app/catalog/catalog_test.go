@@ -21,6 +21,8 @@ type fakeRepo struct {
 	visited      bool
 	dailyRatings int
 	reports      []string
+	review       string
+	photo        string
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -60,6 +62,21 @@ func (f *fakeRepo) DailyRatings(context.Context, int64, time.Time) (int, error) 
 
 func (f *fakeRepo) Report(_ context.Context, _ int64, kind string, _ int64, _ time.Time) error {
 	f.reports = append(f.reports, kind)
+	return nil
+}
+
+func (f *fakeRepo) SavePlaceReview(_ context.Context, _, _ int64, review, photo string, _ time.Time) error {
+	f.review, f.photo = review, photo
+	return nil
+}
+
+func (f *fakeRepo) SaveDishReview(_ context.Context, _, _ int64, review, photo string, _ time.Time) error {
+	f.review, f.photo = review, photo
+	return nil
+}
+
+func (f *fakeRepo) HidePlaceReview(_ context.Context, placeID, _ int64, _ time.Time) error {
+	f.hidden = append(f.hidden, placeID)
 	return nil
 }
 
@@ -189,6 +206,21 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 	}
 	if len(repo.reports) != 2 || repo.reports[0] != "place" || repo.reports[1] != "dish" {
 		t.Fatalf("жалобы: %v", repo.reports)
+	}
+	if err := svc.SavePlaceReview(t.Context(), 1, 1, "", ""); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("пустой отзыв: %v", err)
+	}
+	if err := svc.SavePlaceReview(t.Context(), 1, 1, strings.Repeat("а", maxReviewLen+1), ""); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("длинный отзыв: %v", err)
+	}
+	if err := svc.SavePlaceReview(t.Context(), 1, 1, "  Сочная   шаурма ", "file_123"); err != nil {
+		t.Fatal(err)
+	}
+	if repo.review != "Сочная шаурма" || repo.photo != "file_123" {
+		t.Fatalf("отзыв и фото: %q, %q", repo.review, repo.photo)
+	}
+	if err := svc.HidePlaceReview(t.Context(), 1, 2); err != nil || len(repo.hidden) != 1 {
+		t.Fatalf("скрытие отзыва: %v", err)
 	}
 }
 

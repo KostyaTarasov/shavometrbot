@@ -41,10 +41,15 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 	if len(rows) != 2 || rows[1][0].CallbackData != "fgp:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
-	adminView := placeView(domain.LangRU, domain.Place{ID: 1, CityName: "Москва", Name: "Шаурма"}, nil, true)
+	adminView := placeView(domain.LangRU, domain.Place{
+		ID:       1,
+		CityName: "Москва",
+		Name:     "Шаурма",
+		Reviews:  []domain.Review{{UserID: 7, Author: "Костя", Score: 48, Text: "Отлично", PhotoFileID: "ph1"}},
+	}, nil, true)
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(adminRows) != 3 || adminRows[2][0].CallbackData != "hp:1" || adminRows[2][1].CallbackData != "mp:1" {
-		t.Fatalf("нет кнопок модерации для администратора: %+v", adminRows)
+	if len(adminRows) != 5 || adminRows[1][0].CallbackData != "php:1" || adminRows[3][0].CallbackData != "hp:1" || adminRows[4][0].CallbackData != "hmp:1:7" {
+		t.Fatalf("нет кнопок фото и модерации для администратора: %+v", adminRows)
 	}
 }
 

@@ -241,8 +241,8 @@ func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now
 		args []any
 	}{
 		{
-			`INSERT INTO place_ratings (place_id, user_id, score, created_at, updated_at)
-			SELECT $1, user_id, score, created_at, updated_at
+			`INSERT INTO place_ratings (place_id, user_id, score, review, photo_file_id, media_hidden_at, created_at, updated_at)
+			SELECT $1, user_id, score, review, photo_file_id, media_hidden_at, created_at, updated_at
 			FROM place_ratings WHERE place_id = $2
 			ON CONFLICT (place_id, user_id) DO NOTHING`,
 			[]any{targetID, duplicateID},
@@ -252,8 +252,8 @@ func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now
 			[]any{duplicateID},
 		},
 		{
-			`INSERT INTO dish_ratings (dish_id, user_id, score, created_at, updated_at)
-			SELECT td.id, dr.user_id, dr.score, dr.created_at, dr.updated_at
+			`INSERT INTO dish_ratings (dish_id, user_id, score, review, photo_file_id, media_hidden_at, created_at, updated_at)
+			SELECT td.id, dr.user_id, dr.score, dr.review, dr.photo_file_id, dr.media_hidden_at, dr.created_at, dr.updated_at
 			FROM dishes dd
 			JOIN dishes td ON td.place_id = $1 AND td.hidden_at IS NULL AND lower(td.name) = lower(dd.name)
 			JOIN dish_ratings dr ON dr.dish_id = dd.id
@@ -323,6 +323,99 @@ func (s *Store) Report(ctx context.Context, userID int64, kind string, targetID 
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (user_id, target_kind, target_id) DO NOTHING`, userID, kind, targetID, now)
 	return err
+}
+
+func (s *Store) SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE place_ratings
+		SET review = CASE WHEN $3 <> '' THEN $3 ELSE review END,
+			photo_file_id = CASE WHEN $4 <> '' THEN $4 ELSE photo_file_id END,
+			media_hidden_at = NULL,
+			updated_at = $5
+		WHERE place_id = $1 AND user_id = $2`, placeID, userID, review, photoFileID, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE dish_ratings
+		SET review = CASE WHEN $3 <> '' THEN $3 ELSE review END,
+			photo_file_id = CASE WHEN $4 <> '' THEN $4 ELSE photo_file_id END,
+			media_hidden_at = NULL,
+			updated_at = $5
+		WHERE dish_id = $1 AND user_id = $2`, dishID, userID, review, photoFileID, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) PlaceReviews(ctx context.Context, placeID int64, limit int) ([]domain.Review, error) {
+	rows, err := s.pool.Query(ctx, `SELECT r.user_id, coalesce(nullif(u.first_name, ''), nullif(u.username, ''), ''), r.score, r.review, r.photo_file_id
+		FROM place_ratings r
+		JOIN users u ON u.telegram_id = r.user_id
+		WHERE r.place_id = $1 AND r.media_hidden_at IS NULL AND (r.review <> '' OR r.photo_file_id <> '')
+		ORDER BY r.updated_at DESC
+		LIMIT $2`, placeID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanReviews(rows)
+}
+
+func (s *Store) DishReviews(ctx context.Context, dishID int64, limit int) ([]domain.Review, error) {
+	rows, err := s.pool.Query(ctx, `SELECT r.user_id, coalesce(nullif(u.first_name, ''), nullif(u.username, ''), ''), r.score, r.review, r.photo_file_id
+		FROM dish_ratings r
+		JOIN users u ON u.telegram_id = r.user_id
+		WHERE r.dish_id = $1 AND r.media_hidden_at IS NULL AND (r.review <> '' OR r.photo_file_id <> '')
+		ORDER BY r.updated_at DESC
+		LIMIT $2`, dishID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanReviews(rows)
+}
+
+func (s *Store) HidePlaceReview(ctx context.Context, placeID, userID int64, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE place_ratings SET media_hidden_at = $3 WHERE place_id = $1 AND user_id = $2 AND media_hidden_at IS NULL`, placeID, userID, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) HideDishReview(ctx context.Context, dishID, userID int64, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE dish_ratings SET media_hidden_at = $3 WHERE dish_id = $1 AND user_id = $2 AND media_hidden_at IS NULL`, dishID, userID, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func scanReviews(rows pgx.Rows) ([]domain.Review, error) {
+	defer rows.Close()
+	var out []domain.Review
+	for rows.Next() {
+		var r domain.Review
+		if err := rows.Scan(&r.UserID, &r.Author, &r.Score, &r.Text, &r.PhotoFileID); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score domain.Score, now time.Time) error {

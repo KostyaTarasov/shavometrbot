@@ -38,6 +38,10 @@ type Catalog interface {
 	CanRate(ctx context.Context, userID, cityID int64) error
 	RatePlace(ctx context.Context, userID, placeID int64, s domain.Score) error
 	RateDish(ctx context.Context, userID, dishID int64, s domain.Score) error
+	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) error
+	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) error
+	HidePlaceReview(ctx context.Context, placeID, userID int64) error
+	HideDishReview(ctx context.Context, dishID, userID int64) error
 	ReportPlace(ctx context.Context, userID, placeID int64) error
 	ReportDish(ctx context.Context, userID, dishID int64) error
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
@@ -187,6 +191,16 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			return
 		}
 		h.saveScore(ctx, b, userID, lang, d.Step == domain.StepPlaceScore, d.TargetID, score)
+	case domain.StepPlaceReview, domain.StepDishReview:
+		reviewText := text
+		if reviewText == "" {
+			reviewText = strings.TrimSpace(msg.Caption)
+		}
+		photoID := ""
+		if len(msg.Photo) > 0 {
+			photoID = msg.Photo[len(msg.Photo)-1].FileID
+		}
+		h.saveReview(ctx, b, userID, lang, d.Step == domain.StepPlaceReview, d.TargetID, reviewText, photoID)
 	default:
 		h.send(ctx, b, userID, view{t.helpText, mainMenu(lang)})
 	}
@@ -256,9 +270,18 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			return
 		}
 		h.saveScore(ctx, b, userID, lang, action == "sp", id, domain.Score(n*10))
+	case "rvp", "rvd":
+		step := domain.StepDishReview
+		if action == "rvp" {
+			step = domain.StepPlaceReview
+		}
+		h.setDialog(ctx, userID, domain.Dialog{Step: step, TargetID: id})
+		h.send(ctx, b, userID, view{t.askReviewText, cancelKeyboard(lang)})
+	case "php", "phd":
+		h.showPhoto(ctx, b, userID, lang, action == "php", id)
 	case "fgp", "fgd":
 		h.report(ctx, b, userID, lang, action == "fgp", id)
-	case "hp", "hd", "mp", "mto":
+	case "hp", "hd", "mp", "mto", "hmp", "hmd":
 		h.onModeration(ctx, b, userID, lang, action, id, extra)
 	}
 }
@@ -317,6 +340,22 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{t.placeMergedText, mainMenu(lang)})
 		h.showPlace(ctx, b, userID, lang, targetID)
+	case "hmp", "hmd":
+		authorID, err := strconv.ParseInt(extra, 10, 64)
+		if err != nil {
+			return
+		}
+		hide, show := h.catalog.HideDishReview, h.showDish
+		if action == "hmp" {
+			hide, show = h.catalog.HidePlaceReview, h.showPlace
+		}
+		if err := hide(ctx, id, authorID); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "отзыв скрыт", "event", "review_hidden", "user_id", userID, "target_id", id)
+		h.send(ctx, b, userID, view{t.reviewHiddenText, mainMenu(lang)})
+		show(ctx, b, userID, lang, id)
 	}
 }
 
@@ -462,8 +501,57 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).rateSavedText, score), mainMenu(lang)})
+	h.send(ctx, b, userID, rateSavedView(lang, place, id, score))
 	show(ctx, b, userID, lang, id)
+}
+
+func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reviewText, photoID string) {
+	save, show := h.catalog.SaveDishReview, h.showDish
+	target := "dish"
+	if place {
+		save, show = h.catalog.SavePlaceReview, h.showPlace
+		target = "place"
+	}
+	if err := save(ctx, userID, id, reviewText, photoID); err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.logger.InfoContext(ctx, "сохранён отзыв", "event", "review_saved", "user_id", userID, "target", target, "target_id", id)
+	h.reset(ctx, userID)
+	h.send(ctx, b, userID, view{tr(lang).reviewSavedText, mainMenu(lang)})
+	show(ctx, b, userID, lang, id)
+}
+
+func (h *Handler) showPhoto(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64) {
+	var reviews []domain.Review
+	if place {
+		p, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		reviews = p.Reviews
+	} else {
+		d, err := h.catalog.Dish(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		reviews = d.Reviews
+	}
+	for _, r := range reviews {
+		if r.PhotoFileID == "" {
+			continue
+		}
+		if _, err := b.SendPhoto(ctx, &bot.SendPhotoParams{
+			ChatID: userID,
+			Photo:  &models.InputFileString{Data: r.PhotoFileID},
+		}); err != nil {
+			h.logger.ErrorContext(ctx, "не удалось отправить фото", "event", "send_photo_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		}
+		return
+	}
+	h.send(ctx, b, userID, view{tr(lang).notFoundText, nil})
 }
 
 func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {

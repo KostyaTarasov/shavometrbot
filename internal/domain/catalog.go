@@ -37,6 +37,14 @@ type Rating struct {
 	Count int
 }
 
+type Review struct {
+	UserID      int64
+	Author      string
+	Score       Score
+	Text        string
+	PhotoFileID string
+}
+
 type Place struct {
 	ID       int64
 	CityID   int64
@@ -46,6 +54,7 @@ type Place struct {
 	Point    *Point
 	Rating   Rating
 	Distance int
+	Reviews  []Review
 }
 
 type Dish struct {
@@ -57,6 +66,7 @@ type Dish struct {
 	Name      string
 	Price     *Money
 	Rating    Rating
+	Reviews   []Review
 }
 
 type CityStat struct {

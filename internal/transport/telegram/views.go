@@ -154,6 +154,10 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin boo
 		lines = append(lines, fmt.Sprintf(dishLine, html.EscapeString(dishSummary(d))))
 		rows = append(rows, button("🍽 "+dishSummary(d), "d:"+strconv.FormatInt(d.ID, 10)))
 	}
+	lines, hasPhoto := appendReviews(lang, lines, p.Reviews)
+	if hasPhoto {
+		rows = append(rows, button(t.btnPhoto, "php:"+id))
+	}
 	if p.Point != nil {
 		url := fmt.Sprintf("https://maps.google.com/?q=%.6f,%.6f", p.Point.Lat, p.Point.Lon)
 		rows = append(rows, []models.InlineKeyboardButton{
@@ -168,6 +172,9 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin boo
 			{Text: t.btnHide, CallbackData: "hp:" + id},
 			{Text: t.btnMerge, CallbackData: "mp:" + id},
 		})
+		if len(p.Reviews) > 0 {
+			rows = append(rows, button(t.btnHideReview, "hmp:"+id+":"+strconv.FormatInt(p.Reviews[0].UserID, 10)))
+		}
 	}
 	return view{strings.Join(lines, "\n"), inline(rows...)}
 }
@@ -178,23 +185,67 @@ func dishView(lang domain.Lang, d domain.Dish, admin bool) view {
 	if d.Price != nil {
 		title += " — " + d.Price.String()
 	}
-	text := strings.Join([]string{
+	lines := []string{
 		fmt.Sprintf(dishCardTitle, html.EscapeString(title)),
 		fmt.Sprintf(dishCardPlace, html.EscapeString(d.PlaceName)),
 		ratingText(lang, d.Rating),
-	}, "\n")
+	}
+	lines, hasPhoto := appendReviews(lang, lines, d.Reviews)
 	id := strconv.FormatInt(d.ID, 10)
 	rows := [][]models.InlineKeyboardButton{
 		{
 			{Text: t.btnRate, CallbackData: "rd:" + id},
 			{Text: t.btnReport, CallbackData: "fgd:" + id},
 		},
-		button(t.btnBack, "p:"+strconv.FormatInt(d.PlaceID, 10)),
 	}
+	if hasPhoto {
+		rows = append(rows, button(t.btnPhoto, "phd:"+id))
+	}
+	rows = append(rows, button(t.btnBack, "p:"+strconv.FormatInt(d.PlaceID, 10)))
 	if admin {
 		rows = append(rows, button(t.btnHide, "hd:"+id))
+		if len(d.Reviews) > 0 {
+			rows = append(rows, button(t.btnHideReview, "hmd:"+id+":"+strconv.FormatInt(d.Reviews[0].UserID, 10)))
+		}
 	}
-	return view{text, inline(rows...)}
+	return view{strings.Join(lines, "\n"), inline(rows...)}
+}
+
+func appendReviews(lang domain.Lang, lines []string, reviews []domain.Review) ([]string, bool) {
+	if len(reviews) == 0 {
+		return lines, false
+	}
+	t := tr(lang)
+	lines = append(lines, t.reviewsTitle)
+	hasPhoto := false
+	for _, r := range reviews {
+		author := r.Author
+		if author == "" {
+			author = t.anonymousAuthor
+		}
+		suffix := ""
+		if r.PhotoFileID != "" {
+			hasPhoto = true
+			suffix += reviewPhotoTag
+		}
+		if r.Text != "" {
+			suffix += fmt.Sprintf(reviewTextPart, html.EscapeString(r.Text))
+		}
+		lines = append(lines, fmt.Sprintf(reviewLine, html.EscapeString(author), r.Score, suffix))
+	}
+	return lines, hasPhoto
+}
+
+func rateSavedView(lang domain.Lang, place bool, id int64, score domain.Score) view {
+	t := tr(lang)
+	prefix := "rvd:"
+	if place {
+		prefix = "rvp:"
+	}
+	return view{
+		text:   fmt.Sprintf(t.rateSavedText, score),
+		markup: inline(button(t.btnReview, prefix+strconv.FormatInt(id, 10))),
+	}
 }
 
 func mergeView(lang domain.Lang, source domain.Place, places []domain.Place) view {
