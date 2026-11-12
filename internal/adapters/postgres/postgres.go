@@ -25,11 +25,16 @@ func Open(ctx context.Context, url string) (*Store, error) {
 
 func (s *Store) Close() { s.pool.Close() }
 
-func (s *Store) UpsertUser(ctx context.Context, u domain.User, now time.Time) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO users (telegram_id, username, first_name, created_at, last_seen_at)
-		VALUES ($1, $2, $3, $4, $4)
-		ON CONFLICT (telegram_id) DO UPDATE
-		SET username = EXCLUDED.username, first_name = EXCLUDED.first_name, last_seen_at = EXCLUDED.last_seen_at`,
-		u.ID, u.Username, u.FirstName, now)
+func (s *Store) UpsertUser(ctx context.Context, u domain.User, source string, now time.Time) error {
+	_, err := s.pool.Exec(ctx, `WITH saved AS (
+		INSERT INTO users (telegram_id, username, first_name, created_at, last_seen_at, acquisition_source)
+		VALUES ($1, $2, $3, $4, $4, $5)
+		ON CONFLICT (telegram_id) DO UPDATE SET username = EXCLUDED.username, first_name = EXCLUDED.first_name,
+			last_seen_at = GREATEST(users.last_seen_at, EXCLUDED.last_seen_at)
+		RETURNING telegram_id
+	)
+	INSERT INTO user_activity (day, telegram_id)
+	SELECT $6::date, telegram_id FROM saved
+	ON CONFLICT DO NOTHING`, u.ID, u.Username, u.FirstName, now, source, now)
 	return err
 }

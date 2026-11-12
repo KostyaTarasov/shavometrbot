@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,8 +13,10 @@ import (
 
 const maxNameLen = 64
 
+var sourcePattern = regexp.MustCompile(`^src_[a-z0-9][a-z0-9_-]{0,31}$`)
+
 type Repository interface {
-	UpsertUser(context.Context, domain.User, time.Time) error
+	UpsertUser(ctx context.Context, u domain.User, source string, now time.Time) error
 }
 
 type Service struct {
@@ -23,13 +26,20 @@ type Service struct {
 
 func New(repo Repository) *Service { return &Service{repo: repo, now: time.Now} }
 
-func (s *Service) Register(ctx context.Context, u domain.User) error {
+func (s *Service) Register(ctx context.Context, u domain.User, payload string) error {
 	if u.ID <= 0 {
 		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
 	u.Username = clip(u.Username)
 	u.FirstName = clip(u.FirstName)
-	return s.repo.UpsertUser(ctx, u, s.now())
+	source := ""
+	if sourcePattern.MatchString(payload) {
+		source = strings.TrimPrefix(payload, "src_")
+	}
+	if err := s.repo.UpsertUser(ctx, u, source, s.now()); err != nil {
+		return fmt.Errorf("сохранение пользователя и активности: %w", err)
+	}
+	return nil
 }
 
 func clip(s string) string {

@@ -19,7 +19,7 @@ import (
 const updateTimeout = 15 * time.Second
 
 type Users interface {
-	Register(context.Context, domain.User) error
+	Register(ctx context.Context, u domain.User, payload string) error
 }
 
 type Catalog interface {
@@ -76,22 +76,20 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 	defer cancel()
 	switch {
 	case update.Message != nil && update.Message.From != nil && update.Message.Chat.Type == models.ChatTypePrivate:
-		if h.register(ctx, update.Message.From) {
-			h.onMessage(ctx, b, update.Message)
-		}
+		h.onMessage(ctx, b, update.Message)
 	case update.CallbackQuery != nil:
 		q := update.CallbackQuery
 		if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID}); err != nil {
 			h.logger.Warn("не удалось ответить на нажатие", "user_id", q.From.ID, "error", err)
 		}
-		if h.register(ctx, &q.From) {
+		if h.register(ctx, &q.From, "") {
 			h.onCallback(ctx, b, q.From.ID, q.Data)
 		}
 	}
 }
 
-func (h *Handler) register(ctx context.Context, u *models.User) bool {
-	err := h.users.Register(ctx, domain.User{ID: u.ID, Username: u.Username, FirstName: u.FirstName})
+func (h *Handler) register(ctx context.Context, u *models.User, payload string) bool {
+	err := h.users.Register(ctx, domain.User{ID: u.ID, Username: u.Username, FirstName: u.FirstName}, payload)
 	if err != nil {
 		h.logger.Error("не удалось сохранить пользователя", "user_id", u.ID, "error", err)
 	}
@@ -100,6 +98,14 @@ func (h *Handler) register(ctx context.Context, u *models.User) bool {
 
 func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message) {
 	userID := msg.From.ID
+	text := strings.TrimSpace(msg.Text)
+	command, payload, _ := strings.Cut(text, " ")
+	if command != "/start" {
+		payload = ""
+	}
+	if !h.register(ctx, msg.From, payload) {
+		return
+	}
 	d := h.dialog(userID)
 	if msg.Venue != nil {
 		msg.Location = &msg.Venue.Location
@@ -113,8 +119,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.nearby(ctx, b, userID, p)
 		return
 	}
-	text := strings.TrimSpace(msg.Text)
-	if command, _, _ := strings.Cut(text, " "); command == "/start" {
+	if command == "/start" {
 		h.reset(userID)
 		h.send(ctx, b, userID, view{welcomeText, mainMenu()})
 		return

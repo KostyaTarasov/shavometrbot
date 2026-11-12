@@ -23,7 +23,7 @@ func TestCatalogQueries(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	for _, id := range []int64{1, 2} {
-		if err := s.UpsertUser(ctx, domain.User{ID: id}, now); err != nil {
+		if err := s.UpsertUser(ctx, domain.User{ID: id}, "", now); err != nil {
 			t.Fatal(err)
 		}
 	}
