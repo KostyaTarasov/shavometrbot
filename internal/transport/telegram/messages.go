@@ -44,6 +44,10 @@ const (
 	sharePlaceRated    = "🌯 %s (%s) — ★%s"
 	shareDishText      = "🍽 %s — %s"
 	shareCityText      = "🏆 %s"
+	btnStylePrimary    = "primary"
+	btnStyleDanger     = "danger"
+	btnGoogleMaps      = "🌐 Google Maps"
+	googleMapsURL      = "https://maps.google.com/?q=%.6f,%.6f"
 )
 
 type texts struct {
@@ -61,6 +65,11 @@ type texts struct {
 	cmdLangDesc        string
 	cmdHelpDesc        string
 	searchPlaceholder  string
+	phPlaceWhere       string
+	phPlaceName        string
+	phDishName         string
+	phDishPrice        string
+	phReview           string
 	searchTitle        string
 	searchPlacesTitle  string
 	searchEmptyText    string
@@ -141,10 +150,10 @@ type texts struct {
 
 var locales = map[domain.Lang]texts{
 	domain.LangRU: {
-		welcomeText: "🌯 <b>Шавометр</b> — народный рейтинг шаурмы.\n\n" +
-			"📍 <b>Рядом со мной</b> — отправьте геопозицию и увидите оценки поблизости\n" +
-			"🏙 <b>Города</b> — где уже есть оценки, а где пока пусто\n" +
-			"➕ <b>Добавить заведение</b> — если вашей шаурмы ещё нет",
+		welcomeText: "👋 Привет! Я <b>Шавометр</b> 🌯\n" +
+			"Покажу, где шаурма вкуснее\n\n" +
+			"📍 Нажмите <b>Рядом со мной</b> снизу\n" +
+			"🔍 Или напишите название заведения",
 		helpText: "Выберите действие в меню снизу, напишите название заведения или отправьте геопозицию 📍",
 		commandHelpText: "🌯 <b>Справка по Шавометру</b>\n\n" +
 			"• <b>Поиск по названию</b> — просто напишите название заведения или блюда в чат\n" +
@@ -165,6 +174,11 @@ var locales = map[domain.Lang]texts{
 		cmdLangDesc:        "Сменить язык интерфейса",
 		cmdHelpDesc:        "Справка и команды",
 		searchPlaceholder:  "Название шаурмичной…",
+		phPlaceWhere:       "Например: Москва, Тверская 7",
+		phPlaceName:        "Например: Шаурма №1",
+		phDishName:         "Например: Шаурма классическая",
+		phDishPrice:        "Например: 12.50 или -",
+		phReview:           "Отзыв до 300 символов…",
 		searchTitle:        "🔍 <b>Найдено по запросу «%s»</b>",
 		searchPlacesTitle:  "\n<b>Заведения:</b>",
 		searchEmptyText:    "🔍 По запросу «%s» ничего не нашлось.\nНе нашли? Добавьте заведение!",
@@ -249,10 +263,10 @@ var locales = map[domain.Lang]texts{
 		placeWords:       [3]string{"место", "места", "мест"},
 	},
 	domain.LangEN: {
-		welcomeText: "🌯 <b>Shavometr</b> — community shawarma ratings.\n\n" +
-			"📍 <b>Nearby</b> — share your location to see rated spots around you\n" +
-			"🏙 <b>Cities</b> — see where spots are already rated\n" +
-			"➕ <b>Add place</b> — if your favorite shawarma isn't listed yet",
+		welcomeText: "👋 Hi! I'm <b>Shavometr</b> 🌯\n" +
+			"I'll show you where shawarma is best\n\n" +
+			"📍 Tap <b>Nearby</b> below\n" +
+			"🔍 Or type a place name",
 		helpText: "Choose an action below, type a place name, or send your location 📍",
 		commandHelpText: "🌯 <b>Shavometr Help</b>\n\n" +
 			"• <b>Search by name</b> — type any place or dish name directly in chat\n" +
@@ -273,6 +287,11 @@ var locales = map[domain.Lang]texts{
 		cmdLangDesc:        "Switch interface language",
 		cmdHelpDesc:        "Help and commands",
 		searchPlaceholder:  "Shawarma spot or dish…",
+		phPlaceWhere:       "e.g. Tbilisi, Rustaveli 1",
+		phPlaceName:        "e.g. Shawarma #1",
+		phDishName:         "e.g. Classic shawarma",
+		phDishPrice:        "e.g. 12.50 or -",
+		phReview:           "Short review up to 300 chars…",
 		searchTitle:        "🔍 <b>Results for \"%s\"</b>",
 		searchPlacesTitle:  "\n<b>Places:</b>",
 		searchEmptyText:    "🔍 Nothing found for \"%s\".\nDidn't find it? Add the place!",
@@ -357,10 +376,10 @@ var locales = map[domain.Lang]texts{
 		placeWords:       [3]string{"place", "places", "places"},
 	},
 	domain.LangKA: {
-		welcomeText: "🌯 <b>შავომეტრი</b> — შაურმის სახალხო რეიტინგი.\n\n" +
-			"📍 <b>ჩემთან ახლოს</b> — გაგზავნეთ მდებარეობა და ნახეთ შეფასებები ახლოს\n" +
-			"🏙 <b>ქალაქები</b> — სად არის უკვე შეფასებები\n" +
-			"➕ <b>ობიექტის დამატება</b> — თუ თქვენი შაურმა ჯერ არ არის სიაში",
+		welcomeText: "👋 გამარჯობა! მე ვარ <b>შავომეტრი</b> 🌯\n" +
+			"გაჩვენებთ, სად არის უკეთესი შაურმა\n\n" +
+			"📍 დააჭირეთ <b>ჩემთან ახლოს</b> ქვემოთ\n" +
+			"🔍 ან მოგვწერეთ ობიექტის სახელი",
 		helpText: "აირჩიეთ მოქმედება ქვედა მენიუში, მოგვწერეთ სახელი ან გაგზავნეთ მდებარეობა 📍",
 		commandHelpText: "🌯 <b>შავომეტრის დახმარება</b>\n\n" +
 			"• <b>ძებნა სახელით</b> — უბრალოდ მოგვწერეთ ობიექტის ან კერძის სახელი ჩატში\n" +
@@ -381,6 +400,11 @@ var locales = map[domain.Lang]texts{
 		cmdLangDesc:        "ინტერფეისის ენის შეცვლა",
 		cmdHelpDesc:        "დახმარება და ბრძანებები",
 		searchPlaceholder:  "საშაურმის სახელი…",
+		phPlaceWhere:       "მაგ.: თბილისი, რუსთაველის 1",
+		phPlaceName:        "მაგ.: შაურმა №1",
+		phDishName:         "მაგ.: კლასიკური შაურმა",
+		phDishPrice:        "მაგ.: 12.50 ან -",
+		phReview:           "მიმოხილვა 300 სიმბოლომდე…",
 		searchTitle:        "🔍 <b>ნაპოვნია «%s»-ით</b>",
 		searchPlacesTitle:  "\n<b>ობიექტები:</b>",
 		searchEmptyText:    "🔍 «%s»-ით ვერაფერი მოიძებნა.\nვერ იპოვეთ? დაამატეთ ობიექტი!",
@@ -494,6 +518,15 @@ func isAddButton(text string) bool {
 func isLangButton(text string) bool {
 	for _, t := range locales {
 		if text == t.btnLang {
+			return true
+		}
+	}
+	return false
+}
+
+func isCancelButton(text string) bool {
+	for _, t := range locales {
+		if text == t.btnCancel {
 			return true
 		}
 	}

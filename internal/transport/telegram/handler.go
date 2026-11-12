@@ -208,7 +208,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.askNearbyText, markup: mainMenu(lang)})
 		return
-	case command == "/cancel":
+	case command == "/cancel" || isCancelButton(text):
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.cancelledText, markup: mainMenu(lang)})
 		return
@@ -226,9 +226,10 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	}
 	switch d.Step {
 	case domain.StepPlaceWhere:
+		h.sendLocationAction(ctx, b, userID)
 		p, city, err := h.catalog.FindAddress(ctx, text)
 		if errors.Is(err, domain.ErrNotFound) {
-			h.send(ctx, b, userID, view{text: t.addressNotFound, markup: cancelKeyboard(lang)})
+			h.send(ctx, b, userID, view{text: t.addressNotFound, markup: stepKeyboard(lang, t.phPlaceWhere, true)})
 			return
 		}
 		if err != nil {
@@ -241,7 +242,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case domain.StepDishName:
 		d.Step, d.DishName = domain.StepDishPrice, text
 		h.setDialog(ctx, userID, d)
-		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishPriceText, html.EscapeString(text)), markup: cancelKeyboard(lang)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishPriceText, html.EscapeString(text)), markup: stepKeyboard(lang, t.phDishPrice, false)})
 	case domain.StepDishPrice:
 		id, err := h.catalog.AddDish(ctx, userID, d.TargetID, d.DishName, text)
 		if err != nil {
@@ -315,7 +316,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			return
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepDishName, TargetID: id})
-		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishNameText, html.EscapeString(place.Name)), markup: cancelKeyboard(lang)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishNameText, html.EscapeString(place.Name)), markup: stepKeyboard(lang, t.phDishName, false)})
 	case "rp":
 		place, _, err := h.catalog.Place(ctx, id)
 		if err != nil {
@@ -342,7 +343,9 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			step = domain.StepPlaceReview
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: step, TargetID: id})
-		h.send(ctx, b, userID, view{text: t.askReviewText, markup: cancelKeyboard(lang)})
+		h.send(ctx, b, userID, view{text: t.askReviewText, markup: stepKeyboard(lang, t.phReview, false)})
+	case "loc":
+		h.showLocation(ctx, b, userID, lang, id)
 	case "php", "phd":
 		h.showPhoto(ctx, b, userID, lang, action == "php", id)
 	case "fgp", "fgd":
@@ -435,6 +438,7 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places))
 	city := ""
 	if len(places) == 0 {
+		h.sendLocationAction(ctx, b, userID)
 		if c, err := h.catalog.LocateUser(ctx, userID, p); err == nil {
 			city = c.Name
 		} else {
@@ -464,8 +468,9 @@ func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang dom
 }
 
 func (h *Handler) startPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	t := tr(lang)
 	h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepPlaceWhere})
-	h.send(ctx, b, userID, view{text: tr(lang).askPlaceWhereText, markup: cancelKeyboard(lang)})
+	h.send(ctx, b, userID, view{text: t.askPlaceWhereText, markup: stepKeyboard(lang, t.phPlaceWhere, true)})
 }
 
 func (h *Handler) addHere(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -478,6 +483,7 @@ func (h *Handler) addHere(ctx context.Context, b *bot.Bot, userID int64, lang do
 }
 
 func (h *Handler) placeAt(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, venue *models.Venue) {
+	h.sendLocationAction(ctx, b, userID)
 	city, err := h.catalog.LocateUser(ctx, userID, p)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
@@ -508,6 +514,7 @@ func (h *Handler) startRate(ctx context.Context, b *bot.Bot, userID int64, lang 
 }
 
 func (h *Handler) confirmCity(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, p domain.Point) {
+	h.sendLocationAction(ctx, b, userID)
 	city, err := h.catalog.LocateUser(ctx, userID, p)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
@@ -554,12 +561,13 @@ func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang dom
 }
 
 func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog) {
+	t := tr(lang)
 	h.setDialog(ctx, userID, d)
 	where := d.City.Name
 	if d.Address != "" {
 		where += ", " + d.Address
 	}
-	h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).askPlaceNameText, html.EscapeString(where)), markup: cancelKeyboard(lang)})
+	h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askPlaceNameText, html.EscapeString(where)), markup: stepKeyboard(lang, t.phPlaceName, false)})
 }
 
 func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, name string) {
@@ -606,6 +614,47 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, view{text: tr(lang).reviewSavedText, markup: mainMenu(lang)})
 	show(ctx, b, userID, lang, id)
+}
+
+func (h *Handler) showLocation(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
+	place, _, err := h.catalog.Place(ctx, id)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	if place.Point == nil {
+		h.send(ctx, b, userID, view{text: tr(lang).notFoundText})
+		return
+	}
+	if place.Address != "" {
+		if _, err := b.SendVenue(ctx, &bot.SendVenueParams{
+			ChatID:        userID,
+			Latitude:      place.Point.Lat,
+			Longitude:     place.Point.Lon,
+			Title:         place.Name,
+			Address:       place.Address,
+			GooglePlaceID: place.GooglePlaceID,
+		}); err != nil {
+			h.logger.ErrorContext(ctx, "не удалось отправить точку заведения", "event", "send_venue_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		}
+		return
+	}
+	if _, err := b.SendLocation(ctx, &bot.SendLocationParams{
+		ChatID:    userID,
+		Latitude:  place.Point.Lat,
+		Longitude: place.Point.Lon,
+	}); err != nil {
+		h.logger.ErrorContext(ctx, "не удалось отправить координаты заведения", "event", "send_location_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
+}
+
+func (h *Handler) sendLocationAction(ctx context.Context, b *bot.Bot, userID int64) {
+	if _, err := b.SendChatAction(ctx, &bot.SendChatActionParams{
+		ChatID: userID,
+		Action: models.ChatActionFindLocation,
+	}); err != nil {
+		h.logger.WarnContext(ctx, "не удалось отправить статус поиска геопозиции", "event", "chat_action_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
 }
 
 func (h *Handler) showPhoto(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64) {

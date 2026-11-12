@@ -161,6 +161,10 @@ func (c *stubCatalog) Cities(context.Context) ([]domain.CityStat, error) {
 	return []domain.CityStat{{City: domain.City{ID: 1, Name: "Тбилиси"}, Places: 3}}, nil
 }
 
+func (c *stubCatalog) FindAddress(context.Context, string) (domain.Point, domain.City, error) {
+	return domain.Point{Lat: 41.7, Lon: 44.8}, domain.City{ID: 1, Name: "Тбилиси"}, nil
+}
+
 func TestHandlerDeepLinkStart(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
@@ -228,6 +232,65 @@ func TestSetupProfileAndCommands(t *testing.T) {
 	allCalls := fb.listCalls()
 	if len(allCalls) != 20 || users.dialog.Step != domain.StepPlaceWhere {
 		t.Fatalf("неожиданная обработка команд: calls=%d step=%q", len(allCalls), users.dialog.Step)
+	}
+}
+
+func TestChatActionVenueAndPlaceholders(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:   domain.LangRU,
+		dialog: domain.Dialog{Step: domain.StepPlaceWhere},
+	}
+	pt := domain.Point{Lat: 41.7, Lon: 44.8}
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{ID: 1, Name: "С адресом", CityName: "Тбилиси", Address: "Руставели, 1", Point: &pt, GooglePlaceID: "g123"},
+			{ID: 2, Name: "Только точка", CityName: "Тбилиси", Point: &pt},
+		},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "Тбилиси, Руставели 1",
+		},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 2 || calls[0].method != "sendChatAction" || calls[0].body["action"] != "find_location" || calls[1].method != "sendMessage" {
+		t.Fatalf("ожидался sendChatAction перед поиском адреса: %+v", calls)
+	}
+	markupRaw, _ := json.Marshal(calls[1].body["reply_markup"])
+	if !strings.Contains(string(markupRaw), tr(domain.LangRU).phPlaceName) {
+		t.Fatalf("нет input_field_placeholder в клавиатуре шага: %s", string(markupRaw))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: tr(domain.LangRU).btnCancel,
+		},
+	})
+	if users.dialog.Step != domain.StepNone {
+		t.Fatalf("кнопка отмены не сбросила шаг: %+v", users.dialog)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q1", From: models.User{ID: 10}, Data: "loc:1"},
+	})
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q2", From: models.User{ID: 10}, Data: "loc:2"},
+	})
+	calls = fb.listCalls()
+	var methods []string
+	for _, c := range calls {
+		methods = append(methods, c.method)
+	}
+	joined := strings.Join(methods, ",")
+	if !strings.Contains(joined, "sendVenue") || !strings.Contains(joined, "sendLocation") {
+		t.Fatalf("ожидались вызовы sendVenue и sendLocation: %s", joined)
 	}
 }
 

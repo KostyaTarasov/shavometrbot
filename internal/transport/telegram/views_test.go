@@ -44,18 +44,19 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Errorf("нет рейтинга или данных Google: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 2 || !strings.Contains(rows[1][0].URL, "start%3Dp_1") || rows[1][1].CallbackData != "fgp:1" {
+	if len(rows) != 2 || rows[0][0].Style != "primary" || !strings.Contains(rows[1][0].URL, "start%3Dp_1") || rows[1][1].CallbackData != "fgp:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
 	adminView := placeView(domain.LangRU, "shavometrbot", domain.Place{
 		ID:       1,
 		CityName: "Москва",
 		Name:     "Шаурма",
+		Point:    &domain.Point{Lat: 55.75, Lon: 37.62},
 		Reviews:  []domain.Review{{UserID: 7, Author: "Костя", Score: 48, Text: "Отлично", PhotoFileID: "ph1"}},
 	}, nil, true)
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(adminRows) != 5 || adminRows[1][0].CallbackData != "php:1" || adminRows[3][0].CallbackData != "hp:1" || adminRows[4][0].CallbackData != "hmp:1:7" {
-		t.Fatalf("нет кнопок фото и модерации для администратора: %+v", adminRows)
+	if len(adminRows) != 6 || adminRows[1][0].CallbackData != "php:1" || adminRows[2][0].CallbackData != "loc:1" || adminRows[4][0].Style != "danger" || adminRows[5][0].Style != "danger" {
+		t.Fatalf("нет кнопок карты, фото и модерации для администратора: %+v", adminRows)
 	}
 }
 
