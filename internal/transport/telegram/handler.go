@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -20,6 +21,7 @@ const updateTimeout = 15 * time.Second
 
 type Users interface {
 	Register(ctx context.Context, u domain.User, payload string) error
+	Stats(ctx context.Context, userID int64) (domain.UserStats, error)
 }
 
 type Catalog interface {
@@ -125,6 +127,17 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		return
 	}
 	switch text {
+	case "/stats":
+		stats, err := h.users.Stats(ctx, userID)
+		switch {
+		case errors.Is(err, user.ErrForbidden):
+			h.send(ctx, b, userID, view{statsForbiddenText, nil})
+		case err != nil:
+			h.fail(ctx, b, userID, err)
+		default:
+			h.send(ctx, b, userID, statsView(stats))
+		}
+		return
 	case "/cancel":
 		h.reset(userID)
 		h.send(ctx, b, userID, view{cancelledText, mainMenu()})

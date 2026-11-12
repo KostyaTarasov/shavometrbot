@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,12 @@ import (
 type fakeRepo struct {
 	saved  []domain.User
 	source string
+	bounds []time.Time
+}
+
+func (f *fakeRepo) Stats(_ context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error) {
+	f.bounds = []time.Time{today, weekStart, previousWeekStart}
+	return domain.UserStats{Total: 10}, nil
 }
 
 func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, source string, _ time.Time) error {
@@ -24,7 +31,7 @@ func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, source string, _
 
 func TestRegisterRejectsEmptyID(t *testing.T) {
 	repo := &fakeRepo{}
-	err := New(repo).Register(context.Background(), domain.User{}, "")
+	err := New(repo, nil).Register(context.Background(), domain.User{}, "")
 	if !errors.Is(err, domain.ErrValidation) || len(repo.saved) != 0 {
 		t.Fatalf("ожидалась ошибка валидации без сохранения, получено %v, %d", err, len(repo.saved))
 	}
@@ -33,7 +40,7 @@ func TestRegisterRejectsEmptyID(t *testing.T) {
 func TestRegisterTrimsAndClipsNames(t *testing.T) {
 	repo := &fakeRepo{}
 	long := strings.Repeat("ш", maxNameLen+10)
-	if err := New(repo).Register(context.Background(), domain.User{ID: 1, Username: " kostya ", FirstName: long}, ""); err != nil {
+	if err := New(repo, nil).Register(context.Background(), domain.User{ID: 1, Username: " kostya ", FirstName: long}, ""); err != nil {
 		t.Fatal(err)
 	}
 	got := repo.saved[0]
@@ -54,12 +61,67 @@ func TestRegisterSource(t *testing.T) {
 	} {
 		t.Run(tc.payload, func(t *testing.T) {
 			repo := &fakeRepo{}
-			if err := New(repo).Register(t.Context(), domain.User{ID: 1}, tc.payload); err != nil {
+			if err := New(repo, nil).Register(t.Context(), domain.User{ID: 1}, tc.payload); err != nil {
 				t.Fatal(err)
 			}
 			if repo.source != tc.want {
 				t.Errorf("источник: %q, ожидался %q", repo.source, tc.want)
 			}
 		})
+	}
+}
+
+func TestParseAdminIDs(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want []int64
+		err  bool
+	}{
+		{raw: " 1, 42 ", want: []int64{1, 42}},
+		{raw: ""},
+		{raw: "0", err: true},
+		{raw: "1,-3", err: true},
+		{raw: "1,", err: true},
+		{raw: "abc", err: true},
+	} {
+		t.Run(tc.raw, func(t *testing.T) {
+			got, err := ParseAdminIDs(tc.raw)
+			if (err != nil) != tc.err || !slices.Equal(got, tc.want) {
+				t.Errorf("Telegram ID: %v, ошибка: %v", got, err)
+			}
+		})
+	}
+}
+
+func TestStats(t *testing.T) {
+	zone := time.FixedZone("Tbilisi", 4*60*60)
+	for _, tc := range []struct {
+		id      int64
+		wantErr error
+	}{
+		{id: 42},
+		{id: 12, wantErr: ErrForbidden},
+	} {
+		repo := &fakeRepo{}
+		svc := New(repo, []int64{42})
+		svc.now = func() time.Time { return time.Date(2026, 11, 12, 1, 15, 0, 0, zone) }
+		stats, err := svc.Stats(t.Context(), tc.id)
+		if !errors.Is(err, tc.wantErr) {
+			t.Fatalf("пользователь %d: %v", tc.id, err)
+		}
+		if tc.wantErr != nil {
+			if len(repo.bounds) != 0 || stats.Total != 0 {
+				t.Fatal("пользователь без доступа получил статистику")
+			}
+			continue
+		}
+		want := []time.Time{
+			time.Date(2026, 11, 12, 0, 0, 0, 0, zone),
+			time.Date(2026, 11, 6, 0, 0, 0, 0, zone),
+			time.Date(2026, 10, 30, 0, 0, 0, 0, zone),
+		}
+		if stats.Total != 10 || !slices.Equal(repo.bounds, want) {
+			t.Fatalf("неверный отчёт или границы: %+v, %v", stats, repo.bounds)
+		}
 	}
 }

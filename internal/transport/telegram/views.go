@@ -15,6 +15,23 @@ type view struct {
 	markup models.ReplyMarkup
 }
 
+func statsView(stats domain.UserStats) view {
+	var text strings.Builder
+	fmt.Fprintf(&text, statsText, stats.Total, stats.New7, stats.PreviousNew7,
+		stats.ActiveToday, stats.Active7, stats.PreviousActive7, stats.Places7, stats.Dishes7, stats.Ratings7)
+	if len(stats.Sources) > 0 {
+		text.WriteString(statsSourcesText)
+	}
+	for _, source := range stats.Sources {
+		name := source.Name
+		if name == "" {
+			name = statsUntagged
+		}
+		fmt.Fprintf(&text, statsSourceLine, html.EscapeString(name), source.Users)
+	}
+	return view{text: text.String()}
+}
+
 func mainMenu() *models.ReplyKeyboardMarkup {
 	return &models.ReplyKeyboardMarkup{
 		Keyboard: [][]models.KeyboardButton{

@@ -32,6 +32,10 @@ func run(logger *slog.Logger) error {
 	if dbURL == "" || token == "" {
 		return errors.New("не заданы DATABASE_URL или TELEGRAM_BOT_TOKEN")
 	}
+	adminIDs, err := user.ParseAdminIDs(os.Getenv("ADMIN_TELEGRAM_IDS"))
+	if err != nil {
+		return err
+	}
 
 	store, err := postgres.Open(ctx, dbURL)
 	if err != nil {
@@ -40,7 +44,7 @@ func run(logger *slog.Logger) error {
 	defer store.Close()
 
 	geo := nominatim.New(nominatim.DefaultBaseURL)
-	handler := telegram.New(user.New(store), catalog.New(store, geo), logger)
+	handler := telegram.New(user.New(store, adminIDs), catalog.New(store, geo), logger)
 	b, err := bot.New(token, bot.WithDefaultHandler(handler.Handle))
 	if err != nil {
 		return err

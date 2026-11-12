@@ -17,14 +17,18 @@ var sourcePattern = regexp.MustCompile(`^src_[a-z0-9][a-z0-9_-]{0,31}$`)
 
 type Repository interface {
 	UpsertUser(ctx context.Context, u domain.User, source string, now time.Time) error
+	Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error)
 }
 
 type Service struct {
-	repo Repository
-	now  func() time.Time
+	repo     Repository
+	adminIDs []int64
+	now      func() time.Time
 }
 
-func New(repo Repository) *Service { return &Service{repo: repo, now: time.Now} }
+func New(repo Repository, adminIDs []int64) *Service {
+	return &Service{repo: repo, adminIDs: adminIDs, now: time.Now}
+}
 
 func (s *Service) Register(ctx context.Context, u domain.User, payload string) error {
 	if u.ID <= 0 {
