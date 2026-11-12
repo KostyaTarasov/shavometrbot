@@ -110,7 +110,7 @@ func cityView(c domain.City, places []domain.Place) view {
 	return view{text, inline(append(rows, button(btnAllCities, "cities"))...)}
 }
 
-func placeView(p domain.Place, dishes []domain.Dish) view {
+func placeView(p domain.Place, dishes []domain.Dish, admin bool) view {
 	where := p.CityName
 	if p.Address != "" {
 		where += ", " + p.Address
@@ -138,10 +138,16 @@ func placeView(p domain.Place, dishes []domain.Dish) view {
 		url := fmt.Sprintf("https://maps.google.com/?q=%.6f,%.6f", p.Point.Lat, p.Point.Lon)
 		rows = append(rows, []models.InlineKeyboardButton{{Text: btnMap, URL: url}})
 	}
+	if admin {
+		rows = append(rows, []models.InlineKeyboardButton{
+			{Text: btnHide, CallbackData: "hp:" + id},
+			{Text: btnMerge, CallbackData: "mp:" + id},
+		})
+	}
 	return view{strings.Join(lines, "\n"), inline(rows...)}
 }
 
-func dishView(d domain.Dish) view {
+func dishView(d domain.Dish, admin bool) view {
 	title := d.Name
 	if d.Price != nil {
 		title += " — " + d.Price.String()
@@ -151,10 +157,35 @@ func dishView(d domain.Dish) view {
 		fmt.Sprintf(dishCardPlace, html.EscapeString(d.PlaceName)),
 		ratingText(d.Rating),
 	}, "\n")
-	return view{text, inline([]models.InlineKeyboardButton{
-		{Text: btnRate, CallbackData: "rd:" + strconv.FormatInt(d.ID, 10)},
+	id := strconv.FormatInt(d.ID, 10)
+	rows := [][]models.InlineKeyboardButton{{
+		{Text: btnRate, CallbackData: "rd:" + id},
 		{Text: btnBack, CallbackData: "p:" + strconv.FormatInt(d.PlaceID, 10)},
-	})}
+	}}
+	if admin {
+		rows = append(rows, button(btnHide, "hd:"+id))
+	}
+	return view{text, inline(rows...)}
+}
+
+func mergeView(source domain.Place, places []domain.Place) view {
+	sourceID := strconv.FormatInt(source.ID, 10)
+	var rows [][]models.InlineKeyboardButton
+	for _, p := range places {
+		if p.ID == source.ID {
+			continue
+		}
+		label := p.Name
+		if p.Rating.Count > 0 {
+			label = fmt.Sprintf("%s ★%s", p.Name, p.Rating.Score)
+		}
+		rows = append(rows, button(label, "mto:"+sourceID+":"+strconv.FormatInt(p.ID, 10)))
+	}
+	if len(rows) == 0 {
+		return view{mergeNoTargetsText, inline(button(btnBack, "p:"+sourceID))}
+	}
+	rows = append(rows, button(btnCancel, "p:"+sourceID))
+	return view{fmt.Sprintf(askMergeTargetText, html.EscapeString(source.Name)), inline(rows...)}
 }
 
 func rateView(name, kind string, id int64) view {

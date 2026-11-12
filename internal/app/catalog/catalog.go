@@ -32,6 +32,9 @@ type Repository interface {
 	Cities(ctx context.Context, limit int) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
 	TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error)
+	HidePlace(ctx context.Context, placeID int64, now time.Time) error
+	HideDish(ctx context.Context, dishID int64, now time.Time) error
+	MergePlace(ctx context.Context, targetID, duplicateID int64, now time.Time) error
 }
 
 type Geocoder interface {
@@ -147,6 +150,27 @@ func (s *Service) CityTop(ctx context.Context, cityID int64) (domain.City, []dom
 	}
 	places, err := s.repo.TopPlaces(ctx, cityID, listLimit)
 	return c, places, err
+}
+
+func (s *Service) HidePlace(ctx context.Context, placeID int64) error {
+	if placeID <= 0 {
+		return fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	return s.repo.HidePlace(ctx, placeID, s.now())
+}
+
+func (s *Service) HideDish(ctx context.Context, dishID int64) error {
+	if dishID <= 0 {
+		return fmt.Errorf("%w: некорректное блюдо", domain.ErrValidation)
+	}
+	return s.repo.HideDish(ctx, dishID, s.now())
+}
+
+func (s *Service) MergePlace(ctx context.Context, targetID, duplicateID int64) error {
+	if targetID <= 0 || duplicateID <= 0 || targetID == duplicateID {
+		return fmt.Errorf("%w: выберите другое заведение для объединения", domain.ErrValidation)
+	}
+	return s.repo.MergePlace(ctx, targetID, duplicateID, s.now())
 }
 
 func geoError(op string, err error) error {

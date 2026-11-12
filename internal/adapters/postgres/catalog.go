@@ -155,7 +155,7 @@ const dishSelect = `SELECT d.id, d.place_id, p.name, d.name, d.price_minor, d.cu
 
 func (s *Store) Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error) {
 	rows, err := s.pool.Query(ctx, dishSelect+`
-		WHERE d.place_id = $1 AND d.hidden_at IS NULL
+		WHERE d.place_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
 		GROUP BY d.id, p.name, co.currency_minor
 		ORDER BY avg(r.score) DESC NULLS LAST, d.name`, placeID)
 	if err != nil {
@@ -166,7 +166,7 @@ func (s *Store) Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error
 
 func (s *Store) Dish(ctx context.Context, id int64) (domain.Dish, error) {
 	rows, err := s.pool.Query(ctx, dishSelect+`
-		WHERE d.id = $1 AND d.hidden_at IS NULL
+		WHERE d.id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
 		GROUP BY d.id, p.name, co.currency_minor`, id)
 	if err != nil {
 		return domain.Dish{}, err
@@ -190,9 +190,108 @@ func (s *Store) RatePlace(ctx context.Context, placeID, userID int64, score doma
 
 func (s *Store) RateDish(ctx context.Context, dishID, userID int64, score domain.Score, now time.Time) error {
 	return s.rate(ctx, `INSERT INTO dish_ratings (dish_id, user_id, score, created_at, updated_at)
-		SELECT $1, $2, $3, $4, $4 FROM dishes WHERE id = $1 AND hidden_at IS NULL
+		SELECT d.id, $2, $3, $4, $4 FROM dishes d JOIN places p ON p.id = d.place_id
+		WHERE d.id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
 		ON CONFLICT (dish_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at`,
 		dishID, userID, score, now)
+}
+
+func (s *Store) HidePlace(ctx context.Context, placeID int64, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE places SET hidden_at = $2 WHERE id = $1 AND hidden_at IS NULL`, placeID, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) HideDish(ctx context.Context, dishID int64, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE dishes SET hidden_at = $2 WHERE id = $1 AND hidden_at IS NULL`, dishID, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now time.Time) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var matched int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM places p1
+		JOIN places p2 ON p2.id = $2 AND p2.hidden_at IS NULL AND p2.city_id = p1.city_id
+		WHERE p1.id = $1 AND p1.hidden_at IS NULL`, targetID, duplicateID).Scan(&matched); err != nil {
+		return err
+	}
+	if matched != 1 {
+		return domain.ErrNotFound
+	}
+
+	queries := []struct {
+		sql  string
+		args []any
+	}{
+		{
+			`INSERT INTO place_ratings (place_id, user_id, score, created_at, updated_at)
+			SELECT $1, user_id, score, created_at, updated_at
+			FROM place_ratings WHERE place_id = $2
+			ON CONFLICT (place_id, user_id) DO NOTHING`,
+			[]any{targetID, duplicateID},
+		},
+		{
+			`DELETE FROM place_ratings WHERE place_id = $1`,
+			[]any{duplicateID},
+		},
+		{
+			`INSERT INTO dish_ratings (dish_id, user_id, score, created_at, updated_at)
+			SELECT td.id, dr.user_id, dr.score, dr.created_at, dr.updated_at
+			FROM dishes dd
+			JOIN dishes td ON td.place_id = $1 AND td.hidden_at IS NULL AND lower(td.name) = lower(dd.name)
+			JOIN dish_ratings dr ON dr.dish_id = dd.id
+			WHERE dd.place_id = $2 AND dd.hidden_at IS NULL
+			ON CONFLICT (dish_id, user_id) DO NOTHING`,
+			[]any{targetID, duplicateID},
+		},
+		{
+			`DELETE FROM dish_ratings WHERE dish_id IN (
+				SELECT dd.id FROM dishes dd
+				JOIN dishes td ON td.place_id = $1 AND td.hidden_at IS NULL AND lower(td.name) = lower(dd.name)
+				WHERE dd.place_id = $2 AND dd.hidden_at IS NULL
+			)`,
+			[]any{targetID, duplicateID},
+		},
+		{
+			`UPDATE dishes dd SET hidden_at = $3
+			WHERE dd.place_id = $2 AND dd.hidden_at IS NULL
+				AND EXISTS (
+					SELECT 1 FROM dishes td
+					WHERE td.place_id = $1 AND td.hidden_at IS NULL AND lower(td.name) = lower(dd.name)
+				)`,
+			[]any{targetID, duplicateID, now},
+		},
+		{
+			`UPDATE dishes SET place_id = $1 WHERE place_id = $2 AND hidden_at IS NULL`,
+			[]any{targetID, duplicateID},
+		},
+		{
+			`UPDATE places SET hidden_at = $2 WHERE id = $1`,
+			[]any{duplicateID, now},
+		},
+	}
+	for _, q := range queries {
+		if _, err := tx.Exec(ctx, q.sql, q.args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score domain.Score, now time.Time) error {

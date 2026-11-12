@@ -16,6 +16,8 @@ type fakeRepo struct {
 	dishes  []domain.Dish
 	ratings []domain.Score
 	city    domain.GeoCity
+	hidden  []int64
+	merged  [2]int64
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -40,6 +42,21 @@ func (f *fakeRepo) RatePlace(_ context.Context, _, _ int64, s domain.Score, _ ti
 func (f *fakeRepo) UpsertCity(_ context.Context, gc domain.GeoCity, _ time.Time) (domain.City, error) {
 	f.city = gc
 	return domain.City{ID: 7, Name: gc.Name, CountryCode: gc.CountryCode}, nil
+}
+
+func (f *fakeRepo) HidePlace(_ context.Context, placeID int64, _ time.Time) error {
+	f.hidden = append(f.hidden, placeID)
+	return nil
+}
+
+func (f *fakeRepo) HideDish(_ context.Context, dishID int64, _ time.Time) error {
+	f.hidden = append(f.hidden, dishID)
+	return nil
+}
+
+func (f *fakeRepo) MergePlace(_ context.Context, targetID, duplicateID int64, _ time.Time) error {
+	f.merged = [2]int64{targetID, duplicateID}
+	return nil
 }
 
 type fakeGeo struct{ err error }
@@ -134,6 +151,34 @@ func TestLocate(t *testing.T) {
 	}
 	if _, err := New(repo, fakeGeo{err: domain.ErrNotFound}).Locate(context.Background(), domain.Point{}); !errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrGeoUnavailable) {
 		t.Errorf("«не найдено» стало недоступностью: %v", err)
+	}
+}
+
+func TestModeration(t *testing.T) {
+	repo := &fakeRepo{}
+	svc := New(repo, fakeGeo{})
+	if err := svc.HidePlace(t.Context(), 0); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("некорректное заведение: %v", err)
+	}
+	if err := svc.HideDish(t.Context(), -1); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("некорректное блюдо: %v", err)
+	}
+	for _, pair := range [][2]int64{{0, 1}, {1, 0}, {2, 2}} {
+		if err := svc.MergePlace(t.Context(), pair[0], pair[1]); !errors.Is(err, domain.ErrValidation) {
+			t.Fatalf("некорректное объединение %v: %v", pair, err)
+		}
+	}
+	if err := svc.HidePlace(t.Context(), 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.HideDish(t.Context(), 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.MergePlace(t.Context(), 1, 2); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.hidden) != 2 || repo.hidden[0] != 10 || repo.hidden[1] != 20 || repo.merged != [2]int64{1, 2} {
+		t.Fatalf("не сохранены действия модерации: hidden=%v, merged=%v", repo.hidden, repo.merged)
 	}
 }
 

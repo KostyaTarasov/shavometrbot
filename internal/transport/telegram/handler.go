@@ -22,6 +22,7 @@ const updateTimeout = 15 * time.Second
 type Users interface {
 	Register(ctx context.Context, u domain.User, payload string) error
 	Stats(ctx context.Context, userID int64) (domain.UserStats, error)
+	IsAdmin(userID int64) bool
 }
 
 type Catalog interface {
@@ -36,6 +37,9 @@ type Catalog interface {
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	Cities(context.Context) ([]domain.CityStat, error)
 	CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error)
+	HidePlace(ctx context.Context, placeID int64) error
+	HideDish(ctx context.Context, dishID int64) error
+	MergePlace(ctx context.Context, targetID, duplicateID int64) error
 }
 
 type step int
@@ -248,6 +252,64 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, data
 			return
 		}
 		h.saveScore(ctx, b, userID, action == "sp", id, domain.Score(n*10))
+	case "hp", "hd", "mp", "mto":
+		h.onModeration(ctx, b, userID, action, id, extra)
+	}
+}
+
+func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, action string, id int64, extra string) {
+	if !h.users.IsAdmin(userID) {
+		h.send(ctx, b, userID, view{statsForbiddenText, nil})
+		return
+	}
+	switch action {
+	case "hp":
+		if err := h.catalog.HidePlace(ctx, id); err != nil {
+			h.fail(ctx, b, userID, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "заведение скрыто", "event", "place_hidden", "user_id", userID, "place_id", id)
+		h.reset(userID)
+		h.send(ctx, b, userID, view{placeHiddenText, mainMenu()})
+	case "hd":
+		dish, err := h.catalog.Dish(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, err)
+			return
+		}
+		if err := h.catalog.HideDish(ctx, id); err != nil {
+			h.fail(ctx, b, userID, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "блюдо скрыто", "event", "dish_hidden", "user_id", userID, "dish_id", id, "place_id", dish.PlaceID)
+		h.reset(userID)
+		h.send(ctx, b, userID, view{dishHiddenText, mainMenu()})
+		h.showPlace(ctx, b, userID, dish.PlaceID)
+	case "mp":
+		place, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, err)
+			return
+		}
+		_, places, err := h.catalog.CityTop(ctx, place.CityID)
+		if err != nil {
+			h.fail(ctx, b, userID, err)
+			return
+		}
+		h.send(ctx, b, userID, mergeView(place, places))
+	case "mto":
+		targetID, err := strconv.ParseInt(extra, 10, 64)
+		if err != nil {
+			return
+		}
+		if err := h.catalog.MergePlace(ctx, targetID, id); err != nil {
+			h.fail(ctx, b, userID, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "заведения объединены", "event", "place_merged", "user_id", userID, "place_id", targetID, "duplicate_id", id)
+		h.reset(userID)
+		h.send(ctx, b, userID, view{placeMergedText, mainMenu()})
+		h.showPlace(ctx, b, userID, targetID)
 	}
 }
 
@@ -355,7 +417,7 @@ func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID, id int64) {
 		return
 	}
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", id)
-	h.send(ctx, b, userID, placeView(place, dishes))
+	h.send(ctx, b, userID, placeView(place, dishes, h.users.IsAdmin(userID)))
 }
 
 func (h *Handler) showDish(ctx context.Context, b *bot.Bot, userID, id int64) {
@@ -365,7 +427,7 @@ func (h *Handler) showDish(ctx context.Context, b *bot.Bot, userID, id int64) {
 		return
 	}
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
-	h.send(ctx, b, userID, dishView(dish))
+	h.send(ctx, b, userID, dishView(dish, h.users.IsAdmin(userID)))
 }
 
 func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, err error) {

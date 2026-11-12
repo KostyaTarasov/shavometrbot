@@ -27,12 +27,33 @@ func TestDistance(t *testing.T) {
 }
 
 func TestPlaceViewEscapesUserText(t *testing.T) {
-	v := placeView(domain.Place{ID: 1, CityName: "Москва", Name: "<b>Ашот</b> & Co", Rating: domain.Rating{Score: 44, Count: 2}}, nil)
+	v := placeView(domain.Place{ID: 1, CityName: "Москва", Name: "<b>Ашот</b> & Co", Rating: domain.Rating{Score: 44, Count: 2}}, nil, false)
 	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") {
 		t.Errorf("текст не экранирован: %s", v.text)
 	}
 	if !strings.Contains(v.text, "★ <b>4.4</b> · 2 оценки") {
 		t.Errorf("нет рейтинга: %s", v.text)
+	}
+	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows) != 1 {
+		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
+	}
+	adminView := placeView(domain.Place{ID: 1, CityName: "Москва", Name: "Шаурма"}, nil, true)
+	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(adminRows) != 2 || adminRows[1][0].CallbackData != "hp:1" || adminRows[1][1].CallbackData != "mp:1" {
+		t.Fatalf("нет кнопок модерации для администратора: %+v", adminRows)
+	}
+}
+
+func TestMergeViewExcludesSourcePlace(t *testing.T) {
+	source := domain.Place{ID: 2, Name: "Shaurma 3"}
+	v := mergeView(source, []domain.Place{
+		{ID: 1, Name: "Шаурма №1", Rating: domain.Rating{Score: 46, Count: 5}},
+		source,
+	})
+	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows) != 2 || rows[0][0].CallbackData != "mto:2:1" || rows[1][0].CallbackData != "p:2" {
+		t.Fatalf("неожиданная клавиатура объединения: %+v", rows)
 	}
 }
 

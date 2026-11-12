@@ -29,8 +29,12 @@ func ParseAdminIDs(raw string) ([]int64, error) {
 	return ids, nil
 }
 
+func (s *Service) IsAdmin(userID int64) bool {
+	return slices.Contains(s.adminIDs, userID)
+}
+
 func (s *Service) Stats(ctx context.Context, userID int64) (domain.UserStats, error) {
-	if !slices.Contains(s.adminIDs, userID) {
+	if !s.IsAdmin(userID) {
 		return domain.UserStats{}, ErrForbidden
 	}
 	now := s.now()

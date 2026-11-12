@@ -91,4 +91,45 @@ func TestCatalogQueries(t *testing.T) {
 	if _, err := s.Place(ctx, 999); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("несуществующее заведение: %v", err)
 	}
+
+	dupPlace, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Рядом дубль"}, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RatePlace(ctx, dupPlace, 1, 10, now); err != nil {
+		t.Fatal(err)
+	}
+	dupDishSame, err := s.AddDish(ctx, domain.Dish{PlaceID: dupPlace, Name: "классика"}, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RateDish(ctx, dupDishSame, 1, 40, now); err != nil {
+		t.Fatal(err)
+	}
+	dupDishNew, err := s.AddDish(ctx, domain.Dish{PlaceID: dupPlace, Name: "Острая"}, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MergePlace(ctx, near, dupPlace, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Place(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("дубль не скрыт: %v", err)
+	}
+	mergedDishes, err := s.Dishes(ctx, near)
+	if err != nil || len(mergedDishes) != 2 || mergedDishes[0].Rating != (domain.Rating{Score: 45, Count: 2}) {
+		t.Fatalf("блюда после объединения: %+v, %v", mergedDishes, err)
+	}
+	if err := s.HideDish(ctx, dupDishNew, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Dish(ctx, dupDishNew); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("скрытое блюдо доступно: %v", err)
+	}
+	if err := s.HidePlace(ctx, near, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Place(ctx, near); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("скрытое заведение доступно: %v", err)
+	}
 }
