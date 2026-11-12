@@ -12,13 +12,14 @@ import (
 )
 
 const (
+	ListPageSize     = 5
+	ListLimit        = 20
 	maxNameLen       = 100
 	maxAddressLen    = 200
 	maxReviewLen     = 300
 	maxPhotoIDLen    = 256
 	nearbyRadiusM    = 3000
 	duplicateRadiusM = 150
-	listLimit        = 20
 	searchLimit      = 10
 	similarLimit     = 5
 	reviewLimit      = 3
@@ -44,10 +45,14 @@ type Repository interface {
 	HidePlaceReview(ctx context.Context, placeID, userID int64, now time.Time) error
 	HideDishReview(ctx context.Context, dishID, userID int64, now time.Time) error
 	Nearby(ctx context.Context, p domain.Point, radiusM, limit int) ([]domain.Place, error)
+	NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Place, int, error)
+	NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Dish, int, error)
 	SimilarPlaces(ctx context.Context, cityID int64, name string, p *domain.Point, radiusM, limit int) ([]domain.Place, error)
 	Cities(ctx context.Context, limit int) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
 	TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error)
+	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Place, int, error)
+	CityDishesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Dish, int, error)
 	HidePlace(ctx context.Context, placeID int64, now time.Time) error
 	HideDish(ctx context.Context, dishID int64, now time.Time) error
 	MergePlace(ctx context.Context, targetID, duplicateID int64, now time.Time) error
@@ -86,14 +91,21 @@ func (s *Service) WithEnricher(e PlaceEnricher) *Service {
 }
 
 func (s *Service) Locate(ctx context.Context, p domain.Point) (domain.City, error) {
-	if p.Lat < -90 || p.Lat > 90 || p.Lon < -180 || p.Lon > 180 {
-		return domain.City{}, fmt.Errorf("%w: некорректные координаты", domain.ErrValidation)
+	if err := validatePoint(p); err != nil {
+		return domain.City{}, err
 	}
 	gc, err := s.geo.Reverse(ctx, p)
 	if err != nil {
 		return domain.City{}, geoError("определение города", err)
 	}
 	return s.repo.UpsertCity(ctx, gc, s.now())
+}
+
+func validatePoint(p domain.Point) error {
+	if p.Lat < -90 || p.Lat > 90 || p.Lon < -180 || p.Lon > 180 {
+		return fmt.Errorf("%w: некорректные координаты", domain.ErrValidation)
+	}
+	return nil
 }
 
 func (s *Service) LocateUser(ctx context.Context, userID int64, p domain.Point) (domain.City, error) {
@@ -123,7 +135,7 @@ func (s *Service) FindAddress(ctx context.Context, address string) (domain.Point
 }
 
 func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, error) {
-	places, err := s.repo.Nearby(ctx, p, nearbyRadiusM, listLimit)
+	places, err := s.repo.Nearby(ctx, p, nearbyRadiusM, ListLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -133,6 +145,24 @@ func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]d
 		}
 	}
 	return places, nil
+}
+
+func (s *Service) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, page int) ([]domain.Place, int, int, error) {
+	if err := validatePoint(p); err != nil {
+		return nil, 0, 0, err
+	}
+	return fetchPage(page, func(offset, limit int) ([]domain.Place, int, error) {
+		return s.repo.NearbyPlacesPage(ctx, p, byRating, nearbyRadiusM, offset, limit)
+	})
+}
+
+func (s *Service) NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, page int) ([]domain.Dish, int, int, error) {
+	if err := validatePoint(p); err != nil {
+		return nil, 0, 0, err
+	}
+	return fetchPage(page, func(offset, limit int) ([]domain.Dish, int, error) {
+		return s.repo.NearbyDishesPage(ctx, p, byRating, nearbyRadiusM, offset, limit)
+	})
 }
 
 func (s *Service) Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error) {
@@ -363,7 +393,7 @@ func (s *Service) Dish(ctx context.Context, id int64) (domain.Dish, error) {
 }
 
 func (s *Service) Cities(ctx context.Context) ([]domain.CityStat, error) {
-	return s.repo.Cities(ctx, listLimit)
+	return s.repo.Cities(ctx, ListLimit)
 }
 
 func (s *Service) CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error) {
@@ -371,8 +401,46 @@ func (s *Service) CityTop(ctx context.Context, cityID int64) (domain.City, []dom
 	if err != nil {
 		return domain.City{}, nil, err
 	}
-	places, err := s.repo.TopPlaces(ctx, cityID, listLimit)
+	places, err := s.repo.TopPlaces(ctx, cityID, ListLimit)
 	return c, places, err
+}
+
+func (s *Service) CityPlacesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Place, int, int, error) {
+	if cityID <= 0 {
+		return nil, 0, 0, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
+	}
+	return fetchPage(page, func(offset, limit int) ([]domain.Place, int, error) {
+		return s.repo.CityPlacesPage(ctx, cityID, byCount, offset, limit)
+	})
+}
+
+func (s *Service) CityDishesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Dish, int, int, error) {
+	if cityID <= 0 {
+		return nil, 0, 0, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
+	}
+	return fetchPage(page, func(offset, limit int) ([]domain.Dish, int, error) {
+		return s.repo.CityDishesPage(ctx, cityID, byCount, offset, limit)
+	})
+}
+
+func fetchPage[T any](page int, load func(offset, limit int) ([]T, int, error)) ([]T, int, int, error) {
+	if page < 0 {
+		page = 0
+	}
+	items, total, err := load(page*ListPageSize, ListPageSize)
+	if err != nil || len(items) > 0 || page == 0 {
+		return items, page, total, err
+	}
+	items, total, err = load(0, ListPageSize)
+	if err != nil || total == 0 {
+		return nil, 0, 0, err
+	}
+	last := (total - 1) / ListPageSize
+	if last == 0 {
+		return items, 0, total, nil
+	}
+	items, total, err = load(last*ListPageSize, ListPageSize)
+	return items, last, total, err
 }
 
 func (s *Service) HidePlace(ctx context.Context, placeID int64) error {

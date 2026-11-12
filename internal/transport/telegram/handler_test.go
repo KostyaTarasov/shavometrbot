@@ -187,6 +187,18 @@ func (c *stubCatalog) AddPlace(_ context.Context, _, cityID int64, name, address
 	return id, nil
 }
 
+func (c *stubCatalog) CityTop(_ context.Context, cityID int64) (domain.City, []domain.Place, error) {
+	return domain.City{ID: cityID, Name: "Тбилиси", CountryCode: "GE"}, c.places, nil
+}
+
+func (c *stubCatalog) CityPlacesPage(_ context.Context, _ int64, _ bool, page int) ([]domain.Place, int, int, error) {
+	return c.places, page, len(c.places), nil
+}
+
+func (c *stubCatalog) CityDishesPage(_ context.Context, _ int64, _ bool, page int) ([]domain.Dish, int, int, error) {
+	return c.dishes, page, len(c.dishes), nil
+}
+
 func TestHandlerDeepLinkStart(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
@@ -420,5 +432,61 @@ func TestHandlerFreeTextSearch(t *testing.T) {
 	text, _ := calls[0].body["text"].(string)
 	if !strings.Contains(text, "Мимино") {
 		t.Fatalf("в ответе нет найденного заведения: %s", text)
+	}
+}
+
+func TestHandlerListWidgetCityAndQueries(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangKA, useWidget: true, probe: true}
+	price := domain.Money{Minor: 1400, Currency: "GEL", Digits: 2}
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "გლდანის შაურმა", Rating: domain.Rating{Score: 48, Count: 12}},
+		},
+		dishes: []domain.Dish{
+			{ID: 9, PlaceID: 5, PlaceName: "გლდანის შაურმა", CityID: 1, CityName: "Тбилиси", Name: "საფირმო", Price: &price, Rating: domain.Rating{Score: 49, Count: 7}},
+		},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "qc", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 2 || calls[1].method != "sendWidget" {
+		t.Fatalf("ожидалась отправка виджета списка города: %+v", calls)
+	}
+	chatData, _ := calls[1].body["chat_data"].(string)
+	if len(chatData) == 0 || len(chatData) > 1024 {
+		t.Fatalf("некорректный размер chat_data: %d", len(chatData))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		WidgetQuery: &models.WidgetQuery{ID: "wq_tab", From: models.User{ID: 10}, Data: "l:c:1:d:1:0"},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 3 || calls[2].method != "answerWidgetQuery" {
+		t.Fatalf("ожидался ответ answerWidgetQuery на смену вкладки: %+v", calls)
+	}
+	tabResp, _ := calls[2].body["data"].(string)
+	if len(tabResp) > 1024 || !strings.Contains(tabResp, "საფირმო") {
+		t.Fatalf("неожиданный ответ вкладки блюд: %s", tabResp)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		WidgetQuery: &models.WidgetQuery{ID: "wq_open", From: models.User{ID: 10}, Data: "o:p:5"},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 5 || calls[3].method != "answerWidgetQuery" || calls[4].method != "sendMessage" {
+		t.Fatalf("ожидался сначала answerWidgetQuery, затем обычная карточка заведения: %+v", calls)
+	}
+
+	users.useWidget = false
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "qc_old", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 7 || calls[6].method != "sendMessage" {
+		t.Fatalf("для старого клиента ожидался обычный sendMessage: %+v", calls)
 	}
 }

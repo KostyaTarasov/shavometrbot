@@ -1,0 +1,442 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root {
+  color-scheme: light dark;
+  --fg: var(--tg-theme-text-color, light-dark(#251B23, #FFF3E8));
+  --hint: var(--tg-theme-hint-color, light-dark(#6C5864, #C9B7C2));
+  --sec: var(--tg-theme-secondary-bg-color, light-dark(#FFF8EF, #2A2029));
+  --acc: light-dark(#48243F, #FFB76B);
+  --acc-fg: light-dark(#FFF8EF, #48243F);
+  --badge-bg: light-dark(#FFE5C2, #432C21);
+  --badge-fg: light-dark(#6B3E19, #FFD29B);
+  --err: light-dark(#B42318, #FDA29B);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+body {
+  font-family: system-ui, sans-serif;
+  font-size: var(--tg-text-font-size, 15px);
+  color: var(--fg);
+  padding: 0.65em 0.75em;
+}
+.hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  margin-bottom: 0.5em;
+}
+.ttl {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.srt {
+  flex-shrink: 0;
+  border: 1px solid var(--acc);
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  border-radius: 0.6em;
+  padding: 0.32em 0.6em;
+  font-family: inherit;
+  font-size: 0.78em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tabs {
+  display: flex;
+  gap: 0.4em;
+  margin-bottom: 0.5em;
+}
+.tab {
+  flex: 1;
+  border: 1px solid var(--sec);
+  background: var(--sec);
+  color: var(--fg);
+  border-radius: 0.6em;
+  padding: 0.4em 0.3em;
+  font-family: inherit;
+  font-size: 0.84em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab.on {
+  border-color: var(--acc);
+  background: var(--acc);
+  color: var(--acc-fg);
+}
+.vp {
+  position: relative;
+  height: 15.2em;
+  margin-bottom: 0.5em;
+}
+.pane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+}
+.pane.off {
+  visibility: hidden;
+  pointer-events: none;
+}
+.row {
+  height: 2.84em;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.28em 0.55em;
+  border: none;
+  border-radius: 0.6em;
+  background: var(--sec);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 1em;
+  text-align: left;
+  cursor: pointer;
+}
+.row.hid {
+  visibility: hidden;
+  pointer-events: none;
+}
+.rk {
+  width: 1.5em;
+  flex-shrink: 0;
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--hint);
+  text-align: center;
+}
+.rm {
+  flex: 1;
+  min-width: 0;
+}
+.rn {
+  font-weight: 600;
+  font-size: 0.88em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rs {
+  font-size: 0.74em;
+  color: var(--hint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rb {
+  flex-shrink: 0;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-weight: 700;
+  font-size: 0.76em;
+  padding: 0.22em 0.46em;
+  border-radius: 0.5em;
+  white-space: nowrap;
+}
+.rb.un {
+  background: transparent;
+  color: var(--hint);
+  font-weight: 600;
+}
+.emp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--hint);
+  font-size: 0.88em;
+}
+.emp.hid {
+  display: none;
+}
+.ftr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+.pg {
+  min-width: 44px;
+  min-height: 2.3em;
+  border: none;
+  border-radius: 0.6em;
+  background: var(--sec);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 0.95em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pg.dis {
+  color: var(--hint);
+  cursor: default;
+}
+.inf {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 0.82em;
+  color: var(--hint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inf.err {
+  color: var(--err);
+}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="ttl" id="ttl">Шавометр</div>
+  <button type="button" class="srt" id="srt">★</button>
+</div>
+<div class="tabs">
+  <button type="button" class="tab on" id="tbp">🌯 Заведения</button>
+  <button type="button" class="tab" id="tbd">🍽 Блюда</button>
+</div>
+<div class="vp">
+  <div class="pane" id="pp"><div class="emp hid" id="ep"></div></div>
+  <div class="pane off" id="pd"><div class="emp hid" id="ed"></div></div>
+</div>
+<div class="ftr">
+  <button type="button" class="pg dis" id="prv">‹</button>
+  <div class="inf" id="inf">1 / 1</div>
+  <button type="button" class="pg dis" id="nxt">›</button>
+</div>
+<script>
+(function () {
+  var w = window.TelegramWidget || {};
+  var nf = typeof Intl !== "undefined" && Intl.NumberFormat
+    ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : { format: function (x) { return x.toFixed(1); } };
+  var state = {
+    m: "c",
+    r: "",
+    t: "Шавометр",
+    b: "p",
+    o: 0,
+    g: 0,
+    n: 0,
+    p: 0,
+    e: "",
+    u: ["🌯 Заведения", "🍽 Блюда", "★ Рейтинг", "🔥 Оценки", "Пока пусто", "Загрузка…", "Открываю…"],
+    x: []
+  };
+  var busy = false, statusMsg = "", probed = false, reqTimes = [];
+
+  function fmt(v) { return nf.format(v / 10); }
+  function haptic() {
+    if (w.HapticFeedback && w.HapticFeedback.selectionChanged) {
+      try { w.HapticFeedback.selectionChanged(); } catch (e) {}
+    }
+  }
+  function canRequest() {
+    if (busy || !w.request) return false;
+    var now = Date.now();
+    while (reqTimes.length > 0 && now - reqTimes[0] >= 5000) {
+      reqTimes.shift();
+    }
+    return reqTimes.length < 5;
+  }
+  function sendReq(payload, msg, onDone) {
+    if (!canRequest()) return false;
+    busy = true;
+    statusMsg = msg || "…";
+    state.e = "";
+    reqTimes.push(Date.now());
+    render();
+    try {
+      w.request(payload, function (res) {
+        busy = false;
+        statusMsg = "";
+        onDone(res);
+        render();
+      });
+    } catch (e) {
+      busy = false;
+      statusMsg = "";
+      render();
+    }
+    return true;
+  }
+  function buildRows(paneId) {
+    var pane = document.getElementById(paneId);
+    var out = [];
+    for (var i = 0; i < 5; i++) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "row hid";
+      btn.setAttribute("data-idx", String(i));
+      var rk = document.createElement("span");
+      rk.className = "rk";
+      var rm = document.createElement("span");
+      rm.className = "rm";
+      var rn = document.createElement("div");
+      rn.className = "rn";
+      var rs = document.createElement("div");
+      rs.className = "rs";
+      rm.appendChild(rn);
+      rm.appendChild(rs);
+      var rb = document.createElement("span");
+      rb.className = "rb";
+      btn.appendChild(rk);
+      btn.appendChild(rm);
+      btn.appendChild(rb);
+      btn.addEventListener("click", onRowClick);
+      pane.appendChild(btn);
+      out.push({ btn: btn, rk: rk, rn: rn, rs: rs, rb: rb, id: 0 });
+    }
+    return out;
+  }
+  var pRows = buildRows("pp");
+  var dRows = buildRows("pd");
+
+  function fillPane(rows, empId, active) {
+    var items = active ? (state.x || []) : [];
+    var emp = document.getElementById(empId);
+    emp.textContent = (state.u && state.u[4]) || "";
+    emp.className = active && items.length === 0 ? "emp" : "emp hid";
+    for (var i = 0; i < 5; i++) {
+      var r = rows[i];
+      if (!active || i >= items.length) {
+        r.id = 0;
+        r.btn.className = "row hid";
+        continue;
+      }
+      var it = items[i];
+      r.id = it.i || 0;
+      r.btn.className = "row";
+      r.rk.textContent = String(state.g * 5 + i + 1);
+      r.rn.textContent = it.n || "";
+      r.rs.textContent = it.s || "";
+      if (it.c > 0 && it.a > 0) {
+        r.rb.className = "rb";
+        r.rb.textContent = "★ " + fmt(it.a) + " (" + it.c + ")";
+      } else {
+        r.rb.className = "rb un";
+        r.rb.textContent = "☆ —";
+      }
+    }
+  }
+  function render() {
+    var u = state.u || [];
+    document.getElementById("ttl").textContent = state.t || "Шавометр";
+    document.getElementById("tbp").textContent = u[0] || "🌯";
+    document.getElementById("tbd").textContent = u[1] || "🍽";
+    document.getElementById("tbp").className = state.b === "d" ? "tab" : "tab on";
+    document.getElementById("tbd").className = state.b === "d" ? "tab on" : "tab";
+    document.getElementById("srt").textContent = state.o === 1 ? (u[3] || "★") : (u[2] || "★");
+    var isDish = state.b === "d";
+    document.getElementById("pp").className = isDish ? "pane off" : "pane";
+    document.getElementById("pd").className = isDish ? "pane" : "pane off";
+    fillPane(pRows, "ep", !isDish);
+    fillPane(dRows, "ed", isDish);
+    var pages = Math.max(1, Math.ceil((state.n || 0) / 5));
+    var hasPrev = !busy && state.g > 0;
+    var hasNext = !busy && (state.g + 1) < pages;
+    document.getElementById("prv").className = hasPrev ? "pg" : "pg dis";
+    document.getElementById("nxt").className = hasNext ? "pg" : "pg dis";
+    var inf = document.getElementById("inf");
+    if (state.e) {
+      inf.className = "inf err";
+      inf.textContent = state.e;
+    } else if (busy && statusMsg) {
+      inf.className = "inf";
+      inf.textContent = statusMsg;
+    } else {
+      inf.className = "inf";
+      inf.textContent = (state.g + 1) + " / " + pages;
+    }
+  }
+  function applyData(raw) {
+    if (!raw) return;
+    try {
+      var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!parsed || typeof parsed !== "object") return;
+      if (parsed.m) {
+        for (var k in parsed) state[k] = parsed[k];
+      }
+      state.e = parsed.e ? String(parsed.e) : "";
+    } catch (e) {}
+  }
+  function handleReply(res) {
+    if (res && typeof res === "string") {
+      applyData(res);
+    } else if (res && typeof res === "object") {
+      if (res.data) applyData(res.data);
+      else applyData(res);
+      if (res.error) state.e = String(res.error);
+    }
+  }
+  function onRowClick(e) {
+    var idx = parseInt(e.currentTarget.getAttribute("data-idx") || "-1", 10);
+    var rows = state.b === "d" ? dRows : pRows;
+    if (idx < 0 || idx >= rows.length || !rows[idx].id) return;
+    haptic();
+    sendReq("o:" + state.b + ":" + rows[idx].id, (state.u && state.u[6]) || "…", handleReply);
+  }
+  function loadList(tab, sort, page) {
+    if (!state.r) return;
+    haptic();
+    sendReq("l:" + state.m + ":" + state.r + ":" + tab + ":" + sort + ":" + page, (state.u && state.u[5]) || "…", handleReply);
+  }
+  applyData(w.chatData);
+  render();
+  if (state.p === 1 && !probed && w.request) {
+    probed = true;
+    reqTimes.push(Date.now());
+    try { w.request("seen"); } catch (e) {}
+  }
+  if (w.onEvent) {
+    w.onEvent("chatDataChanged", function () {
+      busy = false;
+      statusMsg = "";
+      applyData(w.chatData);
+      render();
+    });
+  }
+  document.getElementById("tbp").addEventListener("click", function () {
+    if (state.b !== "p") loadList("p", state.o, 0);
+  });
+  document.getElementById("tbd").addEventListener("click", function () {
+    if (state.b !== "d") loadList("d", state.o, 0);
+  });
+  document.getElementById("srt").addEventListener("click", function () {
+    loadList(state.b, state.o === 1 ? 0 : 1, 0);
+  });
+  document.getElementById("prv").addEventListener("click", function () {
+    if (state.g > 0) loadList(state.b, state.o, state.g - 1);
+  });
+  document.getElementById("nxt").addEventListener("click", function () {
+    var pages = Math.max(1, Math.ceil((state.n || 0) / 5));
+    if (state.g + 1 < pages) loadList(state.b, state.o, state.g + 1);
+  });
+})();
+</script>
+</body>
+</html>

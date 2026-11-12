@@ -398,4 +398,88 @@ func TestSearch(t *testing.T) {
 	}
 }
 
+func (f *fakeRepo) NearbyPlacesPage(_ context.Context, _ domain.Point, _ bool, _, offset, limit int) ([]domain.Place, int, error) {
+	return slicePage(f.places, offset, limit)
+}
+
+func (f *fakeRepo) NearbyDishesPage(_ context.Context, _ domain.Point, _ bool, _, offset, limit int) ([]domain.Dish, int, error) {
+	return slicePage(f.dishes, offset, limit)
+}
+
+func (f *fakeRepo) CityPlacesPage(_ context.Context, _ int64, _ bool, offset, limit int) ([]domain.Place, int, error) {
+	return slicePage(f.places, offset, limit)
+}
+
+func (f *fakeRepo) CityDishesPage(_ context.Context, _ int64, _ bool, offset, limit int) ([]domain.Dish, int, error) {
+	return slicePage(f.dishes, offset, limit)
+}
+
+func slicePage[T any](items []T, offset, limit int) ([]T, int, error) {
+	if offset < 0 || offset >= len(items) {
+		return nil, 0, nil
+	}
+	end := offset + limit
+	if end > len(items) {
+		end = len(items)
+	}
+	return items[offset:end], len(items), nil
+}
+
 func ptr(v int64) *int64 { return &v }
+
+func TestPagedLists(t *testing.T) {
+	repo := &fakeRepo{}
+	for i := 1; i <= 7; i++ {
+		repo.places = append(repo.places, domain.Place{ID: int64(i), CityID: 7, Name: "Место"})
+	}
+	repo.dishes = []domain.Dish{
+		{ID: 10, PlaceID: 1, CityID: 7, Name: "Классика"},
+		{ID: 11, PlaceID: 1, CityID: 7, Name: "Острая"},
+	}
+	svc := New(repo, fakeGeo{})
+
+	cityTests := []struct {
+		name     string
+		cityID   int64
+		page     int
+		wantLen  int
+		wantPage int
+		wantTot  int
+		ok       bool
+	}{
+		{"первая страница", 7, 0, 5, 0, 7, true},
+		{"вторая страница", 7, 1, 2, 1, 7, true},
+		{"за пределами возвращается к последней", 7, 9, 2, 1, 7, true},
+		{"отрицательная страница к нулевой", 7, -2, 5, 0, 7, true},
+		{"некорректный город", 0, 0, 0, 0, 0, false},
+	}
+	for _, tt := range cityTests {
+		t.Run(tt.name, func(t *testing.T) {
+			items, gotPage, gotTot, err := svc.CityPlacesPage(t.Context(), tt.cityID, false, tt.page)
+			if tt.ok != (err == nil) {
+				t.Fatalf("ошибка %v", err)
+			}
+			if !tt.ok {
+				if !errors.Is(err, domain.ErrValidation) {
+					t.Fatalf("ожидалась валидация: %v", err)
+				}
+				return
+			}
+			if len(items) != tt.wantLen || gotPage != tt.wantPage || gotTot != tt.wantTot {
+				t.Fatalf("получено len=%d page=%d total=%d, ожидалось %d/%d/%d", len(items), gotPage, gotTot, tt.wantLen, tt.wantPage, tt.wantTot)
+			}
+		})
+	}
+
+	if _, _, _, err := svc.NearbyPlacesPage(t.Context(), domain.Point{Lat: 95, Lon: 0}, false, 0); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась валидация координат: %v", err)
+	}
+	dishes, gotPage, gotTot, err := svc.NearbyDishesPage(t.Context(), domain.Point{Lat: 41.7, Lon: 44.8}, true, 3)
+	if err != nil || len(dishes) != 2 || gotPage != 0 || gotTot != 2 {
+		t.Fatalf("блюда рядом с возвратом к первой странице: len=%d page=%d total=%d err=%v", len(dishes), gotPage, gotTot, err)
+	}
+	cityDishes, gotPage, gotTot, err := svc.CityDishesPage(t.Context(), 7, true, 0)
+	if err != nil || len(cityDishes) != 2 || gotPage != 0 || gotTot != 2 {
+		t.Fatalf("блюда города: len=%d page=%d total=%d err=%v", len(cityDishes), gotPage, gotTot, err)
+	}
+}

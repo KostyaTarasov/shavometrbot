@@ -48,6 +48,8 @@ const (
 	btnStyleDanger     = "danger"
 	btnGoogleMaps      = "🌐 Google Maps"
 	googleMapsURL      = "https://maps.google.com/?q=%.6f,%.6f"
+	wCityHdrFmt        = "🏆 %s"
+	listSubSep         = " · "
 )
 
 type texts struct {
@@ -153,6 +155,15 @@ type texts struct {
 	wBtnChange          string
 	wSaving             string
 	wSavedPrefix        string
+	wNearbyHdr          string
+	wTabPlaces          string
+	wTabDishes          string
+	wSortNear           string
+	wSortRating         string
+	wSortReviews        string
+	wListEmpty          string
+	wLoading            string
+	wOpening            string
 	ratingWords         [3]string
 	placeWords          [3]string
 }
@@ -282,6 +293,15 @@ var locales = map[domain.Lang]texts{
 		wBtnChange:       "✏️ Изменить",
 		wSaving:          "Сохраняю…",
 		wSavedPrefix:     "Ваша оценка",
+		wNearbyHdr:       "📍 Рядом с вами",
+		wTabPlaces:       "🌯 Заведения",
+		wTabDishes:       "🍽 Блюда",
+		wSortNear:        "📍 Ближе",
+		wSortRating:      "★ Рейтинг",
+		wSortReviews:     "🔥 Оценки",
+		wListEmpty:       "Пока пусто",
+		wLoading:         "Загрузка…",
+		wOpening:         "Открываю…",
 		ratingWords:      [3]string{"оценка", "оценки", "оценок"},
 		placeWords:       [3]string{"место", "места", "мест"},
 	},
@@ -409,6 +429,15 @@ var locales = map[domain.Lang]texts{
 		wBtnChange:       "✏️ Change",
 		wSaving:          "Saving…",
 		wSavedPrefix:     "Your rating",
+		wNearbyHdr:       "📍 Near you",
+		wTabPlaces:       "🌯 Places",
+		wTabDishes:       "🍽 Dishes",
+		wSortNear:        "📍 Closer",
+		wSortRating:      "★ Rating",
+		wSortReviews:     "🔥 Reviews",
+		wListEmpty:       "Nothing yet",
+		wLoading:         "Loading…",
+		wOpening:         "Opening…",
 		ratingWords:      [3]string{"rating", "ratings", "ratings"},
 		placeWords:       [3]string{"place", "places", "places"},
 	},
@@ -536,6 +565,15 @@ var locales = map[domain.Lang]texts{
 		wBtnChange:       "✏️ შეცვლა",
 		wSaving:          "ინახება…",
 		wSavedPrefix:     "თქვენი შეფასება",
+		wNearbyHdr:       "📍 თქვენთან ახლოს",
+		wTabPlaces:       "🌯 ობიექტები",
+		wTabDishes:       "🍽 კერძები",
+		wSortNear:        "📍 ახლოს",
+		wSortRating:      "★ რეიტინგი",
+		wSortReviews:     "🔥 შეფასებები",
+		wListEmpty:       "ჯერ ცარიელია",
+		wLoading:         "იტვირთება…",
+		wOpening:         "იხსნება…",
 		ratingWords:      [3]string{"შეფასება", "შეფასება", "შეფასება"},
 		placeWords:       [3]string{"ადგილი", "ადგილი", "ადგილი"},
 	},

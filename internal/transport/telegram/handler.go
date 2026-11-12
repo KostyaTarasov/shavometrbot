@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 	"github.com/go-telegram/bot"
@@ -39,6 +40,8 @@ type Catalog interface {
 	LocateUser(ctx context.Context, userID int64, p domain.Point) (domain.City, error)
 	FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error)
 	Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, error)
+	NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, page int) ([]domain.Place, int, int, error)
+	NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, page int) ([]domain.Dish, int, int, error)
 	Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error)
 	SimilarPlaces(ctx context.Context, cityID int64, name, address string, p *domain.Point) ([]domain.Place, error)
 	AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error)
@@ -56,6 +59,8 @@ type Catalog interface {
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	Cities(context.Context) ([]domain.CityStat, error)
 	CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error)
+	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Place, int, int, error)
+	CityDishesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Dish, int, int, error)
 	HidePlace(ctx context.Context, placeID int64) error
 	HideDish(ctx context.Context, dishID int64) error
 	MergePlace(ctx context.Context, targetID, duplicateID int64) error
@@ -476,7 +481,13 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 			h.logger.WarnContext(ctx, "не удалось определить город", "event", "city_lookup_failed", "user_id", userID, "error_kind", ErrorKind(err))
 		}
 	}
-	h.send(ctx, b, userID, nearbyView(lang, places, city))
+	total := len(places)
+	if len(places) >= catalog.ListLimit {
+		if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, false, 0); pErr == nil && cnt > total {
+			total = cnt
+		}
+	}
+	h.send(ctx, b, userID, nearbyView(lang, p, places, total, city))
 }
 
 func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -753,8 +764,14 @@ func (h *Handler) showCity(ctx context.Context, b *bot.Bot, userID int64, lang d
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
+	total := len(places)
+	if len(places) >= catalog.ListLimit {
+		if _, _, cnt, pErr := h.catalog.CityPlacesPage(ctx, id, false, 0); pErr == nil && cnt > total {
+			total = cnt
+		}
+	}
 	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
-	h.send(ctx, b, userID, cityView(lang, h.username, c, places))
+	h.send(ctx, b, userID, cityView(lang, h.username, c, places, total))
 }
 
 func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
@@ -802,18 +819,19 @@ func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, lang domai
 }
 
 func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
-	if v.widget != nil && utf8.RuneCountInString(v.text) <= maxCaptionRunes {
+	if v.widget != nil {
 		useWidget, probe, err := h.users.PrepareWidget(ctx, chatID)
 		if err != nil {
 			h.logger.WarnContext(ctx, "не удалось проверить статус виджета", "event", "widget_state_failed", "user_id", chatID, "error_kind", ErrorKind(err))
 		} else if useWidget {
+			htmlDoc, width, height, chatData := v.widget.params(probe)
 			wParams := &bot.SendWidgetParams{
 				ChatID:       chatID,
-				HTML:         widgetHTML,
-				Width:        widgetWidth,
-				Height:       widgetHeight,
-				ChatData:     buildChatData(*v.widget, probe),
-				Caption:      v.text,
+				HTML:         htmlDoc,
+				Width:        width,
+				Height:       height,
+				ChatData:     chatData,
+				Caption:      widgetCaption(v.text),
 				ParseMode:    models.ParseModeHTML,
 				AllowQueries: true,
 				ReplyMarkup:  v.markup,

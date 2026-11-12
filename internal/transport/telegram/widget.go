@@ -39,6 +39,14 @@ type widgetSpec struct {
 	myScore   int
 	errText   string
 	lang      domain.Lang
+	list      *listWidgetSpec
+}
+
+func (w *widgetSpec) params(probe bool) (string, int, int, string) {
+	if w.list != nil {
+		return listWidgetHTML, listWidgetWidth, listWidgetHeight, buildListChatData(*w.list, probe)
+	}
+	return widgetHTML, widgetWidth, widgetHeight, buildChatData(*w, probe)
 }
 
 type widgetData struct {
@@ -201,6 +209,14 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 	lang, ok := h.register(ctx, &q.From, "")
 	if !ok {
 		h.answerWidget(ctx, b, q.ID, "")
+		return
+	}
+	if lq, ok := parseListWidgetQuery(q.Data); ok {
+		h.onListWidgetPage(ctx, b, q, lang, lq)
+		return
+	}
+	if openKind, openID, ok := parseOpenWidgetQuery(q.Data); ok {
+		h.onListWidgetOpen(ctx, b, q, userID, lang, openKind, openID)
 		return
 	}
 	kind, id, score, ok := parseWidgetQuery(q.Data)

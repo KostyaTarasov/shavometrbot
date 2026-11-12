@@ -105,6 +105,22 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || d.Price == nil || d.Price.String() != "290.50 ₽" || d.Rating.Score != 50 || d.PlaceName != "Рядом" {
 		t.Fatalf("блюдо: %+v, %v", d, err)
 	}
+	nPlaces, nTotal, err := s.NearbyPlacesPage(ctx, domain.Point{Lat: 55.75, Lon: 37.62}, true, 3000, 0, 5)
+	if err != nil || nTotal != 1 || len(nPlaces) != 1 || nPlaces[0].ID != near {
+		t.Fatalf("страница заведений рядом: %+v, total=%d, %v", nPlaces, nTotal, err)
+	}
+	nDishes, ndTotal, err := s.NearbyDishesPage(ctx, domain.Point{Lat: 55.75, Lon: 37.62}, false, 3000, 0, 5)
+	if err != nil || ndTotal != 1 || len(nDishes) != 1 || nDishes[0].ID != dish || nDishes[0].Distance <= 0 {
+		t.Fatalf("страница блюд рядом: %+v, total=%d, %v", nDishes, ndTotal, err)
+	}
+	cPlaces, cpTotal, err := s.CityPlacesPage(ctx, city.ID, true, 0, 2)
+	if err != nil || cpTotal != 3 || len(cPlaces) != 2 || cPlaces[0].ID != near {
+		t.Fatalf("страница заведений города: %+v, total=%d, %v", cPlaces, cpTotal, err)
+	}
+	cDishes, cdTotal, err := s.CityDishesPage(ctx, city.ID, false, 0, 5)
+	if err != nil || cdTotal != 1 || len(cDishes) != 1 || cDishes[0].ID != dish {
+		t.Fatalf("страница блюд города: %+v, total=%d, %v", cDishes, cdTotal, err)
+	}
 	c, err := s.PlaceCountry(ctx, near)
 	if err != nil || c.Currency != "RUB" || c.Digits != 2 {
 		t.Fatalf("страна заведения: %+v, %v", c, err)

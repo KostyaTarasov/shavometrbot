@@ -97,3 +97,131 @@ func TestParseWidgetQuery(t *testing.T) {
 		}
 	}
 }
+
+func TestListWidgetHTMLSizeGuard(t *testing.T) {
+	rawLen := len(listWidgetHTML)
+	if rawLen == 0 || rawLen > 32768 {
+		t.Fatalf("размер HTML виджета списка %d байт выходит за пределы 1..32768", rawLen)
+	}
+	var buf bytes.Buffer
+	zw, err := zlib.NewWriterLevel(&buf, zlib.BestCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := zw.Write([]byte(listWidgetHTML)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if buf.Len() > 3900 {
+		t.Fatalf("сжатый zlib-9 размер HTML виджета списка %d байт превышает порог 3900 байт", buf.Len())
+	}
+	for _, needle := range []string{
+		"position: absolute",
+		"text-overflow: ellipsis",
+		"chatDataChanged",
+		"HapticFeedback",
+		`request("seen")`,
+	} {
+		if !strings.Contains(listWidgetHTML, needle) {
+			t.Errorf("в HTML виджета списка отсутствует %q", needle)
+		}
+	}
+	for _, forbidden := range []string{
+		"opacity",
+		"line-clamp",
+		"clip-path",
+		"position: sticky",
+		"text-shadow",
+		"box-shadow",
+		"oklch",
+		"color-mix",
+		"innerHTML",
+	} {
+		if strings.Contains(listWidgetHTML, forbidden) {
+			t.Errorf("в HTML виджета списка найдено запрещённое свойство %q", forbidden)
+		}
+	}
+}
+
+func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
+	longGeoName := strings.Repeat("გლდანის საფირმო შაურმა & გრილი ", 6)
+	longGeoAddr := strings.Repeat("თბილისი, რუსთაველის გამზირი ", 6)
+	var places []domain.Place
+	var dishes []domain.Dish
+	price := domain.Money{Minor: 1650, Currency: "GEL", Digits: 2}
+	for i := 1; i <= 5; i++ {
+		places = append(places, domain.Place{
+			ID:       int64(100 + i),
+			Name:     longGeoName,
+			Address:  longGeoAddr,
+			Distance: 1250,
+			Rating:   domain.Rating{Score: 48, Count: 320},
+		})
+		dishes = append(dishes, domain.Dish{
+			ID:        int64(200 + i),
+			PlaceID:   int64(100 + i),
+			PlaceName: longGeoName,
+			Name:      longGeoName,
+			Price:     &price,
+			Distance:  1250,
+			Rating:    domain.Rating{Score: 49, Count: 150},
+		})
+	}
+
+	citySpec := cityListWidget(domain.LangKA, domain.City{ID: 77, Name: strings.Repeat("თბილისი ", 10)}, places, 42)
+	_, _, _, cityData := citySpec.params(true)
+	if len(cityData) > 1024 || !utf8.ValidString(cityData) {
+		t.Fatalf("chat_data города %d байт или некорректный UTF-8", len(cityData))
+	}
+	var parsedCity listWidgetData
+	if err := json.Unmarshal([]byte(cityData), &parsedCity); err != nil || len(parsedCity.Items) != 5 || parsedCity.Total != 42 || parsedCity.Probe != 1 {
+		t.Fatalf("некорректный JSON chat_data города: %+v, err=%v", parsedCity, err)
+	}
+
+	nearSpec := nearbyListWidget(domain.LangKA, domain.Point{Lat: 41.71513, Lon: 44.8271}, places, 18)
+	_, _, _, nearData := nearSpec.params(false)
+	if len(nearData) > 1024 || !utf8.ValidString(nearData) {
+		t.Fatalf("chat_data рядом %d байт или некорректный UTF-8", len(nearData))
+	}
+
+	dishPage := marshalListWidgetData(listWidgetData{
+		Mode:  "n",
+		Ref:   "4171513:4482710",
+		Tab:   "d",
+		Sort:  1,
+		Page:  2,
+		Total: 19,
+		Items: dishListRows(domain.LangKA, dishes, true),
+	})
+	if len(dishPage) > 1024 || !utf8.ValidString(dishPage) {
+		t.Fatalf("ответ страницы блюд %d байт или некорректный UTF-8", len(dishPage))
+	}
+}
+
+func TestParseListAndOpenWidgetQuery(t *testing.T) {
+	if lq, ok := parseListWidgetQuery("l:c:7:d:1:2"); !ok || lq.mode != "c" || lq.city != 7 || lq.tab != "d" || lq.sort != 1 || lq.page != 2 {
+		t.Fatalf("разбор запроса города: %+v, %v", lq, ok)
+	}
+	if lq, ok := parseListWidgetQuery("l:n:-3460372:-5838159:p:0:1"); !ok || lq.mode != "n" || lq.tab != "p" || lq.page != 1 {
+		t.Fatalf("разбор запроса рядом: %+v, %v", lq, ok)
+	}
+	for _, bad := range []string{"", "l:c:0:p:0:0", "l:c:7:x:0:0", "l:c:7:p:2:0", "l:n:99999999:0:p:0:0", strings.Repeat("a", 65)} {
+		if _, ok := parseListWidgetQuery(bad); ok {
+			t.Errorf("ожидался отказ для %q", bad)
+		}
+	}
+	if kind, id, ok := parseOpenWidgetQuery("o:d:42"); !ok || kind != "d" || id != 42 {
+		t.Fatalf("разбор открытия карточки: %q %d %v", kind, id, ok)
+	}
+	if _, _, ok := parseOpenWidgetQuery("o:x:42"); ok {
+		t.Fatal("ожидался отказ для неизвестного типа карточки")
+	}
+
+	longText := "🏆 <b>Тбилиси</b>\n\n" + strings.Repeat("1. Очень длинное название заведения с оценкой ★4.9 (120)\n", 30)
+	trimmed := widgetCaption(longText)
+	if utf8.RuneCountInString(trimmed) > maxCaptionRunes || !strings.HasPrefix(trimmed, "🏆 <b>Тбилиси</b>") {
+		t.Fatalf("некорректная обрезка подписи виджета: len=%d text=%q", utf8.RuneCountInString(trimmed), trimmed)
+	}
+}

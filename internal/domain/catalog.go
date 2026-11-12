@@ -83,6 +83,7 @@ type Dish struct {
 	Name      string
 	Price     *Money
 	Rating    Rating
+	Distance  int
 	Reviews   []Review
 }
 

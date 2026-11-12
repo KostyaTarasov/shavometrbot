@@ -108,12 +108,60 @@ func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM, limit int) 
 		WHERE p.hidden_at IS NULL AND p.lat BETWEEN $1 - $3 AND $1 + $3 AND p.lon BETWEEN $2 - $4 AND $2 + $4
 			AND d.m <= $5
 		GROUP BY p.id, c.name, d.m
-		ORDER BY d.m
+		ORDER BY d.m ASC, count(r.score) = 0, avg(r.score) DESC NULLS LAST, p.name, p.id
 		LIMIT $6`, p.Lat, p.Lon, dLat, dLon, radiusM, limit)
 	if err != nil {
 		return nil, err
 	}
 	return scanPlaces(rows)
+}
+
+func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Place, int, error) {
+	dLat := float64(radiusM) / metersPerDegree
+	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, round(d.m)::int, count(*) OVER() `+placeJoins+`
+		CROSS JOIN LATERAL (SELECT 6371000 * 2 * asin(sqrt(
+			power(sin(radians(p.lat - $1) / 2), 2) +
+			cos(radians($1)) * cos(radians(p.lat)) * power(sin(radians(p.lon - $2) / 2), 2)
+		)) AS m) d
+		WHERE p.hidden_at IS NULL AND p.lat BETWEEN $1 - $3 AND $1 + $3 AND p.lon BETWEEN $2 - $4 AND $2 + $4
+			AND d.m <= $5
+		GROUP BY p.id, c.name, d.m
+		ORDER BY CASE WHEN NOT $6 THEN d.m END ASC NULLS LAST,
+			count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, d.m ASC, p.name, p.id
+		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	return scanPlacesPage(rows, true)
+}
+
+func (s *Store) NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Dish, int, error) {
+	dLat := float64(radiusM) / metersPerDegree
+	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
+	rows, err := s.pool.Query(ctx, `SELECT d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
+			coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score),
+			round(dist.m)::int, count(*) OVER()
+		FROM dishes d
+		JOIN places p ON p.id = d.place_id
+		JOIN cities c ON c.id = p.city_id
+		CROSS JOIN LATERAL (SELECT 6371000 * 2 * asin(sqrt(
+			power(sin(radians(p.lat - $1) / 2), 2) +
+			cos(radians($1)) * cos(radians(p.lat)) * power(sin(radians(p.lon - $2) / 2), 2)
+		)) AS m) dist
+		LEFT JOIN LATERAL (SELECT currency_minor FROM countries WHERE currency = d.currency LIMIT 1) co ON true
+		LEFT JOIN dish_ratings r ON r.dish_id = d.id
+		WHERE d.hidden_at IS NULL AND p.hidden_at IS NULL
+			AND p.lat BETWEEN $1 - $3 AND $1 + $3 AND p.lon BETWEEN $2 - $4 AND $2 + $4
+			AND dist.m <= $5
+		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor, dist.m
+		ORDER BY CASE WHEN NOT $6 THEN dist.m END ASC NULLS LAST,
+			count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, dist.m ASC, d.name, d.id
+		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	return scanDishesPage(rows, true)
 }
 
 func (s *Store) SimilarPlaces(ctx context.Context, cityID int64, name string, p *domain.Point, radiusM, limit int) ([]domain.Place, error) {
@@ -150,12 +198,45 @@ func (s *Store) TopPlaces(ctx context.Context, cityID int64, limit int) ([]domai
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
 		WHERE p.city_id = $1 AND p.hidden_at IS NULL
 		GROUP BY p.id, c.name
-		ORDER BY count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, p.name
+		ORDER BY count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, p.name, p.id
 		LIMIT $2`, cityID, limit)
 	if err != nil {
 		return nil, err
 	}
 	return scanPlaces(rows)
+}
+
+func (s *Store) CityPlacesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Place, int, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0, count(*) OVER() `+placeJoins+`
+		WHERE p.city_id = $1 AND p.hidden_at IS NULL
+		GROUP BY p.id, c.name
+		ORDER BY CASE WHEN $2 THEN count(r.score) ELSE 0 END DESC,
+			count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, p.name, p.id
+		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	return scanPlacesPage(rows, true)
+}
+
+func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Dish, int, error) {
+	rows, err := s.pool.Query(ctx, `SELECT d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
+			coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score),
+			0, count(*) OVER()
+		FROM dishes d
+		JOIN places p ON p.id = d.place_id
+		JOIN cities c ON c.id = p.city_id
+		LEFT JOIN LATERAL (SELECT currency_minor FROM countries WHERE currency = d.currency LIMIT 1) co ON true
+		LEFT JOIN dish_ratings r ON r.dish_id = d.id
+		WHERE p.city_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
+		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
+		ORDER BY CASE WHEN $2 THEN count(r.score) ELSE 0 END DESC,
+			count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, d.name, d.id
+		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	return scanDishesPage(rows, true)
 }
 
 func (s *Store) Cities(ctx context.Context, limit int) ([]domain.CityStat, error) {
@@ -538,41 +619,67 @@ func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score do
 }
 
 func scanPlaces(rows pgx.Rows) ([]domain.Place, error) {
+	places, _, err := scanPlacesPage(rows, false)
+	return places, err
+}
+
+func scanPlacesPage(rows pgx.Rows, withTotal bool) ([]domain.Place, int, error) {
 	defer rows.Close()
 	var out []domain.Place
+	total := 0
 	for rows.Next() {
 		var p domain.Place
 		var lat, lon *float64
-		if err := rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID, &p.GooglePlaceID,
-			&p.Rating.Score, &p.Rating.Count, &p.Distance); err != nil {
-			return nil, err
+		var err error
+		if withTotal {
+			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID, &p.GooglePlaceID,
+				&p.Rating.Score, &p.Rating.Count, &p.Distance, &total)
+		} else {
+			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID, &p.GooglePlaceID,
+				&p.Rating.Score, &p.Rating.Count, &p.Distance)
+		}
+		if err != nil {
+			return nil, 0, err
 		}
 		if lat != nil && lon != nil {
 			p.Point = &domain.Point{Lat: *lat, Lon: *lon}
 		}
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	return out, total, rows.Err()
 }
 
 func scanDishes(rows pgx.Rows) ([]domain.Dish, error) {
+	dishes, _, err := scanDishesPage(rows, false)
+	return dishes, err
+}
+
+func scanDishesPage(rows pgx.Rows, withExtra bool) ([]domain.Dish, int, error) {
 	defer rows.Close()
 	var out []domain.Dish
+	total := 0
 	for rows.Next() {
 		var d domain.Dish
 		var price *int64
 		var currency *string
 		var digits int
-		if err := rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits,
-			&d.Rating.Score, &d.Rating.Count); err != nil {
-			return nil, err
+		var err error
+		if withExtra {
+			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits,
+				&d.Rating.Score, &d.Rating.Count, &d.Distance, &total)
+		} else {
+			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits,
+				&d.Rating.Score, &d.Rating.Count)
+		}
+		if err != nil {
+			return nil, 0, err
 		}
 		if price != nil && currency != nil {
 			d.Price = &domain.Money{Minor: *price, Currency: *currency, Digits: digits}
 		}
 		out = append(out, d)
 	}
-	return out, rows.Err()
+	return out, total, rows.Err()
 }
 
 func notFound(err error) error {

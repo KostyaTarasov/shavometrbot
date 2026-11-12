@@ -130,7 +130,7 @@ func placeList(lang domain.Lang, title string, places []domain.Place, withDistan
 	return strings.Join(lines, "\n"), rows
 }
 
-func nearbyView(lang domain.Lang, places []domain.Place, city string) view {
+func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total int, city string) view {
 	t := tr(lang)
 	if len(places) == 0 {
 		text := t.nearbyEmpty
@@ -140,7 +140,11 @@ func nearbyView(lang domain.Lang, places []domain.Place, city string) view {
 		return view{text: text, markup: inline(button(t.btnAddHere, "ah"))}
 	}
 	text, rows := placeList(lang, t.nearbyTitle, places, true)
-	return view{text: text, markup: inline(append(rows, button(t.btnAddHere, "ah"))...)}
+	return view{
+		text:   text,
+		markup: inline(append(rows, button(t.btnAddHere, "ah"))...),
+		widget: nearbyListWidget(lang, pt, places, total),
+	}
 }
 
 func citiesView(lang domain.Lang, cities []domain.CityStat) view {
@@ -162,7 +166,7 @@ func citiesView(lang domain.Lang, cities []domain.CityStat) view {
 	return view{text: t.citiesTitle, markup: inline(rows...)}
 }
 
-func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place) view {
+func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place, total int) view {
 	t := tr(lang)
 	if len(places) == 0 {
 		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnAllCities, "cities"))}
@@ -173,7 +177,11 @@ func cityView(lang domain.Lang, botUsername string, c domain.City, places []doma
 		share,
 		{Text: t.btnAllCities, CallbackData: "cities"},
 	})
-	return view{text: text, markup: inline(rows...)}
+	return view{
+		text:   text,
+		markup: inline(rows...),
+		widget: cityListWidget(lang, c, places, total),
+	}
 }
 
 func searchView(lang domain.Lang, query string, places []domain.Place, dishes []domain.Dish) view {
