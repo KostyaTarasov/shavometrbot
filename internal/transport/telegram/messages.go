@@ -54,6 +54,11 @@ type texts struct {
 	welcomeText         string
 	helpText            string
 	commandHelpText     string
+	privacyText         string
+	askDeleteMeText     string
+	deletedMeText       string
+	btnDeleteMe         string
+	btnConfirmDeleteMe  string
 	askNearbyText       string
 	cancelledText       string
 	botName             string
@@ -165,8 +170,18 @@ var locales = map[domain.Lang]texts{
 			"• /top — города и лучшие места\n" +
 			"• /add — добавить новое заведение\n" +
 			"• /lang — сменить язык (RU / EN / KA)\n" +
+			"• /privacy — политика данных и удаление аккаунта\n" +
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
+		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
+			"<b>Что хранится:</b> ваш Telegram ID, имя и username, язык интерфейса, дни активности, подтверждённые города, последняя отправленная точка (для добавления места рядом), ваши оценки, отзывы, <code>file_id</code> фото и жалобы.\n\n" +
+			"<b>Что не хранится:</b> история перемещений, номер телефона и файлы фото на нашем сервере.\n\n" +
+			"<b>Кому передаётся (без вашего Telegram ID и имени):</b> координаты или адрес — в OpenStreetMap Nominatim для определения города; название и координаты заведения — в Google Places API для показа внешнего рейтинга.\n\n" +
+			"<b>Удаление данных:</b> команда /delete_me или кнопка ниже сразу удалит ваш профиль, оценки, отзывы и привязки к фото.",
+		askDeleteMeText:    "🗑 Удалить ваш профиль, подтверждённые города, оценки, отзывы и фото из бота?\nЭто действие нельзя отменить.",
+		deletedMeText:      "✅ Ваши данные, оценки и отзывы удалены.",
+		btnDeleteMe:        "🗑 Удалить мои данные",
+		btnConfirmDeleteMe: "🗑 Да, удалить навсегда",
 		askNearbyText:      "📍 Нажмите кнопку «Рядом со мной» снизу или отправьте геопозицию через 📎",
 		cancelledText:      "Отменено",
 		botName:            "Шавометр: рейтинг шаурмы",
@@ -282,8 +297,18 @@ var locales = map[domain.Lang]texts{
 			"• /top — browse cities and top-rated places\n" +
 			"• /add — add a new shawarma spot\n" +
 			"• /lang — switch language (RU / EN / KA)\n" +
+			"• /privacy — privacy policy and data deletion\n" +
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
+		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
+			"<b>Stored data:</b> your Telegram ID, name and username, interface language, active dates, confirmed cities, only your latest shared point, your ratings, reviews, photo <code>file_id</code>s, and reports.\n\n" +
+			"<b>Not stored:</b> location history, phone numbers, or raw photo files on our server.\n\n" +
+			"<b>Third-party requests (without your Telegram ID or name):</b> coordinates or typed addresses go to OpenStreetMap Nominatim to detect the city; place name and coordinates go to Google Places API to show Google ratings.\n\n" +
+			"<b>Delete your data:</b> send /delete_me or tap the button below to erase your profile, ratings, reviews, and photo references.",
+		askDeleteMeText:    "🗑 Delete your profile, confirmed cities, ratings, reviews, and photo references?\nThis cannot be undone.",
+		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
+		btnDeleteMe:        "🗑 Delete my data",
+		btnConfirmDeleteMe: "🗑 Yes, delete permanently",
 		askNearbyText:      "📍 Tap \"Nearby\" in the bottom menu or send your location via 📎",
 		cancelledText:      "Cancelled",
 		botName:            "Shavometr: Shawarma Ratings",
@@ -399,8 +424,18 @@ var locales = map[domain.Lang]texts{
 			"• /top — ქალაქები და საუკეთესო ობიექტები\n" +
 			"• /add — ახალი ობიექტის დამატება\n" +
 			"• /lang — ენის შეცვლა (RU / EN / KA)\n" +
+			"• /privacy — მონაცემთა პოლიტიკა და წაშლა\n" +
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლიათ დაურთოთ მოკლე მიმოხილვა და ფოტო.",
+		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
+			"<b>რას ვინახავთ:</b> თქვენს Telegram ID-ს, სახელსა და username-ს, ენას, აქტივობის თარიღებს, დადასტურებულ ქალაქებს, ბოლოს გაგზავნილ წერტილს, თქვენს შეფასებებს, მიმოხილვებს, ფოტოს <code>file_id</code>-ებს და საჩივრებს.\n\n" +
+			"<b>რას არ ვინახავთ:</b> გადაადგილების ისტორიას, ტელეფონის ნომერს და ფოტოფაილებს ჩვენს სერვერზე.\n\n" +
+			"<b>გარე სერვისები (თქვენი Telegram ID-ისა და სახელის გარეშე):</b> კოორდინატები ან მისამართი იგზავნება OpenStreetMap Nominatim-ში ქალაქის განსაზღვრისთვის; ობიექტის სახელი და კოორდინატები — Google Places API-ში.\n\n" +
+			"<b>მონაცემების წაშლა:</b> ბრძანება /delete_me ან ქვედა ღილაკი მაშინვე წაშლის თქვენს პროფილს, შეფასებებსა და მიმოხილვებს.",
+		askDeleteMeText:    "🗑 წავშალოთ თქვენი პროფილი, დადასტურებული ქალაქები, შეფასებები, მიმოხილვები და ფოტოები?\nეს მოქმედება შეუქცევადია.",
+		deletedMeText:      "✅ თქვენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
+		btnDeleteMe:        "🗑 ჩემი მონაცემების წაშლა",
+		btnConfirmDeleteMe: "🗑 დიახ, წაშლა სამუდამოდ",
 		askNearbyText:      "📍 დააჭირეთ ღილაკს «ჩემთან ახლოს» ქვემოთ ან გაგზავნეთ მდებარეობა 📎-ით",
 		cancelledText:      "გაუქმებულია",
 		botName:            "შავომეტრი: შაურმის რეიტინგი",

@@ -55,6 +55,7 @@ type Repository interface {
 	SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time) error
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error
+	DeleteUser(ctx context.Context, userID int64) error
 	Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error)
 }
 
@@ -131,6 +132,16 @@ func (s *Service) ResetDialog(ctx context.Context, userID int64) error {
 		return err
 	}
 	return s.repo.SaveDialog(ctx, userID, domain.Dialog{LastPoint: prev.LastPoint}, s.now())
+}
+
+func (s *Service) Delete(ctx context.Context, userID int64) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	if err := s.repo.DeleteUser(ctx, userID); err != nil {
+		return fmt.Errorf("удаление данных пользователя: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, error) {

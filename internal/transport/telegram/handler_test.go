@@ -92,6 +92,7 @@ type stubUsers struct {
 	useWidget bool
 	probe     bool
 	admin     bool
+	deletedID int64
 }
 
 func (s *stubUsers) Register(_ context.Context, _ domain.User, payload string) (domain.Lang, error) {
@@ -113,6 +114,11 @@ func (s *stubUsers) SaveDialog(_ context.Context, _ int64, d domain.Dialog) erro
 
 func (s *stubUsers) ResetDialog(context.Context, int64) error {
 	s.dialog = domain.Dialog{LastPoint: s.dialog.LastPoint}
+	return nil
+}
+
+func (s *stubUsers) Delete(_ context.Context, userID int64) error {
+	s.deletedID = userID
 	return nil
 }
 
@@ -358,6 +364,38 @@ func TestHandlerDuplicateCheckWhenAddingPlace(t *testing.T) {
 	})
 	if len(cat.places) != 2 || cat.places[1].Name != "Шаурма" || users.dialog.Step != domain.StepNone {
 		t.Fatalf("ожидалось создание нового заведения после подтверждения: places=%+v step=%q", cat.places, users.dialog.Step)
+	}
+}
+
+func TestHandlerPrivacyAndDeleteMe(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/privacy",
+		},
+	})
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/delete_me",
+		},
+	})
+	if users.deletedID != 0 {
+		t.Fatalf("данные не должны удаляться без подтверждения: deletedID=%d", users.deletedID)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q_del", From: models.User{ID: 10}, Data: "delok"},
+	})
+	if users.deletedID != 10 {
+		t.Fatalf("ожидалось удаление данных пользователя 10, получено %d", users.deletedID)
 	}
 }
 

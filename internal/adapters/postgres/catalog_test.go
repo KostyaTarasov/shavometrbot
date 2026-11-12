@@ -205,4 +205,10 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(sim) == 0 || sim[0].Name != "OSM Шаурма" {
 		t.Fatalf("поиск дублей рядом: %+v, %v", sim, err)
 	}
+	if err := s.DeleteUser(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := s.DailyRatings(ctx, 2, now.Add(-time.Hour)); err != nil || count != 0 {
+		t.Fatalf("оценки удалённого пользователя остались: %d, %v", count, err)
+	}
 }

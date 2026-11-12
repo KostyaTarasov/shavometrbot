@@ -61,6 +61,29 @@ func langView(lang domain.Lang) view {
 	}
 }
 
+func privacyView(lang domain.Lang) view {
+	t := tr(lang)
+	return view{
+		text: t.privacyText,
+		markup: inline([]models.InlineKeyboardButton{{
+			Text:         t.btnDeleteMe,
+			CallbackData: "delask",
+			Style:        btnStyleDanger,
+		}}),
+	}
+}
+
+func deleteConfirmView(lang domain.Lang) view {
+	t := tr(lang)
+	return view{
+		text: t.askDeleteMeText,
+		markup: inline(
+			[]models.InlineKeyboardButton{{Text: t.btnConfirmDeleteMe, CallbackData: "delok", Style: btnStyleDanger}},
+			button(t.btnCancel, "x"),
+		),
+	}
+}
+
 func inline(rows ...[]models.InlineKeyboardButton) *models.InlineKeyboardMarkup {
 	return &models.InlineKeyboardMarkup{InlineKeyboard: rows}
 }

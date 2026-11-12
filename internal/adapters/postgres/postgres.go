@@ -140,3 +140,30 @@ func (s *Store) SaveDialog(ctx context.Context, userID int64, d domain.Dialog, n
 		d.Address, d.PlaceName, d.TargetID, d.DishName, d.RatePlace, lastLat, lastLon, now)
 	return err
 }
+
+func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	epoch := time.Unix(0, 0).UTC()
+	if _, err := tx.Exec(ctx, `INSERT INTO users (telegram_id, username, first_name, created_at, last_seen_at)
+		VALUES (0, 'system', 'System', $1, $1)
+		ON CONFLICT (telegram_id) DO NOTHING`, epoch); err != nil {
+		return err
+	}
+	for _, q := range []string{
+		`UPDATE places SET created_by = 0 WHERE created_by = $1`,
+		`UPDATE dishes SET created_by = 0 WHERE created_by = $1`,
+		`DELETE FROM place_ratings WHERE user_id = $1`,
+		`DELETE FROM dish_ratings WHERE user_id = $1`,
+		`DELETE FROM users WHERE telegram_id = $1`,
+	} {
+		if _, err := tx.Exec(ctx, q, userID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}

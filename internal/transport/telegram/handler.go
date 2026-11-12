@@ -29,6 +29,7 @@ type Users interface {
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog) error
 	ResetDialog(ctx context.Context, userID int64) error
+	Delete(ctx context.Context, userID int64) error
 	Stats(ctx context.Context, userID int64) (domain.UserStats, error)
 	IsAdmin(userID int64) bool
 }
@@ -205,6 +206,14 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.commandHelpText, markup: mainMenu(lang)})
 		return
+	case command == "/privacy":
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, privacyView(lang))
+		return
+	case command == "/delete_me":
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, deleteConfirmView(lang))
+		return
 	case command == "/nearby":
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.askNearbyText, markup: mainMenu(lang)})
@@ -362,6 +371,16 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.showPhoto(ctx, b, userID, lang, action == "php", id)
 	case "fgp", "fgd":
 		h.report(ctx, b, userID, lang, action == "fgp", id)
+	case "delask":
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, deleteConfirmView(lang))
+	case "delok":
+		if err := h.users.Delete(ctx, userID); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "данные пользователя удалены", "event", "user_deleted", "user_id", userID)
+		h.send(ctx, b, userID, view{text: t.deletedMeText, markup: mainMenu(lang)})
 	case "hp", "hd", "mp", "mto", "hmp", "hmd":
 		h.onModeration(ctx, b, userID, lang, action, id, extra)
 	}

@@ -20,6 +20,7 @@ type fakeRepo struct {
 	bounds       []time.Time
 	widgetStatus domain.WidgetStatus
 	widgetAt     *time.Time
+	deletedID    int64
 }
 
 func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *time.Time, error) {
@@ -55,6 +56,11 @@ func (f *fakeRepo) Dialog(context.Context, int64) (domain.Dialog, error) {
 
 func (f *fakeRepo) SaveDialog(_ context.Context, _ int64, d domain.Dialog, _ time.Time) error {
 	f.dialog = d
+	return nil
+}
+
+func (f *fakeRepo) DeleteUser(_ context.Context, userID int64) error {
+	f.deletedID = userID
 	return nil
 }
 
@@ -156,6 +162,12 @@ func TestDialogPreservesLastPoint(t *testing.T) {
 	d, err = svc.Dialog(t.Context(), 1)
 	if err != nil || d.Step != domain.StepNone || d.LastPoint == nil || *d.LastPoint != pt {
 		t.Fatalf("сброс диалога: %+v, %v", d, err)
+	}
+	if err := svc.Delete(t.Context(), 0); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась валидация при удалении: %v", err)
+	}
+	if err := svc.Delete(t.Context(), 77); err != nil || repo.deletedID != 77 {
+		t.Fatalf("удаление пользователя: id=%d, err=%v", repo.deletedID, err)
 	}
 }
 
