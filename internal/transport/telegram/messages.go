@@ -100,6 +100,13 @@ type texts struct {
 	googleAvgCheck     string
 	metersText         string
 	kilometersText     string
+	wPresetGreat       string
+	wPresetOkay        string
+	wPresetMeh         string
+	wBtnRate           string
+	wBtnChange         string
+	wSaving            string
+	wSavedPrefix       string
 	ratingWords        [3]string
 	placeWords         [3]string
 }
@@ -180,6 +187,13 @@ var locales = map[domain.Lang]texts{
 		googleAvgCheck:   "🌐 Средний чек по Google: %s",
 		metersText:       "%d м",
 		kilometersText:   "%d.%d км",
+		wPresetGreat:     "😍 Отлично",
+		wPresetOkay:      "🙂 Нормально",
+		wPresetMeh:       "😕 Так себе",
+		wBtnRate:         "⭐ Оценить",
+		wBtnChange:       "✏️ Изменить",
+		wSaving:          "Сохраняю…",
+		wSavedPrefix:     "Ваша оценка",
 		ratingWords:      [3]string{"оценка", "оценки", "оценок"},
 		placeWords:       [3]string{"место", "места", "мест"},
 	},
@@ -258,6 +272,13 @@ var locales = map[domain.Lang]texts{
 		googleAvgCheck:   "🌐 Avg check on Google: %s",
 		metersText:       "%d m",
 		kilometersText:   "%d.%d km",
+		wPresetGreat:     "😍 Great",
+		wPresetOkay:      "🙂 Okay",
+		wPresetMeh:       "😕 Meh",
+		wBtnRate:         "⭐ Rate",
+		wBtnChange:       "✏️ Change",
+		wSaving:          "Saving…",
+		wSavedPrefix:     "Your rating",
 		ratingWords:      [3]string{"rating", "ratings", "ratings"},
 		placeWords:       [3]string{"place", "places", "places"},
 	},
@@ -336,6 +357,13 @@ var locales = map[domain.Lang]texts{
 		googleAvgCheck:   "🌐 საშუალო ჩეკი Google-ით: %s",
 		metersText:       "%d მ",
 		kilometersText:   "%d.%d კმ",
+		wPresetGreat:     "😍 შესანიშნავი",
+		wPresetOkay:      "🙂 ნორმალური",
+		wPresetMeh:       "😕 ისე რა",
+		wBtnRate:         "⭐ შეფასება",
+		wBtnChange:       "✏️ შეცვლა",
+		wSaving:          "ინახება…",
+		wSavedPrefix:     "თქვენი შეფასება",
 		ratingWords:      [3]string{"შეფასება", "შეფასება", "შეფასება"},
 		placeWords:       [3]string{"ადგილი", "ადგილი", "ადგილი"},
 	},

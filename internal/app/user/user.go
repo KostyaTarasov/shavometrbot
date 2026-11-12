@@ -11,13 +11,19 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
-const maxNameLen = 64
+const (
+	maxNameLen            = 64
+	widgetProbeTimeout    = 10 * time.Second
+	widgetRecheckInterval = 30 * 24 * time.Hour
+)
 
 var sourcePattern = regexp.MustCompile(`^src_[a-z0-9][a-z0-9_-]{0,31}$`)
 
 type Repository interface {
 	UpsertUser(ctx context.Context, u domain.User, lang domain.Lang, source string, now time.Time) (domain.Lang, error)
 	SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error
+	WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, error)
+	SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time) error
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error
 	Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error)
@@ -94,6 +100,72 @@ func (s *Service) ResetDialog(ctx context.Context, userID int64) error {
 		return err
 	}
 	return s.repo.SaveDialog(ctx, userID, domain.Dialog{LastPoint: prev.LastPoint}, s.now())
+}
+
+func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, error) {
+	if userID <= 0 {
+		return false, false, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	status, checkedAt, err := s.repo.WidgetState(ctx, userID)
+	if err != nil {
+		return false, false, err
+	}
+	now := s.now()
+	switch status {
+	case domain.WidgetSupported:
+		return true, false, nil
+	case domain.WidgetUnsupported:
+		if checkedAt != nil && now.Sub(*checkedAt) < widgetRecheckInterval {
+			return false, false, nil
+		}
+		if err := s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, &now); err != nil {
+			return false, false, err
+		}
+		return true, true, nil
+	default:
+		if checkedAt != nil && now.Sub(*checkedAt) >= widgetProbeTimeout {
+			if err := s.repo.SetWidgetState(ctx, userID, domain.WidgetUnsupported, &now); err != nil {
+				return false, false, err
+			}
+			return false, false, nil
+		}
+		if checkedAt == nil {
+			if err := s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, &now); err != nil {
+				return false, false, err
+			}
+		}
+		return true, true, nil
+	}
+}
+
+func (s *Service) MarkWidgetSupported(ctx context.Context, userID int64) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	now := s.now()
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetSupported, &now)
+}
+
+func (s *Service) MarkWidgetUnsupported(ctx context.Context, userID int64) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	now := s.now()
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnsupported, &now)
+}
+
+func (s *Service) ResetWidgetProbe(ctx context.Context, userID int64) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	status, _, err := s.repo.WidgetState(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if status == domain.WidgetSupported {
+		return nil
+	}
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, nil)
 }
 
 func clip(s string) string {

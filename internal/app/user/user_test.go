@@ -13,11 +13,23 @@ import (
 )
 
 type fakeRepo struct {
-	saved  []domain.User
-	lang   domain.Lang
-	source string
-	dialog domain.Dialog
-	bounds []time.Time
+	saved        []domain.User
+	lang         domain.Lang
+	source       string
+	dialog       domain.Dialog
+	bounds       []time.Time
+	widgetStatus domain.WidgetStatus
+	widgetAt     *time.Time
+}
+
+func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *time.Time, error) {
+	return f.widgetStatus, f.widgetAt, nil
+}
+
+func (f *fakeRepo) SetWidgetState(_ context.Context, _ int64, status domain.WidgetStatus, checkedAt *time.Time) error {
+	f.widgetStatus = status
+	f.widgetAt = checkedAt
+	return nil
 }
 
 func (f *fakeRepo) Stats(_ context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error) {
@@ -137,6 +149,50 @@ func TestDialogPreservesLastPoint(t *testing.T) {
 	d, err = svc.Dialog(t.Context(), 1)
 	if err != nil || d.Step != domain.StepNone || d.LastPoint == nil || *d.LastPoint != pt {
 		t.Fatalf("сброс диалога: %+v, %v", d, err)
+	}
+}
+
+func TestWidgetLifecycle(t *testing.T) {
+	repo := &fakeRepo{}
+	svc := New(repo, nil)
+	now := time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return now }
+
+	use, probe, err := svc.PrepareWidget(t.Context(), 1)
+	if err != nil || !use || !probe || repo.widgetStatus != domain.WidgetUnknown || repo.widgetAt == nil {
+		t.Fatalf("первая проверка виджета: use=%v probe=%v status=%d err=%v", use, probe, repo.widgetStatus, err)
+	}
+	now = now.Add(11 * time.Second)
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || use || probe || repo.widgetStatus != domain.WidgetUnsupported {
+		t.Fatalf("таймаут seen должен отключить виджет: use=%v probe=%v status=%d err=%v", use, probe, repo.widgetStatus, err)
+	}
+	now = now.Add(24 * time.Hour)
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || use || probe {
+		t.Fatalf("повтор раньше 30 дней не должен включать виджет: use=%v probe=%v err=%v", use, probe, err)
+	}
+	now = now.Add(30 * 24 * time.Hour)
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || !use || !probe || repo.widgetStatus != domain.WidgetUnknown {
+		t.Fatalf("перепроверка через 30 дней: use=%v probe=%v status=%d err=%v", use, probe, repo.widgetStatus, err)
+	}
+	if err := svc.MarkWidgetSupported(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || !use || probe {
+		t.Fatalf("подтверждённый клиент не должен слать seen повторно: use=%v probe=%v err=%v", use, probe, err)
+	}
+	if err := svc.MarkWidgetUnsupported(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ResetWidgetProbe(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || !use || !probe {
+		t.Fatalf("сброс по /start должен снова проверить виджет: use=%v probe=%v err=%v", use, probe, err)
 	}
 }
 

@@ -1,0 +1,405 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root {
+  color-scheme: light dark;
+  --fg: var(--tg-theme-text-color, light-dark(#251B23, #FFF3E8));
+  --hint: var(--tg-theme-hint-color, light-dark(#6C5864, #C9B7C2));
+  --sec: var(--tg-theme-secondary-bg-color, light-dark(#FFF8EF, #2A2029));
+  --acc: light-dark(#48243F, #FFB76B);
+  --acc-fg: light-dark(#FFF8EF, #48243F);
+  --badge-bg: light-dark(#FFE5C2, #432C21);
+  --badge-fg: light-dark(#6B3E19, #FFD29B);
+  --err: light-dark(#B42318, #FDA29B);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+body {
+  font-family: system-ui, sans-serif;
+  font-size: var(--tg-text-font-size, 15px);
+  color: var(--fg);
+  padding: 0.75em 0.85em;
+}
+.hdr {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-bottom: 0.65em;
+}
+.logo {
+  width: 2.4em;
+  height: 2.4em;
+  flex-shrink: 0;
+}
+.meta {
+  flex: 1;
+  min-width: 0;
+}
+.ttl {
+  font-weight: 700;
+  font-size: 1.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sub {
+  font-size: 0.82em;
+  color: var(--hint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.1em;
+}
+.bdg {
+  flex-shrink: 0;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-weight: 700;
+  font-size: 0.85em;
+  padding: 0.3em 0.55em;
+  border-radius: 0.6em;
+  text-align: right;
+}
+.bdg-g {
+  display: block;
+  font-size: 0.78em;
+  font-weight: 600;
+  color: var(--hint);
+}
+.pre {
+  display: flex;
+  gap: 0.4em;
+  margin-bottom: 0.55em;
+}
+.chip {
+  flex: 1;
+  border: 1px solid var(--sec);
+  background: var(--sec);
+  color: var(--fg);
+  border-radius: 0.6em;
+  padding: 0.42em 0.25em;
+  font-family: inherit;
+  font-size: 0.8em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.on {
+  border-color: var(--acc);
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+}
+.val-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.25em;
+}
+.val {
+  font-size: 1.65em;
+  font-weight: 800;
+  color: var(--acc);
+  line-height: 1.1;
+}
+.st {
+  font-size: 0.8em;
+  color: var(--hint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 65%;
+}
+.st.err {
+  color: var(--err);
+}
+.sld {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin-bottom: 0.65em;
+  padding-left: 4px;
+}
+.step {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: 0.65em;
+  background: var(--sec);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 0.9em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.trk {
+  flex: 1;
+  position: relative;
+  height: 44px;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 17px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--sec);
+}
+.fill {
+  position: absolute;
+  left: 0;
+  top: 17px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--acc);
+}
+.thb {
+  position: absolute;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  border-radius: 22px;
+  background: var(--acc);
+  color: var(--acc-fg);
+  border: 3px solid var(--sec);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82em;
+  font-weight: 700;
+}
+.act {
+  width: 100%;
+  min-height: 2.6em;
+  border: none;
+  border-radius: 0.7em;
+  background: var(--acc);
+  color: var(--acc-fg);
+  font-family: inherit;
+  font-size: 0.95em;
+  font-weight: 700;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <svg class="logo" viewBox="0 0 40 40" fill="none">
+    <rect width="40" height="40" rx="10" fill="#48243F"/>
+    <path d="M12 11C12 8.8 15.6 7 20 7C24.4 7 28 8.8 28 11L25 31C24.7 32.7 22.6 34 20 34C17.4 34 15.3 32.7 15 31L12 11Z" fill="#FFF8EF"/>
+    <circle cx="17" cy="11" r="2.5" fill="#FFB76B"/>
+    <circle cx="22" cy="10.5" r="2.2" fill="#E05A47"/>
+    <circle cx="20" cy="12" r="2" fill="#6AB04C"/>
+    <rect x="15.5" y="17" width="9" height="2" rx="1" fill="#48243F"/>
+    <rect x="16" y="21.5" width="8" height="2" rx="1" fill="#48243F"/>
+    <rect x="16.5" y="26" width="7" height="2" rx="1" fill="#48243F"/>
+  </svg>
+  <div class="meta">
+    <div class="ttl" id="ttl">Шавометр</div>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div class="bdg" id="bdg">★ —</div>
+</div>
+<div class="pre">
+  <button type="button" class="chip" id="c0" data-v="47">😍 4.7</button>
+  <button type="button" class="chip" id="c1" data-v="37">🙂 3.7</button>
+  <button type="button" class="chip" id="c2" data-v="25">😕 2.5</button>
+</div>
+<div class="val-row">
+  <div class="val" id="val">★ 4.5</div>
+  <div class="st" id="st"></div>
+</div>
+<div class="sld">
+  <button type="button" class="step" id="dec">−0.1</button>
+  <div class="trk" id="trk">
+    <div class="bar"></div>
+    <div class="fill" id="fill"></div>
+    <div class="thb" id="thb">4.5</div>
+  </div>
+  <button type="button" class="step" id="inc">+0.1</button>
+</div>
+<button type="button" class="act" id="act">⭐ Оценить</button>
+<script>
+(function () {
+  var w = window.TelegramWidget || {};
+  var nf = typeof Intl !== "undefined" && Intl.NumberFormat
+    ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : { format: function (x) { return x.toFixed(1); } };
+  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, g: 0, m: 0, p: 0, l: ["😍 4.7", "🙂 3.7", "😕 2.5", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Ваша оценка"] };
+  var score = 45, prevScore = 45, rect = null, busy = false, probed = false;
+
+  function fmt(v) { return nf.format(v / 10); }
+  function sKey() { return "shv_" + state.k + "_" + state.i; }
+  function loadDraft() {
+    try {
+      var v = parseInt(localStorage.getItem(sKey()) || "", 10);
+      if (v >= 10 && v <= 50) return v;
+    } catch (e) {}
+    return state.m >= 10 && state.m <= 50 ? state.m : 45;
+  }
+  function saveDraft(v) {
+    try { localStorage.setItem(sKey(), String(v)); } catch (e) {}
+  }
+  function clearDraft() {
+    try { localStorage.removeItem(sKey()); } catch (e) {}
+  }
+  function haptic(oldV, newV) {
+    if (Math.floor(oldV / 10) !== Math.floor(newV / 10) && w.HapticFeedback && w.HapticFeedback.selectionChanged) {
+      try { w.HapticFeedback.selectionChanged(); } catch (e) {}
+    }
+  }
+  function setScore(v, withHaptic) {
+    var clamped = Math.max(10, Math.min(50, Math.round(v)));
+    if (withHaptic) haptic(score, clamped);
+    score = clamped;
+    var pct = ((score - 10) / 40) * 100;
+    document.getElementById("fill").style.width = pct + "%";
+    var thb = document.getElementById("thb");
+    thb.style.left = pct + "%";
+    var txt = fmt(score);
+    thb.textContent = txt;
+    document.getElementById("val").textContent = "★ " + txt;
+    var chips = [47, 37, 25];
+    for (var idx = 0; idx < 3; idx++) {
+      var el = document.getElementById("c" + idx);
+      el.className = score === chips[idx] ? "chip on" : "chip";
+    }
+  }
+  function render() {
+    document.getElementById("ttl").textContent = state.t || "Шавометр";
+    document.getElementById("sub").textContent = state.s || "";
+    var bdg = document.getElementById("bdg");
+    var mainBdg = state.a > 0 ? ("★ " + fmt(state.a) + " (" + state.c + ")") : "☆ —";
+    bdg.textContent = mainBdg;
+    if (state.g > 0) {
+      var gEl = document.createElement("span");
+      gEl.className = "bdg-g";
+      gEl.textContent = "G ★" + fmt(state.g);
+      bdg.appendChild(gEl);
+    }
+    var l = state.l || [];
+    if (l[0]) document.getElementById("c0").textContent = l[0];
+    if (l[1]) document.getElementById("c1").textContent = l[1];
+    if (l[2]) document.getElementById("c2").textContent = l[2];
+    var act = document.getElementById("act");
+    act.textContent = busy ? (l[5] || "…") : (state.m > 0 ? (l[4] || "✏️") : (l[3] || "⭐")) + " " + fmt(score);
+    var st = document.getElementById("st");
+    if (state.e) {
+      st.className = "st err";
+      st.textContent = state.e;
+    } else if (state.m > 0) {
+      st.className = "st";
+      st.textContent = (l[6] || "") + " " + fmt(state.m) + (state.a > 0 ? " · ★ " + fmt(state.a) : "");
+    } else {
+      st.className = "st";
+      st.textContent = "";
+    }
+  }
+  function applyData(raw) {
+    if (!raw) return;
+    try {
+      var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!parsed || typeof parsed !== "object") return;
+      for (var k in parsed) state[k] = parsed[k];
+      score = loadDraft();
+      setScore(score, false);
+      render();
+    } catch (e) {}
+  }
+  applyData(w.chatData);
+  if (state.p === 1 && !probed && w.request) {
+    probed = true;
+    try { w.request("seen"); } catch (e) {}
+  }
+  if (w.onEvent) {
+    w.onEvent("chatDataChanged", function () {
+      busy = false;
+      state.e = "";
+      applyData(w.chatData);
+    });
+  }
+  var trk = document.getElementById("trk");
+  function scoreFromX(clientX) {
+    if (!rect || rect.width <= 0) return score;
+    var ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    return 10 + Math.round(ratio * 40);
+  }
+  trk.addEventListener("pointerdown", function (e) {
+    prevScore = score;
+    rect = trk.getBoundingClientRect();
+    try { trk.setPointerCapture(e.pointerId); } catch (err) {}
+    setScore(scoreFromX(e.clientX), true);
+    render();
+  });
+  trk.addEventListener("pointermove", function (e) {
+    if (!rect) return;
+    setScore(scoreFromX(e.clientX), true);
+    render();
+  });
+  function endDrag(save) {
+    if (!rect) return;
+    rect = null;
+    if (save) saveDraft(score);
+  }
+  trk.addEventListener("pointerup", function () { endDrag(true); });
+  trk.addEventListener("pointercancel", function () {
+    rect = null;
+    setScore(prevScore, false);
+    render();
+  });
+  document.getElementById("dec").addEventListener("click", function () {
+    setScore(score - 1, true);
+    saveDraft(score);
+    render();
+  });
+  document.getElementById("inc").addEventListener("click", function () {
+    setScore(score + 1, true);
+    saveDraft(score);
+    render();
+  });
+  for (var i = 0; i < 3; i++) {
+    document.getElementById("c" + i).addEventListener("click", function (e) {
+      var v = parseInt(e.currentTarget.getAttribute("data-v") || "45", 10);
+      setScore(v, true);
+      saveDraft(score);
+      render();
+    });
+  }
+  document.getElementById("act").addEventListener("click", function () {
+    if (busy || !w.request || !state.i) return;
+    busy = true;
+    state.e = "";
+    render();
+    var req = (state.k === "d" ? "r:d:" : "r:") + state.i + ":" + score;
+    try {
+      w.request(req, function (res) {
+        busy = false;
+        if (res && typeof res === "string") {
+          applyData(res);
+          if (!state.e) clearDraft();
+        } else if (res && typeof res === "object") {
+          if (res.data) applyData(res.data);
+          if (res.error) state.e = String(res.error);
+          if (!state.e) clearDraft();
+        }
+        render();
+      });
+    } catch (e) {
+      busy = false;
+      render();
+    }
+  });
+})();
+</script>
+</body>
+</html>

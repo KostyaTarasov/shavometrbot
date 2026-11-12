@@ -13,6 +13,7 @@ import (
 type view struct {
 	text   string
 	markup models.ReplyMarkup
+	widget *widgetSpec
 }
 
 func statsView(stats domain.UserStats) view {
@@ -95,16 +96,16 @@ func nearbyView(lang domain.Lang, places []domain.Place, city string) view {
 		if city != "" {
 			text = fmt.Sprintf(t.nearbyEmptyCity, html.EscapeString(city))
 		}
-		return view{text, inline(button(t.btnAddHere, "ah"))}
+		return view{text: text, markup: inline(button(t.btnAddHere, "ah"))}
 	}
 	text, rows := placeList(lang, t.nearbyTitle, places, true)
-	return view{text, inline(append(rows, button(t.btnAddHere, "ah"))...)}
+	return view{text: text, markup: inline(append(rows, button(t.btnAddHere, "ah"))...)}
 }
 
 func citiesView(lang domain.Lang, cities []domain.CityStat) view {
 	t := tr(lang)
 	if len(cities) == 0 {
-		return view{t.citiesEmpty, nil}
+		return view{text: t.citiesEmpty}
 	}
 	var rows [][]models.InlineKeyboardButton
 	for _, c := range cities {
@@ -117,16 +118,16 @@ func citiesView(lang domain.Lang, cities []domain.CityStat) view {
 		}
 		rows = append(rows, button(label, "c:"+strconv.FormatInt(c.ID, 10)))
 	}
-	return view{t.citiesTitle, inline(rows...)}
+	return view{text: t.citiesTitle, markup: inline(rows...)}
 }
 
 func cityView(lang domain.Lang, c domain.City, places []domain.Place) view {
 	t := tr(lang)
 	if len(places) == 0 {
-		return view{fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), inline(button(t.btnAdd, "ap"), button(t.btnAllCities, "cities"))}
+		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnAllCities, "cities"))}
 	}
 	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places, false)
-	return view{text, inline(append(rows, button(t.btnAllCities, "cities"))...)}
+	return view{text: text, markup: inline(append(rows, button(t.btnAllCities, "cities"))...)}
 }
 
 func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin bool) view {
@@ -187,7 +188,7 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin boo
 			rows = append(rows, button(t.btnHideReview, "hmp:"+id+":"+strconv.FormatInt(p.Reviews[0].UserID, 10)))
 		}
 	}
-	return view{strings.Join(lines, "\n"), inline(rows...)}
+	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
 func dishView(lang domain.Lang, d domain.Dish, admin bool) view {
@@ -219,7 +220,7 @@ func dishView(lang domain.Lang, d domain.Dish, admin bool) view {
 			rows = append(rows, button(t.btnHideReview, "hmd:"+id+":"+strconv.FormatInt(d.Reviews[0].UserID, 10)))
 		}
 	}
-	return view{strings.Join(lines, "\n"), inline(rows...)}
+	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
 func appendReviews(lang domain.Lang, lines []string, reviews []domain.Review) ([]string, bool) {
@@ -274,10 +275,10 @@ func mergeView(lang domain.Lang, source domain.Place, places []domain.Place) vie
 		rows = append(rows, button(label, "mto:"+sourceID+":"+strconv.FormatInt(p.ID, 10)))
 	}
 	if len(rows) == 0 {
-		return view{t.mergeNoTargetsText, inline(button(t.btnBack, "p:"+sourceID))}
+		return view{text: t.mergeNoTargetsText, markup: inline(button(t.btnBack, "p:"+sourceID))}
 	}
 	rows = append(rows, button(t.btnCancel, "p:"+sourceID))
-	return view{fmt.Sprintf(t.askMergeTargetText, html.EscapeString(source.Name)), inline(rows...)}
+	return view{text: fmt.Sprintf(t.askMergeTargetText, html.EscapeString(source.Name)), markup: inline(rows...)}
 }
 
 func rateView(lang domain.Lang, name, kind string, id int64) view {
@@ -287,7 +288,11 @@ func rateView(lang domain.Lang, name, kind string, id int64) view {
 	for n := 1; n <= 5; n++ {
 		stars = append(stars, models.InlineKeyboardButton{Text: "★" + strconv.Itoa(n), CallbackData: data + strconv.Itoa(n)})
 	}
-	return view{fmt.Sprintf(t.askRateText, html.EscapeString(name)), inline(stars, button(t.btnCancel, "x"))}
+	return view{
+		text:   fmt.Sprintf(t.askRateText, html.EscapeString(name)),
+		markup: inline(stars, button(t.btnCancel, "x")),
+		widget: rateWidget(lang, name, kind, id),
+	}
 }
 
 func dishSummary(d domain.Dish) string {

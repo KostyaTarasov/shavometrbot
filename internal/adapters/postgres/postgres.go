@@ -59,6 +59,30 @@ func (s *Store) SetUserLang(ctx context.Context, userID int64, lang domain.Lang)
 	return nil
 }
 
+func (s *Store) WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, error) {
+	var status int16
+	var checkedAt *time.Time
+	err := s.pool.QueryRow(ctx, `SELECT widget_status, widget_checked_at FROM users WHERE telegram_id = $1`, userID).Scan(&status, &checkedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.WidgetUnknown, nil, nil
+	}
+	if err != nil {
+		return domain.WidgetUnknown, nil, err
+	}
+	return domain.WidgetStatus(status), checkedAt, nil
+}
+
+func (s *Store) SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET widget_status = $2, widget_checked_at = $3 WHERE telegram_id = $1`, userID, int16(status), checkedAt)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) Dialog(ctx context.Context, userID int64) (domain.Dialog, error) {
 	var d domain.Dialog
 	var step string

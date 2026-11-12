@@ -48,6 +48,14 @@ type User struct {
 	LanguageCode string
 }
 
+type WidgetStatus int8
+
+const (
+	WidgetUnsupported WidgetStatus = -1
+	WidgetUnknown     WidgetStatus = 0
+	WidgetSupported   WidgetStatus = 1
+)
+
 type Step string
 
 const (

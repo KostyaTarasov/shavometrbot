@@ -1,0 +1,325 @@
+package telegram
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/KostyaTarasov/shavometrbot/internal/domain"
+	"github.com/go-telegram/bot"
+	"github.com/go-telegram/bot/models"
+)
+
+//go:embed widget.html
+var widgetHTML string
+
+const (
+	widgetWidth     = 360
+	widgetHeight    = 235
+	maxCaptionRunes = 1024
+	maxTitleBytes   = 180
+	maxSubBytes     = 240
+	maxErrBytes     = 160
+)
+
+type widgetSpec struct {
+	kind      string
+	id        int64
+	title     string
+	sub       string
+	avg       int
+	count     int
+	googleAvg int
+	myScore   int
+	errText   string
+	lang      domain.Lang
+}
+
+type widgetData struct {
+	Kind      string    `json:"k"`
+	ID        int64     `json:"i"`
+	Title     string    `json:"t"`
+	Sub       string    `json:"s,omitempty"`
+	Avg       int       `json:"a,omitempty"`
+	Count     int       `json:"c,omitempty"`
+	GoogleAvg int       `json:"g,omitempty"`
+	MyScore   int       `json:"m,omitempty"`
+	Probe     int       `json:"p,omitempty"`
+	Err       string    `json:"e,omitempty"`
+	Labels    [7]string `json:"l"`
+}
+
+func placeWidget(lang domain.Lang, p domain.Place, myScore domain.Score) *widgetSpec {
+	where := p.CityName
+	if p.Address != "" {
+		where += ", " + p.Address
+	}
+	gAvg := 0
+	if p.Google != nil {
+		gAvg = int(p.Google.Rating.Score)
+	}
+	return &widgetSpec{
+		kind:      "p",
+		id:        p.ID,
+		title:     p.Name,
+		sub:       where,
+		avg:       int(p.Rating.Score),
+		count:     p.Rating.Count,
+		googleAvg: gAvg,
+		myScore:   int(myScore),
+		lang:      lang,
+	}
+}
+
+func dishWidget(lang domain.Lang, d domain.Dish, myScore domain.Score) *widgetSpec {
+	title := d.Name
+	if d.Price != nil {
+		title += " — " + d.Price.String()
+	}
+	return &widgetSpec{
+		kind:    "d",
+		id:      d.ID,
+		title:   title,
+		sub:     d.PlaceName,
+		avg:     int(d.Rating.Score),
+		count:   d.Rating.Count,
+		myScore: int(myScore),
+		lang:    lang,
+	}
+}
+
+func rateWidget(lang domain.Lang, name, kind string, id int64) *widgetSpec {
+	return &widgetSpec{
+		kind:  kind,
+		id:    id,
+		title: name,
+		lang:  lang,
+	}
+}
+
+func buildChatData(spec widgetSpec, probe bool) string {
+	t := tr(spec.lang)
+	p := 0
+	if probe {
+		p = 1
+	}
+	payload := widgetData{
+		Kind:      spec.kind,
+		ID:        spec.id,
+		Title:     truncateUTF8Bytes(spec.title, maxTitleBytes),
+		Sub:       truncateUTF8Bytes(spec.sub, maxSubBytes),
+		Avg:       spec.avg,
+		Count:     spec.count,
+		GoogleAvg: spec.googleAvg,
+		MyScore:   spec.myScore,
+		Probe:     p,
+		Err:       truncateUTF8Bytes(spec.errText, maxErrBytes),
+		Labels: [7]string{
+			t.wPresetGreat,
+			t.wPresetOkay,
+			t.wPresetMeh,
+			t.wBtnRate,
+			t.wBtnChange,
+			t.wSaving,
+			t.wSavedPrefix,
+		},
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return "{}"
+	}
+	return string(raw)
+}
+
+func truncateUTF8Bytes(s string, maxBytes int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= maxBytes {
+		return s
+	}
+	const ellipsis = "…"
+	limit := maxBytes - len(ellipsis)
+	if limit <= 0 {
+		return ""
+	}
+	for len(s) > limit {
+		_, size := utf8.DecodeLastRuneInString(s)
+		if size <= 0 {
+			break
+		}
+		s = s[:len(s)-size]
+	}
+	return strings.TrimSpace(s) + ellipsis
+}
+
+func parseWidgetQuery(data string) (string, int64, domain.Score, bool) {
+	parts := strings.Split(strings.TrimSpace(data), ":")
+	var kind, idStr, scoreStr string
+	switch len(parts) {
+	case 3:
+		if parts[0] != "r" {
+			return "", 0, 0, false
+		}
+		kind, idStr, scoreStr = "p", parts[1], parts[2]
+	case 4:
+		if parts[0] != "r" || (parts[1] != "p" && parts[1] != "d") {
+			return "", 0, 0, false
+		}
+		kind, idStr, scoreStr = parts[1], parts[2], parts[3]
+	default:
+		return "", 0, 0, false
+	}
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id <= 0 {
+		return "", 0, 0, false
+	}
+	sc, err := strconv.Atoi(scoreStr)
+	if err != nil {
+		return "", 0, 0, false
+	}
+	score := domain.Score(sc)
+	if score < domain.MinScore || score > domain.MaxScore {
+		return "", 0, 0, false
+	}
+	return kind, id, score, true
+}
+
+func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.WidgetQuery) {
+	userID := q.From.ID
+	if q.Data == "seen" {
+		h.answerWidget(ctx, b, q.ID, "")
+		h.markWidgetSupported(ctx, userID)
+		h.logger.InfoContext(ctx, "поддержка виджетов подтверждена", "event", "widget_seen", "user_id", userID)
+		return
+	}
+	h.markWidgetSupported(ctx, userID)
+	lang, ok := h.register(ctx, &q.From, "")
+	if !ok {
+		h.answerWidget(ctx, b, q.ID, "")
+		return
+	}
+	kind, id, score, ok := parseWidgetQuery(q.Data)
+	if !ok {
+		h.answerWidget(ctx, b, q.ID, "")
+		return
+	}
+	isPlace := kind == "p"
+	var city domain.City
+	var name string
+	if isPlace {
+		p, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, errText: h.widgetErrorText(lang, err), lang: lang}, false))
+			return
+		}
+		city = domain.City{ID: p.CityID, Name: p.CityName}
+		name = p.Name
+	} else {
+		d, err := h.catalog.Dish(ctx, id)
+		if err != nil {
+			h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, errText: h.widgetErrorText(lang, err), lang: lang}, false))
+			return
+		}
+		city = domain.City{ID: d.CityID, Name: d.CityName}
+		name = d.Name
+	}
+	if err := h.catalog.CanRate(ctx, userID, city.ID); err != nil {
+		h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, title: name, errText: h.widgetErrorText(lang, err), lang: lang}, false))
+		if errors.Is(err, domain.ErrCityNotVisited) {
+			h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepConfirmCity, City: city, TargetID: id, DishName: name, RatePlace: isPlace})
+			h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).askConfirmCityText, html.EscapeString(city.Name)), markup: cancelKeyboard(lang)})
+		}
+		return
+	}
+	rate := h.catalog.RateDish
+	target := "dish"
+	if isPlace {
+		rate = h.catalog.RatePlace
+		target = "place"
+	}
+	if err := rate(ctx, userID, id, score); err != nil {
+		h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, title: name, errText: h.widgetErrorText(lang, err), lang: lang}, false))
+		return
+	}
+	var spec *widgetSpec
+	if isPlace {
+		if p, _, err := h.catalog.Place(ctx, id); err == nil {
+			spec = placeWidget(lang, p, score)
+		}
+	} else {
+		if d, err := h.catalog.Dish(ctx, id); err == nil {
+			spec = dishWidget(lang, d, score)
+		}
+	}
+	if spec == nil {
+		spec = &widgetSpec{kind: kind, id: id, title: name, myScore: int(score), lang: lang}
+	}
+	updatedData := buildChatData(*spec, false)
+	h.answerWidget(ctx, b, q.ID, updatedData)
+	if q.Chat != nil && q.MessageID > 0 {
+		if _, err := b.EditMessageWidgetData(ctx, &bot.EditMessageWidgetDataParams{
+			ChatID:    q.Chat.ID,
+			MessageID: q.MessageID,
+			ChatData:  &updatedData,
+		}); err != nil {
+			h.logger.WarnContext(ctx, "не удалось обновить состояние виджета", "event", "widget_edit_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		}
+	}
+	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", "widget")
+	h.reset(ctx, userID)
+	h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score))
+	if isPlace {
+		h.showPlace(ctx, b, userID, lang, id)
+	} else {
+		h.showDish(ctx, b, userID, lang, id)
+	}
+}
+
+func (h *Handler) widgetErrorText(lang domain.Lang, err error) string {
+	t := tr(lang)
+	switch {
+	case errors.Is(err, domain.ErrCityNotVisited):
+		return t.btnNearby
+	case errors.Is(err, domain.ErrRateLimit):
+		return t.rateLimitText
+	case errors.Is(err, domain.ErrNotFound):
+		return t.notFoundText
+	case errors.Is(err, domain.ErrValidation):
+		_, reason, _ := strings.Cut(err.Error(), ": ")
+		return reason
+	default:
+		return t.internalErrorText
+	}
+}
+
+func (h *Handler) answerWidget(ctx context.Context, b *bot.Bot, queryID, data string) {
+	if _, err := b.AnswerWidgetQuery(ctx, &bot.AnswerWidgetQueryParams{
+		WidgetQueryID: queryID,
+		Data:          data,
+	}); err != nil {
+		h.logger.WarnContext(ctx, "не удалось ответить на запрос виджета", "event", "widget_answer_failed", "error_kind", ErrorKind(err))
+	}
+}
+
+func (h *Handler) markWidgetSupported(ctx context.Context, userID int64) {
+	if err := h.users.MarkWidgetSupported(ctx, userID); err != nil {
+		h.logger.WarnContext(ctx, "не удалось сохранить статус виджета", "event", "widget_state_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
+}
+
+func (h *Handler) markWidgetUnsupported(ctx context.Context, userID int64) {
+	if err := h.users.MarkWidgetUnsupported(ctx, userID); err != nil {
+		h.logger.WarnContext(ctx, "не удалось сохранить статус виджета", "event", "widget_state_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
+}
+
+func (h *Handler) resetWidgetProbe(ctx context.Context, userID int64) {
+	if err := h.users.ResetWidgetProbe(ctx, userID); err != nil {
+		h.logger.WarnContext(ctx, "не удалось сбросить проверку виджета", "event", "widget_state_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
+}

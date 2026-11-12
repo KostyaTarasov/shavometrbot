@@ -33,6 +33,12 @@ func TestCatalogQueries(t *testing.T) {
 	if lang, err := s.UpsertUser(ctx, domain.User{ID: 1}, domain.LangEN, "", now); err != nil || lang != domain.LangKA {
 		t.Fatalf("ручной язык перезаписан: %q, %v", lang, err)
 	}
+	if err := s.SetWidgetState(ctx, 1, domain.WidgetSupported, &now); err != nil {
+		t.Fatal(err)
+	}
+	if ws, checked, err := s.WidgetState(ctx, 1); err != nil || ws != domain.WidgetSupported || checked == nil {
+		t.Fatalf("состояние виджета: %d, %v, %v", ws, checked, err)
+	}
 	if _, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 9, CountryCode: "XX", Name: "Нигде"}, now); !errors.Is(err, domain.ErrUnsupportedCountry) {
 		t.Fatalf("неизвестная страна: %v", err)
 	}

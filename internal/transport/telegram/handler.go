@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
@@ -21,6 +22,10 @@ const updateTimeout = 15 * time.Second
 type Users interface {
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, error)
 	SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error)
+	PrepareWidget(ctx context.Context, userID int64) (bool, bool, error)
+	MarkWidgetSupported(ctx context.Context, userID int64) error
+	MarkWidgetUnsupported(ctx context.Context, userID int64) error
+	ResetWidgetProbe(ctx context.Context, userID int64) error
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog) error
 	ResetDialog(ctx context.Context, userID int64) error
@@ -77,6 +82,8 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 		if lang, ok := h.register(ctx, &q.From, ""); ok {
 			h.onCallback(ctx, b, q.From.ID, lang, q.Data)
 		}
+	case update.WidgetQuery != nil:
+		h.onWidgetQuery(ctx, b, update.WidgetQuery)
 	}
 }
 
@@ -124,7 +131,8 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	if command == "/start" {
 		h.logger.InfoContext(ctx, "пользователь запустил бота", "event", "bot_start", "user_id", userID)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{t.welcomeText, mainMenu(lang)})
+		h.resetWidgetProbe(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.welcomeText, markup: mainMenu(lang)})
 		return
 	}
 	switch {
@@ -132,17 +140,17 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		stats, err := h.users.Stats(ctx, userID)
 		switch {
 		case errors.Is(err, user.ErrForbidden):
-			h.send(ctx, b, userID, view{statsForbiddenText, nil})
+			h.send(ctx, b, userID, view{text: statsForbiddenText})
 		case err != nil:
 			h.logger.ErrorContext(ctx, "не удалось собрать отчёт", "event", "stats_failed", "user_id", userID, "error_kind", ErrorKind(err))
-			h.send(ctx, b, userID, view{t.internalErrorText, nil})
+			h.send(ctx, b, userID, view{text: t.internalErrorText})
 		default:
 			h.send(ctx, b, userID, statsView(stats))
 		}
 		return
 	case text == "/cancel":
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{t.cancelledText, mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.cancelledText, markup: mainMenu(lang)})
 		return
 	case text == "/lang" || isLangButton(text):
 		h.reset(ctx, userID)
@@ -160,7 +168,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case domain.StepPlaceWhere:
 		p, city, err := h.catalog.FindAddress(ctx, text)
 		if errors.Is(err, domain.ErrNotFound) {
-			h.send(ctx, b, userID, view{t.addressNotFound, cancelKeyboard(lang)})
+			h.send(ctx, b, userID, view{text: t.addressNotFound, markup: cancelKeyboard(lang)})
 			return
 		}
 		if err != nil {
@@ -173,7 +181,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case domain.StepDishName:
 		d.Step, d.DishName = domain.StepDishPrice, text
 		h.setDialog(ctx, userID, d)
-		h.send(ctx, b, userID, view{fmt.Sprintf(t.askDishPriceText, html.EscapeString(text)), cancelKeyboard(lang)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishPriceText, html.EscapeString(text)), markup: cancelKeyboard(lang)})
 	case domain.StepDishPrice:
 		id, err := h.catalog.AddDish(ctx, userID, d.TargetID, d.DishName, text)
 		if err != nil {
@@ -182,7 +190,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		h.logger.InfoContext(ctx, "добавлено блюдо", "event", "dish_added", "user_id", userID, "place_id", d.TargetID, "dish_id", id)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{t.dishSavedText, mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.dishSavedText, markup: mainMenu(lang)})
 		h.showPlace(ctx, b, userID, lang, d.TargetID)
 	case domain.StepPlaceScore, domain.StepDishScore:
 		score, err := domain.ParseScore(text)
@@ -190,7 +198,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.saveScore(ctx, b, userID, lang, d.Step == domain.StepPlaceScore, d.TargetID, score)
+		h.saveScore(ctx, b, userID, lang, d.Step == domain.StepPlaceScore, d.TargetID, score, "text")
 	case domain.StepPlaceReview, domain.StepDishReview:
 		reviewText := text
 		if reviewText == "" {
@@ -202,7 +210,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		h.saveReview(ctx, b, userID, lang, d.Step == domain.StepPlaceReview, d.TargetID, reviewText, photoID)
 	default:
-		h.send(ctx, b, userID, view{t.helpText, mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.helpText, markup: mainMenu(lang)})
 	}
 }
 
@@ -214,7 +222,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	switch action {
 	case "x":
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{t.cancelledText, mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.cancelledText, markup: mainMenu(lang)})
 	case "lang":
 		newLang, err := h.users.SetLang(ctx, userID, idText)
 		if err != nil {
@@ -223,7 +231,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		}
 		h.logger.InfoContext(ctx, "изменён язык", "event", "language_changed", "user_id", userID, "lang", newLang)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{tr(newLang).langSavedText, mainMenu(newLang)})
+		h.send(ctx, b, userID, view{text: tr(newLang).langSavedText, markup: mainMenu(newLang)})
 	case "cities":
 		h.cities(ctx, b, userID, lang)
 	case "c":
@@ -249,7 +257,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			return
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepDishName, TargetID: id})
-		h.send(ctx, b, userID, view{fmt.Sprintf(t.askDishNameText, html.EscapeString(place.Name)), cancelKeyboard(lang)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishNameText, html.EscapeString(place.Name)), markup: cancelKeyboard(lang)})
 	case "rp":
 		place, _, err := h.catalog.Place(ctx, id)
 		if err != nil {
@@ -269,14 +277,14 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		if err != nil || n < 1 || n > 5 {
 			return
 		}
-		h.saveScore(ctx, b, userID, lang, action == "sp", id, domain.Score(n*10))
+		h.saveScore(ctx, b, userID, lang, action == "sp", id, domain.Score(n*10), "button")
 	case "rvp", "rvd":
 		step := domain.StepDishReview
 		if action == "rvp" {
 			step = domain.StepPlaceReview
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: step, TargetID: id})
-		h.send(ctx, b, userID, view{t.askReviewText, cancelKeyboard(lang)})
+		h.send(ctx, b, userID, view{text: t.askReviewText, markup: cancelKeyboard(lang)})
 	case "php", "phd":
 		h.showPhoto(ctx, b, userID, lang, action == "php", id)
 	case "fgp", "fgd":
@@ -288,7 +296,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 
 func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, action string, id int64, extra string) {
 	if !h.users.IsAdmin(userID) {
-		h.send(ctx, b, userID, view{statsForbiddenText, nil})
+		h.send(ctx, b, userID, view{text: statsForbiddenText})
 		return
 	}
 	t := tr(lang)
@@ -300,7 +308,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		}
 		h.logger.InfoContext(ctx, "заведение скрыто", "event", "place_hidden", "user_id", userID, "place_id", id)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{t.placeHiddenText, mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.placeHiddenText, markup: mainMenu(lang)})
 	case "hd":
 		dish, err := h.catalog.Dish(ctx, id)
 		if err != nil {
@@ -313,7 +321,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		}
 		h.logger.InfoContext(ctx, "блюдо скрыто", "event", "dish_hidden", "user_id", userID, "dish_id", id, "place_id", dish.PlaceID)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{t.dishHiddenText, mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.dishHiddenText, markup: mainMenu(lang)})
 		h.showPlace(ctx, b, userID, lang, dish.PlaceID)
 	case "mp":
 		place, _, err := h.catalog.Place(ctx, id)
@@ -338,7 +346,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		}
 		h.logger.InfoContext(ctx, "заведения объединены", "event", "place_merged", "user_id", userID, "place_id", targetID, "duplicate_id", id)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{t.placeMergedText, mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.placeMergedText, markup: mainMenu(lang)})
 		h.showPlace(ctx, b, userID, lang, targetID)
 	case "hmp", "hmd":
 		authorID, err := strconv.ParseInt(extra, 10, 64)
@@ -354,7 +362,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 			return
 		}
 		h.logger.InfoContext(ctx, "отзыв скрыт", "event", "review_hidden", "user_id", userID, "target_id", id)
-		h.send(ctx, b, userID, view{t.reviewHiddenText, mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.reviewHiddenText, markup: mainMenu(lang)})
 		show(ctx, b, userID, lang, id)
 	}
 }
@@ -389,7 +397,7 @@ func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang dom
 
 func (h *Handler) startPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
 	h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepPlaceWhere})
-	h.send(ctx, b, userID, view{tr(lang).askPlaceWhereText, cancelKeyboard(lang)})
+	h.send(ctx, b, userID, view{text: tr(lang).askPlaceWhereText, markup: cancelKeyboard(lang)})
 }
 
 func (h *Handler) addHere(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -423,7 +431,7 @@ func (h *Handler) startRate(ctx context.Context, b *bot.Bot, userID int64, lang 
 	switch {
 	case errors.Is(err, domain.ErrCityNotVisited):
 		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepConfirmCity, City: city, TargetID: id, DishName: name, RatePlace: place})
-		h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).askConfirmCityText, html.EscapeString(city.Name)), cancelKeyboard(lang)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).askConfirmCityText, html.EscapeString(city.Name)), markup: cancelKeyboard(lang)})
 	case err != nil:
 		h.fail(ctx, b, userID, lang, err)
 	default:
@@ -439,7 +447,7 @@ func (h *Handler) confirmCity(ctx context.Context, b *bot.Bot, userID int64, lan
 	}
 	if city.ID != d.City.ID {
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).cityMismatchText, html.EscapeString(city.Name), html.EscapeString(d.City.Name)), mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).cityMismatchText, html.EscapeString(city.Name), html.EscapeString(d.City.Name)), markup: mainMenu(lang)})
 		return
 	}
 	h.promptRate(ctx, b, userID, lang, d.RatePlace, d.TargetID, d.DishName)
@@ -451,7 +459,17 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 		s, kind = domain.StepPlaceScore, "p"
 	}
 	h.setDialog(ctx, userID, domain.Dialog{Step: s, TargetID: id})
-	h.send(ctx, b, userID, rateView(lang, name, kind, id))
+	v := rateView(lang, name, kind, id)
+	if place {
+		if p, _, err := h.catalog.Place(ctx, id); err == nil {
+			v.widget = placeWidget(lang, p, 0)
+		}
+	} else {
+		if d, err := h.catalog.Dish(ctx, id); err == nil {
+			v.widget = dishWidget(lang, d, 0)
+		}
+	}
+	h.send(ctx, b, userID, v)
 }
 
 func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64) {
@@ -464,7 +482,7 @@ func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		return
 	}
 	h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", target, "target_id", id)
-	h.send(ctx, b, userID, view{tr(lang).reportSavedText, nil})
+	h.send(ctx, b, userID, view{text: tr(lang).reportSavedText})
 }
 
 func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog) {
@@ -473,7 +491,7 @@ func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, la
 	if d.Address != "" {
 		where += ", " + d.Address
 	}
-	h.send(ctx, b, userID, view{fmt.Sprintf(tr(lang).askPlaceNameText, html.EscapeString(where)), cancelKeyboard(lang)})
+	h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).askPlaceNameText, html.EscapeString(where)), markup: cancelKeyboard(lang)})
 }
 
 func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, name string) {
@@ -484,11 +502,11 @@ func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, lang 
 	}
 	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.City.ID)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, view{tr(lang).placeSavedText, mainMenu(lang)})
+	h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: mainMenu(lang)})
 	h.showPlace(ctx, b, userID, lang, id)
 }
 
-func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, score domain.Score) {
+func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, score domain.Score, source string) {
 	rate, show := h.catalog.RateDish, h.showDish
 	target := "dish"
 	if place {
@@ -499,7 +517,7 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id)
+	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", source)
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, rateSavedView(lang, place, id, score))
 	show(ctx, b, userID, lang, id)
@@ -518,7 +536,7 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	}
 	h.logger.InfoContext(ctx, "сохранён отзыв", "event", "review_saved", "user_id", userID, "target", target, "target_id", id)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, view{tr(lang).reviewSavedText, mainMenu(lang)})
+	h.send(ctx, b, userID, view{text: tr(lang).reviewSavedText, markup: mainMenu(lang)})
 	show(ctx, b, userID, lang, id)
 }
 
@@ -551,7 +569,7 @@ func (h *Handler) showPhoto(ctx context.Context, b *bot.Bot, userID int64, lang 
 		}
 		return
 	}
-	h.send(ctx, b, userID, view{tr(lang).notFoundText, nil})
+	h.send(ctx, b, userID, view{text: tr(lang).notFoundText})
 }
 
 func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
@@ -595,10 +613,35 @@ func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, lang domai
 	default:
 		h.logger.ErrorContext(ctx, "ошибка обработки", "event", "catalog_failed", "user_id", userID, "error_kind", ErrorKind(err))
 	}
-	h.send(ctx, b, userID, view{text, nil})
+	h.send(ctx, b, userID, view{text: text})
 }
 
 func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
+	if v.widget != nil && utf8.RuneCountInString(v.text) <= maxCaptionRunes {
+		useWidget, probe, err := h.users.PrepareWidget(ctx, chatID)
+		if err != nil {
+			h.logger.WarnContext(ctx, "не удалось проверить статус виджета", "event", "widget_state_failed", "user_id", chatID, "error_kind", ErrorKind(err))
+		} else if useWidget {
+			wParams := &bot.SendWidgetParams{
+				ChatID:       chatID,
+				HTML:         widgetHTML,
+				Width:        widgetWidth,
+				Height:       widgetHeight,
+				ChatData:     buildChatData(*v.widget, probe),
+				Caption:      v.text,
+				ParseMode:    models.ParseModeHTML,
+				AllowQueries: true,
+				ReplyMarkup:  v.markup,
+			}
+			if _, err := b.SendWidget(ctx, wParams); err == nil {
+				h.logger.InfoContext(ctx, "виджет отправлен", "event", "widget_sent", "user_id", chatID)
+				return
+			} else {
+				h.logger.WarnContext(ctx, "не удалось отправить виджет", "event", "widget_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
+				h.markWidgetUnsupported(ctx, chatID)
+			}
+		}
+	}
 	params := &bot.SendMessageParams{
 		ChatID:             chatID,
 		Text:               v.text,
