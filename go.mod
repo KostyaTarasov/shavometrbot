@@ -3,7 +3,7 @@ module github.com/KostyaTarasov/shavometrbot
 go 1.25.0
 
 require (
-	github.com/go-telegram/bot v1.27.0
+	github.com/go-telegram/bot v1.28.0
 	github.com/jackc/pgx/v5 v5.7.6
 )
 
