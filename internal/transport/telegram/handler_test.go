@@ -1,0 +1,172 @@
+package telegram
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/KostyaTarasov/shavometrbot/internal/domain"
+	"github.com/go-telegram/bot"
+	"github.com/go-telegram/bot/models"
+)
+
+type apiCall struct {
+	method string
+	body   map[string]any
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+type fakeBotServer struct {
+	mu    sync.Mutex
+	calls []apiCall
+	bot   *bot.Bot
+}
+
+func newFakeBotServer(t *testing.T) *fakeBotServer {
+	t.Helper()
+	fb := &fakeBotServer{}
+	client := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			body := map[string]any{}
+			ct := r.Header.Get("Content-Type")
+			if strings.HasPrefix(ct, "multipart/form-data") {
+				if err := r.ParseMultipartForm(1 << 20); err == nil && r.MultipartForm != nil {
+					for k, vals := range r.MultipartForm.Value {
+						if len(vals) > 0 {
+							body[k] = vals[0]
+						}
+					}
+				}
+			} else if r.Body != nil {
+				raw, _ := io.ReadAll(r.Body)
+				_ = json.Unmarshal(raw, &body)
+			}
+			parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")
+			method := parts[len(parts)-1]
+			fb.mu.Lock()
+			fb.calls = append(fb.calls, apiCall{method: method, body: body})
+			fb.mu.Unlock()
+			resp := `{"ok":true,"result":true}`
+			if strings.HasPrefix(method, "send") {
+				resp = `{"ok":true,"result":{"message_id":1,"date":1,"chat":{"id":1,"type":"private"}}}`
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(bytes.NewBufferString(resp)),
+			}, nil
+		}),
+	}
+	b, err := bot.New("12345:TEST_TOKEN", bot.WithSkipGetMe(), bot.WithHTTPClient(time.Second, client))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fb.bot = b
+	return fb
+}
+
+func (fb *fakeBotServer) listCalls() []apiCall {
+	fb.mu.Lock()
+	defer fb.mu.Unlock()
+	out := make([]apiCall, len(fb.calls))
+	copy(out, fb.calls)
+	return out
+}
+
+type stubUsers struct {
+	Users
+	lang      domain.Lang
+	payload   string
+	dialog    domain.Dialog
+	useWidget bool
+	probe     bool
+	admin     bool
+}
+
+func (s *stubUsers) Register(_ context.Context, _ domain.User, payload string) (domain.Lang, error) {
+	s.payload = payload
+	if s.lang == "" {
+		return domain.LangRU, nil
+	}
+	return s.lang, nil
+}
+
+func (s *stubUsers) Dialog(context.Context, int64) (domain.Dialog, error) {
+	return s.dialog, nil
+}
+
+func (s *stubUsers) SaveDialog(_ context.Context, _ int64, d domain.Dialog) error {
+	s.dialog = d
+	return nil
+}
+
+func (s *stubUsers) ResetDialog(context.Context, int64) error {
+	s.dialog = domain.Dialog{LastPoint: s.dialog.LastPoint}
+	return nil
+}
+
+func (s *stubUsers) PrepareWidget(context.Context, int64) (bool, bool, error) {
+	return s.useWidget, s.probe, nil
+}
+
+func (s *stubUsers) ResetWidgetProbe(context.Context, int64) error {
+	return nil
+}
+
+func (s *stubUsers) MarkWidgetSupported(context.Context, int64) error {
+	return nil
+}
+
+func (s *stubUsers) MarkWidgetUnsupported(context.Context, int64) error {
+	return nil
+}
+
+func (s *stubUsers) IsAdmin(int64) bool {
+	return s.admin
+}
+
+type stubCatalog struct {
+	Catalog
+	places []domain.Place
+	dishes []domain.Dish
+	query  string
+}
+
+func (c *stubCatalog) Search(_ context.Context, _ int64, query string) ([]domain.Place, []domain.Dish, error) {
+	c.query = query
+	return c.places, c.dishes, nil
+}
+
+func TestHandlerFreeTextSearch(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{{ID: 3, Name: "Мимино", CityName: "Тбилиси", Rating: domain.Rating{Score: 46, Count: 4}}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "Мимино",
+		},
+	})
+	calls := fb.listCalls()
+	if cat.query != "Мимино" || len(calls) != 1 || calls[0].method != "sendMessage" {
+		t.Fatalf("ожидался поиск и отправка сообщения: query=%q calls=%+v", cat.query, calls)
+	}
+	text, _ := calls[0].body["text"].(string)
+	if !strings.Contains(text, "Мимино") {
+		t.Fatalf("в ответе нет найденного заведения: %s", text)
+	}
+}

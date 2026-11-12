@@ -93,7 +93,28 @@ func TestLangViewAndMenu(t *testing.T) {
 		t.Fatalf("неожиданная клавиатура языка: %+v", rows)
 	}
 	menu := mainMenu(domain.LangEN)
-	if len(menu.Keyboard) != 3 || !isLangButton(menu.Keyboard[2][0].Text) {
-		t.Fatalf("нет кнопки смены языка в меню: %+v", menu.Keyboard)
+	if len(menu.Keyboard) != 3 || !isLangButton(menu.Keyboard[2][0].Text) || menu.InputFieldPlaceholder == "" {
+		t.Fatalf("нет кнопки смены языка или подсказки поиска в меню: %+v", menu)
+	}
+}
+
+func TestSearchView(t *testing.T) {
+	empty := searchView(domain.LangRU, "<b>Мимино</b>", nil, nil)
+	if strings.Contains(empty.text, "<b>Мимино</b>") || !strings.Contains(empty.text, "&lt;b&gt;Мимино&lt;/b&gt;") {
+		t.Fatalf("запрос не экранирован: %s", empty.text)
+	}
+	emptyRows := empty.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(emptyRows) != 1 || emptyRows[0][0].CallbackData != "ap" {
+		t.Fatalf("неожиданные кнопки пустого поиска: %+v", emptyRows)
+	}
+
+	found := searchView(domain.LangKA, "შაურმა", []domain.Place{
+		{ID: 5, Name: "გლდანის შაურმა", CityName: "თბილისი", Rating: domain.Rating{Score: 48, Count: 12}},
+	}, []domain.Dish{
+		{ID: 9, PlaceID: 5, PlaceName: "გლდანის შაურმა", CityName: "თბილისი", Name: "საფირმო შაურმა"},
+	})
+	rows := found.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows) != 2 || rows[0][0].CallbackData != "p:5" || rows[1][0].CallbackData != "d:9" {
+		t.Fatalf("неожиданные кнопки результатов поиска: %+v", rows)
 	}
 }

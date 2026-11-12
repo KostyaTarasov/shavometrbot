@@ -189,4 +189,15 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("импорт OSM: %v, %v", ok, err)
 	}
+	lastCity, err := s.LastVisitedCity(ctx, 1)
+	if err != nil || lastCity != city.ID {
+		t.Fatalf("последний город: %d, %v", lastCity, err)
+	}
+	foundPlaces, err := s.SearchPlaces(ctx, "OSM", lastCity, 10)
+	if err != nil || len(foundPlaces) != 1 || foundPlaces[0].Name != "OSM Шаурма" {
+		t.Fatalf("поиск заведений: %+v, %v", foundPlaces, err)
+	}
+	if hiddenFound, err := s.SearchPlaces(ctx, "Рядом", lastCity, 10); err != nil || len(hiddenFound) != 0 {
+		t.Fatalf("скрытое заведение в поиске: %+v, %v", hiddenFound, err)
+	}
 }

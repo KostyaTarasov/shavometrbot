@@ -41,8 +41,9 @@ func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
 			{{Text: t.btnCities}, {Text: t.btnAdd}},
 			{{Text: t.btnLang}},
 		},
-		ResizeKeyboard: true,
-		IsPersistent:   true,
+		ResizeKeyboard:        true,
+		IsPersistent:          true,
+		InputFieldPlaceholder: t.searchPlaceholder,
 	}
 }
 
@@ -128,6 +129,41 @@ func cityView(lang domain.Lang, c domain.City, places []domain.Place) view {
 	}
 	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places, false)
 	return view{text: text, markup: inline(append(rows, button(t.btnAllCities, "cities"))...)}
+}
+
+func searchView(lang domain.Lang, query string, places []domain.Place, dishes []domain.Dish) view {
+	t := tr(lang)
+	escapedQuery := html.EscapeString(query)
+	if len(places) == 0 && len(dishes) == 0 {
+		return view{
+			text:   fmt.Sprintf(t.searchEmptyText, escapedQuery),
+			markup: inline(button(t.btnAdd, "ap")),
+		}
+	}
+	lines := []string{fmt.Sprintf(t.searchTitle, escapedQuery)}
+	var rows [][]models.InlineKeyboardButton
+	if len(places) > 0 {
+		lines = append(lines, t.searchPlacesTitle)
+		for _, p := range places {
+			line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(p.Name), html.EscapeString(p.CityName))
+			label := btnPlacePrefix + p.Name + " · " + p.CityName
+			if p.Rating.Count > 0 {
+				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), p.Rating.Score, p.Rating.Count)
+				label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
+			}
+			lines = append(lines, line)
+			rows = append(rows, button(label, "p:"+strconv.FormatInt(p.ID, 10)))
+		}
+	}
+	if len(dishes) > 0 {
+		lines = append(lines, t.dishesTitle)
+		for _, d := range dishes {
+			summary := dishSummary(d)
+			lines = append(lines, fmt.Sprintf(searchDishLine, html.EscapeString(summary), html.EscapeString(d.PlaceName), html.EscapeString(d.CityName)))
+			rows = append(rows, button(btnDishPrefix+summary+" · "+d.PlaceName, "d:"+strconv.FormatInt(d.ID, 10)))
+		}
+	}
+	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
 func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, admin bool) view {

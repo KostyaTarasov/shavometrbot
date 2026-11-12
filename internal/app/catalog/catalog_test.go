@@ -24,6 +24,9 @@ type fakeRepo struct {
 	review       string
 	photo        string
 	googleID     string
+	lastCityID   int64
+	searchQuery  string
+	searchCityID int64
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -83,6 +86,32 @@ func (f *fakeRepo) VisitCity(context.Context, int64, int64, time.Time) error {
 
 func (f *fakeRepo) HasVisitedCity(context.Context, int64, int64) (bool, error) {
 	return f.visited, nil
+}
+
+func (f *fakeRepo) LastVisitedCity(context.Context, int64) (int64, error) {
+	return f.lastCityID, nil
+}
+
+func (f *fakeRepo) SearchPlaces(_ context.Context, query string, preferredCityID int64, _ int) ([]domain.Place, error) {
+	f.searchQuery = query
+	f.searchCityID = preferredCityID
+	var out []domain.Place
+	for _, p := range f.places {
+		if strings.Contains(strings.ToLower(p.Name), strings.ToLower(query)) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeRepo) SearchDishes(_ context.Context, query string, _ int64, _ int) ([]domain.Dish, error) {
+	var out []domain.Dish
+	for _, d := range f.dishes {
+		if strings.Contains(strings.ToLower(d.Name), strings.ToLower(query)) {
+			out = append(out, d)
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeRepo) DailyRatings(context.Context, int64, time.Time) (int, error) {
@@ -308,6 +337,51 @@ func TestModeration(t *testing.T) {
 	}
 	if len(repo.hidden) != 2 || repo.hidden[0] != 10 || repo.hidden[1] != 20 || repo.merged != [2]int64{1, 2} {
 		t.Fatalf("не сохранены действия модерации: hidden=%v, merged=%v", repo.hidden, repo.merged)
+	}
+}
+
+func TestSearch(t *testing.T) {
+	tests := []struct {
+		name       string
+		query      string
+		wantQuery  string
+		wantPlaces int
+		wantDishes int
+		ok         bool
+	}{
+		{name: "на русском", query: "  Мимино ", wantQuery: "Мимино", wantPlaces: 1, ok: true},
+		{name: "на грузинском", query: "შაურმა", wantQuery: "შაურმა", wantPlaces: 1, wantDishes: 1, ok: true},
+		{name: "на английском", query: "cheese", wantQuery: "cheese", wantDishes: 1, ok: true},
+		{name: "пустой запрос", query: "   ", ok: false},
+		{name: "длинный запрос", query: strings.Repeat("а", maxNameLen+1), ok: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{
+				lastCityID: 7,
+				places: []domain.Place{
+					{ID: 1, CityID: 7, Name: "Мимино"},
+					{ID: 2, CityID: 7, Name: "გლდანის შაურმა"},
+				},
+				dishes: []domain.Dish{
+					{ID: 10, PlaceID: 1, CityID: 7, Name: "Cheese Shawarma"},
+					{ID: 11, PlaceID: 2, CityID: 7, Name: "საფირმო შაურმა"},
+				},
+			}
+			places, dishes, err := New(repo, fakeGeo{}).Search(t.Context(), 5, tt.query)
+			if tt.ok != (err == nil) {
+				t.Fatalf("ошибка %v", err)
+			}
+			if !tt.ok {
+				if !errors.Is(err, domain.ErrValidation) {
+					t.Fatalf("ожидалась ошибка валидации: %v", err)
+				}
+				return
+			}
+			if repo.searchQuery != tt.wantQuery || repo.searchCityID != 7 || len(places) != tt.wantPlaces || len(dishes) != tt.wantDishes {
+				t.Fatalf("результат поиска: query=%q city=%d places=%d dishes=%d", repo.searchQuery, repo.searchCityID, len(places), len(dishes))
+			}
+		})
 	}
 }
 

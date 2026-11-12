@@ -18,26 +18,35 @@ const (
 	btnLangEN = "🇬🇧 English"
 	btnLangKA = "🇬🇪 ქართული"
 
-	placeLineRated = "%d. %s — ★%s (%d)"
-	distanceSuffix = " · %s"
-	placeCardTitle = "🌯 <b>%s</b>"
-	placeCardWhere = "📍 %s"
-	ratingLine     = "★ <b>%s</b> · %d %s"
-	googleRateLine = "🌐 Google: ★ <b>%s</b> (%d)"
-	dishLine       = "• %s"
-	dishCardTitle  = "🍽 <b>%s</b>"
-	dishCardPlace  = "🌯 %s"
-	reviewLine     = "💬 <b>%s</b> ★%s%s"
-	reviewTextPart = " — %s"
-	reviewPhotoTag = " 📷"
-	osmAttribution = "\n<i>© OpenStreetMap</i>"
-	invalidText    = "⚠️ %s"
+	placeLineRated   = "%d. %s — ★%s (%d)"
+	searchPlaceRated = "• %s (%s) — ★%s (%d)"
+	searchDishLine   = "• %s — %s (%s)"
+	distanceSuffix   = " · %s"
+	placeCardTitle   = "🌯 <b>%s</b>"
+	placeCardWhere   = "📍 %s"
+	ratingLine       = "★ <b>%s</b> · %d %s"
+	googleRateLine   = "🌐 Google: ★ <b>%s</b> (%d)"
+	dishLine         = "• %s"
+	dishCardTitle    = "🍽 <b>%s</b>"
+	dishCardPlace    = "🌯 %s"
+	reviewLine       = "💬 <b>%s</b> ★%s%s"
+	reviewTextPart   = " — %s"
+	reviewPhotoTag   = " 📷"
+	osmAttribution   = "\n<i>© OpenStreetMap</i>"
+	invalidText      = "⚠️ %s"
+	btnPlacePrefix   = "🌯 "
+	btnDishPrefix    = "🍽 "
 )
 
 type texts struct {
 	welcomeText        string
 	helpText           string
 	cancelledText      string
+	searchPlaceholder  string
+	searchTitle        string
+	searchPlacesTitle  string
+	searchEmptyText    string
+	searchPlaceUnrated string
 	btnNearby          string
 	btnCities          string
 	btnAdd             string
@@ -117,8 +126,13 @@ var locales = map[domain.Lang]texts{
 			"📍 <b>Рядом со мной</b> — отправьте геопозицию и увидите оценки поблизости\n" +
 			"🏙 <b>Города</b> — где уже есть оценки, а где пока пусто\n" +
 			"➕ <b>Добавить заведение</b> — если вашей шаурмы ещё нет",
-		helpText:      "Выберите действие в меню снизу или отправьте геопозицию 📍",
-		cancelledText: "Отменено",
+		helpText:           "Выберите действие в меню снизу, напишите название заведения или отправьте геопозицию 📍",
+		cancelledText:      "Отменено",
+		searchPlaceholder:  "Название шаурмичной…",
+		searchTitle:        "🔍 <b>Найдено по запросу «%s»</b>",
+		searchPlacesTitle:  "\n<b>Заведения:</b>",
+		searchEmptyText:    "🔍 По запросу «%s» ничего не нашлось.\nНе нашли? Добавьте заведение!",
+		searchPlaceUnrated: "• %s (%s) — пока без оценок",
 
 		btnNearby:     "📍 Рядом со мной",
 		btnCities:     "🏙 Города",
@@ -202,8 +216,13 @@ var locales = map[domain.Lang]texts{
 			"📍 <b>Nearby</b> — share your location to see rated spots around you\n" +
 			"🏙 <b>Cities</b> — see where spots are already rated\n" +
 			"➕ <b>Add place</b> — if your favorite shawarma isn't listed yet",
-		helpText:      "Choose an action from the menu below or send your location 📍",
-		cancelledText: "Cancelled",
+		helpText:           "Choose an action below, type a place name, or send your location 📍",
+		cancelledText:      "Cancelled",
+		searchPlaceholder:  "Shawarma spot or dish…",
+		searchTitle:        "🔍 <b>Results for \"%s\"</b>",
+		searchPlacesTitle:  "\n<b>Places:</b>",
+		searchEmptyText:    "🔍 Nothing found for \"%s\".\nDidn't find it? Add the place!",
+		searchPlaceUnrated: "• %s (%s) — no ratings yet",
 
 		btnNearby:     "📍 Nearby",
 		btnCities:     "🏙 Cities",
@@ -287,8 +306,13 @@ var locales = map[domain.Lang]texts{
 			"📍 <b>ჩემთან ახლოს</b> — გაგზავნეთ მდებარეობა და ნახეთ შეფასებები ახლოს\n" +
 			"🏙 <b>ქალაქები</b> — სად არის უკვე შეფასებები\n" +
 			"➕ <b>ობიექტის დამატება</b> — თუ თქვენი შაურმა ჯერ არ არის სიაში",
-		helpText:      "აირჩიეთ მოქმედება ქვედა მენიუში ან გაგზავნეთ მდებარეობა 📍",
-		cancelledText: "გაუქმებულია",
+		helpText:           "აირჩიეთ მოქმედება ქვედა მენიუში, მოგვწერეთ სახელი ან გაგზავნეთ მდებარეობა 📍",
+		cancelledText:      "გაუქმებულია",
+		searchPlaceholder:  "საშაურმის სახელი…",
+		searchTitle:        "🔍 <b>ნაპოვნია «%s»-ით</b>",
+		searchPlacesTitle:  "\n<b>ობიექტები:</b>",
+		searchEmptyText:    "🔍 «%s»-ით ვერაფერი მოიძებნა.\nვერ იპოვეთ? დაამატეთ ობიექტი!",
+		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
 
 		btnNearby:     "📍 ჩემთან ახლოს",
 		btnCities:     "🏙 ქალაქები",

@@ -18,6 +18,7 @@ const (
 	maxPhotoIDLen    = 256
 	nearbyRadiusM    = 3000
 	listLimit        = 20
+	searchLimit      = 10
 	reviewLimit      = 3
 	dailyRatingLimit = 20
 )
@@ -49,6 +50,9 @@ type Repository interface {
 	MergePlace(ctx context.Context, targetID, duplicateID int64, now time.Time) error
 	VisitCity(ctx context.Context, userID, cityID int64, now time.Time) error
 	HasVisitedCity(ctx context.Context, userID, cityID int64) (bool, error)
+	LastVisitedCity(ctx context.Context, userID int64) (int64, error)
+	SearchPlaces(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Place, error)
+	SearchDishes(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Dish, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	Report(ctx context.Context, userID int64, kind string, targetID int64, now time.Time) error
 }
@@ -126,6 +130,29 @@ func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]d
 		}
 	}
 	return places, nil
+}
+
+func (s *Service) Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error) {
+	query, err := text(query, maxNameLen, "запрос")
+	if err != nil {
+		return nil, nil, err
+	}
+	var cityID int64
+	if userID > 0 {
+		cityID, err = s.repo.LastVisitedCity(ctx, userID)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	places, err := s.repo.SearchPlaces(ctx, query, cityID, searchLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	dishes, err := s.repo.SearchDishes(ctx, query, cityID, searchLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	return places, dishes, nil
 }
 
 func (s *Service) AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error) {

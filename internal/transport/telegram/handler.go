@@ -38,6 +38,7 @@ type Catalog interface {
 	LocateUser(ctx context.Context, userID int64, p domain.Point) (domain.City, error)
 	FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error)
 	Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, error)
+	Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error)
 	AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error)
 	AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error)
 	CanRate(ctx context.Context, userID, cityID int64) error
@@ -210,7 +211,11 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		h.saveReview(ctx, b, userID, lang, d.Step == domain.StepPlaceReview, d.TargetID, reviewText, photoID)
 	default:
-		h.send(ctx, b, userID, view{text: t.helpText, markup: mainMenu(lang)})
+		if text == "" || strings.HasPrefix(text, "/") {
+			h.send(ctx, b, userID, view{text: t.helpText, markup: mainMenu(lang)})
+			return
+		}
+		h.search(ctx, b, userID, lang, text)
 	}
 }
 
@@ -393,6 +398,16 @@ func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		return
 	}
 	h.send(ctx, b, userID, citiesView(lang, cities))
+}
+
+func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, query string) {
+	places, dishes, err := h.catalog.Search(ctx, userID, query)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.logger.InfoContext(ctx, "поиск по названию", "event", "catalog_search", "user_id", userID, "places_count", len(places), "dishes_count", len(dishes))
+	h.send(ctx, b, userID, searchView(lang, query, places, dishes))
 }
 
 func (h *Handler) startPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {

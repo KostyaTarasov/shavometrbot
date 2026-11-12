@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
@@ -329,6 +330,57 @@ func (s *Store) HasVisitedCity(ctx context.Context, userID, cityID int64) (bool,
 		SELECT 1 FROM user_cities WHERE user_id = $1 AND city_id = $2
 	)`, userID, cityID).Scan(&visited)
 	return visited, err
+}
+
+func (s *Store) LastVisitedCity(ctx context.Context, userID int64) (int64, error) {
+	var cityID int64
+	err := s.pool.QueryRow(ctx, `SELECT city_id FROM user_cities WHERE user_id = $1 ORDER BY visited_at DESC LIMIT 1`, userID).Scan(&cityID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return cityID, err
+}
+
+func (s *Store) SearchPlaces(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Place, error) {
+	pattern := ilikePattern(query)
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
+		WHERE p.hidden_at IS NULL
+			AND (p.name ILIKE $1 ESCAPE '\' OR (char_length($2) >= 3 AND word_similarity($2, p.name) >= 0.35))
+		GROUP BY p.id, c.name
+		ORDER BY (p.city_id = $3) DESC,
+			(p.name ILIKE $1 ESCAPE '\') DESC,
+			word_similarity($2, p.name) DESC,
+			count(r.score) = 0,
+			avg(r.score) DESC NULLS LAST,
+			p.name
+		LIMIT $4`, pattern, query, preferredCityID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanPlaces(rows)
+}
+
+func (s *Store) SearchDishes(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Dish, error) {
+	pattern := ilikePattern(query)
+	rows, err := s.pool.Query(ctx, dishSelect+`
+		WHERE d.hidden_at IS NULL AND p.hidden_at IS NULL
+			AND (d.name ILIKE $1 ESCAPE '\' OR (char_length($2) >= 3 AND word_similarity($2, d.name) >= 0.35))
+		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
+		ORDER BY (p.city_id = $3) DESC,
+			(d.name ILIKE $1 ESCAPE '\') DESC,
+			word_similarity($2, d.name) DESC,
+			count(r.score) = 0,
+			avg(r.score) DESC NULLS LAST,
+			d.name
+		LIMIT $4`, pattern, query, preferredCityID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanDishes(rows)
+}
+
+func ilikePattern(s string) string {
+	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s) + "%"
 }
 
 func (s *Store) DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error) {
