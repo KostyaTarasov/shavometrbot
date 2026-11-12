@@ -6,6 +6,8 @@ var (
 	ErrNotFound           = errors.New("не найдено")
 	ErrUnsupportedCountry = errors.New("страна пока не поддерживается")
 	ErrGeoUnavailable     = errors.New("геокодер недоступен")
+	ErrCityNotVisited     = errors.New("город не подтверждён геопозицией")
+	ErrRateLimit          = errors.New("превышен дневной лимит оценок")
 )
 
 type Point struct{ Lat, Lon float64 }
@@ -50,6 +52,8 @@ type Dish struct {
 	ID        int64
 	PlaceID   int64
 	PlaceName string
+	CityID    int64
+	CityName  string
 	Name      string
 	Price     *Money
 	Rating    Rating

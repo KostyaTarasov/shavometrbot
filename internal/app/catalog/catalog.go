@@ -12,10 +12,11 @@ import (
 )
 
 const (
-	maxNameLen    = 100
-	maxAddressLen = 200
-	nearbyRadiusM = 3000
-	listLimit     = 20
+	maxNameLen       = 100
+	maxAddressLen    = 200
+	nearbyRadiusM    = 3000
+	listLimit        = 20
+	dailyRatingLimit = 20
 )
 
 type Repository interface {
@@ -35,6 +36,10 @@ type Repository interface {
 	HidePlace(ctx context.Context, placeID int64, now time.Time) error
 	HideDish(ctx context.Context, dishID int64, now time.Time) error
 	MergePlace(ctx context.Context, targetID, duplicateID int64, now time.Time) error
+	VisitCity(ctx context.Context, userID, cityID int64, now time.Time) error
+	HasVisitedCity(ctx context.Context, userID, cityID int64) (bool, error)
+	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
+	Report(ctx context.Context, userID int64, kind string, targetID int64, now time.Time) error
 }
 
 type Geocoder interface {
@@ -63,6 +68,19 @@ func (s *Service) Locate(ctx context.Context, p domain.Point) (domain.City, erro
 	return s.repo.UpsertCity(ctx, gc, s.now())
 }
 
+func (s *Service) LocateUser(ctx context.Context, userID int64, p domain.Point) (domain.City, error) {
+	c, err := s.Locate(ctx, p)
+	if err != nil {
+		return domain.City{}, err
+	}
+	if userID > 0 {
+		if err := s.repo.VisitCity(ctx, userID, c.ID, s.now()); err != nil {
+			return domain.City{}, err
+		}
+	}
+	return c, nil
+}
+
 func (s *Service) FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error) {
 	address, err := text(address, maxAddressLen, "адрес")
 	if err != nil {
@@ -76,8 +94,17 @@ func (s *Service) FindAddress(ctx context.Context, address string) (domain.Point
 	return p, c, err
 }
 
-func (s *Service) Nearby(ctx context.Context, p domain.Point) ([]domain.Place, error) {
-	return s.repo.Nearby(ctx, p, nearbyRadiusM, listLimit)
+func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, error) {
+	places, err := s.repo.Nearby(ctx, p, nearbyRadiusM, listLimit)
+	if err != nil {
+		return nil, err
+	}
+	if len(places) > 0 && userID > 0 {
+		if err := s.repo.VisitCity(ctx, userID, places[0].CityID, s.now()); err != nil {
+			return nil, err
+		}
+	}
+	return places, nil
 }
 
 func (s *Service) AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error) {
@@ -112,9 +139,36 @@ func (s *Service) AddDish(ctx context.Context, userID, placeID int64, name, pric
 	return s.repo.AddDish(ctx, d, userID, s.now())
 }
 
+func (s *Service) CanRate(ctx context.Context, userID, cityID int64) error {
+	visited, err := s.repo.HasVisitedCity(ctx, userID, cityID)
+	if err != nil {
+		return err
+	}
+	if !visited {
+		return domain.ErrCityNotVisited
+	}
+	now := s.now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	count, err := s.repo.DailyRatings(ctx, userID, today)
+	if err != nil {
+		return err
+	}
+	if count >= dailyRatingLimit {
+		return domain.ErrRateLimit
+	}
+	return nil
+}
+
 func (s *Service) RatePlace(ctx context.Context, userID, placeID int64, score domain.Score) error {
 	if score < domain.MinScore || score > domain.MaxScore {
 		return fmt.Errorf("%w: оценка вне шкалы", domain.ErrValidation)
+	}
+	p, err := s.repo.Place(ctx, placeID)
+	if err != nil {
+		return err
+	}
+	if err := s.CanRate(ctx, userID, p.CityID); err != nil {
+		return err
 	}
 	return s.repo.RatePlace(ctx, placeID, userID, score, s.now())
 }
@@ -123,7 +177,28 @@ func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score doma
 	if score < domain.MinScore || score > domain.MaxScore {
 		return fmt.Errorf("%w: оценка вне шкалы", domain.ErrValidation)
 	}
+	d, err := s.repo.Dish(ctx, dishID)
+	if err != nil {
+		return err
+	}
+	if err := s.CanRate(ctx, userID, d.CityID); err != nil {
+		return err
+	}
 	return s.repo.RateDish(ctx, dishID, userID, score, s.now())
+}
+
+func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64) error {
+	if _, err := s.repo.Place(ctx, placeID); err != nil {
+		return err
+	}
+	return s.repo.Report(ctx, userID, "place", placeID, s.now())
+}
+
+func (s *Service) ReportDish(ctx context.Context, userID, dishID int64) error {
+	if _, err := s.repo.Dish(ctx, dishID); err != nil {
+		return err
+	}
+	return s.repo.Report(ctx, userID, "dish", dishID, s.now())
 }
 
 func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error) {

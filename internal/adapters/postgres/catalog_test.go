@@ -132,4 +132,23 @@ func TestCatalogQueries(t *testing.T) {
 	if _, err := s.Place(ctx, near); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("скрытое заведение доступно: %v", err)
 	}
+
+	if visited, err := s.HasVisitedCity(ctx, 1, city.ID); err != nil || visited {
+		t.Fatalf("город не должен быть отмечен: %v, %v", visited, err)
+	}
+	if err := s.VisitCity(ctx, 1, city.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if visited, err := s.HasVisitedCity(ctx, 1, city.ID); err != nil || !visited {
+		t.Fatalf("город должен быть отмечен: %v, %v", visited, err)
+	}
+	if count, err := s.DailyRatings(ctx, 2, now.Add(-time.Hour)); err != nil || count != 2 {
+		t.Fatalf("число оценок за день: %d, %v", count, err)
+	}
+	if err := s.Report(ctx, 1, "place", near, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Report(ctx, 1, "place", near, now); err != nil {
+		t.Fatal(err)
+	}
 }

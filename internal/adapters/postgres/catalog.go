@@ -146,17 +146,18 @@ func (s *Store) AddDish(ctx context.Context, d domain.Dish, userID int64, now ti
 	return id, err
 }
 
-const dishSelect = `SELECT d.id, d.place_id, p.name, d.name, d.price_minor, d.currency,
+const dishSelect = `SELECT d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
 		coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score)
 	FROM dishes d
 	JOIN places p ON p.id = d.place_id
+	JOIN cities c ON c.id = p.city_id
 	LEFT JOIN LATERAL (SELECT currency_minor FROM countries WHERE currency = d.currency LIMIT 1) co ON true
 	LEFT JOIN dish_ratings r ON r.dish_id = d.id`
 
 func (s *Store) Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error) {
 	rows, err := s.pool.Query(ctx, dishSelect+`
 		WHERE d.place_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-		GROUP BY d.id, p.name, co.currency_minor
+		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
 		ORDER BY avg(r.score) DESC NULLS LAST, d.name`, placeID)
 	if err != nil {
 		return nil, err
@@ -167,7 +168,7 @@ func (s *Store) Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error
 func (s *Store) Dish(ctx context.Context, id int64) (domain.Dish, error) {
 	rows, err := s.pool.Query(ctx, dishSelect+`
 		WHERE d.id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-		GROUP BY d.id, p.name, co.currency_minor`, id)
+		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor`, id)
 	if err != nil {
 		return domain.Dish{}, err
 	}
@@ -294,6 +295,36 @@ func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now
 	return tx.Commit(ctx)
 }
 
+func (s *Store) VisitCity(ctx context.Context, userID, cityID int64, now time.Time) error {
+	_, err := s.pool.Exec(ctx, `INSERT INTO user_cities (user_id, city_id, visited_at)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (user_id, city_id) DO UPDATE SET visited_at = EXCLUDED.visited_at`, userID, cityID, now)
+	return err
+}
+
+func (s *Store) HasVisitedCity(ctx context.Context, userID, cityID int64) (bool, error) {
+	var visited bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM user_cities WHERE user_id = $1 AND city_id = $2
+	)`, userID, cityID).Scan(&visited)
+	return visited, err
+}
+
+func (s *Store) DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error) {
+	var count int
+	err := s.pool.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM place_ratings WHERE user_id = $1 AND updated_at >= $2) +
+		(SELECT count(*) FROM dish_ratings WHERE user_id = $1 AND updated_at >= $2)`, userID, since).Scan(&count)
+	return count, err
+}
+
+func (s *Store) Report(ctx context.Context, userID int64, kind string, targetID int64, now time.Time) error {
+	_, err := s.pool.Exec(ctx, `INSERT INTO reports (user_id, target_kind, target_id, created_at)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (user_id, target_kind, target_id) DO NOTHING`, userID, kind, targetID, now)
+	return err
+}
+
 func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score domain.Score, now time.Time) error {
 	tag, err := s.pool.Exec(ctx, sql, id, userID, score, now)
 	if err != nil {
@@ -331,7 +362,7 @@ func scanDishes(rows pgx.Rows) ([]domain.Dish, error) {
 		var price *int64
 		var currency *string
 		var digits int
-		if err := rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.Name, &price, &currency, &digits,
+		if err := rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits,
 			&d.Rating.Score, &d.Rating.Count); err != nil {
 			return nil, err
 		}

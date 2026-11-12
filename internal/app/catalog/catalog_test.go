@@ -12,12 +12,15 @@ import (
 
 type fakeRepo struct {
 	Repository
-	places  []domain.Place
-	dishes  []domain.Dish
-	ratings []domain.Score
-	city    domain.GeoCity
-	hidden  []int64
-	merged  [2]int64
+	places       []domain.Place
+	dishes       []domain.Dish
+	ratings      []domain.Score
+	city         domain.GeoCity
+	hidden       []int64
+	merged       [2]int64
+	visited      bool
+	dailyRatings int
+	reports      []string
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -32,6 +35,32 @@ func (f *fakeRepo) AddDish(_ context.Context, d domain.Dish, _ int64, _ time.Tim
 
 func (f *fakeRepo) PlaceCountry(context.Context, int64) (domain.Country, error) {
 	return domain.Country{Code: "GE", Currency: "GEL", Digits: 2}, nil
+}
+
+func (f *fakeRepo) Place(_ context.Context, id int64) (domain.Place, error) {
+	return domain.Place{ID: id, CityID: 7, Name: "Шаурма"}, nil
+}
+
+func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
+	return domain.Dish{ID: id, PlaceID: 1, CityID: 7, Name: "Классика"}, nil
+}
+
+func (f *fakeRepo) VisitCity(context.Context, int64, int64, time.Time) error {
+	f.visited = true
+	return nil
+}
+
+func (f *fakeRepo) HasVisitedCity(context.Context, int64, int64) (bool, error) {
+	return f.visited, nil
+}
+
+func (f *fakeRepo) DailyRatings(context.Context, int64, time.Time) (int, error) {
+	return f.dailyRatings, nil
+}
+
+func (f *fakeRepo) Report(_ context.Context, _ int64, kind string, _ int64, _ time.Time) error {
+	f.reports = append(f.reports, kind)
+	return nil
 }
 
 func (f *fakeRepo) RatePlace(_ context.Context, _, _ int64, s domain.Score, _ time.Time) error {
@@ -124,7 +153,7 @@ func TestAddDishPrice(t *testing.T) {
 }
 
 func TestRatePlaceRejectsOutOfScale(t *testing.T) {
-	repo := &fakeRepo{}
+	repo := &fakeRepo{visited: true}
 	svc := New(repo, fakeGeo{})
 	for _, s := range []domain.Score{9, 51} {
 		if err := svc.RatePlace(context.Background(), 1, 1, s); !errors.Is(err, domain.ErrValidation) {
@@ -133,6 +162,33 @@ func TestRatePlaceRejectsOutOfScale(t *testing.T) {
 	}
 	if err := svc.RatePlace(context.Background(), 1, 1, 44); err != nil || len(repo.ratings) != 1 {
 		t.Errorf("оценка 4.4 не сохранена: %v", err)
+	}
+}
+
+func TestRateAntiSpamAndReports(t *testing.T) {
+	repo := &fakeRepo{}
+	svc := New(repo, fakeGeo{})
+	if err := svc.RatePlace(t.Context(), 1, 1, 45); !errors.Is(err, domain.ErrCityNotVisited) {
+		t.Fatalf("ожидалась проверка посещения города: %v", err)
+	}
+	if _, err := svc.LocateUser(t.Context(), 1, domain.Point{Lat: 41.7, Lon: 44.8}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RatePlace(t.Context(), 1, 1, 45); err != nil {
+		t.Fatalf("оценка после подтверждения города: %v", err)
+	}
+	repo.dailyRatings = dailyRatingLimit
+	if err := svc.RateDish(t.Context(), 1, 1, 45); !errors.Is(err, domain.ErrRateLimit) {
+		t.Fatalf("ожидался дневной лимит оценок: %v", err)
+	}
+	if err := svc.ReportPlace(t.Context(), 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ReportDish(t.Context(), 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.reports) != 2 || repo.reports[0] != "place" || repo.reports[1] != "dish" {
+		t.Fatalf("жалобы: %v", repo.reports)
 	}
 }
 

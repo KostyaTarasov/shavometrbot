@@ -136,7 +136,12 @@ func placeView(p domain.Place, dishes []domain.Dish, admin bool) view {
 	}
 	if p.Point != nil {
 		url := fmt.Sprintf("https://maps.google.com/?q=%.6f,%.6f", p.Point.Lat, p.Point.Lon)
-		rows = append(rows, []models.InlineKeyboardButton{{Text: btnMap, URL: url}})
+		rows = append(rows, []models.InlineKeyboardButton{
+			{Text: btnMap, URL: url},
+			{Text: btnReport, CallbackData: "fgp:" + id},
+		})
+	} else {
+		rows = append(rows, button(btnReport, "fgp:"+id))
 	}
 	if admin {
 		rows = append(rows, []models.InlineKeyboardButton{
@@ -158,10 +163,13 @@ func dishView(d domain.Dish, admin bool) view {
 		ratingText(d.Rating),
 	}, "\n")
 	id := strconv.FormatInt(d.ID, 10)
-	rows := [][]models.InlineKeyboardButton{{
-		{Text: btnRate, CallbackData: "rd:" + id},
-		{Text: btnBack, CallbackData: "p:" + strconv.FormatInt(d.PlaceID, 10)},
-	}}
+	rows := [][]models.InlineKeyboardButton{
+		{
+			{Text: btnRate, CallbackData: "rd:" + id},
+			{Text: btnReport, CallbackData: "fgd:" + id},
+		},
+		button(btnBack, "p:"+strconv.FormatInt(d.PlaceID, 10)),
+	}
 	if admin {
 		rows = append(rows, button(btnHide, "hd:"+id))
 	}

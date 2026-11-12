@@ -35,12 +35,12 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Errorf("нет рейтинга: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 1 {
+	if len(rows) != 2 || rows[1][0].CallbackData != "fgp:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
 	adminView := placeView(domain.Place{ID: 1, CityName: "Москва", Name: "Шаурма"}, nil, true)
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(adminRows) != 2 || adminRows[1][0].CallbackData != "hp:1" || adminRows[1][1].CallbackData != "mp:1" {
+	if len(adminRows) != 3 || adminRows[2][0].CallbackData != "hp:1" || adminRows[2][1].CallbackData != "mp:1" {
 		t.Fatalf("нет кнопок модерации для администратора: %+v", adminRows)
 	}
 }
