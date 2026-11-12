@@ -82,7 +82,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 	case update.CallbackQuery != nil:
 		q := update.CallbackQuery
 		if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID}); err != nil {
-			h.logger.Warn("не удалось ответить на нажатие", "user_id", q.From.ID, "error", err)
+			h.logger.WarnContext(ctx, "не удалось ответить на нажатие", "event", "callback_answer_failed", "user_id", q.From.ID, "error_kind", ErrorKind(err))
 		}
 		if h.register(ctx, &q.From, "") {
 			h.onCallback(ctx, b, q.From.ID, q.Data)
@@ -93,7 +93,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 func (h *Handler) register(ctx context.Context, u *models.User, payload string) bool {
 	err := h.users.Register(ctx, domain.User{ID: u.ID, Username: u.Username, FirstName: u.FirstName}, payload)
 	if err != nil {
-		h.logger.Error("не удалось сохранить пользователя", "user_id", u.ID, "error", err)
+		h.logger.ErrorContext(ctx, "не удалось сохранить пользователя", "event", "registration_failed", "user_id", u.ID, "error_kind", ErrorKind(err))
 	}
 	return err == nil
 }
@@ -122,6 +122,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		return
 	}
 	if command == "/start" {
+		h.logger.InfoContext(ctx, "пользователь запустил бота", "event", "bot_start", "user_id", userID)
 		h.reset(userID)
 		h.send(ctx, b, userID, view{welcomeText, mainMenu()})
 		return
@@ -133,7 +134,8 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		case errors.Is(err, user.ErrForbidden):
 			h.send(ctx, b, userID, view{statsForbiddenText, nil})
 		case err != nil:
-			h.fail(ctx, b, userID, err)
+			h.logger.ErrorContext(ctx, "не удалось собрать отчёт", "event", "stats_failed", "user_id", userID, "error_kind", ErrorKind(err))
+			h.send(ctx, b, userID, view{internalErrorText, nil})
 		default:
 			h.send(ctx, b, userID, statsView(stats))
 		}
@@ -169,10 +171,12 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.setDialog(userID, d)
 		h.send(ctx, b, userID, view{fmt.Sprintf(askDishPriceText, html.EscapeString(text)), cancelKeyboard()})
 	case stepDishPrice:
-		if _, err := h.catalog.AddDish(ctx, userID, d.targetID, d.dishName, text); err != nil {
+		id, err := h.catalog.AddDish(ctx, userID, d.targetID, d.dishName, text)
+		if err != nil {
 			h.fail(ctx, b, userID, err)
 			return
 		}
+		h.logger.InfoContext(ctx, "добавлено блюдо", "event", "dish_added", "user_id", userID, "place_id", d.targetID, "dish_id", id)
 		h.reset(userID)
 		h.send(ctx, b, userID, view{dishSavedText, mainMenu()})
 		h.showPlace(ctx, b, userID, d.targetID)
@@ -204,16 +208,12 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, data
 			h.fail(ctx, b, userID, err)
 			return
 		}
+		h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
 		h.send(ctx, b, userID, cityView(c, places))
 	case "p":
 		h.showPlace(ctx, b, userID, id)
 	case "d":
-		dish, err := h.catalog.Dish(ctx, id)
-		if err != nil {
-			h.fail(ctx, b, userID, err)
-			return
-		}
-		h.send(ctx, b, userID, dishView(dish))
+		h.showDish(ctx, b, userID, id)
 	case "ap":
 		h.startPlace(ctx, b, userID)
 	case "ah":
@@ -258,12 +258,13 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, p domain
 		h.fail(ctx, b, userID, err)
 		return
 	}
+	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places))
 	city := ""
 	if len(places) == 0 {
 		if c, err := h.catalog.Locate(ctx, p); err == nil {
 			city = c.Name
 		} else {
-			h.logger.Warn("не удалось определить город", "user_id", userID, "error", err)
+			h.logger.WarnContext(ctx, "не удалось определить город", "event", "city_lookup_failed", "user_id", userID, "error_kind", ErrorKind(err))
 		}
 	}
 	h.send(ctx, b, userID, nearbyView(places, city))
@@ -324,6 +325,7 @@ func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, d dia
 		h.fail(ctx, b, userID, err)
 		return
 	}
+	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.city.ID)
 	h.reset(userID)
 	h.send(ctx, b, userID, view{placeSavedText, mainMenu()})
 	h.showPlace(ctx, b, userID, id)
@@ -331,13 +333,16 @@ func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, d dia
 
 func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, place bool, id int64, score domain.Score) {
 	rate, show := h.catalog.RateDish, h.showDish
+	target := "dish"
 	if place {
 		rate, show = h.catalog.RatePlace, h.showPlace
+		target = "place"
 	}
 	if err := rate(ctx, userID, id, score); err != nil {
 		h.fail(ctx, b, userID, err)
 		return
 	}
+	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id)
 	h.reset(userID)
 	h.send(ctx, b, userID, view{fmt.Sprintf(rateSavedText, score), mainMenu()})
 	show(ctx, b, userID, id)
@@ -349,6 +354,7 @@ func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID, id int64) {
 		h.fail(ctx, b, userID, err)
 		return
 	}
+	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", id)
 	h.send(ctx, b, userID, placeView(place, dishes))
 }
 
@@ -358,6 +364,7 @@ func (h *Handler) showDish(ctx context.Context, b *bot.Bot, userID, id int64) {
 		h.fail(ctx, b, userID, err)
 		return
 	}
+	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
 	h.send(ctx, b, userID, dishView(dish))
 }
 
@@ -368,15 +375,15 @@ func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, err error)
 		_, reason, _ := strings.Cut(err.Error(), ": ")
 		text = fmt.Sprintf(invalidText, html.EscapeString(reason))
 	case errors.Is(err, domain.ErrUnsupportedCountry):
-		h.logger.Info("страна не поддерживается", "user_id", userID, "error", err)
+		h.logger.InfoContext(ctx, "страна не поддерживается", "event", "unsupported_country", "user_id", userID)
 		text = unsupportedText
 	case errors.Is(err, domain.ErrNotFound):
 		text = notFoundText
 	case errors.Is(err, domain.ErrGeoUnavailable):
-		h.logger.Warn("геокодер недоступен", "user_id", userID, "error", err)
+		h.logger.WarnContext(ctx, "геокодер недоступен", "event", "geocoder_failed", "user_id", userID, "error_kind", ErrorKind(err))
 		text = geoFailedText
 	default:
-		h.logger.Error("ошибка обработки", "user_id", userID, "error", err)
+		h.logger.ErrorContext(ctx, "ошибка обработки", "event", "catalog_failed", "user_id", userID, "error_kind", ErrorKind(err))
 	}
 	h.send(ctx, b, userID, view{text, nil})
 }
@@ -392,7 +399,7 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 		params.ReplyMarkup = v.markup
 	}
 	if _, err := b.SendMessage(ctx, params); err != nil {
-		h.logger.Error("не удалось отправить сообщение", "user_id", chatID, "error", err)
+		h.logger.ErrorContext(ctx, "не удалось отправить сообщение", "event", "send_failed", "user_id", chatID, "error_kind", ErrorKind(err))
 	}
 }
 

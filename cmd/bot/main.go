@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -19,7 +20,6 @@ import (
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if err := run(logger); err != nil {
-		logger.Error("бот остановлен с ошибкой", "error", err)
 		os.Exit(1)
 	}
 }
@@ -30,26 +30,33 @@ func run(logger *slog.Logger) error {
 
 	dbURL, token := os.Getenv("DATABASE_URL"), os.Getenv("TELEGRAM_BOT_TOKEN")
 	if dbURL == "" || token == "" {
-		return errors.New("не заданы DATABASE_URL или TELEGRAM_BOT_TOKEN")
+		const message = "не заданы DATABASE_URL или TELEGRAM_BOT_TOKEN"
+		logger.Error(message, "event", "config_invalid")
+		return errors.New(message)
 	}
 	adminIDs, err := user.ParseAdminIDs(os.Getenv("ADMIN_TELEGRAM_IDS"))
 	if err != nil {
+		logger.Error("неверный формат ADMIN_TELEGRAM_IDS", "event", "config_invalid")
 		return err
 	}
 
 	store, err := postgres.Open(ctx, dbURL)
 	if err != nil {
+		logger.Error("не удалось подключиться к PostgreSQL", "event", "postgres_start_failed", "error_kind", telegram.ErrorKind(err))
 		return err
 	}
 	defer store.Close()
 
 	geo := nominatim.New(nominatim.DefaultBaseURL)
 	handler := telegram.New(user.New(store, adminIDs), catalog.New(store, geo), logger)
-	b, err := bot.New(token, bot.WithDefaultHandler(handler.Handle))
+	b, err := bot.New(token, bot.WithDefaultHandler(handler.Handle), bot.WithErrorsHandler(func(err error) {
+		logger.Warn("ошибка Telegram API", "event", "telegram_api_failed", "error_kind", telegram.ErrorKind(err))
+	}))
 	if err != nil {
-		return err
+		logger.Error("не удалось запустить бота", "event", "telegram_start_failed", "error_kind", telegram.ErrorKind(err))
+		return fmt.Errorf("инициализация Telegram: %w", err)
 	}
-	logger.Info("бот запущен")
+	logger.Info("бот запущен", "event", "service_started")
 	b.Start(ctx)
 	return nil
 }
