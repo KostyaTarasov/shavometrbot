@@ -294,6 +294,27 @@ func TestChatActionVenueAndPlaceholders(t *testing.T) {
 	}
 }
 
+func TestHandlerSendPhotoCoverCard(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{{
+			ID:       7,
+			Name:     "Шаурма с фото",
+			CityName: "Тбилиси",
+			Reviews:  []domain.Review{{UserID: 1, Author: "Костя", Score: 49, Text: "Супер", PhotoFileID: "file_abc"}},
+		}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q1", From: models.User{ID: 10}, Data: "p:7"},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 2 || calls[1].method != "sendPhoto" || calls[1].body["photo"] != "file_abc" {
+		t.Fatalf("ожидалась отправка карточки с фото обложкой: %+v", calls)
+	}
+}
+
 func TestHandlerFreeTextSearch(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}

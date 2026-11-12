@@ -780,6 +780,22 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 			}
 		}
 	}
+	if v.photo != "" && utf8.RuneCountInString(v.text) <= maxCaptionRunes {
+		pParams := &bot.SendPhotoParams{
+			ChatID:    chatID,
+			Photo:     &models.InputFileString{Data: v.photo},
+			Caption:   v.text,
+			ParseMode: models.ParseModeHTML,
+		}
+		if v.markup != nil {
+			pParams.ReplyMarkup = v.markup
+		}
+		if _, err := b.SendPhoto(ctx, pParams); err == nil {
+			return
+		} else {
+			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", "event", "photo_card_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
+		}
+	}
 	params := &bot.SendMessageParams{
 		ChatID:             chatID,
 		Text:               v.text,

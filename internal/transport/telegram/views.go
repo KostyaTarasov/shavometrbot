@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 	"github.com/go-telegram/bot/models"
@@ -13,6 +14,7 @@ import (
 
 type view struct {
 	text   string
+	photo  string
 	markup models.ReplyMarkup
 	widget *widgetSpec
 }
@@ -219,11 +221,12 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		lines = append(lines, fmt.Sprintf(dishLine, html.EscapeString(dishSummary(d))))
 		rows = append(rows, button("🍽 "+dishSummary(d), "d:"+strconv.FormatInt(d.ID, 10)))
 	}
-	lines, hasPhoto := appendReviews(lang, lines, p.Reviews)
+	footer := ""
 	if p.OSMID > 0 {
-		lines = append(lines, osmAttribution)
+		footer = osmAttribution
 	}
-	if hasPhoto {
+	cardText, photoID, showPhotoBtn := cardTextAndPhoto(lang, lines, p.Reviews, footer)
+	if showPhotoBtn {
 		rows = append(rows, button(t.btnPhoto, "php:"+id))
 	}
 	if p.Point != nil {
@@ -254,7 +257,7 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 			}})
 		}
 	}
-	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+	return view{text: cardText, photo: photoID, markup: inline(rows...)}
 }
 
 func dishView(lang domain.Lang, botUsername string, d domain.Dish, admin bool) view {
@@ -268,7 +271,7 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, admin bool) v
 		fmt.Sprintf(dishCardPlace, html.EscapeString(d.PlaceName)),
 		ratingText(lang, d.Rating),
 	}
-	lines, hasPhoto := appendReviews(lang, lines, d.Reviews)
+	cardText, photoID, showPhotoBtn := cardTextAndPhoto(lang, lines, d.Reviews, "")
 	id := strconv.FormatInt(d.ID, 10)
 	share := shareButton(lang, botUsername, string(domain.DeepLinkDish), d.ID, fmt.Sprintf(shareDishText, dishSummary(d), d.PlaceName))
 	rows := [][]models.InlineKeyboardButton{
@@ -277,7 +280,7 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, admin bool) v
 			share,
 		},
 	}
-	if hasPhoto {
+	if showPhotoBtn {
 		rows = append(rows, button(t.btnPhoto, "phd:"+id))
 	}
 	rows = append(rows, []models.InlineKeyboardButton{
@@ -294,7 +297,39 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, admin bool) v
 			}})
 		}
 	}
-	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+	return view{text: cardText, photo: photoID, markup: inline(rows...)}
+}
+
+func cardTextAndPhoto(lang domain.Lang, baseLines []string, reviews []domain.Review, footer string) (string, string, bool) {
+	photoID := ""
+	for _, r := range reviews {
+		if r.PhotoFileID != "" {
+			photoID = r.PhotoFileID
+			break
+		}
+	}
+	fullLines, hasPhoto := appendReviews(lang, append([]string(nil), baseLines...), reviews)
+	if footer != "" {
+		fullLines = append(fullLines, footer)
+	}
+	fullText := strings.Join(fullLines, "\n")
+	if photoID == "" {
+		return fullText, "", false
+	}
+	if utf8.RuneCountInString(fullText) <= maxCaptionRunes {
+		return fullText, photoID, false
+	}
+	for keep := len(reviews) - 1; keep >= 0; keep-- {
+		candLines, _ := appendReviews(lang, append([]string(nil), baseLines...), reviews[:keep])
+		if footer != "" {
+			candLines = append(candLines, footer)
+		}
+		candText := strings.Join(candLines, "\n")
+		if utf8.RuneCountInString(candText) <= maxCaptionRunes {
+			return candText, photoID, false
+		}
+	}
+	return fullText, "", hasPhoto
 }
 
 func shareButton(lang domain.Lang, botUsername, kind string, id int64, shareText string) models.InlineKeyboardButton {

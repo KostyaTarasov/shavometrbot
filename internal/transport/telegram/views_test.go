@@ -3,6 +3,7 @@ package telegram
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 	"github.com/go-telegram/bot/models"
@@ -55,8 +56,30 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Reviews:  []domain.Review{{UserID: 7, Author: "Костя", Score: 48, Text: "Отлично", PhotoFileID: "ph1"}},
 	}, nil, true)
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(adminRows) != 6 || adminRows[1][0].CallbackData != "php:1" || adminRows[2][0].CallbackData != "loc:1" || adminRows[4][0].Style != "danger" || adminRows[5][0].Style != "danger" {
-		t.Fatalf("нет кнопок карты, фото и модерации для администратора: %+v", adminRows)
+	if adminView.photo != "ph1" || len(adminRows) != 5 || adminRows[1][0].CallbackData != "loc:1" || adminRows[3][0].Style != "danger" || adminRows[4][0].Style != "danger" {
+		t.Fatalf("нет обложки фото, карты и модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
+	}
+}
+
+func TestPlaceViewPhotoCaptionShrinksReviewsNotDishes(t *testing.T) {
+	longReview := strings.Repeat("очень вкусная шаурма ", 15)
+	v := placeView(domain.LangRU, "shavometrbot", domain.Place{
+		ID:       1,
+		CityName: "Тбилиси",
+		Name:     "Шаурма №1",
+		Reviews: []domain.Review{
+			{UserID: 1, Author: "А", Score: 50, Text: longReview, PhotoFileID: "cover_id"},
+			{UserID: 2, Author: "Б", Score: 48, Text: longReview},
+			{UserID: 3, Author: "В", Score: 47, Text: longReview},
+		},
+	}, []domain.Dish{
+		{ID: 10, PlaceID: 1, Name: "Фирменная с сыром"},
+	}, false)
+	if v.photo != "cover_id" || utf8.RuneCountInString(v.text) > maxCaptionRunes {
+		t.Fatalf("ожидалась обложка фото с подписью <= 1024 символов: photo=%q len=%d", v.photo, utf8.RuneCountInString(v.text))
+	}
+	if !strings.Contains(v.text, "Фирменная с сыром") {
+		t.Fatalf("блюдо было удалено при сокращении подписи: %s", v.text)
 	}
 }
 
