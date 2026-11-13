@@ -572,7 +572,7 @@ func (s *Store) SaveDishReview(ctx context.Context, dishID, userID int64, review
 }
 
 func (s *Store) PlaceReviews(ctx context.Context, placeID int64, limit int) ([]domain.Review, error) {
-	rows, err := s.pool.Query(ctx, `SELECT r.user_id, coalesce(nullif(u.first_name, ''), nullif(u.username, ''), ''), r.score, r.review, r.photo_file_id
+	rows, err := s.pool.Query(ctx, `SELECT r.user_id, CASE WHEN u.public_name THEN coalesce(nullif(u.first_name, ''), nullif(u.username, ''), '') ELSE '' END, r.score, r.review, r.photo_file_id
 		FROM place_ratings r
 		JOIN users u ON u.telegram_id = r.user_id
 		WHERE r.place_id = $1 AND r.media_hidden_at IS NULL AND (r.review <> '' OR r.photo_file_id <> '')
@@ -585,7 +585,7 @@ func (s *Store) PlaceReviews(ctx context.Context, placeID int64, limit int) ([]d
 }
 
 func (s *Store) DishReviews(ctx context.Context, dishID int64, limit int) ([]domain.Review, error) {
-	rows, err := s.pool.Query(ctx, `SELECT r.user_id, coalesce(nullif(u.first_name, ''), nullif(u.username, ''), ''), r.score, r.review, r.photo_file_id
+	rows, err := s.pool.Query(ctx, `SELECT r.user_id, CASE WHEN u.public_name THEN coalesce(nullif(u.first_name, ''), nullif(u.username, ''), '') ELSE '' END, r.score, r.review, r.photo_file_id
 		FROM dish_ratings r
 		JOIN users u ON u.telegram_id = r.user_id
 		WHERE r.dish_id = $1 AND r.media_hidden_at IS NULL AND (r.review <> '' OR r.photo_file_id <> '')

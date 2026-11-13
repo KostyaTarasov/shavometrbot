@@ -229,9 +229,9 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
-			"<b>Что хранится:</b> твой Telegram ID, имя и username, язык интерфейса, настройка показа имени первооткрывателя (по умолчанию выключена), дни активности, подтверждённые города, последняя отправленная точка (для добавления места рядом), сохранённые заведения, твои оценки, отзывы, <code>file_id</code> фото и жалобы.\n\n" +
+			"<b>Что хранится (сервер в США):</b> твой Telegram ID, имя и username, язык интерфейса, настройка показа твоего имени в отзывах и у первооткрывателя (по умолчанию выключена — подпись «Гость»), дни активности, технические логи событий до ротации, подтверждённые города, последняя отправленная точка, сохранённые заведения, твои оценки, отзывы, <code>file_id</code> фото и жалобы.\n\n" +
 			"<b>Что не хранится:</b> история перемещений, номер телефона и файлы фото на нашем сервере.\n\n" +
-			"<b>Кому передаётся (без твоего Telegram ID и имени):</b> координаты или адрес — в OpenStreetMap Nominatim для определения города; название и координаты заведения — в Google Places API для показа внешнего рейтинга.\n\n" +
+			"<b>Отзывы и внешние сервисы:</b> отправляя отзыв или фото, ты разрешаешь показывать их в боте (жалобы — через «🚩 Пожаловаться»). Для определения города координаты округляются до ~1 км и без твоего ID передаются в OpenStreetMap Nominatim.\n\n" +
 			"<b>Удаление данных:</b> команда /delete_me или кнопка ниже сразу удалит твой профиль, сохранённые места, оценки, отзывы и привязки к фото.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, подтверждённые города, оценки, отзывы и фото из бота?\nЭто действие нельзя отменить.",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
@@ -270,8 +270,8 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:        "🔖 Хочу попробовать",
 		btnSavedPlace:       "🔖 В сохранённых ✓",
 		btnMyRatings:        "📋 Мои оценки",
-		btnPublicNameOn:     "🧭 Показывать моё имя первооткрывателя",
-		btnPublicNameOff:    "🙈 Скрыть моё имя первооткрывателя",
+		btnPublicNameOn:     "🧭 Показывать моё имя в отзывах и открытиях",
+		btnPublicNameOff:    "🙈 Скрыть моё имя в отзывах и открытиях",
 		btnBackProfile:      "← В профиль",
 		btnMap:              "🗺 На карте",
 		btnBack:             "← К заведению",
@@ -325,7 +325,7 @@ var locales = map[domain.Lang]texts{
 			"🏙 Подтверждено городов: <b>%d</b>\n" +
 			"🧭 Открыто мест первым: <b>%d</b>\n" +
 			"🔖 Хочу попробовать: <b>%d</b>\n\n" +
-			"Показ твоего имени как первооткрывателя на карточках: <b>%s</b>",
+			"Показ твоего имени в отзывах и у первооткрывателя: <b>%s</b>",
 		pubNameOn:         "включено",
 		pubNameOff:        "выключено",
 		toastPubNameOn:    "🧭 Имя первооткрывателя включено",
@@ -403,9 +403,9 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
-			"<b>Stored data:</b> your Telegram ID, name and username, interface language, optional pioneer-name visibility (off by default), active dates, confirmed cities, only your latest shared point, saved places, your ratings, reviews, photo <code>file_id</code>s, and reports.\n\n" +
+			"<b>Stored data (server in the USA):</b> your Telegram ID, name and username, interface language, optional name visibility in reviews and pioneer badges (off by default — shown as \"Guest\"), active dates, rotated event logs, confirmed cities, only your latest shared point, saved places, your ratings, reviews, photo <code>file_id</code>s, and reports.\n\n" +
 			"<b>Not stored:</b> location history, phone numbers, or raw photo files on our server.\n\n" +
-			"<b>Third-party requests (without your Telegram ID or name):</b> coordinates or typed addresses go to OpenStreetMap Nominatim to detect the city; place name and coordinates go to Google Places API to show Google ratings.\n\n" +
+			"<b>Reviews & third parties:</b> submitting a review or photo grants permission to show it in the bot (report issues via \"🚩 Report\"). For city detection, coordinates are rounded to ~1 km and sent without your ID to OpenStreetMap Nominatim.\n\n" +
 			"<b>Delete your data:</b> send /delete_me or tap the button below to erase your profile, saved places, ratings, reviews, and photo references.",
 		askDeleteMeText:    "🗑 Delete your profile, confirmed cities, ratings, reviews, and photo references?\nThis cannot be undone.",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
@@ -444,8 +444,8 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:        "🔖 Want to try",
 		btnSavedPlace:       "🔖 Saved ✓",
 		btnMyRatings:        "📋 My ratings",
-		btnPublicNameOn:     "🧭 Show my name as pioneer",
-		btnPublicNameOff:    "🙈 Hide my pioneer name",
+		btnPublicNameOn:     "🧭 Show my name in reviews & discoveries",
+		btnPublicNameOff:    "🙈 Hide my name in reviews & discoveries",
 		btnBackProfile:      "← Back to profile",
 		btnMap:              "🗺 On map",
 		btnBack:             "← Back to place",
@@ -499,7 +499,7 @@ var locales = map[domain.Lang]texts{
 			"🏙 Confirmed cities: <b>%d</b>\n" +
 			"🧭 Pioneered places: <b>%d</b>\n" +
 			"🔖 Saved to try: <b>%d</b>\n\n" +
-			"Show your name as a pioneer on place cards: <b>%s</b>",
+			"Show your name in reviews and as a pioneer: <b>%s</b>",
 		pubNameOn:         "on",
 		pubNameOff:        "off",
 		toastPubNameOn:    "🧭 Pioneer name enabled",
@@ -577,9 +577,9 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლიათ დაურთოთ მოკლე მიმოხილვა და ფოტო.",
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
-			"<b>რას ვინახავთ:</b> თქვენს Telegram ID-ს, სახელსა და username-ს, ენას, პირველაღმომჩენის სახელის ჩვენების პარამეტრს (ნაგულისხმევად გამორთულია), აქტივობის თარიღებს, დადასტურებულ ქალაქებს, ბოლოს გაგზავნილ წერტილს, შენახულ ობიექტებს, თქვენს შეფასებებს, მიმოხილვებს, ფოტოს <code>file_id</code>-ებს და საჩივრებს.\n\n" +
+			"<b>რას ვინახავთ (სერვერი აშშ-ში):</b> თქვენს Telegram ID-ს, სახელსა და username-ს, ენას, მიმოხილვებსა და პირველაღმომჩენში სახელის ჩვენების პარამეტრს (ნაგულისხმევად გამორთულია — «სტუმარი»), აქტივობის თარიღებს, როტირებად ტექნიკურ ლოგებს, დადასტურებულ ქალაქებს, ბოლოს გაგზავნილ წერტილს, შენახულ ობიექტებს, შეფასებებს, მიმოხილვებს, ფოტოს <code>file_id</code>-ებს და საჩივრებს.\n\n" +
 			"<b>რას არ ვინახავთ:</b> გადაადგილების ისტორიას, ტელეფონის ნომერს და ფოტოფაილებს ჩვენს სერვერზე.\n\n" +
-			"<b>გარე სერვისები (თქვენი Telegram ID-ისა და სახელის გარეშე):</b> კოორდინატები ან მისამართი იგზავნება OpenStreetMap Nominatim-ში ქალაქის განსაზღვრისთვის; ობიექტის სახელი და კოორდინატები — Google Places API-ში.\n\n" +
+			"<b>მიმოხილვები და გარე სერვისები:</b> მიმოხილვის ან ფოტოს გაგზავნით რთავთ ნებას მის ბოტში ჩვენებაზე (საჩივარი — «🚩 გასაჩივრება»). ქალაქის განსაზღვრისთვის კოორდინატები მრგვალდება ~1 კმ-მდე და ID-ის გარეშე იგზავნება OpenStreetMap Nominatim-ში.\n\n" +
 			"<b>მონაცემების წაშლა:</b> ბრძანება /delete_me ან ქვედა ღილაკი მაშინვე წაშლის თქვენს პროფილს, შენახულ ობიექტებს, შეფასებებსა და მიმოხილვებს.",
 		askDeleteMeText:    "🗑 წავშალოთ თქვენი პროფილი, დადასტურებული ქალაქები, შეფასებები, მიმოხილვები და ფოტოები?\nეს მოქმედება შეუქცევადია.",
 		deletedMeText:      "✅ თქვენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
@@ -673,7 +673,7 @@ var locales = map[domain.Lang]texts{
 			"🏙 დადასტურებული ქალაქები: <b>%d</b>\n" +
 			"🧭 პირველი შეფასება: <b>%d</b>\n" +
 			"🔖 შენახული: <b>%d</b>\n\n" +
-			"პირველაღმომჩენის სახელის ჩვენება ობიექტის ბარათზე: <b>%s</b>",
+			"სახელის ჩვენება მიმოხილვებსა და პირველაღმომჩენში: <b>%s</b>",
 		pubNameOn:         "ჩართულია",
 		pubNameOff:        "გამორთულია",
 		toastPubNameOn:    "🧭 სახელის ჩვენება ჩართულია",

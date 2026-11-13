@@ -102,8 +102,14 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatal(err)
 	}
 	revs, err := s.DishReviews(ctx, dish, 3)
-	if err != nil || len(revs) != 1 || revs[0].Text != "Лучшая в центре" || revs[0].PhotoFileID != "photo_1" {
-		t.Fatalf("отзывы блюда: %+v, %v", revs, err)
+	if err != nil || len(revs) != 1 || revs[0].Author != "" || revs[0].Text != "Лучшая в центре" || revs[0].PhotoFileID != "photo_1" {
+		t.Fatalf("отзывы блюда (автор без согласия должен быть скрыт): %+v, %v", revs, err)
+	}
+	if err := s.SavePlaceReview(ctx, near, 1, "Сочная", "", now); err != nil {
+		t.Fatal(err)
+	}
+	if pRevs, err := s.PlaceReviews(ctx, near, 3); err != nil || len(pRevs) != 1 || pRevs[0].Author != "Автор" {
+		t.Fatalf("отзыв заведения автора с согласием: %+v, %v", pRevs, err)
 	}
 	if err := s.HideDishReview(ctx, dish, 2, now); err != nil {
 		t.Fatal(err)
