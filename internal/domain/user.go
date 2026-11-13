@@ -109,3 +109,12 @@ type DeepLink struct {
 	Kind DeepLinkKind
 	ID   int64
 }
+
+type AuthorProfile struct {
+	RatingsCount   int
+	PlacesAdded    int
+	CitiesVisited  int
+	PioneeredCount int
+	SavedCount     int
+	PublicName     bool
+}

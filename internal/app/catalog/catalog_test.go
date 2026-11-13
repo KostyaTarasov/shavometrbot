@@ -29,6 +29,8 @@ type fakeRepo struct {
 	searchCityID int64
 	nearbyRadii  []int
 	saved        map[int64]bool
+	pioneer      string
+	userRatings  []domain.UserRating
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -64,6 +66,14 @@ func (f *fakeRepo) Dishes(context.Context, int64) ([]domain.Dish, error) {
 
 func (f *fakeRepo) PlaceReviews(context.Context, int64, int) ([]domain.Review, error) {
 	return nil, nil
+}
+
+func (f *fakeRepo) PlacePioneer(context.Context, int64) (string, error) {
+	return f.pioneer, nil
+}
+
+func (f *fakeRepo) UserRatings(context.Context, int64, int) ([]domain.UserRating, error) {
+	return f.userRatings, nil
 }
 
 func (f *fakeRepo) SetGooglePlaceID(_ context.Context, _ int64, googlePlaceID string) error {
@@ -329,9 +339,10 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 		t.Fatalf("импорт OSM: %d, %+v, %v", n, repo.places, err)
 	}
 	svc.WithEnricher(fakeEnricher{})
+	repo.pioneer = "Костя"
 	p, _, err := svc.Place(t.Context(), 1)
-	if err != nil || p.Google == nil || p.Google.Rating.Score != 47 || repo.googleID != "ChIJ999" {
-		t.Fatalf("обогащение из Google Places: %+v, %q, %v", p.Google, repo.googleID, err)
+	if err != nil || p.Google == nil || p.Google.Rating.Score != 47 || repo.googleID != "ChIJ999" || p.PioneerName != "Костя" {
+		t.Fatalf("обогащение из Google Places и первооткрыватель: %+v, %q, %q, %v", p.Google, repo.googleID, p.PioneerName, err)
 	}
 }
 
@@ -594,5 +605,13 @@ func TestSavedPlaces(t *testing.T) {
 	saved, err = svc.ToggleSavedPlace(t.Context(), 10, 5)
 	if err != nil || saved {
 		t.Fatalf("удаление из сохранённых: saved=%v err=%v", saved, err)
+	}
+	if _, err := svc.UserRatings(t.Context(), 0); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась валидация в UserRatings: %v", err)
+	}
+	repo.userRatings = []domain.UserRating{{Place: true, ID: 5, Name: "Мимино", Context: "Тбилиси", Score: 48}}
+	ratings, err := svc.UserRatings(t.Context(), 10)
+	if err != nil || len(ratings) != 1 || ratings[0].Score != 48 {
+		t.Fatalf("оценки пользователя: %+v, %v", ratings, err)
 	}
 }

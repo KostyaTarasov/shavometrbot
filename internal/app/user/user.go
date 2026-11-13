@@ -56,6 +56,8 @@ type Repository interface {
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error
 	DeleteUser(ctx context.Context, userID int64) error
+	AuthorProfile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
+	TogglePublicName(ctx context.Context, userID int64) (bool, error)
 	Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error)
 }
 
@@ -142,6 +144,28 @@ func (s *Service) Delete(ctx context.Context, userID int64) error {
 		return fmt.Errorf("удаление данных пользователя: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) Profile(ctx context.Context, userID int64) (domain.AuthorProfile, error) {
+	if userID <= 0 {
+		return domain.AuthorProfile{}, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	prof, err := s.repo.AuthorProfile(ctx, userID)
+	if err != nil {
+		return domain.AuthorProfile{}, fmt.Errorf("загрузка профиля автора: %w", err)
+	}
+	return prof, nil
+}
+
+func (s *Service) TogglePublicName(ctx context.Context, userID int64) (bool, error) {
+	if userID <= 0 {
+		return false, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	enabled, err := s.repo.TogglePublicName(ctx, userID)
+	if err != nil {
+		return false, fmt.Errorf("переключение публичного имени: %w", err)
+	}
+	return enabled, nil
 }
 
 func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, error) {

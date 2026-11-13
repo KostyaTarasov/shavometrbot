@@ -647,6 +647,55 @@ func (s *Store) SavedPlaces(ctx context.Context, userID int64, limit int) ([]dom
 	return scanPlaces(rows)
 }
 
+func (s *Store) PlacePioneer(ctx context.Context, placeID int64) (string, error) {
+	var name string
+	err := s.pool.QueryRow(ctx, `SELECT CASE WHEN first_r.public_name THEN first_r.display_name ELSE '' END
+		FROM (
+			SELECT u.public_name, coalesce(nullif(u.first_name, ''), nullif(u.username, ''), '') AS display_name
+			FROM place_ratings r
+			JOIN users u ON u.telegram_id = r.user_id
+			WHERE r.place_id = $1
+			ORDER BY r.created_at ASC, r.user_id ASC
+			LIMIT 1
+		) first_r`, placeID).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error) {
+	rows, err := s.pool.Query(ctx, `SELECT is_place, id, name, ctx_name, score
+		FROM (
+			SELECT TRUE AS is_place, p.id AS id, p.name AS name, c.name AS ctx_name, pr.score AS score, pr.updated_at AS updated_at
+			FROM place_ratings pr
+			JOIN places p ON p.id = pr.place_id
+			JOIN cities c ON c.id = p.city_id
+			WHERE pr.user_id = $1 AND p.hidden_at IS NULL
+			UNION ALL
+			SELECT FALSE AS is_place, d.id AS id, d.name AS name, p.name AS ctx_name, dr.score AS score, dr.updated_at AS updated_at
+			FROM dish_ratings dr
+			JOIN dishes d ON d.id = dr.dish_id
+			JOIN places p ON p.id = d.place_id
+			WHERE dr.user_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
+		) items
+		ORDER BY updated_at DESC, is_place DESC, id DESC
+		LIMIT $2`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.UserRating
+	for rows.Next() {
+		var r domain.UserRating
+		if err := rows.Scan(&r.Place, &r.ID, &r.Name, &r.Context, &r.Score); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 func scanReviews(rows pgx.Rows) ([]domain.Review, error) {
 	defer rows.Close()
 	var out []domain.Review

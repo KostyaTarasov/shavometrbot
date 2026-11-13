@@ -21,6 +21,7 @@ type fakeRepo struct {
 	widgetStatus domain.WidgetStatus
 	widgetAt     *time.Time
 	deletedID    int64
+	publicName   bool
 }
 
 func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *time.Time, error) {
@@ -62,6 +63,15 @@ func (f *fakeRepo) SaveDialog(_ context.Context, _ int64, d domain.Dialog, _ tim
 func (f *fakeRepo) DeleteUser(_ context.Context, userID int64) error {
 	f.deletedID = userID
 	return nil
+}
+
+func (f *fakeRepo) AuthorProfile(context.Context, int64) (domain.AuthorProfile, error) {
+	return domain.AuthorProfile{RatingsCount: 4, PioneeredCount: 2, PublicName: f.publicName}, nil
+}
+
+func (f *fakeRepo) TogglePublicName(context.Context, int64) (bool, error) {
+	f.publicName = !f.publicName
+	return f.publicName, nil
 }
 
 func TestRegisterRejectsEmptyID(t *testing.T) {
@@ -168,6 +178,17 @@ func TestDialogPreservesLastPoint(t *testing.T) {
 	}
 	if err := svc.Delete(t.Context(), 77); err != nil || repo.deletedID != 77 {
 		t.Fatalf("удаление пользователя: id=%d, err=%v", repo.deletedID, err)
+	}
+	if _, err := svc.Profile(t.Context(), 0); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась валидация профиля: %v", err)
+	}
+	enabled, err := svc.TogglePublicName(t.Context(), 77)
+	if err != nil || !enabled {
+		t.Fatalf("включение имени первооткрывателя: %v, %v", enabled, err)
+	}
+	prof, err := svc.Profile(t.Context(), 77)
+	if err != nil || !prof.PublicName || prof.PioneeredCount != 2 {
+		t.Fatalf("профиль автора: %+v, %v", prof, err)
 	}
 }
 

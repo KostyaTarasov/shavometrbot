@@ -167,3 +167,32 @@ func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
 	}
 	return tx.Commit(ctx)
 }
+
+func (s *Store) AuthorProfile(ctx context.Context, userID int64) (domain.AuthorProfile, error) {
+	var prof domain.AuthorProfile
+	err := s.pool.QueryRow(ctx, `SELECT u.public_name,
+			(SELECT count(*) FROM place_ratings pr JOIN places p ON p.id = pr.place_id WHERE pr.user_id = $1 AND p.hidden_at IS NULL) +
+			(SELECT count(*) FROM dish_ratings dr JOIN dishes d ON d.id = dr.dish_id JOIN places p ON p.id = d.place_id WHERE dr.user_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL),
+			(SELECT count(*) FROM places WHERE created_by = $1 AND hidden_at IS NULL),
+			(SELECT count(*) FROM user_cities WHERE user_id = $1),
+			(SELECT count(*) FROM (
+				SELECT DISTINCT ON (pr.place_id) pr.user_id
+				FROM place_ratings pr
+				JOIN places p ON p.id = pr.place_id
+				WHERE p.hidden_at IS NULL
+				ORDER BY pr.place_id, pr.created_at ASC, pr.user_id ASC
+			) first_raters WHERE first_raters.user_id = $1),
+			(SELECT count(*) FROM saved_places sp JOIN places p ON p.id = sp.place_id WHERE sp.user_id = $1 AND p.hidden_at IS NULL)
+		FROM users u
+		WHERE u.telegram_id = $1`, userID).Scan(
+		&prof.PublicName, &prof.RatingsCount, &prof.PlacesAdded,
+		&prof.CitiesVisited, &prof.PioneeredCount, &prof.SavedCount,
+	)
+	return prof, notFound(err)
+}
+
+func (s *Store) TogglePublicName(ctx context.Context, userID int64) (bool, error) {
+	var enabled bool
+	err := s.pool.QueryRow(ctx, `UPDATE users SET public_name = NOT public_name WHERE telegram_id = $1 RETURNING public_name`, userID).Scan(&enabled)
+	return enabled, notFound(err)
+}

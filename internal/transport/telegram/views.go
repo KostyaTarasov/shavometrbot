@@ -259,6 +259,50 @@ func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
+func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
+	t := tr(lang)
+	pubState := t.pubNameOff
+	pubBtn := t.btnPublicNameOn
+	if prof.PublicName {
+		pubState = t.pubNameOn
+		pubBtn = t.btnPublicNameOff
+	}
+	text := fmt.Sprintf(t.profileText, prof.RatingsCount, prof.PlacesAdded, prof.CitiesVisited, prof.PioneeredCount, prof.SavedCount, pubState)
+	return view{
+		text: text,
+		markup: inline(
+			[]models.InlineKeyboardButton{
+				{Text: t.btnMyRatings, CallbackData: "myr"},
+				{Text: t.btnSavePlace, CallbackData: "mys"},
+			},
+			button(pubBtn, "pubname"),
+		),
+	}
+}
+
+func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
+	t := tr(lang)
+	if len(items) == 0 {
+		return view{
+			text:   t.myRatingsEmpty,
+			markup: inline(button(t.btnBackProfile, "me")),
+		}
+	}
+	lines := []string{t.myRatingsTitle, ""}
+	var rows [][]models.InlineKeyboardButton
+	for _, r := range items {
+		prefix, cbPrefix := btnDishPrefix, "d:"
+		if r.Place {
+			prefix, cbPrefix = btnPlacePrefix, "p:"
+		}
+		lines = append(lines, fmt.Sprintf(userRatingLine, prefix, html.EscapeString(r.Name), html.EscapeString(r.Context), r.Score))
+		label := fmt.Sprintf("%s%s · %s ★%s", prefix, r.Name, r.Context, r.Score)
+		rows = append(rows, button(label, cbPrefix+strconv.FormatInt(r.ID, 10)))
+	}
+	rows = append(rows, button(t.btnBackProfile, "me"))
+	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+}
+
 func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, saved, admin bool) view {
 	t := tr(lang)
 	where := p.CityName
@@ -269,6 +313,9 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
 		ratingText(lang, p.Rating, p.LastRatedAt),
+	}
+	if p.PioneerName != "" {
+		lines = append(lines, fmt.Sprintf(t.pioneerLine, html.EscapeString(p.PioneerName)))
 	}
 	if p.Google != nil {
 		if p.Google.Rating.Count > 0 {

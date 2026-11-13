@@ -65,6 +65,8 @@ type Repository interface {
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64, now time.Time) (bool, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error)
+	PlacePioneer(ctx context.Context, placeID int64) (string, error)
+	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	Report(ctx context.Context, userID int64, kind string, targetID int64, now time.Time) error
 }
@@ -393,6 +395,10 @@ func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.D
 	if err != nil {
 		return domain.Place{}, nil, err
 	}
+	p.PioneerName, err = s.repo.PlacePioneer(ctx, id)
+	if err != nil {
+		return domain.Place{}, nil, err
+	}
 	if s.enricher != nil {
 		if info, gErr := s.enricher.Lookup(ctx, p); gErr == nil {
 			if p.GooglePlaceID == "" && info.PlaceID != "" {
@@ -507,6 +513,13 @@ func (s *Service) SavedPlaces(ctx context.Context, userID int64) ([]domain.Place
 		return nil, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
 	}
 	return s.repo.SavedPlaces(ctx, userID, ListLimit)
+}
+
+func (s *Service) UserRatings(ctx context.Context, userID int64) ([]domain.UserRating, error) {
+	if userID <= 0 {
+		return nil, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
+	}
+	return s.repo.UserRatings(ctx, userID, ListLimit)
 }
 
 func geoError(op string, err error) error {

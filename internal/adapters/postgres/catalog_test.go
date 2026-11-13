@@ -23,7 +23,7 @@ func TestCatalogQueries(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	for _, id := range []int64{1, 2} {
-		if _, err := s.UpsertUser(ctx, domain.User{ID: id}, domain.LangRU, "", now); err != nil {
+		if _, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Автор"}, domain.LangRU, "", now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -63,6 +63,15 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if err := s.RatePlace(ctx, near, 1, 45, now); err != nil {
 		t.Fatal(err)
+	}
+	if pioneer, err := s.PlacePioneer(ctx, near); err != nil || pioneer != "" {
+		t.Fatalf("первооткрыватель без согласия не должен показываться: %q, %v", pioneer, err)
+	}
+	if enabled, err := s.TogglePublicName(ctx, 1); err != nil || !enabled {
+		t.Fatalf("включение имени первооткрывателя: %v, %v", enabled, err)
+	}
+	if pioneer, err := s.PlacePioneer(ctx, near); err != nil || pioneer != "Автор" {
+		t.Fatalf("первооткрыватель с согласием: %q, %v", pioneer, err)
 	}
 	if err := s.RatePlace(ctx, 999, 1, 45, now); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("оценка несуществующего: %v", err)
@@ -162,6 +171,12 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if savedList, err := s.SavedPlaces(ctx, 2, 10); err != nil || len(savedList) != 1 || savedList[0].ID != near {
 		t.Fatalf("список сохранённых: %+v, %v", savedList, err)
+	}
+	if ur, err := s.UserRatings(ctx, 2, 10); err != nil || len(ur) != 2 {
+		t.Fatalf("оценки пользователя: %+v, %v", ur, err)
+	}
+	if prof, err := s.AuthorProfile(ctx, 1); err != nil || !prof.PublicName || prof.PioneeredCount < 1 {
+		t.Fatalf("профиль автора: %+v, %v", prof, err)
 	}
 	if _, err := s.Place(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("дубль не скрыт: %v", err)

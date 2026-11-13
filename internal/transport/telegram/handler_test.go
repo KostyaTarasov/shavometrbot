@@ -86,13 +86,14 @@ func (fb *fakeBotServer) listCalls() []apiCall {
 
 type stubUsers struct {
 	Users
-	lang      domain.Lang
-	payload   string
-	dialog    domain.Dialog
-	useWidget bool
-	probe     bool
-	admin     bool
-	deletedID int64
+	lang       domain.Lang
+	payload    string
+	dialog     domain.Dialog
+	useWidget  bool
+	probe      bool
+	admin      bool
+	deletedID  int64
+	publicName bool
 }
 
 func (s *stubUsers) Register(_ context.Context, _ domain.User, payload string) (domain.Lang, error) {
@@ -142,12 +143,26 @@ func (s *stubUsers) IsAdmin(int64) bool {
 	return s.admin
 }
 
+func (s *stubUsers) Profile(context.Context, int64) (domain.AuthorProfile, error) {
+	return domain.AuthorProfile{RatingsCount: 3, PioneeredCount: 1, SavedCount: 1, PublicName: s.publicName}, nil
+}
+
+func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
+	s.publicName = !s.publicName
+	return s.publicName, nil
+}
+
 type stubCatalog struct {
 	Catalog
-	places []domain.Place
-	dishes []domain.Dish
-	query  string
-	saved  map[int64]bool
+	places      []domain.Place
+	dishes      []domain.Dish
+	query       string
+	saved       map[int64]bool
+	userRatings []domain.UserRating
+}
+
+func (c *stubCatalog) UserRatings(context.Context, int64) ([]domain.UserRating, error) {
+	return c.userRatings, nil
 }
 
 func (c *stubCatalog) ToggleSavedPlace(_ context.Context, _, placeID int64) (bool, error) {
@@ -556,5 +571,50 @@ func TestHandlerSavedPlacesToggleAndList(t *testing.T) {
 	calls = fb.listCalls()
 	if len(calls) != 3 || !strings.Contains(calls[2].body["text"].(string), "Шаурма №1") {
 		t.Fatalf("ожидался список сохранённых заведений: %+v", calls)
+	}
+}
+
+func TestHandlerProfileAndUserRatings(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		userRatings: []domain.UserRating{{Place: true, ID: 5, Name: "Шаурма №1", Context: "Тбилиси", Score: 48}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/me",
+		},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 1 || !strings.Contains(calls[0].body["text"].(string), "выключено") {
+		t.Fatalf("ожидался профиль с выключенным именем первооткрывателя: %+v", calls)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "q_pub",
+			From: models.User{ID: 10},
+			Data: "pubname",
+			Message: models.MaybeInaccessibleMessage{
+				Type:    models.MaybeInaccessibleMessageTypeMessage,
+				Message: &models.Message{ID: 55, Date: 1, Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}},
+			},
+		},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 3 || calls[2].method != "editMessageText" || !strings.Contains(calls[2].body["text"].(string), "включено") {
+		t.Fatalf("ожидалось обновление профиля с включённым именем: %+v", calls)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q_myr", From: models.User{ID: 10}, Data: "myr"},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 5 || !strings.Contains(calls[4].body["text"].(string), "Шаурма №1") {
+		t.Fatalf("ожидался список оценок автора: %+v", calls)
 	}
 }

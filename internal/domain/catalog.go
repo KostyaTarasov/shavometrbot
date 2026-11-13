@@ -71,6 +71,7 @@ type Place struct {
 	Point         *Point
 	Rating        Rating
 	LastRatedAt   *time.Time
+	PioneerName   string
 	Distance      int
 	OSMID         int64
 	GooglePlaceID string
@@ -96,4 +97,12 @@ type CityStat struct {
 	City
 	Places int
 	Rating Rating
+}
+
+type UserRating struct {
+	Place   bool
+	ID      int64
+	Name    string
+	Context string
+	Score   Score
 }

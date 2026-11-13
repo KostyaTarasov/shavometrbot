@@ -39,10 +39,11 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Name:        "<b>Ашот</b> & Co",
 		Rating:      domain.Rating{Score: 44, Count: 2},
 		LastRatedAt: &ratedAt,
+		PioneerName: "<b>Костя</b>",
 		Google:      &domain.GoogleInfo{PlaceID: "g1", Rating: domain.Rating{Score: 47, Count: 90}, PriceRange: "10–20 ₾"},
 	}, nil, false, false)
-	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") {
-		t.Errorf("текст не экранирован: %s", v.text)
+	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") || !strings.Contains(v.text, "Первооткрыватель: <b>&lt;b&gt;Костя&lt;/b&gt;</b>") {
+		t.Errorf("текст или имя первооткрывателя не экранированы: %s", v.text)
 	}
 	wantFreshness := `последняя <tg-time unix="1794571200" format="r">13.11.2026</tg-time>`
 	if !strings.Contains(v.text, "★ <b>4.4</b> · 2 оценки · "+wantFreshness) || !strings.Contains(v.text, "Google: ★ <b>4.7</b> (90)") || !strings.Contains(v.text, "10–20 ₾") {

@@ -31,6 +31,8 @@ type Users interface {
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog) error
 	ResetDialog(ctx context.Context, userID int64) error
 	Delete(ctx context.Context, userID int64) error
+	Profile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
+	TogglePublicName(ctx context.Context, userID int64) (bool, error)
 	Stats(ctx context.Context, userID int64) (domain.UserStats, error)
 	IsAdmin(userID int64) bool
 }
@@ -58,6 +60,7 @@ type Catalog interface {
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64) ([]domain.Place, error)
+	UserRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	Cities(context.Context) ([]domain.CityStat, error)
@@ -104,6 +107,7 @@ func (h *Handler) SetupProfile(ctx context.Context, b *bot.Bot) {
 			{Command: "nearby", Description: t.cmdNearbyDesc},
 			{Command: "top", Description: t.cmdTopDesc},
 			{Command: "saved", Description: t.cmdSavedDesc},
+			{Command: "me", Description: t.cmdMeDesc},
 			{Command: "add", Description: t.cmdAddDesc},
 			{Command: "lang", Description: t.cmdLangDesc},
 			{Command: "help", Description: t.cmdHelpDesc},
@@ -134,6 +138,10 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 		lang, ok := h.register(ctx, &q.From, "")
 		if ok && strings.HasPrefix(q.Data, "sv:") {
 			h.onToggleSaved(ctx, b, q, lang)
+			return
+		}
+		if ok && q.Data == "pubname" {
+			h.onTogglePublicName(ctx, b, q, lang)
 			return
 		}
 		if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID}); err != nil {
@@ -248,6 +256,10 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.savedPlaces(ctx, b, userID, lang)
 		return
+	case command == "/me":
+		h.reset(ctx, userID)
+		h.showProfile(ctx, b, userID, lang)
+		return
 	case command == "/add" || isAddButton(text):
 		h.startPlace(ctx, b, userID, lang)
 		return
@@ -327,6 +339,12 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.send(ctx, b, userID, view{text: tr(newLang).langSavedText, markup: mainMenu(newLang)})
 	case "cities":
 		h.cities(ctx, b, userID, lang)
+	case "me":
+		h.showProfile(ctx, b, userID, lang)
+	case "myr":
+		h.showUserRatings(ctx, b, userID, lang)
+	case "mys":
+		h.savedPlaces(ctx, b, userID, lang)
 	case "c":
 		h.showCity(ctx, b, userID, lang, id)
 	case "p":
@@ -806,6 +824,62 @@ func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lan
 	}
 	h.logger.InfoContext(ctx, "загружен список сохранённых", "event", "saved_places_loaded", "user_id", userID, "result_count", len(places))
 	h.send(ctx, b, userID, savedPlacesView(lang, places))
+}
+
+func (h *Handler) showProfile(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	prof, err := h.users.Profile(ctx, userID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.logger.InfoContext(ctx, "загружен профиль автора", "event", "author_profile_loaded", "user_id", userID)
+	h.send(ctx, b, userID, profileView(lang, prof))
+}
+
+func (h *Handler) showUserRatings(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	items, err := h.catalog.UserRatings(ctx, userID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.logger.InfoContext(ctx, "загружены оценки автора", "event", "author_ratings_loaded", "user_id", userID, "result_count", len(items))
+	h.send(ctx, b, userID, userRatingsView(lang, items))
+}
+
+func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
+	userID := q.From.ID
+	enabled, err := h.users.TogglePublicName(ctx, userID)
+	if err != nil {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	toast := tr(lang).toastPubNameOff
+	if enabled {
+		toast = tr(lang).toastPubNameOn
+	}
+	if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast}); err != nil {
+		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", "event", "callback_answer_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
+	h.logger.InfoContext(ctx, "изменён показ имени первооткрывателя", "event", "public_name_toggled", "user_id", userID, "enabled", enabled)
+	prof, err := h.users.Profile(ctx, userID)
+	if err != nil {
+		return
+	}
+	v := profileView(lang, prof)
+	if q.Message.Message != nil {
+		if _, eErr := b.EditMessageText(ctx, &bot.EditMessageTextParams{
+			ChatID:      q.Message.Message.Chat.ID,
+			MessageID:   q.Message.Message.ID,
+			Text:        v.text,
+			ParseMode:   models.ParseModeHTML,
+			ReplyMarkup: v.markup,
+		}); eErr != nil {
+			h.logger.WarnContext(ctx, "не удалось обновить профиль", "event", "edit_profile_failed", "user_id", userID, "error_kind", ErrorKind(eErr))
+		}
+		return
+	}
+	h.send(ctx, b, userID, v)
 }
 
 func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {

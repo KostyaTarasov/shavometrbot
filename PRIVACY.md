@@ -3,7 +3,7 @@
 ## Русский
 
 **Что хранит бот:**
-- Твой Telegram ID, имя (`first_name`) и `username` из профиля Telegram, выбранный язык интерфейса (`ru`, `en`, `ka`) и метку источника первого перехода.
+- Твой Telegram ID, имя (`first_name`) и `username` из профиля Telegram, выбранный язык интерфейса (`ru`, `en`, `ka`), настройку показа имени первооткрывателя (по умолчанию выключена) и метку источника первого перехода.
 - Даты дней активности без времени и содержимого сообщений.
 - Список подтверждённых геопозицией городов, сохранённые заведения («Хочу попробовать») и последнюю отправленную точку (только для кнопки «Добавить заведение здесь» и продолжения незавершённого шага диалога).
 - Твои оценки заведений и блюд, тексты отзывов, идентификаторы фотографий в Telegram (`file_id`) и отправленные жалобы.
@@ -23,7 +23,7 @@
 ## English
 
 **What the bot stores:**
-- Telegram ID, `first_name`, `username`, selected interface language (`ru`, `en`, `ka`), and first-visit referral tag.
+- Telegram ID, `first_name`, `username`, selected interface language (`ru`, `en`, `ka`), optional pioneer-name visibility (off by default), and first-visit referral tag.
 - Active calendar dates (without timestamps or message history).
 - Confirmed cities, saved "Want to try" places, and only the latest shared point (used for "Add place here" and active dialog steps).
 - Your ratings, short reviews, Telegram photo identifiers (`file_id`), and submitted reports.
@@ -43,7 +43,7 @@
 ## ქართული
 
 **რას ინახავს ბოტი:**
-- Telegram ID-ს, სახელს (`first_name`), `username`-ს, არჩეულ ენას (`ru`, `en`, `ka`) და პირველი გადასვლის წყაროს.
+- Telegram ID-ს, სახელს (`first_name`), `username`-ს, არჩეულ ენას (`ru`, `en`, `ka`), პირველაღმომჩენის სახელის ჩვენების პარამეტრს (ნაგულისხმევად გამორთულია) და პირველი გადასვლის წყაროს.
 - აქტივობის თარიღებს დროისა და შეტყობინებების შინაარსის გარეშე.
 - დადასტურებულ ქალაქებს, შენახულ ობიექტებს («მინდა გავსინჯო») და მხოლოდ ბოლოს გაგზავნილ წერტილს («ობიექტის დამატება აქ» ღილაკისა და მიმდინარე დიალოგისთვის).
 - თქვენს შეფასებებს, მიმოხილვებს, Telegram-ის ფოტოს იდენტიფიკატორებს (`file_id`) და საჩივრებს.

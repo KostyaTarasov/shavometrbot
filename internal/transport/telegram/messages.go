@@ -21,6 +21,7 @@ const (
 	placeLineRated     = "%d. %s — ★%s (%d)"
 	searchPlaceRated   = "• %s (%s) — ★%s (%d)"
 	searchDishLine     = "• %s — %s (%s)"
+	userRatingLine     = "• %s%s (%s) — ★%s"
 	distanceSuffix     = " · %s"
 	placeCardTitle     = "🌯 <b>%s</b>"
 	placeCardWhere     = "📍 %s"
@@ -70,6 +71,7 @@ type texts struct {
 	cmdNearbyDesc       string
 	cmdTopDesc          string
 	cmdSavedDesc        string
+	cmdMeDesc           string
 	cmdAddDesc          string
 	cmdLangDesc         string
 	cmdHelpDesc         string
@@ -92,6 +94,10 @@ type texts struct {
 	btnAddDish          string
 	btnSavePlace        string
 	btnSavedPlace       string
+	btnMyRatings        string
+	btnPublicNameOn     string
+	btnPublicNameOff    string
+	btnBackProfile      string
 	btnMap              string
 	btnBack             string
 	btnCancel           string
@@ -129,6 +135,14 @@ type texts struct {
 	toastPlaceUnsaved   string
 	savedPlacesTitle    string
 	savedPlacesEmpty    string
+	pioneerLine         string
+	profileText         string
+	pubNameOn           string
+	pubNameOff          string
+	toastPubNameOn      string
+	toastPubNameOff     string
+	myRatingsTitle      string
+	myRatingsEmpty      string
 	reportSavedText     string
 	placeHiddenText     string
 	dishHiddenText      string
@@ -192,13 +206,14 @@ var locales = map[domain.Lang]texts{
 			"• /nearby — шаурмичные рядом по геопозиции\n" +
 			"• /top — города и лучшие места\n" +
 			"• /saved — сохранённые заведения «Хочу попробовать»\n" +
+			"• /me — твой профиль, оценки и значок первооткрывателя\n" +
 			"• /add — добавить новое заведение\n" +
 			"• /lang — сменить язык (RU / EN / KA)\n" +
 			"• /privacy — политика данных и удаление аккаунта\n" +
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
-			"<b>Что хранится:</b> твой Telegram ID, имя и username, язык интерфейса, дни активности, подтверждённые города, последняя отправленная точка (для добавления места рядом), сохранённые заведения, твои оценки, отзывы, <code>file_id</code> фото и жалобы.\n\n" +
+			"<b>Что хранится:</b> твой Telegram ID, имя и username, язык интерфейса, настройка показа имени первооткрывателя (по умолчанию выключена), дни активности, подтверждённые города, последняя отправленная точка (для добавления места рядом), сохранённые заведения, твои оценки, отзывы, <code>file_id</code> фото и жалобы.\n\n" +
 			"<b>Что не хранится:</b> история перемещений, номер телефона и файлы фото на нашем сервере.\n\n" +
 			"<b>Кому передаётся (без твоего Telegram ID и имени):</b> координаты или адрес — в OpenStreetMap Nominatim для определения города; название и координаты заведения — в Google Places API для показа внешнего рейтинга.\n\n" +
 			"<b>Удаление данных:</b> команда /delete_me или кнопка ниже сразу удалит твой профиль, сохранённые места, оценки, отзывы и привязки к фото.",
@@ -214,6 +229,7 @@ var locales = map[domain.Lang]texts{
 		cmdNearbyDesc:      "Шаурмичные рядом со мной",
 		cmdTopDesc:         "Города и топ заведений",
 		cmdSavedDesc:       "Сохранённые заведения",
+		cmdMeDesc:          "Мой профиль и оценки",
 		cmdAddDesc:         "Добавить заведение",
 		cmdLangDesc:        "Сменить язык интерфейса",
 		cmdHelpDesc:        "Справка и команды",
@@ -237,6 +253,10 @@ var locales = map[domain.Lang]texts{
 		btnAddDish:          "➕ Блюдо",
 		btnSavePlace:        "🔖 Хочу попробовать",
 		btnSavedPlace:       "🔖 В сохранённых ✓",
+		btnMyRatings:        "📋 Мои оценки",
+		btnPublicNameOn:     "🧭 Показывать моё имя первооткрывателя",
+		btnPublicNameOff:    "🙈 Скрыть моё имя первооткрывателя",
+		btnBackProfile:      "← В профиль",
 		btnMap:              "🗺 На карте",
 		btnBack:             "← К заведению",
 		btnCancel:           "✖️ Отмена",
@@ -278,15 +298,29 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:  "Убрано из сохранённых",
 		savedPlacesTitle:   "🔖 <b>Хочу попробовать</b>",
 		savedPlacesEmpty:   "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «🔖 Хочу попробовать».",
-		reportSavedText:    "🚩 Жалоба отправлена модераторам",
-		placeHiddenText:    "🙈 Заведение скрыто",
-		dishHiddenText:     "🙈 Блюдо скрыто",
-		reviewHiddenText:   "🧹 Отзыв скрыт",
-		placeMergedText:    "🔀 Заведения объединены",
-		unsupportedText:    "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
-		notFoundText:       "Не нашёл — возможно, запись скрыли",
-		geoFailedText:      "Не получилось определить город, попробуй ещё раз чуть позже",
-		internalErrorText:  "Что-то пошло не так, попробуй ещё раз",
+		pioneerLine:        "🧭 Первооткрыватель: <b>%s</b>",
+		profileText: "👤 <b>Твой профиль в Шавометре</b>\n\n" +
+			"⭐ Поставлено оценок: <b>%d</b>\n" +
+			"➕ Добавлено заведений: <b>%d</b>\n" +
+			"🏙 Подтверждено городов: <b>%d</b>\n" +
+			"🧭 Открыто мест первым: <b>%d</b>\n" +
+			"🔖 Хочу попробовать: <b>%d</b>\n\n" +
+			"Показ твоего имени как первооткрывателя на карточках: <b>%s</b>",
+		pubNameOn:         "включено",
+		pubNameOff:        "выключено",
+		toastPubNameOn:    "🧭 Имя первооткрывателя включено",
+		toastPubNameOff:   "🙈 Имя первооткрывателя скрыто",
+		myRatingsTitle:    "📋 <b>Твои оценки</b>",
+		myRatingsEmpty:    "📋 У тебя пока нет оценок.\nОткрой заведение рядом или в городе и поставь первую оценку!",
+		reportSavedText:   "🚩 Жалоба отправлена модераторам",
+		placeHiddenText:   "🙈 Заведение скрыто",
+		dishHiddenText:    "🙈 Блюдо скрыто",
+		reviewHiddenText:  "🧹 Отзыв скрыт",
+		placeMergedText:   "🔀 Заведения объединены",
+		unsupportedText:   "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
+		notFoundText:      "Не нашёл — возможно, запись скрыли",
+		geoFailedText:     "Не получилось определить город, попробуй ещё раз чуть позже",
+		internalErrorText: "Что-то пошло не так, попробуй ещё раз",
 
 		nearbyTitle:       "📍 <b>Рядом с тобой</b>",
 		nearbyExtTitle:    "📍 <b>В 3 км пусто — ближайшие в 10 км</b>",
@@ -340,13 +374,14 @@ var locales = map[domain.Lang]texts{
 			"• /nearby — find shawarma spots near your location\n" +
 			"• /top — browse cities and top-rated places\n" +
 			"• /saved — your saved \"Want to try\" places\n" +
+			"• /me — your profile, ratings, and pioneer badge\n" +
 			"• /add — add a new shawarma spot\n" +
 			"• /lang — switch language (RU / EN / KA)\n" +
 			"• /privacy — privacy policy and data deletion\n" +
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
-			"<b>Stored data:</b> your Telegram ID, name and username, interface language, active dates, confirmed cities, only your latest shared point, saved places, your ratings, reviews, photo <code>file_id</code>s, and reports.\n\n" +
+			"<b>Stored data:</b> your Telegram ID, name and username, interface language, optional pioneer-name visibility (off by default), active dates, confirmed cities, only your latest shared point, saved places, your ratings, reviews, photo <code>file_id</code>s, and reports.\n\n" +
 			"<b>Not stored:</b> location history, phone numbers, or raw photo files on our server.\n\n" +
 			"<b>Third-party requests (without your Telegram ID or name):</b> coordinates or typed addresses go to OpenStreetMap Nominatim to detect the city; place name and coordinates go to Google Places API to show Google ratings.\n\n" +
 			"<b>Delete your data:</b> send /delete_me or tap the button below to erase your profile, saved places, ratings, reviews, and photo references.",
@@ -362,6 +397,7 @@ var locales = map[domain.Lang]texts{
 		cmdNearbyDesc:      "Shawarma spots nearby",
 		cmdTopDesc:         "Cities and top places",
 		cmdSavedDesc:       "Saved places",
+		cmdMeDesc:          "My profile and ratings",
 		cmdAddDesc:         "Add a new place",
 		cmdLangDesc:        "Switch interface language",
 		cmdHelpDesc:        "Help and commands",
@@ -385,6 +421,10 @@ var locales = map[domain.Lang]texts{
 		btnAddDish:          "➕ Dish",
 		btnSavePlace:        "🔖 Want to try",
 		btnSavedPlace:       "🔖 Saved ✓",
+		btnMyRatings:        "📋 My ratings",
+		btnPublicNameOn:     "🧭 Show my name as pioneer",
+		btnPublicNameOff:    "🙈 Hide my pioneer name",
+		btnBackProfile:      "← Back to profile",
 		btnMap:              "🗺 On map",
 		btnBack:             "← Back to place",
 		btnCancel:           "✖️ Cancel",
@@ -426,15 +466,29 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:  "Removed from saved places",
 		savedPlacesTitle:   "🔖 <b>Want to try</b>",
 		savedPlacesEmpty:   "🔖 Your saved places list is empty.\nOpen any place card and tap \"🔖 Want to try\".",
-		reportSavedText:    "🚩 Report sent to moderators",
-		placeHiddenText:    "🙈 Place hidden",
-		dishHiddenText:     "🙈 Dish hidden",
-		reviewHiddenText:   "🧹 Review hidden",
-		placeMergedText:    "🔀 Places merged",
-		unsupportedText:    "This country is not supported yet 🙏 We're already aware of it",
-		notFoundText:       "Not found — it may have been hidden",
-		geoFailedText:      "Couldn't detect the city, please try again in a moment",
-		internalErrorText:  "Something went wrong, please try again",
+		pioneerLine:        "🧭 Pioneer: <b>%s</b>",
+		profileText: "👤 <b>Your Shavometr Profile</b>\n\n" +
+			"⭐ Ratings given: <b>%d</b>\n" +
+			"➕ Places added: <b>%d</b>\n" +
+			"🏙 Confirmed cities: <b>%d</b>\n" +
+			"🧭 Pioneered places: <b>%d</b>\n" +
+			"🔖 Saved to try: <b>%d</b>\n\n" +
+			"Show your name as a pioneer on place cards: <b>%s</b>",
+		pubNameOn:         "on",
+		pubNameOff:        "off",
+		toastPubNameOn:    "🧭 Pioneer name enabled",
+		toastPubNameOff:   "🙈 Pioneer name hidden",
+		myRatingsTitle:    "📋 <b>Your ratings</b>",
+		myRatingsEmpty:    "📋 You haven't rated anything yet.\nOpen a spot nearby or in your city to leave your first score!",
+		reportSavedText:   "🚩 Report sent to moderators",
+		placeHiddenText:   "🙈 Place hidden",
+		dishHiddenText:    "🙈 Dish hidden",
+		reviewHiddenText:  "🧹 Review hidden",
+		placeMergedText:   "🔀 Places merged",
+		unsupportedText:   "This country is not supported yet 🙏 We're already aware of it",
+		notFoundText:      "Not found — it may have been hidden",
+		geoFailedText:     "Couldn't detect the city, please try again in a moment",
+		internalErrorText: "Something went wrong, please try again",
 
 		nearbyTitle:       "📍 <b>Near you</b>",
 		nearbyExtTitle:    "📍 <b>Nothing within 3 km — nearest within 10 km</b>",
@@ -488,13 +542,14 @@ var locales = map[domain.Lang]texts{
 			"• /nearby — საშაურმეები ახლოს მდებარეობით\n" +
 			"• /top — ქალაქები და საუკეთესო ობიექტები\n" +
 			"• /saved — შენახული ობიექტები «მინდა გავსინჯო»\n" +
+			"• /me — ჩემი პროფილი და შეფასებები\n" +
 			"• /add — ახალი ობიექტის დამატება\n" +
 			"• /lang — ენის შეცვლა (RU / EN / KA)\n" +
 			"• /privacy — მონაცემთა პოლიტიკა და წაშლა\n" +
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლიათ დაურთოთ მოკლე მიმოხილვა და ფოტო.",
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
-			"<b>რას ვინახავთ:</b> თქვენს Telegram ID-ს, სახელსა და username-ს, ენას, აქტივობის თარიღებს, დადასტურებულ ქალაქებს, ბოლოს გაგზავნილ წერტილს, შენახულ ობიექტებს, თქვენს შეფასებებს, მიმოხილვებს, ფოტოს <code>file_id</code>-ებს და საჩივრებს.\n\n" +
+			"<b>რას ვინახავთ:</b> თქვენს Telegram ID-ს, სახელსა და username-ს, ენას, პირველაღმომჩენის სახელის ჩვენების პარამეტრს (ნაგულისხმევად გამორთულია), აქტივობის თარიღებს, დადასტურებულ ქალაქებს, ბოლოს გაგზავნილ წერტილს, შენახულ ობიექტებს, თქვენს შეფასებებს, მიმოხილვებს, ფოტოს <code>file_id</code>-ებს და საჩივრებს.\n\n" +
 			"<b>რას არ ვინახავთ:</b> გადაადგილების ისტორიას, ტელეფონის ნომერს და ფოტოფაილებს ჩვენს სერვერზე.\n\n" +
 			"<b>გარე სერვისები (თქვენი Telegram ID-ისა და სახელის გარეშე):</b> კოორდინატები ან მისამართი იგზავნება OpenStreetMap Nominatim-ში ქალაქის განსაზღვრისთვის; ობიექტის სახელი და კოორდინატები — Google Places API-ში.\n\n" +
 			"<b>მონაცემების წაშლა:</b> ბრძანება /delete_me ან ქვედა ღილაკი მაშინვე წაშლის თქვენს პროფილს, შენახულ ობიექტებს, შეფასებებსა და მიმოხილვებს.",
@@ -510,6 +565,7 @@ var locales = map[domain.Lang]texts{
 		cmdNearbyDesc:      "საშაურმეები ჩემთან ახლოს",
 		cmdTopDesc:         "ქალაქები და ტოპ ობიექტები",
 		cmdSavedDesc:       "შენახული ობიექტები",
+		cmdMeDesc:          "ჩემი პროფილი და შეფასებები",
 		cmdAddDesc:         "ობიექტის დამატება",
 		cmdLangDesc:        "ინტერფეისის ენის შეცვლა",
 		cmdHelpDesc:        "დახმარება და ბრძანებები",
@@ -533,6 +589,10 @@ var locales = map[domain.Lang]texts{
 		btnAddDish:          "➕ კერძი",
 		btnSavePlace:        "🔖 მინდა გავსინჯო",
 		btnSavedPlace:       "🔖 შენახულია ✓",
+		btnMyRatings:        "📋 ჩემი შეფასებები",
+		btnPublicNameOn:     "🧭 ჩემი სახელის ჩვენება ბარათზე",
+		btnPublicNameOff:    "🙈 ჩემი სახელის დამალვა",
+		btnBackProfile:      "← პროფილზე",
 		btnMap:              "🗺 რუკაზე",
 		btnBack:             "← ობიექტზე",
 		btnCancel:           "✖️ გაუქმება",
@@ -574,15 +634,29 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:  "წაიშალა შენახულებიდან",
 		savedPlacesTitle:   "🔖 <b>მინდა გავსინჯო</b>",
 		savedPlacesEmpty:   "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენით ნებისმიერი ობიექტის ბარათი და დააჭირეთ «🔖 მინდა გავსინჯო».",
-		reportSavedText:    "🚩 საჩივარი გაეგზავნა მოდერატორებს",
-		placeHiddenText:    "🙈 ობიექტი დამალულია",
-		dishHiddenText:     "🙈 კერძი დამალულია",
-		reviewHiddenText:   "🧹 მიმოხილვა დამალულია",
-		placeMergedText:    "🔀 ობიექტები გაერთიანდა",
-		unsupportedText:    "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏",
-		notFoundText:       "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
-		geoFailedText:      "ქალაქის განსაზღვრა ვერ მოხერხდა, სცადეთ მოგვიანებით",
-		internalErrorText:  "დაფიქსირდა შეცდომა, სცადეთ თავიდან",
+		pioneerLine:        "🧭 პირველაღმომჩენი: <b>%s</b>",
+		profileText: "👤 <b>თქვენი პროფილი შავომეტრში</b>\n\n" +
+			"⭐ შეფასებები: <b>%d</b>\n" +
+			"➕ დამატებული ობიექტები: <b>%d</b>\n" +
+			"🏙 დადასტურებული ქალაქები: <b>%d</b>\n" +
+			"🧭 პირველი შეფასება: <b>%d</b>\n" +
+			"🔖 შენახული: <b>%d</b>\n\n" +
+			"პირველაღმომჩენის სახელის ჩვენება ობიექტის ბარათზე: <b>%s</b>",
+		pubNameOn:         "ჩართულია",
+		pubNameOff:        "გამორთულია",
+		toastPubNameOn:    "🧭 სახელის ჩვენება ჩართულია",
+		toastPubNameOff:   "🙈 სახელის ჩვენება გამორთულია",
+		myRatingsTitle:    "📋 <b>თქვენი შეფასებები</b>",
+		myRatingsEmpty:    "📋 თქვენ ჯერ არ გაქვთ შეფასებები.\nგახსენით ობიექტი და დაწერეთ პირველი შეფასება!",
+		reportSavedText:   "🚩 საჩივარი გაეგზავნა მოდერატორებს",
+		placeHiddenText:   "🙈 ობიექტი დამალულია",
+		dishHiddenText:    "🙈 კერძი დამალულია",
+		reviewHiddenText:  "🧹 მიმოხილვა დამალულია",
+		placeMergedText:   "🔀 ობიექტები გაერთიანდა",
+		unsupportedText:   "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏",
+		notFoundText:      "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
+		geoFailedText:     "ქალაქის განსაზღვრა ვერ მოხერხდა, სცადეთ მოგვიანებით",
+		internalErrorText: "დაფიქსირდა შეცდომა, სცადეთ თავიდან",
 
 		nearbyTitle:       "📍 <b>თქვენთან ახლოს</b>",
 		nearbyExtTitle:    "📍 <b>3 კმ-ში ცარიელია — უახლოესი 10 კმ-ში</b>",
