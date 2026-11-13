@@ -39,6 +39,7 @@ type Users interface {
 	TogglePublicName(ctx context.Context, userID int64) (bool, error)
 	Stats(ctx context.Context, userID int64) (domain.UserStats, error)
 	IsAdmin(userID int64) bool
+	AdminIDs() []int64
 }
 
 type Catalog interface {
@@ -440,7 +441,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		}
 		h.logger.InfoContext(ctx, "данные пользователя удалены", "event", "user_deleted", "user_id", userID)
 		h.send(ctx, b, userID, view{text: t.deletedMeText, markup: mainMenu(lang)})
-	case "hp", "hd", "mp", "mto", "hmp", "hmd":
+	case "hpask", "hdask", "hp", "hd", "mp", "mto", "hmp", "hmd":
 		h.onModeration(ctx, b, userID, lang, action, id, extra)
 	}
 }
@@ -452,6 +453,20 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 	}
 	t := tr(lang)
 	switch action {
+	case "hpask":
+		place, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, hideConfirmView(lang, true, place.ID, place.Name))
+	case "hdask":
+		dish, err := h.catalog.Dish(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, hideConfirmView(lang, false, dish.ID, dish.Name))
 	case "hp":
 		if err := h.catalog.HidePlace(ctx, id); err != nil {
 			h.fail(ctx, b, userID, lang, err)
@@ -663,6 +678,19 @@ func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	}
 	h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", target, "target_id", id)
 	h.send(ctx, b, userID, view{text: tr(lang).reportSavedText})
+	if place {
+		if p, _, err := h.catalog.Place(ctx, id); err == nil {
+			h.notifyAdmins(ctx, b, true, p.ID, func(t texts) string {
+				return fmt.Sprintf(t.modReportPlaceText, html.EscapeString(p.Name), html.EscapeString(p.CityName))
+			})
+		}
+	} else {
+		if d, err := h.catalog.Dish(ctx, id); err == nil {
+			h.notifyAdmins(ctx, b, false, d.ID, func(t texts) string {
+				return fmt.Sprintf(t.modReportDishText, html.EscapeString(d.Name), html.EscapeString(d.PlaceName))
+			})
+		}
+	}
 }
 
 func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog) {
@@ -701,6 +729,10 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: mainMenu(lang)})
 	h.showPlace(ctx, b, userID, lang, id)
+	cleanName := strings.Join(strings.Fields(name), " ")
+	h.notifyAdmins(ctx, b, true, id, func(t texts) string {
+		return fmt.Sprintf(t.modNewPlaceText, html.EscapeString(cleanName), html.EscapeString(d.City.Name))
+	})
 }
 
 func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, score domain.Score, source string) {
@@ -741,6 +773,40 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, view{text: tr(lang).reviewSavedText, markup: mainMenu(lang)})
 	show(ctx, b, userID, lang, id)
+	if photoID != "" {
+		if place {
+			if p, _, err := h.catalog.Place(ctx, id); err == nil {
+				h.notifyAdmins(ctx, b, true, p.ID, func(t texts) string {
+					return fmt.Sprintf(t.modPhotoPlaceText, html.EscapeString(p.Name), html.EscapeString(p.CityName))
+				})
+			}
+		} else {
+			if d, err := h.catalog.Dish(ctx, id); err == nil {
+				h.notifyAdmins(ctx, b, false, d.ID, func(t texts) string {
+					return fmt.Sprintf(t.modPhotoDishText, html.EscapeString(d.Name), html.EscapeString(d.PlaceName))
+				})
+			}
+		}
+	}
+}
+
+func (h *Handler) notifyAdmins(ctx context.Context, b *bot.Bot, place bool, targetID int64, buildText func(texts) string) {
+	cbPrefix := "d:"
+	if place {
+		cbPrefix = "p:"
+	}
+	cbData := cbPrefix + strconv.FormatInt(targetID, 10)
+	for _, adminID := range h.users.AdminIDs() {
+		t := tr(h.users.ResolveLang(ctx, adminID, "ru"))
+		btnText := t.btnModOpenDish
+		if place {
+			btnText = t.btnModOpenPlace
+		}
+		h.send(ctx, b, adminID, view{
+			text:   buildText(t),
+			markup: inline([]models.InlineKeyboardButton{{Text: btnText, CallbackData: cbData, Style: btnStylePrimary}}),
+		})
+	}
 }
 
 func (h *Handler) showLocation(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {

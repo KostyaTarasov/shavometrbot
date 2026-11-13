@@ -383,16 +383,10 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 	})
 	if admin {
 		rows = append(rows, []models.InlineKeyboardButton{
-			{Text: t.btnHide, CallbackData: "hp:" + id, Style: btnStyleDanger},
+			{Text: t.btnHide, CallbackData: "hpask:" + id, Style: btnStyleDanger},
 			{Text: t.btnMerge, CallbackData: "mp:" + id},
 		})
-		if len(p.Reviews) > 0 {
-			rows = append(rows, []models.InlineKeyboardButton{{
-				Text:         t.btnHideReview,
-				CallbackData: "hmp:" + id + ":" + strconv.FormatInt(p.Reviews[0].UserID, 10),
-				Style:        btnStyleDanger,
-			}})
-		}
+		rows = append(rows, reviewHideButtons(lang, "hmp", id, p.Reviews)...)
 	}
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
 }
@@ -432,22 +426,54 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, myScore domai
 		{Text: t.btnReport, CallbackData: "fgd:" + id},
 	})
 	if admin {
-		rows = append(rows, []models.InlineKeyboardButton{{Text: t.btnHide, CallbackData: "hd:" + id, Style: btnStyleDanger}})
-		if len(d.Reviews) > 0 {
-			rows = append(rows, []models.InlineKeyboardButton{{
-				Text:         t.btnHideReview,
-				CallbackData: "hmd:" + id + ":" + strconv.FormatInt(d.Reviews[0].UserID, 10),
-				Style:        btnStyleDanger,
-			}})
-		}
+		rows = append(rows, []models.InlineKeyboardButton{{Text: t.btnHide, CallbackData: "hdask:" + id, Style: btnStyleDanger}})
+		rows = append(rows, reviewHideButtons(lang, "hmd", id, d.Reviews)...)
 	}
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
+}
+
+const minCoverPhotoScore domain.Score = 40
+
+func reviewHideButtons(lang domain.Lang, prefix, id string, reviews []domain.Review) [][]models.InlineKeyboardButton {
+	if len(reviews) == 0 {
+		return nil
+	}
+	t := tr(lang)
+	rows := make([][]models.InlineKeyboardButton, 0, len(reviews))
+	for i, r := range reviews {
+		label := t.btnHideReview
+		if len(reviews) > 1 {
+			label = fmt.Sprintf("%s #%d (★%s)", t.btnHideReview, i+1, r.Score)
+		}
+		rows = append(rows, []models.InlineKeyboardButton{{
+			Text:         label,
+			CallbackData: prefix + ":" + id + ":" + strconv.FormatInt(r.UserID, 10),
+			Style:        btnStyleDanger,
+		}})
+	}
+	return rows
+}
+
+func hideConfirmView(lang domain.Lang, place bool, id int64, name string) view {
+	t := tr(lang)
+	idStr := strconv.FormatInt(id, 10)
+	prompt, confirmPrefix, backPrefix := t.askHideDishText, "hd:", "d:"
+	if place {
+		prompt, confirmPrefix, backPrefix = t.askHidePlaceText, "hp:", "p:"
+	}
+	return view{
+		text: fmt.Sprintf(prompt, html.EscapeString(name)),
+		markup: inline(
+			[]models.InlineKeyboardButton{{Text: t.btnConfirmHide, CallbackData: confirmPrefix + idStr, Style: btnStyleDanger}},
+			button(t.btnCancel, backPrefix+idStr),
+		),
+	}
 }
 
 func cardTextAndPhoto(lang domain.Lang, baseLines []string, reviews []domain.Review, footer string) (string, string, bool) {
 	photoID := ""
 	for _, r := range reviews {
-		if r.PhotoFileID != "" {
+		if r.PhotoFileID != "" && r.Score >= minCoverPhotoScore {
 			photoID = r.PhotoFileID
 			break
 		}
@@ -458,7 +484,7 @@ func cardTextAndPhoto(lang domain.Lang, baseLines []string, reviews []domain.Rev
 	}
 	fullText := strings.Join(fullLines, "\n")
 	if photoID == "" {
-		return fullText, "", false
+		return fullText, "", hasPhoto
 	}
 	if utf8.RuneCountInString(fullText) <= maxCaptionRunes {
 		return fullText, photoID, false

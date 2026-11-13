@@ -230,3 +230,37 @@ func TestRateSavedViewQuickDishButtons(t *testing.T) {
 		t.Fatalf("неожиданная клавиатура после оценки блюда: %+v", dRows)
 	}
 }
+
+func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
+	lowScoreCard := placeView(domain.LangRU, "shavometrbot", domain.Place{
+		ID:       3,
+		CityName: "Тбилиси",
+		Name:     "Шаурма №3",
+		Reviews: []domain.Review{
+			{UserID: 11, Author: "Гость", Score: 10, Text: "Плохо", PhotoFileID: "bad_photo"},
+			{UserID: 12, Author: "Костя", Score: 39, Text: "Средне", PhotoFileID: "meh_photo"},
+		},
+	}, nil, 0, false, true)
+	if lowScoreCard.photo != "" {
+		t.Fatalf("фото с оценкой ниже 4.0 не должно становиться обложкой карточки: %q", lowScoreCard.photo)
+	}
+	rows := lowScoreCard.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	var hasPhotoBtn, hasAskHide, hasHide11, hasHide12 bool
+	for _, row := range rows {
+		for _, btn := range row {
+			switch btn.CallbackData {
+			case "php:3":
+				hasPhotoBtn = true
+			case "hpask:3":
+				hasAskHide = true
+			case "hmp:3:11":
+				hasHide11 = true
+			case "hmp:3:12":
+				hasHide12 = true
+			}
+		}
+	}
+	if !hasPhotoBtn || !hasAskHide || !hasHide11 || !hasHide12 {
+		t.Fatalf("ожидались кнопка просмотра фото, подтверждение скрытия и кнопки на каждый отзыв: %+v", rows)
+	}
+}

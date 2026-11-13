@@ -106,6 +106,7 @@ type stubUsers struct {
 	useWidget     bool
 	probe         bool
 	admin         bool
+	adminIDs      []int64
 	deletedID     int64
 	publicName    bool
 }
@@ -161,8 +162,20 @@ func (s *stubUsers) MarkWidgetUnsupported(context.Context, int64) error {
 	return nil
 }
 
-func (s *stubUsers) IsAdmin(int64) bool {
-	return s.admin
+func (s *stubUsers) IsAdmin(userID int64) bool {
+	if s.admin {
+		return true
+	}
+	for _, id := range s.adminIDs {
+		if id == userID {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *stubUsers) AdminIDs() []int64 {
+	return s.adminIDs
 }
 
 func (s *stubUsers) Profile(context.Context, int64) (domain.AuthorProfile, error) {
@@ -176,14 +189,30 @@ func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
 
 type stubCatalog struct {
 	Catalog
-	places      []domain.Place
-	dishes      []domain.Dish
-	query       string
-	inlineLoc   *domain.Point
-	saved       map[int64]bool
-	placeScores map[int64]domain.Score
-	dishScores  map[int64]domain.Score
-	userRatings []domain.UserRating
+	places       []domain.Place
+	dishes       []domain.Dish
+	query        string
+	inlineLoc    *domain.Point
+	saved        map[int64]bool
+	placeScores  map[int64]domain.Score
+	dishScores   map[int64]domain.Score
+	hiddenPlaces []int64
+	reportedIDs  []int64
+	userRatings  []domain.UserRating
+}
+
+func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64) error {
+	c.reportedIDs = append(c.reportedIDs, placeID)
+	return nil
+}
+
+func (c *stubCatalog) SavePlaceReview(context.Context, int64, int64, string, string) error {
+	return nil
+}
+
+func (c *stubCatalog) HidePlace(_ context.Context, placeID int64) error {
+	c.hiddenPlaces = append(c.hiddenPlaces, placeID)
+	return nil
 }
 
 func (c *stubCatalog) UserPlaceScore(_ context.Context, _, placeID int64) (domain.Score, error) {
@@ -934,5 +963,85 @@ func TestHandlerRatingShowsMyScoreAndSinglePostRatingMessage(t *testing.T) {
 	rawMarkup, _ := json.Marshal(calls[4].body["reply_markup"])
 	if !strings.Contains(string(rawMarkup), "rd:17") || !strings.Contains(string(rawMarkup), "rvp:5") || !strings.Contains(string(rawMarkup), "p:5") {
 		t.Fatalf("в сообщении после оценки заведения ожидались кнопки блюда, отзыва и возврата к карточке: %s", string(rawMarkup))
+	}
+}
+
+func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:     domain.LangRU,
+		adminIDs: []int64{900},
+	}
+	cat := &stubCatalog{
+		places: []domain.Place{{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_rep",
+			From: models.User{ID: 10},
+			Data: "fgp:5",
+		},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 3 || calls[2].method != "sendMessage" || calls[2].body["chat_id"] != "900" {
+		t.Fatalf("ожидалось уведомление администратору 900 о жалобе: %+v", calls)
+	}
+
+	users.dialog = domain.Dialog{Step: domain.StepPlaceName, City: domain.City{ID: 1, Name: "Тбилиси"}}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "Новое место",
+		},
+	})
+	calls = fb.listCalls()
+	last := calls[len(calls)-1]
+	if last.body["chat_id"] != "900" || !strings.Contains(last.body["text"].(string), "Новое место") {
+		t.Fatalf("ожидалось уведомление администратору 900 о новом заведении: %+v", last)
+	}
+
+	users.dialog = domain.Dialog{Step: domain.StepPlaceReview, TargetID: 5}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat:    models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From:    &models.User{ID: 10},
+			Caption: "Свежая",
+			Photo:   []models.PhotoSize{{FileID: "ph_new"}},
+		},
+	})
+	calls = fb.listCalls()
+	last = calls[len(calls)-1]
+	if last.body["chat_id"] != "900" || !strings.Contains(last.body["text"].(string), "Шаурма №1") {
+		t.Fatalf("ожидалось уведомление администратору 900 о новом фото в отзыве: %+v", last)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_hpask",
+			From: models.User{ID: 900},
+			Data: "hpask:5",
+		},
+	})
+	if len(cat.hiddenPlaces) != 0 {
+		t.Fatalf("первое нажатие скрытия должно запрашивать подтверждение, а не скрывать сразу: %+v", cat.hiddenPlaces)
+	}
+	calls = fb.listCalls()
+	confirmMarkup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
+	if !strings.Contains(string(confirmMarkup), "hp:5") {
+		t.Fatalf("в подтверждении скрытия ожидалась кнопка hp:5: %s", string(confirmMarkup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_hp",
+			From: models.User{ID: 900},
+			Data: "hp:5",
+		},
+	})
+	if len(cat.hiddenPlaces) != 1 || cat.hiddenPlaces[0] != 5 {
+		t.Fatalf("второе нажатие hp:5 должно скрывать заведение: %+v", cat.hiddenPlaces)
 	}
 }
