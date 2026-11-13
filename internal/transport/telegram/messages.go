@@ -69,6 +69,7 @@ type texts struct {
 	botDesc             string
 	cmdNearbyDesc       string
 	cmdTopDesc          string
+	cmdSavedDesc        string
 	cmdAddDesc          string
 	cmdLangDesc         string
 	cmdHelpDesc         string
@@ -89,6 +90,8 @@ type texts struct {
 	btnAddHere          string
 	btnRate             string
 	btnAddDish          string
+	btnSavePlace        string
+	btnSavedPlace       string
 	btnMap              string
 	btnBack             string
 	btnCancel           string
@@ -122,6 +125,10 @@ type texts struct {
 	reviewSavedText     string
 	placeSavedText      string
 	dishSavedText       string
+	toastPlaceSaved     string
+	toastPlaceUnsaved   string
+	savedPlacesTitle    string
+	savedPlacesEmpty    string
 	reportSavedText     string
 	placeHiddenText     string
 	dishHiddenText      string
@@ -184,16 +191,17 @@ var locales = map[domain.Lang]texts{
 			"• <b>Поиск по названию</b> — просто напиши название заведения или блюда в чат\n" +
 			"• /nearby — шаурмичные рядом по геопозиции\n" +
 			"• /top — города и лучшие места\n" +
+			"• /saved — сохранённые заведения «Хочу попробовать»\n" +
 			"• /add — добавить новое заведение\n" +
 			"• /lang — сменить язык (RU / EN / KA)\n" +
 			"• /privacy — политика данных и удаление аккаунта\n" +
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
-			"<b>Что хранится:</b> твой Telegram ID, имя и username, язык интерфейса, дни активности, подтверждённые города, последняя отправленная точка (для добавления места рядом), твои оценки, отзывы, <code>file_id</code> фото и жалобы.\n\n" +
+			"<b>Что хранится:</b> твой Telegram ID, имя и username, язык интерфейса, дни активности, подтверждённые города, последняя отправленная точка (для добавления места рядом), сохранённые заведения, твои оценки, отзывы, <code>file_id</code> фото и жалобы.\n\n" +
 			"<b>Что не хранится:</b> история перемещений, номер телефона и файлы фото на нашем сервере.\n\n" +
 			"<b>Кому передаётся (без твоего Telegram ID и имени):</b> координаты или адрес — в OpenStreetMap Nominatim для определения города; название и координаты заведения — в Google Places API для показа внешнего рейтинга.\n\n" +
-			"<b>Удаление данных:</b> команда /delete_me или кнопка ниже сразу удалит твой профиль, оценки, отзывы и привязки к фото.",
+			"<b>Удаление данных:</b> команда /delete_me или кнопка ниже сразу удалит твой профиль, сохранённые места, оценки, отзывы и привязки к фото.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, подтверждённые города, оценки, отзывы и фото из бота?\nЭто действие нельзя отменить.",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
 		btnDeleteMe:        "🗑 Удалить мои данные",
@@ -205,6 +213,7 @@ var locales = map[domain.Lang]texts{
 		botDesc:            "🌯 Где шаурма вкуснее?\nСпроси Шавометр\n\n📍 Найди шаурмичные рядом\n🍽 Узнай, что заказать\n❤️ Добавь любимое место\n⭐️ Поставь свою оценку",
 		cmdNearbyDesc:      "Шаурмичные рядом со мной",
 		cmdTopDesc:         "Города и топ заведений",
+		cmdSavedDesc:       "Сохранённые заведения",
 		cmdAddDesc:         "Добавить заведение",
 		cmdLangDesc:        "Сменить язык интерфейса",
 		cmdHelpDesc:        "Справка и команды",
@@ -226,6 +235,8 @@ var locales = map[domain.Lang]texts{
 		btnAddHere:          "➕ Добавить заведение здесь",
 		btnRate:             "⭐ Оценить",
 		btnAddDish:          "➕ Блюдо",
+		btnSavePlace:        "🔖 Хочу попробовать",
+		btnSavedPlace:       "🔖 В сохранённых ✓",
 		btnMap:              "🗺 На карте",
 		btnBack:             "← К заведению",
 		btnCancel:           "✖️ Отмена",
@@ -263,6 +274,10 @@ var locales = map[domain.Lang]texts{
 		reviewSavedText:    "✅ Отзыв сохранён",
 		placeSavedText:     "✅ Заведение добавлено. Поставь первую оценку!",
 		dishSavedText:      "✅ Блюдо добавлено",
+		toastPlaceSaved:    "🔖 Добавлено в «Хочу попробовать»",
+		toastPlaceUnsaved:  "Убрано из сохранённых",
+		savedPlacesTitle:   "🔖 <b>Хочу попробовать</b>",
+		savedPlacesEmpty:   "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «🔖 Хочу попробовать».",
 		reportSavedText:    "🚩 Жалоба отправлена модераторам",
 		placeHiddenText:    "🙈 Заведение скрыто",
 		dishHiddenText:     "🙈 Блюдо скрыто",
@@ -324,16 +339,17 @@ var locales = map[domain.Lang]texts{
 			"• <b>Search by name</b> — type any place or dish name directly in chat\n" +
 			"• /nearby — find shawarma spots near your location\n" +
 			"• /top — browse cities and top-rated places\n" +
+			"• /saved — your saved \"Want to try\" places\n" +
 			"• /add — add a new shawarma spot\n" +
 			"• /lang — switch language (RU / EN / KA)\n" +
 			"• /privacy — privacy policy and data deletion\n" +
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
-			"<b>Stored data:</b> your Telegram ID, name and username, interface language, active dates, confirmed cities, only your latest shared point, your ratings, reviews, photo <code>file_id</code>s, and reports.\n\n" +
+			"<b>Stored data:</b> your Telegram ID, name and username, interface language, active dates, confirmed cities, only your latest shared point, saved places, your ratings, reviews, photo <code>file_id</code>s, and reports.\n\n" +
 			"<b>Not stored:</b> location history, phone numbers, or raw photo files on our server.\n\n" +
 			"<b>Third-party requests (without your Telegram ID or name):</b> coordinates or typed addresses go to OpenStreetMap Nominatim to detect the city; place name and coordinates go to Google Places API to show Google ratings.\n\n" +
-			"<b>Delete your data:</b> send /delete_me or tap the button below to erase your profile, ratings, reviews, and photo references.",
+			"<b>Delete your data:</b> send /delete_me or tap the button below to erase your profile, saved places, ratings, reviews, and photo references.",
 		askDeleteMeText:    "🗑 Delete your profile, confirmed cities, ratings, reviews, and photo references?\nThis cannot be undone.",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
 		btnDeleteMe:        "🗑 Delete my data",
@@ -345,6 +361,7 @@ var locales = map[domain.Lang]texts{
 		botDesc:            "🌯 Where is the best shawarma? Ask Shavometr. Find shawarma spots nearby in Tbilisi and other cities, check ratings and prices, add your favorite place and leave a score.",
 		cmdNearbyDesc:      "Shawarma spots nearby",
 		cmdTopDesc:         "Cities and top places",
+		cmdSavedDesc:       "Saved places",
 		cmdAddDesc:         "Add a new place",
 		cmdLangDesc:        "Switch interface language",
 		cmdHelpDesc:        "Help and commands",
@@ -366,6 +383,8 @@ var locales = map[domain.Lang]texts{
 		btnAddHere:          "➕ Add place here",
 		btnRate:             "⭐ Rate",
 		btnAddDish:          "➕ Dish",
+		btnSavePlace:        "🔖 Want to try",
+		btnSavedPlace:       "🔖 Saved ✓",
 		btnMap:              "🗺 On map",
 		btnBack:             "← Back to place",
 		btnCancel:           "✖️ Cancel",
@@ -403,6 +422,10 @@ var locales = map[domain.Lang]texts{
 		reviewSavedText:    "✅ Review saved",
 		placeSavedText:     "✅ Place added. Leave the first rating!",
 		dishSavedText:      "✅ Dish added",
+		toastPlaceSaved:    "🔖 Added to saved places",
+		toastPlaceUnsaved:  "Removed from saved places",
+		savedPlacesTitle:   "🔖 <b>Want to try</b>",
+		savedPlacesEmpty:   "🔖 Your saved places list is empty.\nOpen any place card and tap \"🔖 Want to try\".",
 		reportSavedText:    "🚩 Report sent to moderators",
 		placeHiddenText:    "🙈 Place hidden",
 		dishHiddenText:     "🙈 Dish hidden",
@@ -464,16 +487,17 @@ var locales = map[domain.Lang]texts{
 			"• <b>ძებნა სახელით</b> — უბრალოდ მოგვწერეთ ობიექტის ან კერძის სახელი ჩატში\n" +
 			"• /nearby — საშაურმეები ახლოს მდებარეობით\n" +
 			"• /top — ქალაქები და საუკეთესო ობიექტები\n" +
+			"• /saved — შენახული ობიექტები «მინდა გავსინჯო»\n" +
 			"• /add — ახალი ობიექტის დამატება\n" +
 			"• /lang — ენის შეცვლა (RU / EN / KA)\n" +
 			"• /privacy — მონაცემთა პოლიტიკა და წაშლა\n" +
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლიათ დაურთოთ მოკლე მიმოხილვა და ფოტო.",
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
-			"<b>რას ვინახავთ:</b> თქვენს Telegram ID-ს, სახელსა და username-ს, ენას, აქტივობის თარიღებს, დადასტურებულ ქალაქებს, ბოლოს გაგზავნილ წერტილს, თქვენს შეფასებებს, მიმოხილვებს, ფოტოს <code>file_id</code>-ებს და საჩივრებს.\n\n" +
+			"<b>რას ვინახავთ:</b> თქვენს Telegram ID-ს, სახელსა და username-ს, ენას, აქტივობის თარიღებს, დადასტურებულ ქალაქებს, ბოლოს გაგზავნილ წერტილს, შენახულ ობიექტებს, თქვენს შეფასებებს, მიმოხილვებს, ფოტოს <code>file_id</code>-ებს და საჩივრებს.\n\n" +
 			"<b>რას არ ვინახავთ:</b> გადაადგილების ისტორიას, ტელეფონის ნომერს და ფოტოფაილებს ჩვენს სერვერზე.\n\n" +
 			"<b>გარე სერვისები (თქვენი Telegram ID-ისა და სახელის გარეშე):</b> კოორდინატები ან მისამართი იგზავნება OpenStreetMap Nominatim-ში ქალაქის განსაზღვრისთვის; ობიექტის სახელი და კოორდინატები — Google Places API-ში.\n\n" +
-			"<b>მონაცემების წაშლა:</b> ბრძანება /delete_me ან ქვედა ღილაკი მაშინვე წაშლის თქვენს პროფილს, შეფასებებსა და მიმოხილვებს.",
+			"<b>მონაცემების წაშლა:</b> ბრძანება /delete_me ან ქვედა ღილაკი მაშინვე წაშლის თქვენს პროფილს, შენახულ ობიექტებს, შეფასებებსა და მიმოხილვებს.",
 		askDeleteMeText:    "🗑 წავშალოთ თქვენი პროფილი, დადასტურებული ქალაქები, შეფასებები, მიმოხილვები და ფოტოები?\nეს მოქმედება შეუქცევადია.",
 		deletedMeText:      "✅ თქვენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
 		btnDeleteMe:        "🗑 ჩემი მონაცემების წაშლა",
@@ -485,6 +509,7 @@ var locales = map[domain.Lang]texts{
 		botDesc:            "🌯 სად არის ყველაზე გემრიელი შაურმა? ჰკითხე შავომეტრს. იპოვე საშაურმეები ახლოს თბილისსა და სხვა ქალაქებში, ნახე შეფასებები და ფასები, დაამატე საყვარელი ადგილი და შეაფასე.",
 		cmdNearbyDesc:      "საშაურმეები ჩემთან ახლოს",
 		cmdTopDesc:         "ქალაქები და ტოპ ობიექტები",
+		cmdSavedDesc:       "შენახული ობიექტები",
 		cmdAddDesc:         "ობიექტის დამატება",
 		cmdLangDesc:        "ინტერფეისის ენის შეცვლა",
 		cmdHelpDesc:        "დახმარება და ბრძანებები",
@@ -506,6 +531,8 @@ var locales = map[domain.Lang]texts{
 		btnAddHere:          "➕ ობიექტის დამატება აქ",
 		btnRate:             "⭐ შეფასება",
 		btnAddDish:          "➕ კერძი",
+		btnSavePlace:        "🔖 მინდა გავსინჯო",
+		btnSavedPlace:       "🔖 შენახულია ✓",
 		btnMap:              "🗺 რუკაზე",
 		btnBack:             "← ობიექტზე",
 		btnCancel:           "✖️ გაუქმება",
@@ -543,6 +570,10 @@ var locales = map[domain.Lang]texts{
 		reviewSavedText:    "✅ მიმოხილვა შენახულია",
 		placeSavedText:     "✅ ობიექტი დამატებულია. დაწერეთ პირველი შეფასება!",
 		dishSavedText:      "✅ კერძი დამატებულია",
+		toastPlaceSaved:    "🔖 დაემატა შენახულებში",
+		toastPlaceUnsaved:  "წაიშალა შენახულებიდან",
+		savedPlacesTitle:   "🔖 <b>მინდა გავსინჯო</b>",
+		savedPlacesEmpty:   "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენით ნებისმიერი ობიექტის ბარათი და დააჭირეთ «🔖 მინდა გავსინჯო».",
 		reportSavedText:    "🚩 საჩივარი გაეგზავნა მოდერატორებს",
 		placeHiddenText:    "🙈 ობიექტი დამალულია",
 		dishHiddenText:     "🙈 კერძი დამალულია",

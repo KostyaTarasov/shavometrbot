@@ -62,6 +62,9 @@ type Repository interface {
 	LastVisitedCity(ctx context.Context, userID int64) (int64, error)
 	SearchPlaces(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Place, error)
 	SearchDishes(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Dish, error)
+	ToggleSavedPlace(ctx context.Context, userID, placeID int64, now time.Time) (bool, error)
+	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
+	SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	Report(ctx context.Context, userID int64, kind string, targetID int64, now time.Time) error
 }
@@ -483,6 +486,27 @@ func (s *Service) MergePlace(ctx context.Context, targetID, duplicateID int64) e
 		return fmt.Errorf("%w: выбери другое заведение для объединения", domain.ErrValidation)
 	}
 	return s.repo.MergePlace(ctx, targetID, duplicateID, s.now())
+}
+
+func (s *Service) ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error) {
+	if userID <= 0 || placeID <= 0 {
+		return false, fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	return s.repo.ToggleSavedPlace(ctx, userID, placeID, s.now())
+}
+
+func (s *Service) IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error) {
+	if userID <= 0 || placeID <= 0 {
+		return false, nil
+	}
+	return s.repo.IsPlaceSaved(ctx, userID, placeID)
+}
+
+func (s *Service) SavedPlaces(ctx context.Context, userID int64) ([]domain.Place, error) {
+	if userID <= 0 {
+		return nil, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
+	}
+	return s.repo.SavedPlaces(ctx, userID, ListLimit)
 }
 
 func geoError(op string, err error) error {

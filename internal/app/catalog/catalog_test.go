@@ -28,6 +28,7 @@ type fakeRepo struct {
 	searchQuery  string
 	searchCityID int64
 	nearbyRadii  []int
+	saved        map[int64]bool
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -166,6 +167,32 @@ func (f *fakeRepo) HideDish(_ context.Context, dishID int64, _ time.Time) error 
 func (f *fakeRepo) MergePlace(_ context.Context, targetID, duplicateID int64, _ time.Time) error {
 	f.merged = [2]int64{targetID, duplicateID}
 	return nil
+}
+
+func (f *fakeRepo) ToggleSavedPlace(_ context.Context, _, placeID int64, _ time.Time) (bool, error) {
+	if f.saved == nil {
+		f.saved = map[int64]bool{}
+	}
+	if f.saved[placeID] {
+		delete(f.saved, placeID)
+		return false, nil
+	}
+	f.saved[placeID] = true
+	return true, nil
+}
+
+func (f *fakeRepo) IsPlaceSaved(_ context.Context, _, placeID int64) (bool, error) {
+	return f.saved[placeID], nil
+}
+
+func (f *fakeRepo) SavedPlaces(context.Context, int64, int) ([]domain.Place, error) {
+	var out []domain.Place
+	for _, p := range f.places {
+		if f.saved[p.ID] {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 type fakeGeo struct{ err error }
@@ -541,5 +568,31 @@ func TestNearbyFallbackRadius(t *testing.T) {
 				t.Fatalf("результат Nearby: len=%d ext=%v radii=%v visited=%v err=%v", len(got), ext, repo.nearbyRadii, repo.visited, err)
 			}
 		})
+	}
+}
+
+func TestSavedPlaces(t *testing.T) {
+	repo := &fakeRepo{places: []domain.Place{{ID: 5, CityID: 7, Name: "Мимино"}}}
+	svc := New(repo, fakeGeo{})
+	if _, err := svc.ToggleSavedPlace(t.Context(), 0, 5); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась валидация пользователя: %v", err)
+	}
+	if _, err := svc.SavedPlaces(t.Context(), 0); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась валидация в SavedPlaces: %v", err)
+	}
+	saved, err := svc.ToggleSavedPlace(t.Context(), 10, 5)
+	if err != nil || !saved {
+		t.Fatalf("добавление в сохранённые: saved=%v err=%v", saved, err)
+	}
+	if ok, err := svc.IsPlaceSaved(t.Context(), 10, 5); err != nil || !ok {
+		t.Fatalf("проверка сохранения: ok=%v err=%v", ok, err)
+	}
+	items, err := svc.SavedPlaces(t.Context(), 10)
+	if err != nil || len(items) != 1 || items[0].ID != 5 {
+		t.Fatalf("список сохранённых: %+v, %v", items, err)
+	}
+	saved, err = svc.ToggleSavedPlace(t.Context(), 10, 5)
+	if err != nil || saved {
+		t.Fatalf("удаление из сохранённых: saved=%v err=%v", saved, err)
 	}
 }

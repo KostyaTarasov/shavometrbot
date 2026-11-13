@@ -40,7 +40,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Rating:      domain.Rating{Score: 44, Count: 2},
 		LastRatedAt: &ratedAt,
 		Google:      &domain.GoogleInfo{PlaceID: "g1", Rating: domain.Rating{Score: 47, Count: 90}, PriceRange: "10–20 ₾"},
-	}, nil, false)
+	}, nil, false, false)
 	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") {
 		t.Errorf("текст не экранирован: %s", v.text)
 	}
@@ -49,7 +49,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Errorf("нет рейтинга, свежести или данных Google: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 2 || rows[0][0].Style != "primary" || !strings.Contains(rows[1][0].URL, "start%3Dp_1") || rows[1][1].CallbackData != "fgp:1" {
+	if len(rows) != 3 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" || !strings.Contains(rows[2][0].URL, "start%3Dp_1") || rows[2][1].CallbackData != "fgp:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
 	adminView := placeView(domain.LangRU, "shavometrbot", domain.Place{
@@ -58,10 +58,10 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Name:     "Шаурма",
 		Point:    &domain.Point{Lat: 55.75, Lon: 37.62},
 		Reviews:  []domain.Review{{UserID: 7, Author: "Костя", Score: 48, Text: "Отлично", PhotoFileID: "ph1"}},
-	}, nil, true)
+	}, nil, true, true)
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if adminView.photo != "ph1" || len(adminRows) != 5 || adminRows[1][0].CallbackData != "loc:1" || adminRows[3][0].Style != "danger" || adminRows[4][0].Style != "danger" {
-		t.Fatalf("нет обложки фото, карты и модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
+	if adminView.photo != "ph1" || len(adminRows) != 6 || adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace || adminRows[2][0].CallbackData != "loc:1" || adminRows[4][0].Style != "danger" || adminRows[5][0].Style != "danger" {
+		t.Fatalf("нет обложки фото, закладки, карты и модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
 	}
 }
 
@@ -78,7 +78,7 @@ func TestPlaceViewPhotoCaptionShrinksReviewsNotDishes(t *testing.T) {
 		},
 	}, []domain.Dish{
 		{ID: 10, PlaceID: 1, Name: "Фирменная с сыром"},
-	}, false)
+	}, false, false)
 	if v.photo != "cover_id" || utf8.RuneCountInString(v.text) > maxCaptionRunes {
 		t.Fatalf("ожидалась обложка фото с подписью <= 1024 символов: photo=%q len=%d", v.photo, utf8.RuneCountInString(v.text))
 	}

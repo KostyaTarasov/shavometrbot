@@ -55,6 +55,9 @@ type Catalog interface {
 	HideDishReview(ctx context.Context, dishID, userID int64) error
 	ReportPlace(ctx context.Context, userID, placeID int64) error
 	ReportDish(ctx context.Context, userID, dishID int64) error
+	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
+	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
+	SavedPlaces(ctx context.Context, userID int64) ([]domain.Place, error)
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	Cities(context.Context) ([]domain.CityStat, error)
@@ -100,6 +103,7 @@ func (h *Handler) SetupProfile(ctx context.Context, b *bot.Bot) {
 		cmds := []models.BotCommand{
 			{Command: "nearby", Description: t.cmdNearbyDesc},
 			{Command: "top", Description: t.cmdTopDesc},
+			{Command: "saved", Description: t.cmdSavedDesc},
 			{Command: "add", Description: t.cmdAddDesc},
 			{Command: "lang", Description: t.cmdLangDesc},
 			{Command: "help", Description: t.cmdHelpDesc},
@@ -127,10 +131,15 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 		h.onMessage(ctx, b, update.Message)
 	case update.CallbackQuery != nil:
 		q := update.CallbackQuery
+		lang, ok := h.register(ctx, &q.From, "")
+		if ok && strings.HasPrefix(q.Data, "sv:") {
+			h.onToggleSaved(ctx, b, q, lang)
+			return
+		}
 		if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID}); err != nil {
 			h.logger.WarnContext(ctx, "не удалось ответить на нажатие", "event", "callback_answer_failed", "user_id", q.From.ID, "error_kind", ErrorKind(err))
 		}
-		if lang, ok := h.register(ctx, &q.From, ""); ok {
+		if ok {
 			h.onCallback(ctx, b, q.From.ID, lang, q.Data)
 		}
 	case update.WidgetQuery != nil:
@@ -234,6 +243,10 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case command == "/top" || isCitiesButton(text):
 		h.reset(ctx, userID)
 		h.cities(ctx, b, userID, lang)
+		return
+	case command == "/saved":
+		h.reset(ctx, userID)
+		h.savedPlaces(ctx, b, userID, lang)
 		return
 	case command == "/add" || isAddButton(text):
 		h.startPlace(ctx, b, userID, lang)
@@ -780,8 +793,54 @@ func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang 
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
+	saved, _ := h.catalog.IsPlaceSaved(ctx, userID, id)
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", id)
-	h.send(ctx, b, userID, placeView(lang, h.username, place, dishes, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, placeView(lang, h.username, place, dishes, saved, h.users.IsAdmin(userID)))
+}
+
+func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	places, err := h.catalog.SavedPlaces(ctx, userID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.logger.InfoContext(ctx, "загружен список сохранённых", "event", "saved_places_loaded", "user_id", userID, "result_count", len(places))
+	h.send(ctx, b, userID, savedPlacesView(lang, places))
+}
+
+func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
+	userID := q.From.ID
+	placeID, err := strconv.ParseInt(strings.TrimPrefix(q.Data, "sv:"), 10, 64)
+	if err != nil || placeID <= 0 {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		return
+	}
+	saved, err := h.catalog.ToggleSavedPlace(ctx, userID, placeID)
+	if err != nil {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	toast := tr(lang).toastPlaceUnsaved
+	if saved {
+		toast = tr(lang).toastPlaceSaved
+	}
+	if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast}); err != nil {
+		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", "event", "callback_answer_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
+	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", placeID, "saved", saved)
+	if q.Message.Message != nil {
+		if place, dishes, pErr := h.catalog.Place(ctx, placeID); pErr == nil {
+			v := placeView(lang, h.username, place, dishes, saved, h.users.IsAdmin(userID))
+			if _, eErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
+				ChatID:      q.Message.Message.Chat.ID,
+				MessageID:   q.Message.Message.ID,
+				ReplyMarkup: v.markup,
+			}); eErr != nil {
+				h.logger.WarnContext(ctx, "не удалось обновить кнопки карточки", "event", "edit_markup_failed", "user_id", userID, "error_kind", ErrorKind(eErr))
+			}
+		}
+	}
 }
 
 func (h *Handler) showDish(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {

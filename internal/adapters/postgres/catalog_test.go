@@ -140,6 +140,9 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RatePlace(ctx, dupPlace, 1, 10, now); err != nil {
 		t.Fatal(err)
 	}
+	if saved, err := s.ToggleSavedPlace(ctx, 2, dupPlace, now); err != nil || !saved {
+		t.Fatalf("сохранение заведения: %v, %v", saved, err)
+	}
 	dupDishSame, err := s.AddDish(ctx, domain.Dish{PlaceID: dupPlace, Name: "классика"}, 1, now)
 	if err != nil {
 		t.Fatal(err)
@@ -153,6 +156,12 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if err := s.MergePlace(ctx, near, dupPlace, now); err != nil {
 		t.Fatal(err)
+	}
+	if isSaved, err := s.IsPlaceSaved(ctx, 2, near); err != nil || !isSaved {
+		t.Fatalf("закладка не перенесена при объединении: %v, %v", isSaved, err)
+	}
+	if savedList, err := s.SavedPlaces(ctx, 2, 10); err != nil || len(savedList) != 1 || savedList[0].ID != near {
+		t.Fatalf("список сохранённых: %+v, %v", savedList, err)
 	}
 	if _, err := s.Place(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("дубль не скрыт: %v", err)

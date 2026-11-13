@@ -58,7 +58,7 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			fb.calls = append(fb.calls, apiCall{method: method, body: body})
 			fb.mu.Unlock()
 			resp := `{"ok":true,"result":true}`
-			if strings.HasPrefix(method, "send") {
+			if strings.HasPrefix(method, "send") || strings.HasPrefix(method, "editMessage") {
 				resp = `{"ok":true,"result":{"message_id":1,"date":1,"chat":{"id":1,"type":"private"}}}`
 			}
 			return &http.Response{
@@ -147,6 +147,33 @@ type stubCatalog struct {
 	places []domain.Place
 	dishes []domain.Dish
 	query  string
+	saved  map[int64]bool
+}
+
+func (c *stubCatalog) ToggleSavedPlace(_ context.Context, _, placeID int64) (bool, error) {
+	if c.saved == nil {
+		c.saved = map[int64]bool{}
+	}
+	if c.saved[placeID] {
+		delete(c.saved, placeID)
+		return false, nil
+	}
+	c.saved[placeID] = true
+	return true, nil
+}
+
+func (c *stubCatalog) IsPlaceSaved(_ context.Context, _, placeID int64) (bool, error) {
+	return c.saved[placeID], nil
+}
+
+func (c *stubCatalog) SavedPlaces(context.Context, int64) ([]domain.Place, error) {
+	var out []domain.Place
+	for _, p := range c.places {
+		if c.saved[p.ID] {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 func (c *stubCatalog) Search(_ context.Context, _ int64, query string) ([]domain.Place, []domain.Dish, error) {
@@ -488,5 +515,46 @@ func TestHandlerListWidgetCityAndQueries(t *testing.T) {
 	calls = fb.listCalls()
 	if len(calls) != 7 || calls[6].method != "sendMessage" {
 		t.Fatalf("для старого клиента ожидался обычный sendMessage: %+v", calls)
+	}
+}
+
+func TestHandlerSavedPlacesToggleAndList(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{{ID: 5, Name: "Шаурма №1", CityName: "Тбилиси", Rating: domain.Rating{Score: 48, Count: 9}}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "q_sv",
+			From: models.User{ID: 10},
+			Data: "sv:5",
+			Message: models.MaybeInaccessibleMessage{
+				Type:    models.MaybeInaccessibleMessageTypeMessage,
+				Message: &models.Message{ID: 42, Date: 1, Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}},
+			},
+		},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 2 || calls[0].method != "answerCallbackQuery" || calls[1].method != "editMessageReplyMarkup" {
+		t.Fatalf("ожидались answerCallbackQuery и editMessageReplyMarkup: %+v", calls)
+	}
+	markupRaw, _ := json.Marshal(calls[1].body["reply_markup"])
+	if !strings.Contains(string(markupRaw), tr(domain.LangRU).btnSavedPlace) {
+		t.Fatalf("кнопка не переключилась в сохранённое состояние: %s", string(markupRaw))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/saved",
+		},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 3 || !strings.Contains(calls[2].body["text"].(string), "Шаурма №1") {
+		t.Fatalf("ожидался список сохранённых заведений: %+v", calls)
 	}
 }

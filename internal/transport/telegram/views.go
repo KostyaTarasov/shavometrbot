@@ -236,7 +236,30 @@ func searchView(lang domain.Lang, query string, places []domain.Place, dishes []
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, admin bool) view {
+func savedPlacesView(lang domain.Lang, places []domain.Place) view {
+	t := tr(lang)
+	if len(places) == 0 {
+		return view{
+			text:   t.savedPlacesEmpty,
+			markup: inline(button(t.btnCities, "cities")),
+		}
+	}
+	lines := []string{t.savedPlacesTitle, ""}
+	var rows [][]models.InlineKeyboardButton
+	for _, p := range places {
+		line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(p.Name), html.EscapeString(p.CityName))
+		label := btnPlacePrefix + p.Name + " · " + p.CityName
+		if p.Rating.Count > 0 {
+			line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), p.Rating.Score, p.Rating.Count)
+			label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
+		}
+		lines = append(lines, line)
+		rows = append(rows, button(label, "p:"+strconv.FormatInt(p.ID, 10)))
+	}
+	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+}
+
+func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, saved, admin bool) view {
 	t := tr(lang)
 	where := p.CityName
 	if p.Address != "" {
@@ -256,10 +279,17 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		}
 	}
 	id := strconv.FormatInt(p.ID, 10)
-	rows := [][]models.InlineKeyboardButton{{
-		{Text: t.btnRate, CallbackData: "rp:" + id, Style: btnStylePrimary},
-		{Text: t.btnAddDish, CallbackData: "ad:" + id},
-	}}
+	saveLabel := t.btnSavePlace
+	if saved {
+		saveLabel = t.btnSavedPlace
+	}
+	rows := [][]models.InlineKeyboardButton{
+		{
+			{Text: t.btnRate, CallbackData: "rp:" + id, Style: btnStylePrimary},
+			{Text: t.btnAddDish, CallbackData: "ad:" + id},
+		},
+		button(saveLabel, "sv:"+id),
+	}
 	if len(dishes) == 0 {
 		lines = append(lines, t.dishesEmpty)
 	} else {

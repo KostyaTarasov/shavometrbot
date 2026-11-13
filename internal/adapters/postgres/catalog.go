@@ -416,6 +416,16 @@ func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now
 			[]any{targetID, duplicateID},
 		},
 		{
+			`INSERT INTO saved_places (user_id, place_id, created_at)
+			SELECT user_id, $1, created_at FROM saved_places WHERE place_id = $2
+			ON CONFLICT (user_id, place_id) DO NOTHING`,
+			[]any{targetID, duplicateID},
+		},
+		{
+			`DELETE FROM saved_places WHERE place_id = $1`,
+			[]any{duplicateID},
+		},
+		{
 			`UPDATE places SET hidden_at = $2 WHERE id = $1`,
 			[]any{duplicateID, now},
 		},
@@ -592,6 +602,49 @@ func (s *Store) HideDishReview(ctx context.Context, dishID, userID int64, now ti
 func (s *Store) SetGooglePlaceID(ctx context.Context, placeID int64, googlePlaceID string) error {
 	_, err := s.pool.Exec(ctx, `UPDATE places SET google_place_id = $2 WHERE id = $1`, placeID, googlePlaceID)
 	return err
+}
+
+func (s *Store) ToggleSavedPlace(ctx context.Context, userID, placeID int64, now time.Time) (bool, error) {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM saved_places WHERE user_id = $1 AND place_id = $2`, userID, placeID)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() > 0 {
+		return false, nil
+	}
+	tag, err = s.pool.Exec(ctx, `INSERT INTO saved_places (user_id, place_id, created_at)
+		SELECT $1, id, $3 FROM places WHERE id = $2 AND hidden_at IS NULL
+		ON CONFLICT (user_id, place_id) DO NOTHING`, userID, placeID, now)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() == 0 {
+		return false, domain.ErrNotFound
+	}
+	return true, nil
+}
+
+func (s *Store) IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error) {
+	var saved bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM saved_places sp
+		JOIN places p ON p.id = sp.place_id
+		WHERE sp.user_id = $1 AND sp.place_id = $2 AND p.hidden_at IS NULL
+	)`, userID, placeID).Scan(&saved)
+	return saved, err
+}
+
+func (s *Store) SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
+		JOIN saved_places sp ON sp.place_id = p.id AND sp.user_id = $1
+		WHERE p.hidden_at IS NULL
+		GROUP BY p.id, c.name, sp.created_at
+		ORDER BY sp.created_at DESC, p.id DESC
+		LIMIT $2`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanPlaces(rows)
 }
 
 func scanReviews(rows pgx.Rows) ([]domain.Review, error) {
