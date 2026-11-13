@@ -14,6 +14,19 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shavometr
+          POSTGRES_PASSWORD: testpass
+          POSTGRES_DB: shavometr_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U shavometr -d shavometr_test"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,7 +38,17 @@ jobs:
       - uses: golangci/golangci-lint-action@4afd733a84b1f43292c63897423277bb7f4313a9
         with:
           version: v2.15.0
+      - name: Apply migrations
+        env:
+          PGPASSWORD: testpass
+        run: |
+          set -euo pipefail
+          for f in migrations/*.up.sql; do
+            psql -h 127.0.0.1 -U shavometr -d shavometr_test -v ON_ERROR_STOP=1 -f "$f"
+          done
       - name: Go checks
+        env:
+          TEST_DATABASE_URL: postgres://shavometr:testpass@127.0.0.1:5432/shavometr_test?sslmode=disable
         run: |
           set -euo pipefail
           test -z "$(gofmt -l cmd internal)"
@@ -95,4 +118,4 @@ jobs:
             "$DEPLOY_USER@$DEPLOY_HOST"
       - name: Remove key material
         if: always()
-        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
+        run: rm -rf ~/.ssh
