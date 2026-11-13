@@ -1099,6 +1099,10 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 			h.logger.WarnContext(ctx, "не удалось проверить статус виджета", "event", "widget_state_failed", "user_id", chatID, "error_kind", ErrorKind(err))
 		} else if useWidget {
 			htmlDoc, width, height, chatData := v.widget.params(probe)
+			replyMarkup := v.markup
+			if !probe && v.widgetMarkup != nil {
+				replyMarkup = v.widgetMarkup
+			}
 			wParams := &bot.SendWidgetParams{
 				ChatID:       chatID,
 				HTML:         htmlDoc,
@@ -1108,14 +1112,16 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 				Caption:      widgetCaption(v.text),
 				ParseMode:    models.ParseModeHTML,
 				AllowQueries: true,
-				ReplyMarkup:  v.markup,
+				ReplyMarkup:  replyMarkup,
 			}
 			if _, err := b.SendWidget(ctx, wParams); err == nil {
 				h.logger.InfoContext(ctx, "виджет отправлен", "event", "widget_sent", "user_id", chatID)
 				return
 			} else {
 				h.logger.WarnContext(ctx, "не удалось отправить виджет", "event", "widget_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
-				h.markWidgetUnsupported(ctx, chatID)
+				if isWidgetExplicitlyUnsupported(err) {
+					h.markWidgetUnsupported(ctx, chatID)
+				}
 			}
 		}
 	}
@@ -1163,6 +1169,17 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 
 func stripTgTime(s string) string {
 	return tgTimeTagPattern.ReplaceAllString(s, "$1")
+}
+
+func isWidgetExplicitlyUnsupported(err error) bool {
+	if !errors.Is(err, bot.ErrorBadRequest) {
+		return false
+	}
+	msg := strings.ToUpper(err.Error())
+	return strings.Contains(msg, "WIDGET_NOT_ALLOWED") ||
+		strings.Contains(msg, "WIDGET_NOT_SUPPORTED") ||
+		strings.Contains(msg, "WIDGETS_DISABLED") ||
+		strings.Contains(msg, "UNKNOWN METHOD")
 }
 
 func (h *Handler) dialog(ctx context.Context, userID int64) domain.Dialog {

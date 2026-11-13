@@ -237,6 +237,7 @@ type texts struct {
 	wListEmpty          string
 	wLoading            string
 	wOpening            string
+	wWaitHint           string
 	ratingWords         [3]string
 	placeWords          [3]string
 }
@@ -446,6 +447,7 @@ var locales = map[domain.Lang]texts{
 		wListEmpty:        "Пока пусто",
 		wLoading:          "Загрузка…",
 		wOpening:          "Открываю…",
+		wWaitHint:         "Подожди пару секунд…",
 		ratingWords:       [3]string{"оценка", "оценки", "оценок"},
 		placeWords:        [3]string{"место", "места", "мест"},
 	},
@@ -653,6 +655,7 @@ var locales = map[domain.Lang]texts{
 		wListEmpty:        "Nothing yet",
 		wLoading:          "Loading…",
 		wOpening:          "Opening…",
+		wWaitHint:         "Wait a moment…",
 		ratingWords:       [3]string{"rating", "ratings", "ratings"},
 		placeWords:        [3]string{"place", "places", "places"},
 	},
@@ -860,6 +863,7 @@ var locales = map[domain.Lang]texts{
 		wListEmpty:        "ჯერ ცარიელია",
 		wLoading:          "იტვირთება…",
 		wOpening:          "იხსნება…",
+		wWaitHint:         "მოიცადეთ…",
 		ratingWords:       [3]string{"შეფასება", "შეფასება", "შეფასება"},
 		placeWords:        [3]string{"ადგილი", "ადგილი", "ადგილი"},
 	},

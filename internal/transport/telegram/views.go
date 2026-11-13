@@ -16,10 +16,11 @@ import (
 )
 
 type view struct {
-	text   string
-	photo  string
-	markup models.ReplyMarkup
-	widget *widgetSpec
+	text         string
+	photo        string
+	markup       models.ReplyMarkup
+	widgetMarkup models.ReplyMarkup
+	widget       *widgetSpec
 }
 
 func statsView(stats domain.UserStats) view {
@@ -150,10 +151,12 @@ func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total 
 	if unrated := countUnrated(places); unrated > 0 {
 		text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 	}
+	addRow := button(t.btnAddHere, "ah")
 	return view{
-		text:   text,
-		markup: inline(append(rows, button(t.btnAddHere, "ah"))...),
-		widget: nearbyListWidget(lang, pt, places, total, extended),
+		text:         text,
+		markup:       inline(append(rows, addRow)...),
+		widgetMarkup: inline(addRow),
+		widget:       nearbyListWidget(lang, pt, places, total, extended),
 	}
 }
 
@@ -193,14 +196,15 @@ func cityView(lang domain.Lang, botUsername string, c domain.City, places []doma
 	}
 	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places, false)
 	share := shareButton(lang, botUsername, string(domain.DeepLinkCity), c.ID, fmt.Sprintf(shareCityText, c.Name))
-	rows = append(rows, []models.InlineKeyboardButton{
+	footer := []models.InlineKeyboardButton{
 		share,
 		{Text: t.btnAllCities, CallbackData: "cities"},
-	})
+	}
 	return view{
-		text:   text,
-		markup: inline(rows...),
-		widget: cityListWidget(lang, c, places, total),
+		text:         text,
+		markup:       inline(append(rows, footer)...),
+		widgetMarkup: inline(footer),
+		widget:       cityListWidget(lang, c, places, total),
 	}
 }
 

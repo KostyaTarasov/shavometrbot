@@ -24,7 +24,7 @@ const (
 	listWidgetHeight   = 370
 	maxWidgetDataBytes = 1024
 	maxListTitleBytes  = 90
-	coordScale         = 1e5
+	coordScale         = 1e3
 )
 
 type listWidgetSpec struct {
@@ -54,7 +54,7 @@ type listWidgetData struct {
 	Total int             `json:"n"`
 	Probe int             `json:"p,omitempty"`
 	Err   string          `json:"e,omitempty"`
-	UI    *[8]string      `json:"u,omitempty"`
+	UI    *[9]string      `json:"u,omitempty"`
 	Items []listWidgetRow `json:"x"`
 }
 
@@ -170,7 +170,7 @@ func buildListChatData(spec listWidgetSpec, probe bool) string {
 	if spec.mode == "n" || spec.mode == "nx" {
 		sort0, sort1 = t.wSortNear, t.wSortRating
 	}
-	ui := [8]string{
+	ui := [9]string{
 		t.wTabPlaces,
 		t.wTabDishes,
 		sort0,
@@ -179,6 +179,7 @@ func buildListChatData(spec listWidgetSpec, probe bool) string {
 		t.wLoading,
 		t.wOpening,
 		t.fewRatings,
+		t.wWaitHint,
 	}
 	p := 0
 	if probe {
@@ -281,12 +282,12 @@ func parseListWidgetQuery(data string) (listQuery, bool) {
 		if len(parts) != 7 {
 			return listQuery{}, false
 		}
-		latE5, err1 := strconv.ParseInt(parts[2], 10, 64)
-		lonE5, err2 := strconv.ParseInt(parts[3], 10, 64)
+		latScaled, err1 := strconv.ParseInt(parts[2], 10, 64)
+		lonScaled, err2 := strconv.ParseInt(parts[3], 10, 64)
 		if err1 != nil || err2 != nil {
 			return listQuery{}, false
 		}
-		pt := domain.Point{Lat: float64(latE5) / coordScale, Lon: float64(lonE5) / coordScale}
+		pt := domain.Point{Lat: float64(latScaled) / coordScale, Lon: float64(lonScaled) / coordScale}
 		if pt.Lat < -90 || pt.Lat > 90 || pt.Lon < -180 || pt.Lon > 180 {
 			return listQuery{}, false
 		}
@@ -296,7 +297,7 @@ func parseListWidgetQuery(data string) (listQuery, bool) {
 		}
 		return listQuery{
 			mode:  parts[1],
-			ref:   fmt.Sprintf("%d:%d", latE5, lonE5),
+			ref:   fmt.Sprintf("%d:%d", latScaled, lonScaled),
 			point: pt,
 			tab:   tab,
 			sort:  sort,

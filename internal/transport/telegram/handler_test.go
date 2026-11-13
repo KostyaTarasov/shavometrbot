@@ -28,10 +28,12 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 type fakeBotServer struct {
-	mu           sync.Mutex
-	calls        []apiCall
-	rejectTgTime bool
-	bot          *bot.Bot
+	mu              sync.Mutex
+	calls           []apiCall
+	rejectTgTime    bool
+	widgetErrStatus int
+	widgetErrDesc   string
+	bot             *bot.Bot
 }
 
 func newFakeBotServer(t *testing.T) *fakeBotServer {
@@ -58,7 +60,16 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			fb.mu.Lock()
 			fb.calls = append(fb.calls, apiCall{method: method, body: body})
 			rejectTg := fb.rejectTgTime
+			wStatus := fb.widgetErrStatus
+			wDesc := fb.widgetErrDesc
 			fb.mu.Unlock()
+			if method == "sendWidget" && wStatus != 0 {
+				return &http.Response{
+					StatusCode: wStatus,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       io.NopCloser(bytes.NewBufferString(`{"ok":false,"error_code":` + jsonNumber(wStatus) + `,"description":` + jsonQuote(wDesc) + `}`)),
+				}, nil
+			}
 			if rejectTg {
 				textField, _ := body["text"].(string)
 				capField, _ := body["caption"].(string)
@@ -97,18 +108,29 @@ func (fb *fakeBotServer) listCalls() []apiCall {
 	return out
 }
 
+func jsonNumber(v int) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+func jsonQuote(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
 type stubUsers struct {
 	Users
-	lang          domain.Lang
-	payload       string
-	registerCalls int
-	dialog        domain.Dialog
-	useWidget     bool
-	probe         bool
-	admin         bool
-	adminIDs      []int64
-	deletedID     int64
-	publicName    bool
+	lang              domain.Lang
+	payload           string
+	registerCalls     int
+	dialog            domain.Dialog
+	useWidget         bool
+	probe             bool
+	markedUnsupported int
+	admin             bool
+	adminIDs          []int64
+	deletedID         int64
+	publicName        bool
 }
 
 func (s *stubUsers) Register(_ context.Context, _ domain.User, payload string) (domain.Lang, error) {
@@ -159,6 +181,7 @@ func (s *stubUsers) MarkWidgetSupported(context.Context, int64) error {
 }
 
 func (s *stubUsers) MarkWidgetUnsupported(context.Context, int64) error {
+	s.markedUnsupported++
 	return nil
 }
 
@@ -1043,5 +1066,57 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 	})
 	if len(cat.hiddenPlaces) != 1 || cat.hiddenPlaces[0] != 5 {
 		t.Fatalf("второе нажатие hp:5 должно скрывать заведение: %+v", cat.hiddenPlaces)
+	}
+}
+
+func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, useWidget: true, probe: false}
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1", Rating: domain.Rating{Score: 48, Count: 12}},
+		},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_city_sup", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	calls := fb.listCalls()
+	supMarkup, _ := calls[1].body["reply_markup"].(string)
+	if strings.Contains(supMarkup, "p:5") || !strings.Contains(supMarkup, "cities") {
+		t.Fatalf("для подтверждённого клиента под виджетом списка должны оставаться только компактные кнопки без списка мест: %s", supMarkup)
+	}
+
+	users.probe = true
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_city_probe", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	calls = fb.listCalls()
+	probeMarkup, _ := calls[3].body["reply_markup"].(string)
+	if !strings.Contains(probeMarkup, "p:5") {
+		t.Fatalf("при пробе виджета под ним должны сохраняться кнопки мест: %s", probeMarkup)
+	}
+
+	fb.mu.Lock()
+	fb.widgetErrStatus = http.StatusBadRequest
+	fb.widgetErrDesc = "Bad Request: can't parse entities"
+	fb.mu.Unlock()
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_html_err", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	if users.markedUnsupported != 0 {
+		t.Fatalf("ошибка HTML не должна помечать клиент как неподдерживаемый: %d", users.markedUnsupported)
+	}
+
+	fb.mu.Lock()
+	fb.widgetErrStatus = http.StatusBadRequest
+	fb.widgetErrDesc = "Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED"
+	fb.mu.Unlock()
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_not_allowed", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	if users.markedUnsupported != 1 {
+		t.Fatalf("явная неподдержка виджета должна помечать клиент как неподдерживаемый: %d", users.markedUnsupported)
 	}
 }

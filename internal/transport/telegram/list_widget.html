@@ -244,7 +244,7 @@ body {
     n: 0,
     p: 0,
     e: "",
-    u: ["🌯 Заведения", "🍽 Блюда", "★ Рейтинг", "🔥 Оценки", "Пока пусто", "Загрузка…", "Открываю…", "мало оценок"],
+    u: ["🌯 Заведения", "🍽 Блюда", "★ Рейтинг", "🔥 Оценки", "Пока пусто", "Загрузка…", "Открываю…", "мало оценок", "Подожди пару секунд…"],
     x: []
   };
   var busy = false, statusMsg = "", probed = false, reqTimes = [];
@@ -264,7 +264,13 @@ body {
     return reqTimes.length < 5;
   }
   function sendReq(payload, msg, onDone) {
-    if (!canRequest()) return false;
+    if (!canRequest()) {
+      if (!busy && w.request && state.u && state.u[8]) {
+        state.e = state.u[8];
+        render();
+      }
+      return false;
+    }
     busy = true;
     statusMsg = msg || "…";
     state.e = "";
