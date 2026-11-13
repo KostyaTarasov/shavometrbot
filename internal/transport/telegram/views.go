@@ -131,7 +131,7 @@ func placeList(lang domain.Lang, title string, places []domain.Place, withDistan
 	return strings.Join(lines, "\n"), rows
 }
 
-func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total int, city string) view {
+func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total int, extended bool, city string) view {
 	t := tr(lang)
 	if len(places) == 0 {
 		text := t.nearbyEmpty
@@ -140,12 +140,28 @@ func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total 
 		}
 		return view{text: text, markup: inline(button(t.btnAddHere, "ah"))}
 	}
-	text, rows := placeList(lang, t.nearbyTitle, places, true)
+	title := t.nearbyTitle
+	if extended {
+		title = t.nearbyExtTitle
+	}
+	text, rows := placeList(lang, title, places, true)
+	if allUnrated(places) {
+		text += t.nearbyUnratedHint
+	}
 	return view{
 		text:   text,
 		markup: inline(append(rows, button(t.btnAddHere, "ah"))...),
-		widget: nearbyListWidget(lang, pt, places, total),
+		widget: nearbyListWidget(lang, pt, places, total, extended),
 	}
+}
+
+func allUnrated(places []domain.Place) bool {
+	for _, p := range places {
+		if p.Rating.Count > 0 {
+			return false
+		}
+	}
+	return len(places) > 0
 }
 
 func citiesView(lang domain.Lang, cities []domain.CityStat) view {

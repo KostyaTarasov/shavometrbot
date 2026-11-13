@@ -68,7 +68,7 @@ type listQuery struct {
 	page  int
 }
 
-func nearbyListWidget(lang domain.Lang, pt domain.Point, places []domain.Place, total int) *widgetSpec {
+func nearbyListWidget(lang domain.Lang, pt domain.Point, places []domain.Place, total int, extended bool) *widgetSpec {
 	if len(places) == 0 {
 		return nil
 	}
@@ -79,12 +79,16 @@ func nearbyListWidget(lang domain.Lang, pt domain.Point, places []domain.Place, 
 	if total < len(places) {
 		total = len(places)
 	}
+	mode, title := "n", tr(lang).wNearbyHdr
+	if extended {
+		mode, title = "nx", tr(lang).wNearbyExtHdr
+	}
 	ref := fmt.Sprintf("%d:%d", int64(math.Round(pt.Lat*coordScale)), int64(math.Round(pt.Lon*coordScale)))
 	return &widgetSpec{
 		list: &listWidgetSpec{
-			mode:  "n",
+			mode:  mode,
 			ref:   ref,
-			title: tr(lang).wNearbyHdr,
+			title: title,
 			total: total,
 			items: placeListRows(lang, pagePlaces, true),
 			lang:  lang,
@@ -163,7 +167,7 @@ func dishListRows(lang domain.Lang, dishes []domain.Dish, withDistance bool) []l
 func buildListChatData(spec listWidgetSpec, probe bool) string {
 	t := tr(spec.lang)
 	sort0, sort1 := t.wSortRating, t.wSortReviews
-	if spec.mode == "n" {
+	if spec.mode == "n" || spec.mode == "nx" {
 		sort0, sort1 = t.wSortNear, t.wSortRating
 	}
 	ui := [7]string{
@@ -272,7 +276,7 @@ func parseListWidgetQuery(data string) (listQuery, bool) {
 			sort: sort,
 			page: page,
 		}, true
-	case "n":
+	case "n", "nx":
 		if len(parts) != 7 {
 			return listQuery{}, false
 		}
@@ -290,7 +294,7 @@ func parseListWidgetQuery(data string) (listQuery, bool) {
 			return listQuery{}, false
 		}
 		return listQuery{
-			mode:  "n",
+			mode:  parts[1],
 			ref:   fmt.Sprintf("%d:%d", latE5, lonE5),
 			point: pt,
 			tab:   tab,
@@ -338,6 +342,7 @@ func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.Wi
 	var safePage, total int
 	var err error
 	secondary := lq.sort == 1
+	extended := lq.mode == "nx"
 	switch {
 	case lq.mode == "c" && lq.tab == "p":
 		var places []domain.Place
@@ -347,13 +352,13 @@ func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.Wi
 		var dishes []domain.Dish
 		dishes, safePage, total, err = h.catalog.CityDishesPage(ctx, lq.city, secondary, lq.page)
 		rows = dishListRows(lang, dishes, false)
-	case lq.mode == "n" && lq.tab == "p":
+	case (lq.mode == "n" || lq.mode == "nx") && lq.tab == "p":
 		var places []domain.Place
-		places, safePage, total, err = h.catalog.NearbyPlacesPage(ctx, lq.point, secondary, lq.page)
+		places, safePage, total, err = h.catalog.NearbyPlacesPage(ctx, lq.point, extended, secondary, lq.page)
 		rows = placeListRows(lang, places, true)
 	default:
 		var dishes []domain.Dish
-		dishes, safePage, total, err = h.catalog.NearbyDishesPage(ctx, lq.point, secondary, lq.page)
+		dishes, safePage, total, err = h.catalog.NearbyDishesPage(ctx, lq.point, extended, secondary, lq.page)
 		rows = dishListRows(lang, dishes, true)
 	}
 	if err != nil {

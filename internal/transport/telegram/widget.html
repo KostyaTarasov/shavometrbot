@@ -235,7 +235,7 @@ body {
   var nf = typeof Intl !== "undefined" && Intl.NumberFormat
     ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : { format: function (x) { return x.toFixed(1); } };
-  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, g: 0, m: 0, p: 0, l: ["😍 4.7", "🙂 3.7", "😕 2.5", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Ваша оценка"] };
+  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, g: 0, m: 0, p: 0, l: ["😍 4.7", "🙂 3.7", "😕 2.5", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Твоя оценка"] };
   var score = 45, prevScore = 45, rect = null, busy = false, probed = false;
 
   function fmt(v) { return nf.format(v / 10); }

@@ -27,6 +27,7 @@ type fakeRepo struct {
 	lastCityID   int64
 	searchQuery  string
 	searchCityID int64
+	nearbyRadii  []int
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -398,11 +399,24 @@ func TestSearch(t *testing.T) {
 	}
 }
 
-func (f *fakeRepo) NearbyPlacesPage(_ context.Context, _ domain.Point, _ bool, _, offset, limit int) ([]domain.Place, int, error) {
+func (f *fakeRepo) Nearby(_ context.Context, _ domain.Point, radiusM, _ int) ([]domain.Place, error) {
+	f.nearbyRadii = append(f.nearbyRadii, radiusM)
+	var out []domain.Place
+	for _, p := range f.places {
+		if p.Distance <= radiusM {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeRepo) NearbyPlacesPage(_ context.Context, _ domain.Point, _ bool, radiusM, offset, limit int) ([]domain.Place, int, error) {
+	f.nearbyRadii = append(f.nearbyRadii, radiusM)
 	return slicePage(f.places, offset, limit)
 }
 
-func (f *fakeRepo) NearbyDishesPage(_ context.Context, _ domain.Point, _ bool, _, offset, limit int) ([]domain.Dish, int, error) {
+func (f *fakeRepo) NearbyDishesPage(_ context.Context, _ domain.Point, _ bool, radiusM, offset, limit int) ([]domain.Dish, int, error) {
+	f.nearbyRadii = append(f.nearbyRadii, radiusM)
 	return slicePage(f.dishes, offset, limit)
 }
 
@@ -471,15 +485,61 @@ func TestPagedLists(t *testing.T) {
 		})
 	}
 
-	if _, _, _, err := svc.NearbyPlacesPage(t.Context(), domain.Point{Lat: 95, Lon: 0}, false, 0); !errors.Is(err, domain.ErrValidation) {
+	if _, _, _, err := svc.NearbyPlacesPage(t.Context(), domain.Point{Lat: 95, Lon: 0}, false, false, 0); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("ожидалась валидация координат: %v", err)
 	}
-	dishes, gotPage, gotTot, err := svc.NearbyDishesPage(t.Context(), domain.Point{Lat: 41.7, Lon: 44.8}, true, 3)
-	if err != nil || len(dishes) != 2 || gotPage != 0 || gotTot != 2 {
-		t.Fatalf("блюда рядом с возвратом к первой странице: len=%d page=%d total=%d err=%v", len(dishes), gotPage, gotTot, err)
+	dishes, gotPage, gotTot, err := svc.NearbyDishesPage(t.Context(), domain.Point{Lat: 41.7, Lon: 44.8}, true, true, 3)
+	if err != nil || len(dishes) != 2 || gotPage != 0 || gotTot != 2 || repo.nearbyRadii[len(repo.nearbyRadii)-1] != nearbyExtendedRadiusM {
+		t.Fatalf("блюда рядом с возвратом к первой странице: len=%d page=%d total=%d radii=%v err=%v", len(dishes), gotPage, gotTot, repo.nearbyRadii, err)
 	}
 	cityDishes, gotPage, gotTot, err := svc.CityDishesPage(t.Context(), 7, true, 0)
 	if err != nil || len(cityDishes) != 2 || gotPage != 0 || gotTot != 2 {
 		t.Fatalf("блюда города: len=%d page=%d total=%d err=%v", len(cityDishes), gotPage, gotTot, err)
+	}
+}
+
+func TestNearbyFallbackRadius(t *testing.T) {
+	pt := domain.Point{Lat: 41.7, Lon: 44.8}
+	tests := []struct {
+		name      string
+		places    []domain.Place
+		wantLen   int
+		wantExt   bool
+		wantRadii int
+		wantVisit bool
+	}{
+		{
+			name:      "найдено в 3 км",
+			places:    []domain.Place{{ID: 1, CityID: 7, Name: "Близко", Distance: 800}},
+			wantLen:   1,
+			wantExt:   false,
+			wantRadii: 1,
+			wantVisit: true,
+		},
+		{
+			name:      "расширение до 10 км",
+			places:    []domain.Place{{ID: 2, CityID: 7, Name: "Подальше", Distance: 5500}},
+			wantLen:   1,
+			wantExt:   true,
+			wantRadii: 2,
+			wantVisit: true,
+		},
+		{
+			name:      "пусто даже в 10 км",
+			places:    []domain.Place{{ID: 3, CityID: 7, Name: "В другом районе", Distance: 15000}},
+			wantLen:   0,
+			wantExt:   false,
+			wantRadii: 2,
+			wantVisit: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{places: tt.places}
+			got, ext, err := New(repo, fakeGeo{}).Nearby(t.Context(), 10, pt)
+			if err != nil || len(got) != tt.wantLen || ext != tt.wantExt || len(repo.nearbyRadii) != tt.wantRadii || repo.visited != tt.wantVisit {
+				t.Fatalf("результат Nearby: len=%d ext=%v radii=%v visited=%v err=%v", len(got), ext, repo.nearbyRadii, repo.visited, err)
+			}
+		})
 	}
 }

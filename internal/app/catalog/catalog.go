@@ -12,18 +12,19 @@ import (
 )
 
 const (
-	ListPageSize     = 5
-	ListLimit        = 20
-	maxNameLen       = 100
-	maxAddressLen    = 200
-	maxReviewLen     = 300
-	maxPhotoIDLen    = 256
-	nearbyRadiusM    = 3000
-	duplicateRadiusM = 150
-	searchLimit      = 10
-	similarLimit     = 5
-	reviewLimit      = 3
-	dailyRatingLimit = 20
+	ListPageSize          = 5
+	ListLimit             = 20
+	maxNameLen            = 100
+	maxAddressLen         = 200
+	maxReviewLen          = 300
+	maxPhotoIDLen         = 256
+	nearbyRadiusM         = 3000
+	nearbyExtendedRadiusM = 10000
+	duplicateRadiusM      = 150
+	searchLimit           = 10
+	similarLimit          = 5
+	reviewLimit           = 3
+	dailyRatingLimit      = 20
 )
 
 type Repository interface {
@@ -134,34 +135,54 @@ func (s *Service) FindAddress(ctx context.Context, address string) (domain.Point
 	return p, c, err
 }
 
-func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, error) {
+func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, bool, error) {
+	if err := validatePoint(p); err != nil {
+		return nil, false, err
+	}
 	places, err := s.repo.Nearby(ctx, p, nearbyRadiusM, ListLimit)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	extended := false
+	if len(places) == 0 {
+		places, err = s.repo.Nearby(ctx, p, nearbyExtendedRadiusM, ListLimit)
+		if err != nil {
+			return nil, false, err
+		}
+		extended = len(places) > 0
 	}
 	if len(places) > 0 && userID > 0 {
 		if err := s.repo.VisitCity(ctx, userID, places[0].CityID, s.now()); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
-	return places, nil
+	return places, extended, nil
 }
 
-func (s *Service) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, page int) ([]domain.Place, int, int, error) {
+func nearbyRadius(extended bool) int {
+	if extended {
+		return nearbyExtendedRadiusM
+	}
+	return nearbyRadiusM
+}
+
+func (s *Service) NearbyPlacesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Place, int, int, error) {
 	if err := validatePoint(p); err != nil {
 		return nil, 0, 0, err
 	}
+	radius := nearbyRadius(extended)
 	return fetchPage(page, func(offset, limit int) ([]domain.Place, int, error) {
-		return s.repo.NearbyPlacesPage(ctx, p, byRating, nearbyRadiusM, offset, limit)
+		return s.repo.NearbyPlacesPage(ctx, p, byRating, radius, offset, limit)
 	})
 }
 
-func (s *Service) NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, page int) ([]domain.Dish, int, int, error) {
+func (s *Service) NearbyDishesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Dish, int, int, error) {
 	if err := validatePoint(p); err != nil {
 		return nil, 0, 0, err
 	}
+	radius := nearbyRadius(extended)
 	return fetchPage(page, func(offset, limit int) ([]domain.Dish, int, error) {
-		return s.repo.NearbyDishesPage(ctx, p, byRating, nearbyRadiusM, offset, limit)
+		return s.repo.NearbyDishesPage(ctx, p, byRating, radius, offset, limit)
 	})
 }
 

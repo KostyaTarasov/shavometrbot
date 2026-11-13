@@ -146,3 +146,22 @@ func TestSearchView(t *testing.T) {
 		t.Fatalf("неожиданные кнопки результатов поиска: %+v", rows)
 	}
 }
+
+func TestNearbyViewExtendedAndUnratedHint(t *testing.T) {
+	pt := domain.Point{Lat: 41.7, Lon: 44.8}
+	v := nearbyView(domain.LangRU, pt, []domain.Place{
+		{ID: 1, Name: "OSM Шаурма", Distance: 4200},
+	}, 1, true, "")
+	if !strings.Contains(v.text, "ближайшие в 10 км") || !strings.Contains(v.text, "Поставь первую оценку") {
+		t.Fatalf("нет заголовка 10 км или призыва к первой оценке: %s", v.text)
+	}
+	if v.widget == nil || v.widget.list == nil || v.widget.list.mode != "nx" {
+		t.Fatalf("ожидался виджет расширенного списка рядом: %+v", v.widget)
+	}
+	rated := nearbyView(domain.LangRU, pt, []domain.Place{
+		{ID: 1, Name: "Оценённая", Distance: 400, Rating: domain.Rating{Score: 47, Count: 3}},
+	}, 1, false, "")
+	if strings.Contains(rated.text, "Поставь первую оценку") {
+		t.Fatalf("призыв к первой оценке не должен показываться при наличии оценок: %s", rated.text)
+	}
+}

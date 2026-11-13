@@ -39,9 +39,9 @@ type Catalog interface {
 	Locate(context.Context, domain.Point) (domain.City, error)
 	LocateUser(ctx context.Context, userID int64, p domain.Point) (domain.City, error)
 	FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error)
-	Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, error)
-	NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, page int) ([]domain.Place, int, int, error)
-	NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, page int) ([]domain.Dish, int, int, error)
+	Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, bool, error)
+	NearbyPlacesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Place, int, int, error)
+	NearbyDishesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Dish, int, int, error)
 	Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error)
 	SimilarPlaces(ctx context.Context, cityID int64, name, address string, p *domain.Point) ([]domain.Place, error)
 	AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error)
@@ -466,12 +466,12 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 
 func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point) {
 	h.setDialog(ctx, userID, domain.Dialog{LastPoint: &p})
-	places, err := h.catalog.Nearby(ctx, userID, p)
+	places, extended, err := h.catalog.Nearby(ctx, userID, p)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places))
+	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
 	city := ""
 	if len(places) == 0 {
 		h.sendLocationAction(ctx, b, userID)
@@ -483,11 +483,11 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	}
 	total := len(places)
 	if len(places) >= catalog.ListLimit {
-		if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, false, 0); pErr == nil && cnt > total {
+		if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, extended, false, 0); pErr == nil && cnt > total {
 			total = cnt
 		}
 	}
-	h.send(ctx, b, userID, nearbyView(lang, p, places, total, city))
+	h.send(ctx, b, userID, nearbyView(lang, p, places, total, extended, city))
 }
 
 func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {

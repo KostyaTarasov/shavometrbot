@@ -180,7 +180,7 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 		t.Fatalf("некорректный JSON chat_data города: %+v, err=%v", parsedCity, err)
 	}
 
-	nearSpec := nearbyListWidget(domain.LangKA, domain.Point{Lat: 41.71513, Lon: 44.8271}, places, 18)
+	nearSpec := nearbyListWidget(domain.LangKA, domain.Point{Lat: 41.71513, Lon: 44.8271}, places, 18, true)
 	_, _, _, nearData := nearSpec.params(false)
 	if len(nearData) > 1024 || !utf8.ValidString(nearData) {
 		t.Fatalf("chat_data рядом %d байт или некорректный UTF-8", len(nearData))
@@ -206,6 +206,9 @@ func TestParseListAndOpenWidgetQuery(t *testing.T) {
 	}
 	if lq, ok := parseListWidgetQuery("l:n:-3460372:-5838159:p:0:1"); !ok || lq.mode != "n" || lq.tab != "p" || lq.page != 1 {
 		t.Fatalf("разбор запроса рядом: %+v, %v", lq, ok)
+	}
+	if lq, ok := parseListWidgetQuery("l:nx:4171513:4482710:d:1:0"); !ok || lq.mode != "nx" || lq.tab != "d" || lq.sort != 1 {
+		t.Fatalf("разбор расширенного запроса рядом: %+v, %v", lq, ok)
 	}
 	for _, bad := range []string{"", "l:c:0:p:0:0", "l:c:7:x:0:0", "l:c:7:p:2:0", "l:n:99999999:0:p:0:0", strings.Repeat("a", 65)} {
 		if _, ok := parseListWidgetQuery(bad); ok {
