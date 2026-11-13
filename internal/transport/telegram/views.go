@@ -354,11 +354,15 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 	if showPhotoBtn {
 		rows = append(rows, button(t.btnPhoto, "php:"+id))
 	}
+	gURL := googleMapsURLForPlace(p)
 	if p.Point != nil {
-		mapURL := fmt.Sprintf(googleMapsURL, p.Point.Lat, p.Point.Lon)
 		rows = append(rows, []models.InlineKeyboardButton{
 			{Text: t.btnMap, CallbackData: "loc:" + id},
-			{Text: btnGoogleMaps, URL: mapURL},
+			{Text: t.btnGoogleReviews, URL: gURL},
+		})
+	} else {
+		rows = append(rows, []models.InlineKeyboardButton{
+			{Text: t.btnGoogleReviews, URL: gURL},
 		})
 	}
 	shareText := fmt.Sprintf(sharePlaceText, p.Name, p.CityName)
@@ -455,6 +459,20 @@ func cardTextAndPhoto(lang domain.Lang, baseLines []string, reviews []domain.Rev
 		}
 	}
 	return fullText, "", hasPhoto
+}
+
+func googleMapsURLForPlace(p domain.Place) string {
+	var parts []string
+	if p.Name != "" {
+		parts = append(parts, p.Name)
+	}
+	if p.Address != "" {
+		parts = append(parts, p.Address)
+	}
+	if p.CityName != "" {
+		parts = append(parts, p.CityName)
+	}
+	return googleMapsSearchURL + url.QueryEscape(strings.Join(parts, ", "))
 }
 
 func shareButton(lang domain.Lang, botUsername, kind string, id int64, shareText string) models.InlineKeyboardButton {

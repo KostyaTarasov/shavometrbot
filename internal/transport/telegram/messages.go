@@ -48,8 +48,7 @@ const (
 	shareCityText       = "🏆 %s"
 	btnStylePrimary     = "primary"
 	btnStyleDanger      = "danger"
-	btnGoogleMaps       = "🌐 Google Maps"
-	googleMapsURL       = "https://maps.google.com/?q=%.6f,%.6f"
+	googleMapsSearchURL = "https://www.google.com/maps/search/?api=1&query="
 	wCityHdrFmt         = "🏆 %s"
 	listSubSep          = " · "
 	dishPriceSep        = " — "
@@ -66,6 +65,7 @@ const (
 
 type texts struct {
 	welcomeText         string
+	deepLinkMenuHint    string
 	helpText            string
 	commandHelpText     string
 	privacyText         string
@@ -109,6 +109,7 @@ type texts struct {
 	btnPublicNameOff    string
 	btnBackProfile      string
 	btnMap              string
+	btnGoogleReviews    string
 	btnBack             string
 	btnCancel           string
 	btnAllCities        string
@@ -215,7 +216,8 @@ var locales = map[domain.Lang]texts{
 			"Покажу, где шаурма вкуснее\n\n" +
 			"📍 Нажми <b>Рядом со мной</b> снизу\n" +
 			"🔍 Или напиши название заведения",
-		helpText: "Выбери действие в меню снизу, напиши название заведения или отправь геопозицию 📍",
+		deepLinkMenuHint: "📍 Нажми <b>Рядом со мной</b> снизу — покажу шаурму поблизости",
+		helpText:         "Выбери действие в меню снизу, напиши название заведения или отправь геопозицию 📍",
 		commandHelpText: "🌯 <b>Справка по Шавометру</b>\n\n" +
 			"• <b>Поиск по названию</b> — просто напиши название заведения или блюда в чат\n" +
 			"• <b>Инлайн-режим</b> — набери <code>@shavometrbot</code> в любом чате, чтобы поделиться карточкой места или блюда\n" +
@@ -274,6 +276,7 @@ var locales = map[domain.Lang]texts{
 		btnPublicNameOff:    "🙈 Скрыть моё имя в отзывах и открытиях",
 		btnBackProfile:      "← В профиль",
 		btnMap:              "🗺 На карте",
+		btnGoogleReviews:    "⭐ Отзывы в Google Картах",
 		btnBack:             "← К заведению",
 		btnCancel:           "✖️ Отмена",
 		btnAllCities:        "🏙 Все города",
@@ -389,7 +392,8 @@ var locales = map[domain.Lang]texts{
 			"I'll show you where shawarma is best\n\n" +
 			"📍 Tap <b>Nearby</b> below\n" +
 			"🔍 Or type a place name",
-		helpText: "Choose an action below, type a place name, or send your location 📍",
+		deepLinkMenuHint: "📍 Tap <b>Nearby</b> below to see shawarma spots around you",
+		helpText:         "Choose an action below, type a place name, or send your location 📍",
 		commandHelpText: "🌯 <b>Shavometr Help</b>\n\n" +
 			"• <b>Search by name</b> — type any place or dish name directly in chat\n" +
 			"• <b>Inline mode</b> — type <code>@shavometrbot</code> in any chat to share a place or dish card\n" +
@@ -448,6 +452,7 @@ var locales = map[domain.Lang]texts{
 		btnPublicNameOff:    "🙈 Hide my name in reviews & discoveries",
 		btnBackProfile:      "← Back to profile",
 		btnMap:              "🗺 On map",
+		btnGoogleReviews:    "⭐ Google Maps reviews",
 		btnBack:             "← Back to place",
 		btnCancel:           "✖️ Cancel",
 		btnAllCities:        "🏙 All cities",
@@ -563,7 +568,8 @@ var locales = map[domain.Lang]texts{
 			"გაჩვენებთ, სად არის უკეთესი შაურმა\n\n" +
 			"📍 დააჭირეთ <b>ჩემთან ახლოს</b> ქვემოთ\n" +
 			"🔍 ან მოგვწერეთ ობიექტის სახელი",
-		helpText: "აირჩიეთ მოქმედება ქვედა მენიუში, მოგვწერეთ სახელი ან გაგზავნეთ მდებარეობა 📍",
+		deepLinkMenuHint: "📍 დააჭირეთ <b>ჩემთან ახლოს</b> ქვემოთ ახლომდებარე შაურმის სანახავად",
+		helpText:         "აირჩიეთ მოქმედება ქვედა მენიუში, მოგვწერეთ სახელი ან გაგზავნეთ მდებარეობა 📍",
 		commandHelpText: "🌯 <b>შავომეტრის დახმარება</b>\n\n" +
 			"• <b>ძებნა სახელით</b> — უბრალოდ მოგვწერეთ ობიექტის ან კერძის სახელი ჩატში\n" +
 			"• <b>ინლაინ რეჟიმი</b> — აკრიფეთ <code>@shavometrbot</code> ნებისმიერ ჩატში ბარათის გასაზიარებლად\n" +
@@ -622,6 +628,7 @@ var locales = map[domain.Lang]texts{
 		btnPublicNameOff:    "🙈 ჩემი სახელის დამალვა",
 		btnBackProfile:      "← პროფილზე",
 		btnMap:              "🗺 რუკაზე",
+		btnGoogleReviews:    "⭐ Google Maps მიმოხილვები",
 		btnBack:             "← ობიექტზე",
 		btnCancel:           "✖️ გაუქმება",
 		btnAllCities:        "🏙 ყველა ქალაქი",

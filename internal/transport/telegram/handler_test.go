@@ -286,8 +286,8 @@ func TestHandlerDeepLinkStart(t *testing.T) {
 		},
 	})
 	calls := fb.listCalls()
-	if users.payload != "p_5" || len(calls) != 1 || !strings.Contains(calls[0].body["text"].(string), "Шаурма №1") {
-		t.Fatalf("ожидалось открытие карточки по ссылке: payload=%q calls=%+v", users.payload, calls)
+	if users.payload != "p_5" || len(calls) != 2 || !strings.Contains(calls[0].body["text"].(string), "Шаурма №1") || calls[1].body["text"] != tr(domain.LangRU).deepLinkMenuHint || calls[1].body["reply_markup"] == nil {
+		t.Fatalf("ожидалось открытие карточки и отправка главного меню по ссылке: payload=%q calls=%+v", users.payload, calls)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -298,8 +298,8 @@ func TestHandlerDeepLinkStart(t *testing.T) {
 		},
 	})
 	calls = fb.listCalls()
-	if len(calls) != 2 || calls[1].body["text"] != tr(domain.LangRU).notFoundText {
-		t.Fatalf("скрытое заведение не должно открываться: %+v", calls)
+	if len(calls) != 3 || calls[2].body["text"] != tr(domain.LangRU).welcomeText || calls[2].body["reply_markup"] == nil {
+		t.Fatalf("для скрытого заведения ожидалось приветствие с главным меню: %+v", calls)
 	}
 }
 

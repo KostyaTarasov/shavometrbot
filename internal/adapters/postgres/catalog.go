@@ -91,7 +91,7 @@ func (s *Store) UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OS
 
 func (s *Store) Place(ctx context.Context, id int64) (domain.Place, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
-		WHERE p.id = $1 AND p.hidden_at IS NULL GROUP BY p.id, c.name`, id)
+		WHERE p.id = COALESCE((SELECT merged_into FROM places WHERE id = $1), $1) AND p.hidden_at IS NULL GROUP BY p.id, c.name`, id)
 	if err != nil {
 		return domain.Place{}, err
 	}
@@ -444,8 +444,12 @@ func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now
 			[]any{duplicateID},
 		},
 		{
-			`UPDATE places SET hidden_at = $2 WHERE id = $1`,
-			[]any{duplicateID, now},
+			`UPDATE places SET merged_into = $1 WHERE merged_into = $2`,
+			[]any{targetID, duplicateID},
+		},
+		{
+			`UPDATE places SET hidden_at = $2, merged_into = $3 WHERE id = $1`,
+			[]any{duplicateID, now, targetID},
 		},
 	}
 	for _, q := range queries {

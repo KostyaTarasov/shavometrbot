@@ -786,21 +786,36 @@ func (h *Handler) showPhoto(ctx context.Context, b *bot.Bot, userID int64, lang 
 }
 
 func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, link domain.DeepLink) {
+	var err error
 	switch link.Kind {
 	case domain.DeepLinkPlace, domain.DeepLinkQR:
-		h.showPlace(ctx, b, userID, lang, link.ID)
+		err = h.showPlaceErr(ctx, b, userID, lang, link.ID)
 	case domain.DeepLinkDish:
-		h.showDish(ctx, b, userID, lang, link.ID)
+		err = h.showDishErr(ctx, b, userID, lang, link.ID)
 	case domain.DeepLinkCity:
-		h.showCity(ctx, b, userID, lang, link.ID)
+		err = h.showCityErr(ctx, b, userID, lang, link.ID)
 	}
-}
-
-func (h *Handler) showCity(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
-	c, places, err := h.catalog.CityTop(ctx, id)
+	if errors.Is(err, domain.ErrNotFound) {
+		h.send(ctx, b, userID, view{text: tr(lang).welcomeText, markup: mainMenu(lang)})
+		return
+	}
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
+	}
+	h.send(ctx, b, userID, view{text: tr(lang).deepLinkMenuHint, markup: mainMenu(lang)})
+}
+
+func (h *Handler) showCity(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
+	if err := h.showCityErr(ctx, b, userID, lang, id); err != nil {
+		h.fail(ctx, b, userID, lang, err)
+	}
+}
+
+func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) error {
+	c, places, err := h.catalog.CityTop(ctx, id)
+	if err != nil {
+		return err
 	}
 	total := len(places)
 	if len(places) >= catalog.ListLimit {
@@ -810,17 +825,24 @@ func (h *Handler) showCity(ctx context.Context, b *bot.Bot, userID int64, lang d
 	}
 	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
 	h.send(ctx, b, userID, cityView(lang, h.username, c, places, total))
+	return nil
 }
 
 func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
+	if err := h.showPlaceErr(ctx, b, userID, lang, id); err != nil {
+		h.fail(ctx, b, userID, lang, err)
+	}
+}
+
+func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) error {
 	place, dishes, err := h.catalog.Place(ctx, id)
 	if err != nil {
-		h.fail(ctx, b, userID, lang, err)
-		return
+		return err
 	}
-	saved, _ := h.catalog.IsPlaceSaved(ctx, userID, id)
-	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", id)
+	saved, _ := h.catalog.IsPlaceSaved(ctx, userID, place.ID)
+	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", place.ID)
 	h.send(ctx, b, userID, placeView(lang, h.username, place, dishes, saved, h.users.IsAdmin(userID)))
+	return nil
 }
 
 func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -925,13 +947,19 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 }
 
 func (h *Handler) showDish(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
+	if err := h.showDishErr(ctx, b, userID, lang, id); err != nil {
+		h.fail(ctx, b, userID, lang, err)
+	}
+}
+
+func (h *Handler) showDishErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) error {
 	dish, err := h.catalog.Dish(ctx, id)
 	if err != nil {
-		h.fail(ctx, b, userID, lang, err)
-		return
+		return err
 	}
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
 	h.send(ctx, b, userID, dishView(lang, h.username, dish, h.users.IsAdmin(userID)))
+	return nil
 }
 
 func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, err error) {

@@ -185,8 +185,8 @@ func TestCatalogQueries(t *testing.T) {
 	if prof, err := s.AuthorProfile(ctx, 1); err != nil || !prof.PublicName || prof.PioneeredCount < 1 {
 		t.Fatalf("профиль автора: %+v, %v", prof, err)
 	}
-	if _, err := s.Place(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("дубль не скрыт: %v", err)
+	if redirected, err := s.Place(ctx, dupPlace); err != nil || redirected.ID != near {
+		t.Fatalf("ожидался переход с дубля на целевое заведение %d: %+v, %v", near, redirected, err)
 	}
 	mergedDishes, err := s.Dishes(ctx, near, prior)
 	if err != nil || len(mergedDishes) != 2 || mergedDishes[0].Rating != (domain.Rating{Score: 45, Count: 2}) {
@@ -203,6 +203,9 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if _, err := s.Place(ctx, near); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("скрытое заведение доступно: %v", err)
+	}
+	if _, err := s.Place(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("дубль скрытого целевого заведения доступен: %v", err)
 	}
 
 	if visited, err := s.HasVisitedCity(ctx, 1, city.ID); err != nil || visited {

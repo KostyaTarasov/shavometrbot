@@ -444,15 +444,15 @@ func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.D
 	if err != nil {
 		return domain.Place{}, nil, err
 	}
-	dishes, err := s.repo.Dishes(ctx, id, defaultPrior())
+	dishes, err := s.repo.Dishes(ctx, p.ID, defaultPrior())
 	if err != nil {
 		return domain.Place{}, nil, err
 	}
-	p.Reviews, err = s.repo.PlaceReviews(ctx, id, reviewLimit)
+	p.Reviews, err = s.repo.PlaceReviews(ctx, p.ID, reviewLimit)
 	if err != nil {
 		return domain.Place{}, nil, err
 	}
-	p.PioneerName, err = s.repo.PlacePioneer(ctx, id)
+	p.PioneerName, err = s.repo.PlacePioneer(ctx, p.ID)
 	if err != nil {
 		return domain.Place{}, nil, err
 	}

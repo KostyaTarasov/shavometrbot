@@ -50,7 +50,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Errorf("нет рейтинга, свежести или данных Google: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 3 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" || !strings.Contains(rows[2][0].URL, "start%3Dp_1") || rows[2][1].CallbackData != "fgp:1" {
+	if len(rows) != 4 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" || !strings.Contains(rows[2][0].URL, "google.com/maps/search/?api=1&query=") || !strings.Contains(rows[3][0].URL, "start%3Dp_1") || rows[3][1].CallbackData != "fgp:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
 	adminView := placeView(domain.LangRU, "shavometrbot", domain.Place{

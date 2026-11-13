@@ -86,9 +86,9 @@ func inlinePlaceResult(lang domain.Lang, botUsername string, p domain.Place) *mo
 		ratingText(lang, p.Rating, p.LastRatedAt),
 	}
 	deepURL := fmt.Sprintf(deepLinkFormat, botUsername, string(domain.DeepLinkPlace), p.ID)
-	row := []models.InlineKeyboardButton{{Text: t.btnOpenInBot, URL: deepURL}}
-	if p.Point != nil {
-		row = append(row, models.InlineKeyboardButton{Text: btnGoogleMaps, URL: fmt.Sprintf(googleMapsURL, p.Point.Lat, p.Point.Lon)})
+	row := []models.InlineKeyboardButton{
+		{Text: t.btnOpenInBot, URL: deepURL},
+		{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)},
 	}
 	return &models.InlineQueryResultArticle{
 		ID:          inlinePlaceIDPrefix + strconv.FormatInt(p.ID, 10),
