@@ -244,7 +244,7 @@ body {
     n: 0,
     p: 0,
     e: "",
-    u: ["🌯 Заведения", "🍽 Блюда", "★ Рейтинг", "🔥 Оценки", "Пока пусто", "Загрузка…", "Открываю…"],
+    u: ["🌯 Заведения", "🍽 Блюда", "★ Рейтинг", "🔥 Оценки", "Пока пусто", "Загрузка…", "Открываю…", "мало оценок"],
     x: []
   };
   var busy = false, statusMsg = "", probed = false, reqTimes = [];
@@ -333,7 +333,11 @@ body {
       r.btn.className = "row";
       r.rk.textContent = String(state.g * 5 + i + 1);
       r.rn.textContent = it.n || "";
-      r.rs.textContent = it.s || "";
+      var sub = it.s || "";
+      if (it.c > 0 && it.c < 3 && state.u && state.u[7]) {
+        sub = sub ? state.u[7] + " · " + sub : state.u[7];
+      }
+      r.rs.textContent = sub;
       if (it.c > 0 && it.a > 0) {
         r.rb.className = "rb";
         r.rb.textContent = "★ " + fmt(it.a) + " (" + it.c + ")";

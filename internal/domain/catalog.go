@@ -48,6 +48,11 @@ type Rating struct {
 	Count int
 }
 
+type RankPrior struct {
+	Weight int
+	Score  Score
+}
+
 type Review struct {
 	UserID      int64
 	Author      string

@@ -152,12 +152,16 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 	var dishes []domain.Dish
 	price := domain.Money{Minor: 1650, Currency: "GEL", Digits: 2}
 	for i := 1; i <= 5; i++ {
+		cnt := 320
+		if i == 1 {
+			cnt = 1
+		}
 		places = append(places, domain.Place{
 			ID:       int64(100 + i),
 			Name:     longGeoName,
 			Address:  longGeoAddr,
 			Distance: 1250,
-			Rating:   domain.Rating{Score: 48, Count: 320},
+			Rating:   domain.Rating{Score: 48, Count: cnt},
 		})
 		dishes = append(dishes, domain.Dish{
 			ID:        int64(200 + i),
@@ -166,7 +170,7 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 			Name:      longGeoName,
 			Price:     &price,
 			Distance:  1250,
-			Rating:    domain.Rating{Score: 49, Count: 150},
+			Rating:    domain.Rating{Score: 49, Count: cnt},
 		})
 	}
 
@@ -178,6 +182,9 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 	var parsedCity listWidgetData
 	if err := json.Unmarshal([]byte(cityData), &parsedCity); err != nil || len(parsedCity.Items) != 5 || parsedCity.Total != 42 || parsedCity.Probe != 1 {
 		t.Fatalf("некорректный JSON chat_data города: %+v, err=%v", parsedCity, err)
+	}
+	if parsedCity.UI == nil || parsedCity.UI[7] != tr(domain.LangKA).fewRatings || parsedCity.Items[0].Count != 1 {
+		t.Fatalf("неожиданная локализация мало оценок в UI виджета: ui=%+v item0=%+v", parsedCity.UI, parsedCity.Items[0])
 	}
 
 	nearSpec := nearbyListWidget(domain.LangKA, domain.Point{Lat: 41.71513, Lon: 44.8271}, places, 18, true)

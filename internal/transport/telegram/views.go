@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 	"github.com/go-telegram/bot/models"
 )
@@ -119,7 +120,7 @@ func placeList(lang domain.Lang, title string, places []domain.Place, withDistan
 		line := fmt.Sprintf(t.placeLineUnrated, i+1, html.EscapeString(p.Name))
 		label := p.Name
 		if p.Rating.Count > 0 {
-			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(p.Name), p.Rating.Score, p.Rating.Count)
+			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(p.Name), ratingBadge(lang, p.Rating))
 			label = fmt.Sprintf("%s ★%s", p.Name, p.Rating.Score)
 		}
 		if withDistance {
@@ -218,7 +219,7 @@ func searchView(lang domain.Lang, query string, places []domain.Place, dishes []
 			line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(p.Name), html.EscapeString(p.CityName))
 			label := btnPlacePrefix + p.Name + " · " + p.CityName
 			if p.Rating.Count > 0 {
-				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), p.Rating.Score, p.Rating.Count)
+				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), ratingBadge(lang, p.Rating))
 				label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
 			}
 			lines = append(lines, line)
@@ -228,9 +229,8 @@ func searchView(lang domain.Lang, query string, places []domain.Place, dishes []
 	if len(dishes) > 0 {
 		lines = append(lines, t.dishesTitle)
 		for _, d := range dishes {
-			summary := dishSummary(d)
-			lines = append(lines, fmt.Sprintf(searchDishLine, html.EscapeString(summary), html.EscapeString(d.PlaceName), html.EscapeString(d.CityName)))
-			rows = append(rows, button(btnDishPrefix+summary+" · "+d.PlaceName, "d:"+strconv.FormatInt(d.ID, 10)))
+			lines = append(lines, fmt.Sprintf(searchDishLine, html.EscapeString(dishLineSummary(lang, d)), html.EscapeString(d.PlaceName), html.EscapeString(d.CityName)))
+			rows = append(rows, button(btnDishPrefix+dishSummary(d)+" · "+d.PlaceName, "d:"+strconv.FormatInt(d.ID, 10)))
 		}
 	}
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
@@ -250,7 +250,7 @@ func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 		line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(p.Name), html.EscapeString(p.CityName))
 		label := btnPlacePrefix + p.Name + " · " + p.CityName
 		if p.Rating.Count > 0 {
-			line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), p.Rating.Score, p.Rating.Count)
+			line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), ratingBadge(lang, p.Rating))
 			label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
 		}
 		lines = append(lines, line)
@@ -343,8 +343,8 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		lines = append(lines, t.dishesTitle)
 	}
 	for _, d := range dishes {
-		lines = append(lines, fmt.Sprintf(dishLine, html.EscapeString(dishSummary(d))))
-		rows = append(rows, button("🍽 "+dishSummary(d), "d:"+strconv.FormatInt(d.ID, 10)))
+		lines = append(lines, fmt.Sprintf(dishLine, html.EscapeString(dishLineSummary(lang, d))))
+		rows = append(rows, button(btnDishPrefix+dishSummary(d), "d:"+strconv.FormatInt(d.ID, 10)))
 	}
 	footer := ""
 	if p.OSMID > 0 {
@@ -531,7 +531,7 @@ func duplicatePlacesView(lang domain.Lang, name string, candidates []domain.Plac
 	for i, p := range candidates {
 		line := fmt.Sprintf(t.placeLineUnrated, i+1, html.EscapeString(p.Name))
 		if p.Rating.Count > 0 {
-			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(p.Name), p.Rating.Score, p.Rating.Count)
+			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(p.Name), ratingBadge(lang, p.Rating))
 		}
 		if p.Distance > 0 {
 			line += fmt.Sprintf(distanceSuffix, distance(lang, p.Distance))
@@ -565,13 +565,31 @@ func rateView(lang domain.Lang, name, kind string, id int64) view {
 	}
 }
 
+func ratingBadge(lang domain.Lang, r domain.Rating) string {
+	if r.Count < catalog.MinTrustedRatings {
+		return fmt.Sprintf(ratingBadgeFewFmt, r.Score, r.Count, tr(lang).fewRatings)
+	}
+	return fmt.Sprintf(ratingBadgeFmt, r.Score, r.Count)
+}
+
 func dishSummary(d domain.Dish) string {
 	s := d.Name
 	if d.Price != nil {
-		s += " — " + d.Price.String()
+		s += dishPriceSep + d.Price.String()
 	}
 	if d.Rating.Count > 0 {
-		s += fmt.Sprintf(" · ★%s (%d)", d.Rating.Score, d.Rating.Count)
+		s += listSubSep + fmt.Sprintf(ratingBadgeFmt, d.Rating.Score, d.Rating.Count)
+	}
+	return s
+}
+
+func dishLineSummary(lang domain.Lang, d domain.Dish) string {
+	s := d.Name
+	if d.Price != nil {
+		s += dishPriceSep + d.Price.String()
+	}
+	if d.Rating.Count > 0 {
+		s += listSubSep + ratingBadge(lang, d.Rating)
 	}
 	return s
 }

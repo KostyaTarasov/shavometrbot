@@ -28,6 +28,7 @@ type fakeRepo struct {
 	searchQuery  string
 	searchCityID int64
 	nearbyRadii  []int
+	prior        domain.RankPrior
 	saved        map[int64]bool
 	pioneer      string
 	userRatings  []domain.UserRating
@@ -60,7 +61,8 @@ func (f *fakeRepo) Place(_ context.Context, id int64) (domain.Place, error) {
 	return domain.Place{ID: id, CityID: 7, Name: "Шаурма"}, nil
 }
 
-func (f *fakeRepo) Dishes(context.Context, int64) ([]domain.Dish, error) {
+func (f *fakeRepo) Dishes(_ context.Context, _ int64, prior domain.RankPrior) ([]domain.Dish, error) {
+	f.prior = prior
 	return nil, nil
 }
 
@@ -108,9 +110,10 @@ func (f *fakeRepo) LastVisitedCity(context.Context, int64) (int64, error) {
 	return f.lastCityID, nil
 }
 
-func (f *fakeRepo) SearchPlaces(_ context.Context, query string, preferredCityID int64, _ int) ([]domain.Place, error) {
+func (f *fakeRepo) SearchPlaces(_ context.Context, query string, preferredCityID int64, prior domain.RankPrior, _ int) ([]domain.Place, error) {
 	f.searchQuery = query
 	f.searchCityID = preferredCityID
+	f.prior = prior
 	var out []domain.Place
 	for _, p := range f.places {
 		if strings.Contains(strings.ToLower(p.Name), strings.ToLower(query)) {
@@ -120,7 +123,8 @@ func (f *fakeRepo) SearchPlaces(_ context.Context, query string, preferredCityID
 	return out, nil
 }
 
-func (f *fakeRepo) SearchDishes(_ context.Context, query string, _ int64, _ int) ([]domain.Dish, error) {
+func (f *fakeRepo) SearchDishes(_ context.Context, query string, _ int64, prior domain.RankPrior, _ int) ([]domain.Dish, error) {
+	f.prior = prior
 	var out []domain.Dish
 	for _, d := range f.dishes {
 		if strings.Contains(strings.ToLower(d.Name), strings.ToLower(query)) {
@@ -130,8 +134,9 @@ func (f *fakeRepo) SearchDishes(_ context.Context, query string, _ int64, _ int)
 	return out, nil
 }
 
-func (f *fakeRepo) TopRatedPlaces(_ context.Context, preferredCityID int64, limit int) ([]domain.Place, error) {
+func (f *fakeRepo) TopRatedPlaces(_ context.Context, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error) {
 	f.searchCityID = preferredCityID
+	f.prior = prior
 	if len(f.places) > limit {
 		return f.places[:limit], nil
 	}
@@ -445,8 +450,9 @@ func TestSearch(t *testing.T) {
 	}
 }
 
-func (f *fakeRepo) Nearby(_ context.Context, _ domain.Point, radiusM, _ int) ([]domain.Place, error) {
+func (f *fakeRepo) Nearby(_ context.Context, _ domain.Point, radiusM int, prior domain.RankPrior, _ int) ([]domain.Place, error) {
 	f.nearbyRadii = append(f.nearbyRadii, radiusM)
+	f.prior = prior
 	var out []domain.Place
 	for _, p := range f.places {
 		if p.Distance <= radiusM {
@@ -456,21 +462,25 @@ func (f *fakeRepo) Nearby(_ context.Context, _ domain.Point, radiusM, _ int) ([]
 	return out, nil
 }
 
-func (f *fakeRepo) NearbyPlacesPage(_ context.Context, _ domain.Point, _ bool, radiusM, offset, limit int) ([]domain.Place, int, error) {
+func (f *fakeRepo) NearbyPlacesPage(_ context.Context, _ domain.Point, _ bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
 	f.nearbyRadii = append(f.nearbyRadii, radiusM)
+	f.prior = prior
 	return slicePage(f.places, offset, limit)
 }
 
-func (f *fakeRepo) NearbyDishesPage(_ context.Context, _ domain.Point, _ bool, radiusM, offset, limit int) ([]domain.Dish, int, error) {
+func (f *fakeRepo) NearbyDishesPage(_ context.Context, _ domain.Point, _ bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error) {
 	f.nearbyRadii = append(f.nearbyRadii, radiusM)
+	f.prior = prior
 	return slicePage(f.dishes, offset, limit)
 }
 
-func (f *fakeRepo) CityPlacesPage(_ context.Context, _ int64, _ bool, offset, limit int) ([]domain.Place, int, error) {
+func (f *fakeRepo) CityPlacesPage(_ context.Context, _ int64, _ bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
+	f.prior = prior
 	return slicePage(f.places, offset, limit)
 }
 
-func (f *fakeRepo) CityDishesPage(_ context.Context, _ int64, _ bool, offset, limit int) ([]domain.Dish, int, error) {
+func (f *fakeRepo) CityDishesPage(_ context.Context, _ int64, _ bool, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error) {
+	f.prior = prior
 	return slicePage(f.dishes, offset, limit)
 }
 
@@ -539,8 +549,8 @@ func TestPagedLists(t *testing.T) {
 		t.Fatalf("блюда рядом с возвратом к первой странице: len=%d page=%d total=%d radii=%v err=%v", len(dishes), gotPage, gotTot, repo.nearbyRadii, err)
 	}
 	cityDishes, gotPage, gotTot, err := svc.CityDishesPage(t.Context(), 7, true, 0)
-	if err != nil || len(cityDishes) != 2 || gotPage != 0 || gotTot != 2 {
-		t.Fatalf("блюда города: len=%d page=%d total=%d err=%v", len(cityDishes), gotPage, gotTot, err)
+	if err != nil || len(cityDishes) != 2 || gotPage != 0 || gotTot != 2 || repo.prior != (domain.RankPrior{Weight: 3, Score: 40}) {
+		t.Fatalf("блюда города: len=%d page=%d total=%d prior=%+v err=%v", len(cityDishes), gotPage, gotTot, repo.prior, err)
 	}
 }
 

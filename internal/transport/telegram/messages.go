@@ -18,8 +18,8 @@ const (
 	btnLangEN = "🇬🇧 English"
 	btnLangKA = "🇬🇪 ქართული"
 
-	placeLineRated      = "%d. %s — ★%s (%d)"
-	searchPlaceRated    = "• %s (%s) — ★%s (%d)"
+	placeLineRated      = "%d. %s — %s"
+	searchPlaceRated    = "• %s (%s) — %s"
 	searchDishLine      = "• %s — %s (%s)"
 	userRatingLine      = "• %s%s (%s) — ★%s"
 	distanceSuffix      = " · %s"
@@ -60,7 +60,8 @@ const (
 	inlineStartSource   = "src_inline"
 	inlineStartLinkFmt  = "https://t.me/%s?start=%s"
 	inlineTitleRatedFmt = "%s · ★%s"
-	inlineRatingDescFmt = "★%s (%d)"
+	ratingBadgeFmt      = "★%s (%d)"
+	ratingBadgeFewFmt   = "★%s (%d · %s)"
 )
 
 type texts struct {
@@ -176,6 +177,7 @@ type texts struct {
 	cityEmpty           string
 	cityNoPlaces        string
 	noRatings           string
+	fewRatings          string
 	placeLineUnrated    string
 	unratedLine         string
 	lastRatedSuffix     string
@@ -351,6 +353,7 @@ var locales = map[domain.Lang]texts{
 		cityEmpty:         "🏙 <b>%s</b>: пока нет заведений.\nДобавь первое!",
 		cityNoPlaces:      "пока нет заведений",
 		noRatings:         "пока без оценок",
+		fewRatings:        "мало оценок",
 		placeLineUnrated:  "%d. %s — пока без оценок",
 		unratedLine:       "☆ пока без оценок",
 		lastRatedSuffix:   " · последняя <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
@@ -524,6 +527,7 @@ var locales = map[domain.Lang]texts{
 		cityEmpty:         "🏙 <b>%s</b>: no places yet.\nBe the first!",
 		cityNoPlaces:      "no places yet",
 		noRatings:         "no ratings yet",
+		fewRatings:        "few ratings",
 		placeLineUnrated:  "%d. %s — no ratings yet",
 		unratedLine:       "☆ no ratings yet",
 		lastRatedSuffix:   " · last <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
@@ -697,6 +701,7 @@ var locales = map[domain.Lang]texts{
 		cityEmpty:         "🏙 <b>%s</b>: ჯერ არ არის ობიექტები.\nიყავით პირველი!",
 		cityNoPlaces:      "ჯერ არ არის ობიექტები",
 		noRatings:         "ჯერ შეფასების გარეშე",
+		fewRatings:        "ცოტა შეფასება",
 		placeLineUnrated:  "%d. %s — ჯერ შეფასების გარეშე",
 		unratedLine:       "☆ ჯერ შეფასების გარეშე",
 		lastRatedSuffix:   " · ბოლო <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",

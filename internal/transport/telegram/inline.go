@@ -80,7 +80,7 @@ func inlinePlaceResult(lang domain.Lang, botUsername string, p domain.Place) *mo
 		descParts = append(descParts, distance(lang, p.Distance))
 	}
 	if p.Rating.Count > 0 {
-		descParts = append(descParts, fmt.Sprintf(inlineRatingDescFmt, p.Rating.Score, p.Rating.Count))
+		descParts = append(descParts, ratingBadge(lang, p.Rating))
 	} else {
 		descParts = append(descParts, t.noRatings)
 	}
@@ -119,7 +119,7 @@ func inlineDishResult(lang domain.Lang, botUsername string, d domain.Dish) *mode
 	}
 	descParts := []string{d.PlaceName, d.CityName}
 	if d.Rating.Count > 0 {
-		descParts = append(descParts, fmt.Sprintf(inlineRatingDescFmt, d.Rating.Score, d.Rating.Count))
+		descParts = append(descParts, ratingBadge(lang, d.Rating))
 	} else {
 		descParts = append(descParts, t.noRatings)
 	}

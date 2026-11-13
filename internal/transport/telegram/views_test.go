@@ -162,7 +162,44 @@ func TestNearbyViewExtendedAndUnratedHint(t *testing.T) {
 	rated := nearbyView(domain.LangRU, pt, []domain.Place{
 		{ID: 1, Name: "Оценённая", Distance: 400, Rating: domain.Rating{Score: 47, Count: 3}},
 	}, 1, false, "")
-	if strings.Contains(rated.text, "Поставь первую оценку") {
-		t.Fatalf("призыв к первой оценке не должен показываться при наличии оценок: %s", rated.text)
+	if strings.Contains(rated.text, "Поставь первую оценку") || strings.Contains(rated.text, "мало оценок") {
+		t.Fatalf("призыв к первой оценке или пометка мало оценок не должны показываться при 3 оценках: %s", rated.text)
+	}
+}
+
+func TestFewRatingsLabelInLists(t *testing.T) {
+	city := cityView(domain.LangRU, "shavometrbot", domain.City{ID: 1, Name: "Тбилиси"}, []domain.Place{
+		{ID: 1, Name: "Проверенная", Rating: domain.Rating{Score: 46, Count: 5}},
+		{ID: 2, Name: "Новичок", Rating: domain.Rating{Score: 50, Count: 1}},
+		{ID: 3, Name: "Без оценок"},
+	}, 3)
+	if !strings.Contains(city.text, "1. Проверенная — ★4.6 (5)\n") {
+		t.Fatalf("для >=3 оценок не должно быть пометки мало оценок: %s", city.text)
+	}
+	if !strings.Contains(city.text, "2. Новичок — ★5.0 (1 · мало оценок)\n") {
+		t.Fatalf("для 1 оценки ожидалась пометка мало оценок: %s", city.text)
+	}
+	if !strings.Contains(city.text, "3. Без оценок — пока без оценок") {
+		t.Fatalf("для 0 оценок ожидалась пометка пока без оценок: %s", city.text)
+	}
+
+	found := searchView(domain.LangEN, "shawarma", []domain.Place{
+		{ID: 2, Name: "New Spot", CityName: "Tbilisi", Rating: domain.Rating{Score: 50, Count: 2}},
+	}, []domain.Dish{
+		{ID: 7, PlaceID: 2, PlaceName: "New Spot", CityName: "Tbilisi", Name: "Cheese", Rating: domain.Rating{Score: 49, Count: 1}},
+	})
+	if !strings.Contains(found.text, "★5.0 (2 · few ratings)") || !strings.Contains(found.text, "★4.9 (1 · few ratings)") {
+		t.Fatalf("в поиске EN ожидалась пометка few ratings: %s", found.text)
+	}
+	searchRows := found.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if strings.Contains(searchRows[1][0].Text, "few ratings") {
+		t.Fatalf("кнопка блюда должна оставаться компактной без пометки: %q", searchRows[1][0].Text)
+	}
+
+	inlinePlace := inlinePlaceResult(domain.LangKA, "shavometrbot", domain.Place{
+		ID: 2, Name: "ახალი", CityName: "თბილისი", Rating: domain.Rating{Score: 50, Count: 1},
+	})
+	if !strings.Contains(inlinePlace.Description, "★5.0 (1 · ცოტა შეფასება)") {
+		t.Fatalf("в описании инлайн-выдачи KA ожидалась пометка ცოტა შეფასება: %s", inlinePlace.Description)
 	}
 }

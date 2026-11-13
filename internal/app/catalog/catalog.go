@@ -12,21 +12,27 @@ import (
 )
 
 const (
-	ListPageSize          = 5
-	ListLimit             = 20
-	maxNameLen            = 100
-	maxAddressLen         = 200
-	maxReviewLen          = 300
-	maxPhotoIDLen         = 256
-	nearbyRadiusM         = 3000
-	nearbyExtendedRadiusM = 10000
-	duplicateRadiusM      = 150
-	searchLimit           = 10
-	inlineLimit           = 15
-	similarLimit          = 5
-	reviewLimit           = 3
-	dailyRatingLimit      = 20
+	ListPageSize                       = 5
+	ListLimit                          = 20
+	MinTrustedRatings                  = 3
+	bayesianPriorScore    domain.Score = 40
+	maxNameLen                         = 100
+	maxAddressLen                      = 200
+	maxReviewLen                       = 300
+	maxPhotoIDLen                      = 256
+	nearbyRadiusM                      = 3000
+	nearbyExtendedRadiusM              = 10000
+	duplicateRadiusM                   = 150
+	searchLimit                        = 10
+	inlineLimit                        = 15
+	similarLimit                       = 5
+	reviewLimit                        = 3
+	dailyRatingLimit                   = 20
 )
+
+func defaultPrior() domain.RankPrior {
+	return domain.RankPrior{Weight: MinTrustedRatings, Score: bayesianPriorScore}
+}
 
 type Repository interface {
 	UpsertCity(context.Context, domain.GeoCity, time.Time) (domain.City, error)
@@ -35,7 +41,7 @@ type Repository interface {
 	UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OSMPlace, now time.Time) (bool, error)
 	SetGooglePlaceID(ctx context.Context, placeID int64, googlePlaceID string) error
 	Place(ctx context.Context, id int64) (domain.Place, error)
-	Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error)
+	Dishes(ctx context.Context, placeID int64, prior domain.RankPrior) ([]domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error)
 	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, now time.Time) error
@@ -46,24 +52,24 @@ type Repository interface {
 	DishReviews(ctx context.Context, dishID int64, limit int) ([]domain.Review, error)
 	HidePlaceReview(ctx context.Context, placeID, userID int64, now time.Time) error
 	HideDishReview(ctx context.Context, dishID, userID int64, now time.Time) error
-	Nearby(ctx context.Context, p domain.Point, radiusM, limit int) ([]domain.Place, error)
-	NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Place, int, error)
-	NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Dish, int, error)
+	Nearby(ctx context.Context, p domain.Point, radiusM int, prior domain.RankPrior, limit int) ([]domain.Place, error)
+	NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error)
+	NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error)
 	SimilarPlaces(ctx context.Context, cityID int64, name string, p *domain.Point, radiusM, limit int) ([]domain.Place, error)
 	Cities(ctx context.Context, limit int) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
-	TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error)
-	TopRatedPlaces(ctx context.Context, preferredCityID int64, limit int) ([]domain.Place, error)
-	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Place, int, error)
-	CityDishesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Dish, int, error)
+	TopPlaces(ctx context.Context, cityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
+	TopRatedPlaces(ctx context.Context, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
+	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error)
+	CityDishesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error)
 	HidePlace(ctx context.Context, placeID int64, now time.Time) error
 	HideDish(ctx context.Context, dishID int64, now time.Time) error
 	MergePlace(ctx context.Context, targetID, duplicateID int64, now time.Time) error
 	VisitCity(ctx context.Context, userID, cityID int64, now time.Time) error
 	HasVisitedCity(ctx context.Context, userID, cityID int64) (bool, error)
 	LastVisitedCity(ctx context.Context, userID int64) (int64, error)
-	SearchPlaces(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Place, error)
-	SearchDishes(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Dish, error)
+	SearchPlaces(ctx context.Context, query string, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
+	SearchDishes(ctx context.Context, query string, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Dish, error)
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64, now time.Time) (bool, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error)
@@ -146,13 +152,14 @@ func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]d
 	if err := validatePoint(p); err != nil {
 		return nil, false, err
 	}
-	places, err := s.repo.Nearby(ctx, p, nearbyRadiusM, ListLimit)
+	prior := defaultPrior()
+	places, err := s.repo.Nearby(ctx, p, nearbyRadiusM, prior, ListLimit)
 	if err != nil {
 		return nil, false, err
 	}
 	extended := false
 	if len(places) == 0 {
-		places, err = s.repo.Nearby(ctx, p, nearbyExtendedRadiusM, ListLimit)
+		places, err = s.repo.Nearby(ctx, p, nearbyExtendedRadiusM, prior, ListLimit)
 		if err != nil {
 			return nil, false, err
 		}
@@ -178,8 +185,9 @@ func (s *Service) NearbyPlacesPage(ctx context.Context, p domain.Point, extended
 		return nil, 0, 0, err
 	}
 	radius := nearbyRadius(extended)
+	prior := defaultPrior()
 	return fetchPage(page, func(offset, limit int) ([]domain.Place, int, error) {
-		return s.repo.NearbyPlacesPage(ctx, p, byRating, radius, offset, limit)
+		return s.repo.NearbyPlacesPage(ctx, p, byRating, radius, prior, offset, limit)
 	})
 }
 
@@ -188,8 +196,9 @@ func (s *Service) NearbyDishesPage(ctx context.Context, p domain.Point, extended
 		return nil, 0, 0, err
 	}
 	radius := nearbyRadius(extended)
+	prior := defaultPrior()
 	return fetchPage(page, func(offset, limit int) ([]domain.Dish, int, error) {
-		return s.repo.NearbyDishesPage(ctx, p, byRating, radius, offset, limit)
+		return s.repo.NearbyDishesPage(ctx, p, byRating, radius, prior, offset, limit)
 	})
 }
 
@@ -209,11 +218,12 @@ func (s *Service) Search(ctx context.Context, userID int64, query string) ([]dom
 	if err != nil {
 		return nil, nil, err
 	}
-	places, err := s.repo.SearchPlaces(ctx, query, cityID, searchLimit)
+	prior := defaultPrior()
+	places, err := s.repo.SearchPlaces(ctx, query, cityID, prior, searchLimit)
 	if err != nil {
 		return nil, nil, err
 	}
-	dishes, err := s.repo.SearchDishes(ctx, query, cityID, searchLimit)
+	dishes, err := s.repo.SearchDishes(ctx, query, cityID, prior, searchLimit)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -225,6 +235,7 @@ func (s *Service) InlineSearch(ctx context.Context, userID int64, query string, 
 	if utf8.RuneCountInString(query) > maxNameLen {
 		query = string([]rune(query)[:maxNameLen])
 	}
+	prior := defaultPrior()
 	if query == "" {
 		if loc != nil && validatePoint(*loc) == nil {
 			places, _, err := s.Nearby(ctx, userID, *loc)
@@ -242,18 +253,18 @@ func (s *Service) InlineSearch(ctx context.Context, userID int64, query string, 
 		if err != nil {
 			return nil, nil, err
 		}
-		places, err := s.repo.TopRatedPlaces(ctx, cityID, inlineLimit)
+		places, err := s.repo.TopRatedPlaces(ctx, cityID, prior, inlineLimit)
 		return places, nil, err
 	}
 	cityID, err := s.preferredCity(ctx, userID)
 	if err != nil {
 		return nil, nil, err
 	}
-	places, err := s.repo.SearchPlaces(ctx, query, cityID, searchLimit)
+	places, err := s.repo.SearchPlaces(ctx, query, cityID, prior, searchLimit)
 	if err != nil {
 		return nil, nil, err
 	}
-	dishes, err := s.repo.SearchDishes(ctx, query, cityID, searchLimit)
+	dishes, err := s.repo.SearchDishes(ctx, query, cityID, prior, searchLimit)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -433,7 +444,7 @@ func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.D
 	if err != nil {
 		return domain.Place{}, nil, err
 	}
-	dishes, err := s.repo.Dishes(ctx, id)
+	dishes, err := s.repo.Dishes(ctx, id, defaultPrior())
 	if err != nil {
 		return domain.Place{}, nil, err
 	}
@@ -477,7 +488,7 @@ func (s *Service) CityTop(ctx context.Context, cityID int64) (domain.City, []dom
 	if err != nil {
 		return domain.City{}, nil, err
 	}
-	places, err := s.repo.TopPlaces(ctx, cityID, ListLimit)
+	places, err := s.repo.TopPlaces(ctx, cityID, defaultPrior(), ListLimit)
 	return c, places, err
 }
 
@@ -485,8 +496,9 @@ func (s *Service) CityPlacesPage(ctx context.Context, cityID int64, byCount bool
 	if cityID <= 0 {
 		return nil, 0, 0, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
 	}
+	prior := defaultPrior()
 	return fetchPage(page, func(offset, limit int) ([]domain.Place, int, error) {
-		return s.repo.CityPlacesPage(ctx, cityID, byCount, offset, limit)
+		return s.repo.CityPlacesPage(ctx, cityID, byCount, prior, offset, limit)
 	})
 }
 
@@ -494,8 +506,9 @@ func (s *Service) CityDishesPage(ctx context.Context, cityID int64, byCount bool
 	if cityID <= 0 {
 		return nil, 0, 0, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
 	}
+	prior := defaultPrior()
 	return fetchPage(page, func(offset, limit int) ([]domain.Dish, int, error) {
-		return s.repo.CityDishesPage(ctx, cityID, byCount, offset, limit)
+		return s.repo.CityDishesPage(ctx, cityID, byCount, prior, offset, limit)
 	})
 }
 

@@ -25,6 +25,11 @@ const placeJoins = `FROM places p
 	JOIN cities c ON c.id = p.city_id
 	LEFT JOIN place_ratings r ON r.place_id = p.id`
 
+func bayesianOrder(weightParam, scoreParam int) string {
+	return fmt.Sprintf("(coalesce(sum(r.score), 0) + $%d::bigint * $%d::bigint)::numeric / GREATEST(count(r.score) + $%d::bigint, 1) DESC",
+		weightParam, scoreParam, weightParam)
+}
+
 func (s *Store) UpsertCity(ctx context.Context, gc domain.GeoCity, now time.Time) (domain.City, error) {
 	c := domain.City{Name: gc.Name, CountryCode: gc.CountryCode}
 	err := s.pool.QueryRow(ctx, `INSERT INTO cities (osm_type, osm_id, country_code, name, created_at)
@@ -100,7 +105,7 @@ func (s *Store) Place(ctx context.Context, id int64) (domain.Place, error) {
 	return places[0], nil
 }
 
-func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM, limit int) ([]domain.Place, error) {
+func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM int, prior domain.RankPrior, limit int) ([]domain.Place, error) {
 	dLat := float64(radiusM) / metersPerDegree
 	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, round(d.m)::int `+placeJoins+`
@@ -111,15 +116,15 @@ func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM, limit int) 
 		WHERE p.hidden_at IS NULL AND p.lat BETWEEN $1 - $3 AND $1 + $3 AND p.lon BETWEEN $2 - $4 AND $2 + $4
 			AND d.m <= $5
 		GROUP BY p.id, c.name, d.m
-		ORDER BY d.m ASC, count(r.score) = 0, avg(r.score) DESC NULLS LAST, p.name, p.id
-		LIMIT $6`, p.Lat, p.Lon, dLat, dLon, radiusM, limit)
+		ORDER BY d.m ASC, count(r.score) = 0, `+bayesianOrder(7, 8)+`, count(r.score) DESC, p.name, p.id
+		LIMIT $6`, p.Lat, p.Lon, dLat, dLon, radiusM, limit, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, err
 	}
 	return scanPlaces(rows)
 }
 
-func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Place, int, error) {
+func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
 	dLat := float64(radiusM) / metersPerDegree
 	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, round(d.m)::int, count(*) OVER() `+placeJoins+`
@@ -131,15 +136,15 @@ func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating b
 			AND d.m <= $5
 		GROUP BY p.id, c.name, d.m
 		ORDER BY CASE WHEN NOT $6 THEN d.m END ASC NULLS LAST,
-			count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, d.m ASC, p.name, p.id
-		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset)
+			count(r.score) = 0, `+bayesianOrder(9, 10)+`, count(r.score) DESC, d.m ASC, p.name, p.id
+		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, 0, err
 	}
 	return scanPlacesPage(rows, true)
 }
 
-func (s *Store) NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Dish, int, error) {
+func (s *Store) NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error) {
 	dLat := float64(radiusM) / metersPerDegree
 	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
 	rows, err := s.pool.Query(ctx, `SELECT `+dishColumns+`,
@@ -158,8 +163,8 @@ func (s *Store) NearbyDishesPage(ctx context.Context, p domain.Point, byRating b
 			AND dist.m <= $5
 		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor, dist.m
 		ORDER BY CASE WHEN NOT $6 THEN dist.m END ASC NULLS LAST,
-			count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, dist.m ASC, d.name, d.id
-		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset)
+			count(r.score) = 0, `+bayesianOrder(9, 10)+`, count(r.score) DESC, dist.m ASC, d.name, d.id
+		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -196,44 +201,44 @@ func (s *Store) SimilarPlaces(ctx context.Context, cityID int64, name string, p 
 	return scanPlaces(rows)
 }
 
-func (s *Store) TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error) {
+func (s *Store) TopPlaces(ctx context.Context, cityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
 		WHERE p.city_id = $1 AND p.hidden_at IS NULL
 		GROUP BY p.id, c.name
-		ORDER BY count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, p.name, p.id
-		LIMIT $2`, cityID, limit)
+		ORDER BY count(r.score) = 0, `+bayesianOrder(3, 4)+`, count(r.score) DESC, p.name, p.id
+		LIMIT $2`, cityID, limit, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, err
 	}
 	return scanPlaces(rows)
 }
 
-func (s *Store) TopRatedPlaces(ctx context.Context, preferredCityID int64, limit int) ([]domain.Place, error) {
+func (s *Store) TopRatedPlaces(ctx context.Context, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
 		WHERE p.hidden_at IS NULL
 		GROUP BY p.id, c.name
-		ORDER BY (p.city_id = $1) DESC, count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, p.name, p.id
-		LIMIT $2`, preferredCityID, limit)
+		ORDER BY (p.city_id = $1) DESC, count(r.score) = 0, `+bayesianOrder(3, 4)+`, count(r.score) DESC, p.name, p.id
+		LIMIT $2`, preferredCityID, limit, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, err
 	}
 	return scanPlaces(rows)
 }
 
-func (s *Store) CityPlacesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Place, int, error) {
+func (s *Store) CityPlacesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0, count(*) OVER() `+placeJoins+`
 		WHERE p.city_id = $1 AND p.hidden_at IS NULL
 		GROUP BY p.id, c.name
 		ORDER BY CASE WHEN $2 THEN count(r.score) ELSE 0 END DESC,
-			count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, p.name, p.id
-		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset)
+			count(r.score) = 0, `+bayesianOrder(5, 6)+`, count(r.score) DESC, p.name, p.id
+		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, 0, err
 	}
 	return scanPlacesPage(rows, true)
 }
 
-func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Dish, int, error) {
+func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+dishColumns+`,
 			0, count(*) OVER()
 		FROM dishes d
@@ -244,8 +249,8 @@ func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, 
 		WHERE p.city_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
 		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
 		ORDER BY CASE WHEN $2 THEN count(r.score) ELSE 0 END DESC,
-			count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, d.name, d.id
-		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset)
+			count(r.score) = 0, `+bayesianOrder(5, 6)+`, count(r.score) DESC, d.name, d.id
+		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -299,11 +304,12 @@ const dishSelect = `SELECT ` + dishColumns + `
 	LEFT JOIN LATERAL (SELECT currency_minor FROM countries WHERE currency = d.currency LIMIT 1) co ON true
 	LEFT JOIN dish_ratings r ON r.dish_id = d.id`
 
-func (s *Store) Dishes(ctx context.Context, placeID int64) ([]domain.Dish, error) {
+func (s *Store) Dishes(ctx context.Context, placeID int64, prior domain.RankPrior) ([]domain.Dish, error) {
 	rows, err := s.pool.Query(ctx, dishSelect+`
 		WHERE d.place_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
 		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
-		ORDER BY avg(r.score) DESC NULLS LAST, d.name`, placeID)
+		ORDER BY count(r.score) = 0, `+bayesianOrder(2, 3)+`, count(r.score) DESC, d.name, d.id`,
+		placeID, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, err
 	}
@@ -474,7 +480,7 @@ func (s *Store) LastVisitedCity(ctx context.Context, userID int64) (int64, error
 	return cityID, err
 }
 
-func (s *Store) SearchPlaces(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Place, error) {
+func (s *Store) SearchPlaces(ctx context.Context, query string, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error) {
 	pattern := ilikePattern(query)
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
 		WHERE p.hidden_at IS NULL
@@ -484,16 +490,17 @@ func (s *Store) SearchPlaces(ctx context.Context, query string, preferredCityID 
 			(p.name ILIKE $1 ESCAPE '\') DESC,
 			word_similarity($2, p.name) DESC,
 			count(r.score) = 0,
-			avg(r.score) DESC NULLS LAST,
+			`+bayesianOrder(5, 6)+`,
+			count(r.score) DESC,
 			p.name
-		LIMIT $4`, pattern, query, preferredCityID, limit)
+		LIMIT $4`, pattern, query, preferredCityID, limit, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, err
 	}
 	return scanPlaces(rows)
 }
 
-func (s *Store) SearchDishes(ctx context.Context, query string, preferredCityID int64, limit int) ([]domain.Dish, error) {
+func (s *Store) SearchDishes(ctx context.Context, query string, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Dish, error) {
 	pattern := ilikePattern(query)
 	rows, err := s.pool.Query(ctx, dishSelect+`
 		WHERE d.hidden_at IS NULL AND p.hidden_at IS NULL
@@ -503,9 +510,10 @@ func (s *Store) SearchDishes(ctx context.Context, query string, preferredCityID 
 			(d.name ILIKE $1 ESCAPE '\') DESC,
 			word_similarity($2, d.name) DESC,
 			count(r.score) = 0,
-			avg(r.score) DESC NULLS LAST,
+			`+bayesianOrder(5, 6)+`,
+			count(r.score) DESC,
 			d.name
-		LIMIT $4`, pattern, query, preferredCityID, limit)
+		LIMIT $4`, pattern, query, preferredCityID, limit, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, err
 	}
