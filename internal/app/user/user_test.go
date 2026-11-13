@@ -46,6 +46,13 @@ func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, lang domain.Lang
 	return lang, nil
 }
 
+func (f *fakeRepo) UserLang(context.Context, int64) (domain.Lang, bool, error) {
+	if f.lang == "" {
+		return "", false, nil
+	}
+	return f.lang, true, nil
+}
+
 func (f *fakeRepo) SetUserLang(_ context.Context, _ int64, lang domain.Lang) error {
 	f.lang = lang
 	return nil
@@ -102,6 +109,8 @@ func TestRegisterSource(t *testing.T) {
 		{"src_", ""},
 		{"src_test <b>", ""},
 		{"p_42", "share"},
+		{"q_42", "qr_42"},
+		{"q_0", ""},
 		{"d_7", "share"},
 		{"c_15", "share"},
 		{"p_0", ""},
@@ -149,6 +158,15 @@ func TestLanguageDetectionAndSwitch(t *testing.T) {
 	}
 	if got, err := svc.SetLang(t.Context(), 1, "ka"); err != nil || got != domain.LangKA || repo.lang != domain.LangKA {
 		t.Fatalf("смена языка: %q, %v", got, err)
+	}
+	freshRepo := &fakeRepo{}
+	freshSvc := New(freshRepo, nil)
+	if got := freshSvc.ResolveLang(t.Context(), 99, "en-GB"); got != domain.LangEN || len(freshRepo.saved) != 0 {
+		t.Fatalf("ожидалось определение языка без записи в БД: got=%q saved=%d", got, len(freshRepo.saved))
+	}
+	freshRepo.lang = domain.LangKA
+	if got := freshSvc.ResolveLang(t.Context(), 99, "ru"); got != domain.LangKA {
+		t.Fatalf("ожидался сохранённый язык существующего пользователя: got=%q", got)
 	}
 }
 

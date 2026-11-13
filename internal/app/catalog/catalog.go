@@ -238,7 +238,7 @@ func (s *Service) InlineSearch(ctx context.Context, userID int64, query string, 
 	prior := defaultPrior()
 	if query == "" {
 		if loc != nil && validatePoint(*loc) == nil {
-			places, _, err := s.Nearby(ctx, userID, *loc)
+			places, _, err := s.Nearby(ctx, 0, *loc)
 			if err != nil {
 				return nil, nil, err
 			}

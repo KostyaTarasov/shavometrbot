@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,8 +21,11 @@ import (
 
 const updateTimeout = 15 * time.Second
 
+var tgTimeTagPattern = regexp.MustCompile(`<tg-time\b[^>]*>([^<]*)</tg-time>`)
+
 type Users interface {
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, error)
+	ResolveLang(ctx context.Context, userID int64, languageCode string) domain.Lang
 	SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error)
 	PrepareWidget(ctx context.Context, userID int64) (bool, bool, error)
 	MarkWidgetSupported(ctx context.Context, userID int64) error
@@ -783,7 +787,7 @@ func (h *Handler) showPhoto(ctx context.Context, b *bot.Bot, userID int64, lang 
 
 func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, link domain.DeepLink) {
 	switch link.Kind {
-	case domain.DeepLinkPlace:
+	case domain.DeepLinkPlace, domain.DeepLinkQR:
 		h.showPlace(ctx, b, userID, lang, link.ID)
 	case domain.DeepLinkDish:
 		h.showDish(ctx, b, userID, lang, link.ID)
@@ -993,6 +997,12 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 		}
 		if _, err := b.SendPhoto(ctx, pParams); err == nil {
 			return
+		} else if strings.Contains(v.text, "<tg-time") {
+			pParams.Caption = stripTgTime(v.text)
+			if _, retryErr := b.SendPhoto(ctx, pParams); retryErr == nil {
+				return
+			}
+			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", "event", "photo_card_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
 		} else {
 			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", "event", "photo_card_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
 		}
@@ -1007,8 +1017,18 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 		params.ReplyMarkup = v.markup
 	}
 	if _, err := b.SendMessage(ctx, params); err != nil {
+		if strings.Contains(v.text, "<tg-time") {
+			params.Text = stripTgTime(v.text)
+			if _, retryErr := b.SendMessage(ctx, params); retryErr == nil {
+				return
+			}
+		}
 		h.logger.ErrorContext(ctx, "не удалось отправить сообщение", "event", "send_failed", "user_id", chatID, "error_kind", ErrorKind(err))
 	}
+}
+
+func stripTgTime(s string) string {
+	return tgTimeTagPattern.ReplaceAllString(s, "$1")
 }
 
 func (h *Handler) dialog(ctx context.Context, userID int64) domain.Dialog {

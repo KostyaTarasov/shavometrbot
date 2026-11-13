@@ -103,6 +103,7 @@ const (
 	DeepLinkPlace DeepLinkKind = "p"
 	DeepLinkDish  DeepLinkKind = "d"
 	DeepLinkCity  DeepLinkKind = "c"
+	DeepLinkQR    DeepLinkKind = "q"
 )
 
 type DeepLink struct {

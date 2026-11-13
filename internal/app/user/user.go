@@ -16,6 +16,7 @@ const (
 	maxNameLen            = 64
 	maxPayloadLen         = 64
 	shareSource           = "share"
+	qrSourcePrefix        = "qr_"
 	widgetProbeTimeout    = 10 * time.Second
 	widgetRecheckInterval = 30 * 24 * time.Hour
 )
@@ -41,7 +42,7 @@ func ParseDeepLink(payload string) (domain.DeepLink, bool) {
 		return domain.DeepLink{}, false
 	}
 	switch domain.DeepLinkKind(prefix) {
-	case domain.DeepLinkPlace, domain.DeepLinkDish, domain.DeepLinkCity:
+	case domain.DeepLinkPlace, domain.DeepLinkDish, domain.DeepLinkCity, domain.DeepLinkQR:
 		return domain.DeepLink{Kind: domain.DeepLinkKind(prefix), ID: id}, true
 	default:
 		return domain.DeepLink{}, false
@@ -50,6 +51,7 @@ func ParseDeepLink(payload string) (domain.DeepLink, bool) {
 
 type Repository interface {
 	UpsertUser(ctx context.Context, u domain.User, lang domain.Lang, source string, now time.Time) (domain.Lang, error)
+	UserLang(ctx context.Context, userID int64) (domain.Lang, bool, error)
 	SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error
 	WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, error)
 	SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time) error
@@ -80,14 +82,27 @@ func (s *Service) Register(ctx context.Context, u domain.User, payload string) (
 	source := ""
 	if sourcePattern.MatchString(payload) {
 		source = strings.TrimPrefix(payload, "src_")
-	} else if _, ok := ParseDeepLink(payload); ok {
-		source = shareSource
+	} else if link, ok := ParseDeepLink(payload); ok {
+		if link.Kind == domain.DeepLinkQR {
+			source = qrSourcePrefix + strconv.FormatInt(link.ID, 10)
+		} else {
+			source = shareSource
+		}
 	}
 	lang, err := s.repo.UpsertUser(ctx, u, domain.DetectLang(u.LanguageCode), source, s.now())
 	if err != nil {
 		return "", fmt.Errorf("сохранение пользователя и активности: %w", err)
 	}
 	return lang, nil
+}
+
+func (s *Service) ResolveLang(ctx context.Context, userID int64, languageCode string) domain.Lang {
+	if userID > 0 {
+		if lang, ok, err := s.repo.UserLang(ctx, userID); err == nil && ok && lang != "" {
+			return lang
+		}
+	}
+	return domain.DetectLang(languageCode)
 }
 
 func (s *Service) SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error) {

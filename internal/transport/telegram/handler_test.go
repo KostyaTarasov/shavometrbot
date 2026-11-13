@@ -28,9 +28,10 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 type fakeBotServer struct {
-	mu    sync.Mutex
-	calls []apiCall
-	bot   *bot.Bot
+	mu           sync.Mutex
+	calls        []apiCall
+	rejectTgTime bool
+	bot          *bot.Bot
 }
 
 func newFakeBotServer(t *testing.T) *fakeBotServer {
@@ -56,7 +57,19 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			method := parts[len(parts)-1]
 			fb.mu.Lock()
 			fb.calls = append(fb.calls, apiCall{method: method, body: body})
+			rejectTg := fb.rejectTgTime
 			fb.mu.Unlock()
+			if rejectTg {
+				textField, _ := body["text"].(string)
+				capField, _ := body["caption"].(string)
+				if strings.Contains(textField, "<tg-time") || strings.Contains(capField, "<tg-time") {
+					return &http.Response{
+						StatusCode: http.StatusBadRequest,
+						Header:     http.Header{"Content-Type": []string{"application/json"}},
+						Body:       io.NopCloser(bytes.NewBufferString(`{"ok":false,"error_code":400,"description":"Bad Request: Unsupported start tag tg-time"}`)),
+					}, nil
+				}
+			}
 			resp := `{"ok":true,"result":true}`
 			if strings.HasPrefix(method, "send") || strings.HasPrefix(method, "editMessage") {
 				resp = `{"ok":true,"result":{"message_id":1,"date":1,"chat":{"id":1,"type":"private"}}}`
@@ -86,22 +99,31 @@ func (fb *fakeBotServer) listCalls() []apiCall {
 
 type stubUsers struct {
 	Users
-	lang       domain.Lang
-	payload    string
-	dialog     domain.Dialog
-	useWidget  bool
-	probe      bool
-	admin      bool
-	deletedID  int64
-	publicName bool
+	lang          domain.Lang
+	payload       string
+	registerCalls int
+	dialog        domain.Dialog
+	useWidget     bool
+	probe         bool
+	admin         bool
+	deletedID     int64
+	publicName    bool
 }
 
 func (s *stubUsers) Register(_ context.Context, _ domain.User, payload string) (domain.Lang, error) {
+	s.registerCalls++
 	s.payload = payload
 	if s.lang == "" {
 		return domain.LangRU, nil
 	}
 	return s.lang, nil
+}
+
+func (s *stubUsers) ResolveLang(_ context.Context, _ int64, code string) domain.Lang {
+	if s.lang != "" {
+		return s.lang
+	}
+	return domain.DetectLang(code)
 }
 
 func (s *stubUsers) Dialog(context.Context, int64) (domain.Dialog, error) {
@@ -665,8 +687,8 @@ func TestHandlerInlineQuery(t *testing.T) {
 	if len(calls) != 1 || calls[0].method != "answerInlineQuery" {
 		t.Fatalf("ожидался вызов answerInlineQuery: %+v", calls)
 	}
-	if cat.query != "Тбилиси" || cat.inlineLoc == nil || users.payload != "src_inline" {
-		t.Fatalf("неожиданные аргументы инлайн-поиска: query=%q loc=%+v payload=%q", cat.query, cat.inlineLoc, users.payload)
+	if cat.query != "Тбилиси" || cat.inlineLoc == nil || users.registerCalls != 0 {
+		t.Fatalf("неожиданные аргументы инлайн-поиска (регистрации быть не должно): query=%q loc=%+v registerCalls=%d", cat.query, cat.inlineLoc, users.registerCalls)
 	}
 	rawResults, _ := json.Marshal(calls[0].body["results"])
 	if rawStr, ok := calls[0].body["results"].(string); ok {
@@ -712,5 +734,37 @@ func TestHandlerInlineQuery(t *testing.T) {
 	}
 	if !strings.Contains(string(emptyRaw), `https://t.me/shavometrbot?start=src_inline`) {
 		t.Fatalf("ожидалась карточка перехода в бота при пустой выдаче: %s", string(emptyRaw))
+	}
+}
+
+func TestHandlerQRDeepLinkAndTgTimeFallback(t *testing.T) {
+	fb := newFakeBotServer(t)
+	fb.rejectTgTime = true
+	users := &stubUsers{lang: domain.LangRU}
+	ratedAt := time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
+	cat := &stubCatalog{
+		places: []domain.Place{{
+			ID:          5,
+			Name:        "Шаурма №5",
+			CityName:    "Тбилиси",
+			Rating:      domain.Rating{Score: 47, Count: 4},
+			LastRatedAt: &ratedAt,
+		}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/start q_5",
+		},
+	})
+	calls := fb.listCalls()
+	if users.payload != "q_5" || len(calls) < 2 {
+		t.Fatalf("ожидался повтор отправки без tg-time по QR-ссылке: payload=%q calls=%+v", users.payload, calls)
+	}
+	retried, _ := calls[1].body["text"].(string)
+	if strings.Contains(retried, "<tg-time") || !strings.Contains(retried, "13.11.2026") {
+		t.Fatalf("ожидалась подстановка резервной даты без tg-time: %s", retried)
 	}
 }

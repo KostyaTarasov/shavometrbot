@@ -22,11 +22,7 @@ func (h *Handler) onInlineQuery(ctx context.Context, b *bot.Bot, q *models.Inlin
 	var userID int64
 	if q.From != nil {
 		userID = q.From.ID
-		if savedLang, ok := h.register(ctx, q.From, inlineStartSource); ok {
-			lang = savedLang
-		} else {
-			lang = domain.DetectLang(q.From.LanguageCode)
-		}
+		lang = h.users.ResolveLang(ctx, userID, q.From.LanguageCode)
 	}
 	var loc *domain.Point
 	if q.Location != nil {
