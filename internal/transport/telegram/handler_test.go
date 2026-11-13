@@ -181,7 +181,37 @@ type stubCatalog struct {
 	query       string
 	inlineLoc   *domain.Point
 	saved       map[int64]bool
+	placeScores map[int64]domain.Score
+	dishScores  map[int64]domain.Score
 	userRatings []domain.UserRating
+}
+
+func (c *stubCatalog) UserPlaceScore(_ context.Context, _, placeID int64) (domain.Score, error) {
+	return c.placeScores[placeID], nil
+}
+
+func (c *stubCatalog) UserDishScore(_ context.Context, _, dishID int64) (domain.Score, error) {
+	return c.dishScores[dishID], nil
+}
+
+func (c *stubCatalog) CanRate(context.Context, int64, int64) error {
+	return nil
+}
+
+func (c *stubCatalog) RatePlace(_ context.Context, _, placeID int64, score domain.Score) error {
+	if c.placeScores == nil {
+		c.placeScores = map[int64]domain.Score{}
+	}
+	c.placeScores[placeID] = score
+	return nil
+}
+
+func (c *stubCatalog) RateDish(_ context.Context, _, dishID int64, score domain.Score) error {
+	if c.dishScores == nil {
+		c.dishScores = map[int64]domain.Score{}
+	}
+	c.dishScores[dishID] = score
+	return nil
 }
 
 func (c *stubCatalog) UserRatings(context.Context, int64) ([]domain.UserRating, error) {
@@ -859,5 +889,50 @@ func TestHandlerLocalizedValidationAndEarlyDishCheck(t *testing.T) {
 	})
 	if users.dialog.Step != domain.StepNone {
 		t.Fatalf("после открытия существующего блюда диалог должен сбрасываться: %q", users.dialog.Step)
+	}
+}
+
+func TestHandlerRatingShowsMyScoreAndSinglePostRatingMessage(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, useWidget: true}
+	cat := &stubCatalog{
+		places:      []domain.Place{{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси", Rating: domain.Rating{Score: 46, Count: 4}}},
+		dishes:      []domain.Dish{{ID: 17, PlaceID: 5, PlaceName: "Шаурма №1", CityID: 1, CityName: "Тбилиси", Name: "Классика"}},
+		placeScores: map[int64]domain.Score{5: 44},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_rp",
+			From: models.User{ID: 10},
+			Data: "rp:5",
+		},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 2 || calls[1].method != "sendWidget" {
+		t.Fatalf("ожидался sendWidget оценки: %+v", calls)
+	}
+	chatData, _ := calls[1].body["chat_data"].(string)
+	if !strings.Contains(chatData, `"m":44`) {
+		t.Fatalf("виджет должен открываться с существующей оценкой пользователя m=44: %s", chatData)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		WidgetQuery: &models.WidgetQuery{
+			ID:        "wq_rate",
+			From:      models.User{ID: 10},
+			Chat:      &models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			MessageID: 1,
+			Data:      "r:p:5:48",
+		},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 5 || calls[2].method != "answerWidgetQuery" || calls[3].method != "editMessageWidgetData" || calls[4].method != "sendMessage" {
+		t.Fatalf("после оценки из виджета должно уходить ровно одно компактное сообщение без дублирующей карточки: %+v", calls)
+	}
+	rawMarkup, _ := json.Marshal(calls[4].body["reply_markup"])
+	if !strings.Contains(string(rawMarkup), "rd:17") || !strings.Contains(string(rawMarkup), "rvp:5") || !strings.Contains(string(rawMarkup), "p:5") {
+		t.Fatalf("в сообщении после оценки заведения ожидались кнопки блюда, отзыва и возврата к карточке: %s", string(rawMarkup))
 	}
 }

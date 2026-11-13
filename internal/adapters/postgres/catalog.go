@@ -738,6 +738,24 @@ func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]dom
 	return out, rows.Err()
 }
 
+func (s *Store) UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error) {
+	var score domain.Score
+	err := s.pool.QueryRow(ctx, `SELECT score FROM place_ratings WHERE place_id = $1 AND user_id = $2`, placeID, userID).Scan(&score)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return score, err
+}
+
+func (s *Store) UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error) {
+	var score domain.Score
+	err := s.pool.QueryRow(ctx, `SELECT score FROM dish_ratings WHERE dish_id = $1 AND user_id = $2`, dishID, userID).Scan(&score)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return score, err
+}
+
 func scanReviews(rows pgx.Rows) ([]domain.Review, error) {
 	defer rows.Close()
 	var out []domain.Review

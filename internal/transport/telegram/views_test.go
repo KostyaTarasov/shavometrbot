@@ -41,7 +41,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		LastRatedAt: &ratedAt,
 		PioneerName: "<b>Костя</b>",
 		Google:      &domain.GoogleInfo{PlaceID: "g1", Rating: domain.Rating{Score: 47, Count: 90}, PriceRange: "10–20 ₾"},
-	}, nil, false, false)
+	}, nil, 0, false, false)
 	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") || !strings.Contains(v.text, "Первооткрыватель: <b>&lt;b&gt;Костя&lt;/b&gt;</b>") {
 		t.Errorf("текст или имя первооткрывателя не экранированы: %s", v.text)
 	}
@@ -59,8 +59,14 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Name:     "Шаурма",
 		Point:    &domain.Point{Lat: 55.75, Lon: 37.62},
 		Reviews:  []domain.Review{{UserID: 7, Author: "Костя", Score: 48, Text: "Отлично", PhotoFileID: "ph1"}},
-	}, nil, true, true)
+	}, nil, 48, true, true)
+	if !strings.Contains(adminView.text, "Твоя оценка: <b>4.8</b>") {
+		t.Fatalf("ожидался показ своей оценки в карточке заведения: %s", adminView.text)
+	}
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if adminRows[0][0].Text != tr(domain.LangRU).wBtnChange {
+		t.Fatalf("ожидалась кнопка изменения оценки: %+v", adminRows[0])
+	}
 	if adminView.photo != "ph1" || len(adminRows) != 6 || adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace || adminRows[2][0].CallbackData != "loc:1" || adminRows[4][0].Style != "danger" || adminRows[5][0].Style != "danger" {
 		t.Fatalf("нет обложки фото, закладки, карты и модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
 	}
@@ -79,7 +85,7 @@ func TestPlaceViewPhotoCaptionShrinksReviewsNotDishes(t *testing.T) {
 		},
 	}, []domain.Dish{
 		{ID: 10, PlaceID: 1, Name: "Фирменная с сыром"},
-	}, false, false)
+	}, 0, false, false)
 	if v.photo != "cover_id" || utf8.RuneCountInString(v.text) > maxCaptionRunes {
 		t.Fatalf("ожидалась обложка фото с подписью <= 1024 символов: photo=%q len=%d", v.photo, utf8.RuneCountInString(v.text))
 	}
@@ -201,5 +207,26 @@ func TestFewRatingsLabelInLists(t *testing.T) {
 	})
 	if !strings.Contains(inlinePlace.Description, "★5.0 (1 · ცოტა შეფასება)") {
 		t.Fatalf("в описании инлайн-выдачи KA ожидалась пометка ცოტა შეფასება: %s", inlinePlace.Description)
+	}
+}
+
+func TestRateSavedViewQuickDishButtons(t *testing.T) {
+	v := rateSavedView(domain.LangRU, true, 5, 47, []domain.Dish{
+		{ID: 11, PlaceID: 5, Name: "Классика"},
+		{ID: 12, PlaceID: 5, Name: "Сырная"},
+		{ID: 13, PlaceID: 5, Name: "Острая"},
+		{ID: 14, PlaceID: 5, Name: "Двойная"},
+	})
+	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows) != 5 || rows[0][0].CallbackData != "rvp:5" || rows[0][1].CallbackData != "p:5" ||
+		rows[1][0].CallbackData != "rd:11" || rows[2][0].CallbackData != "rd:12" || rows[3][0].CallbackData != "rd:13" ||
+		rows[4][0].CallbackData != "ad:5" {
+		t.Fatalf("неожиданная клавиатура после оценки заведения: %+v", rows)
+	}
+
+	dv := rateSavedView(domain.LangEN, false, 11, 49, nil)
+	dRows := dv.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(dRows) != 1 || dRows[0][0].CallbackData != "rvd:11" || dRows[0][1].CallbackData != "d:11" {
+		t.Fatalf("неожиданная клавиатура после оценки блюда: %+v", dRows)
 	}
 }

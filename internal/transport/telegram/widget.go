@@ -102,12 +102,13 @@ func dishWidget(lang domain.Lang, d domain.Dish, myScore domain.Score) *widgetSp
 	}
 }
 
-func rateWidget(lang domain.Lang, name, kind string, id int64) *widgetSpec {
+func rateWidget(lang domain.Lang, name, kind string, id int64, myScore domain.Score) *widgetSpec {
 	return &widgetSpec{
-		kind:  kind,
-		id:    id,
-		title: name,
-		lang:  lang,
+		kind:    kind,
+		id:      id,
+		title:   name,
+		myScore: int(myScore),
+		lang:    lang,
 	}
 }
 
@@ -263,8 +264,11 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 		return
 	}
 	var spec *widgetSpec
+	var dishes []domain.Dish
 	if isPlace {
-		if p, _, err := h.catalog.Place(ctx, id); err == nil {
+		if p, dList, err := h.catalog.Place(ctx, id); err == nil {
+			id = p.ID
+			dishes = dList
 			spec = placeWidget(lang, p, score)
 		}
 	} else {
@@ -288,12 +292,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", "widget")
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score))
-	if isPlace {
-		h.showPlace(ctx, b, userID, lang, id)
-	} else {
-		h.showDish(ctx, b, userID, lang, id)
-	}
+	h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score, dishes))
 }
 
 func (h *Handler) widgetErrorText(lang domain.Lang, err error) string {

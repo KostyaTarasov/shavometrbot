@@ -66,6 +66,8 @@ type Catalog interface {
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64) ([]domain.Place, error)
+	UserPlaceScore(ctx context.Context, userID, placeID int64) (domain.Score, error)
+	UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
@@ -628,14 +630,23 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 		s, kind = domain.StepPlaceScore, "p"
 	}
 	h.setDialog(ctx, userID, domain.Dialog{Step: s, TargetID: id})
-	v := rateView(lang, name, kind, id)
+	var myScore domain.Score
+	if place {
+		myScore, _ = h.catalog.UserPlaceScore(ctx, userID, id)
+	} else {
+		myScore, _ = h.catalog.UserDishScore(ctx, userID, id)
+	}
+	v := rateView(lang, name, kind, id, myScore)
 	if place {
 		if p, _, err := h.catalog.Place(ctx, id); err == nil {
-			v.widget = placeWidget(lang, p, 0)
+			if p.ID != id {
+				myScore, _ = h.catalog.UserPlaceScore(ctx, userID, p.ID)
+			}
+			v.widget = placeWidget(lang, p, myScore)
 		}
 	} else {
 		if d, err := h.catalog.Dish(ctx, id); err == nil {
-			v.widget = dishWidget(lang, d, 0)
+			v.widget = dishWidget(lang, d, myScore)
 		}
 	}
 	h.send(ctx, b, userID, v)
@@ -693,20 +704,26 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 }
 
 func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, score domain.Score, source string) {
-	rate, show := h.catalog.RateDish, h.showDish
+	rate := h.catalog.RateDish
 	target := "dish"
 	if place {
-		rate, show = h.catalog.RatePlace, h.showPlace
+		rate = h.catalog.RatePlace
 		target = "place"
 	}
 	if err := rate(ctx, userID, id, score); err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
+	var dishes []domain.Dish
+	if place {
+		if p, dList, err := h.catalog.Place(ctx, id); err == nil {
+			id = p.ID
+			dishes = dList
+		}
+	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", source)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, rateSavedView(lang, place, id, score))
-	show(ctx, b, userID, lang, id)
+	h.send(ctx, b, userID, rateSavedView(lang, place, id, score, dishes))
 }
 
 func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reviewText, photoID string) {
@@ -854,8 +871,9 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 		return err
 	}
 	saved, _ := h.catalog.IsPlaceSaved(ctx, userID, place.ID)
+	myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", place.ID)
-	h.send(ctx, b, userID, placeView(lang, h.username, place, dishes, saved, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID)))
 	return nil
 }
 
@@ -948,7 +966,8 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", placeID, "saved", saved)
 	if q.Message.Message != nil {
 		if place, dishes, pErr := h.catalog.Place(ctx, placeID); pErr == nil {
-			v := placeView(lang, h.username, place, dishes, saved, h.users.IsAdmin(userID))
+			myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
+			v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID))
 			if _, eErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
 				ChatID:      q.Message.Message.Chat.ID,
 				MessageID:   q.Message.Message.ID,
@@ -971,8 +990,9 @@ func (h *Handler) showDishErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	if err != nil {
 		return err
 	}
+	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
-	h.send(ctx, b, userID, dishView(lang, h.username, dish, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, dishView(lang, h.username, dish, myScore, h.users.IsAdmin(userID)))
 	return nil
 }
 

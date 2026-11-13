@@ -75,6 +75,8 @@ type Repository interface {
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error)
 	PlacePioneer(ctx context.Context, placeID int64) (string, error)
+	UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error)
+	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	Report(ctx context.Context, userID int64, kind string, targetID int64, now time.Time) error
@@ -599,6 +601,20 @@ func (s *Service) UserRatings(ctx context.Context, userID int64) ([]domain.UserR
 		return nil, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
 	}
 	return s.repo.UserRatings(ctx, userID, ListLimit)
+}
+
+func (s *Service) UserPlaceScore(ctx context.Context, userID, placeID int64) (domain.Score, error) {
+	if userID <= 0 || placeID <= 0 {
+		return 0, nil
+	}
+	return s.repo.UserPlaceScore(ctx, placeID, userID)
+}
+
+func (s *Service) UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error) {
+	if userID <= 0 || dishID <= 0 {
+		return 0, nil
+	}
+	return s.repo.UserDishScore(ctx, dishID, userID)
 }
 
 func geoError(op string, err error) error {

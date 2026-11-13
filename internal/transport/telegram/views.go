@@ -304,7 +304,7 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, saved, admin bool) view {
+func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, myScore domain.Score, saved, admin bool) view {
 	t := tr(lang)
 	where := p.CityName
 	if p.Address != "" {
@@ -314,6 +314,9 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
 		ratingText(lang, p.Rating, p.LastRatedAt),
+	}
+	if myScore > 0 {
+		lines = append(lines, fmt.Sprintf(t.myScoreLine, myScore))
 	}
 	if p.PioneerName != "" {
 		lines = append(lines, fmt.Sprintf(t.pioneerLine, html.EscapeString(p.PioneerName)))
@@ -327,13 +330,17 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		}
 	}
 	id := strconv.FormatInt(p.ID, 10)
+	rateLabel := t.btnRate
+	if myScore > 0 {
+		rateLabel = t.wBtnChange
+	}
 	saveLabel := t.btnSavePlace
 	if saved {
 		saveLabel = t.btnSavedPlace
 	}
 	rows := [][]models.InlineKeyboardButton{
 		{
-			{Text: t.btnRate, CallbackData: "rp:" + id, Style: btnStylePrimary},
+			{Text: rateLabel, CallbackData: "rp:" + id, Style: btnStylePrimary},
 			{Text: t.btnAddDish, CallbackData: "ad:" + id},
 		},
 		button(saveLabel, "sv:"+id),
@@ -390,7 +397,7 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
 }
 
-func dishView(lang domain.Lang, botUsername string, d domain.Dish, admin bool) view {
+func dishView(lang domain.Lang, botUsername string, d domain.Dish, myScore domain.Score, admin bool) view {
 	t := tr(lang)
 	title := d.Name
 	if d.Price != nil {
@@ -401,12 +408,19 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, admin bool) v
 		fmt.Sprintf(dishCardPlace, html.EscapeString(d.PlaceName)),
 		ratingText(lang, d.Rating, d.LastRatedAt),
 	}
+	if myScore > 0 {
+		lines = append(lines, fmt.Sprintf(t.myScoreLine, myScore))
+	}
 	cardText, photoID, showPhotoBtn := cardTextAndPhoto(lang, lines, d.Reviews, "")
 	id := strconv.FormatInt(d.ID, 10)
+	rateLabel := t.btnRate
+	if myScore > 0 {
+		rateLabel = t.wBtnChange
+	}
 	share := shareButton(lang, botUsername, string(domain.DeepLinkDish), d.ID, fmt.Sprintf(shareDishText, dishSummary(d), d.PlaceName))
 	rows := [][]models.InlineKeyboardButton{
 		{
-			{Text: t.btnRate, CallbackData: "rd:" + id, Style: btnStylePrimary},
+			{Text: rateLabel, CallbackData: "rd:" + id, Style: btnStylePrimary},
 			share,
 		},
 	}
@@ -510,15 +524,38 @@ func appendReviews(lang domain.Lang, lines []string, reviews []domain.Review) ([
 	return lines, hasPhoto
 }
 
-func rateSavedView(lang domain.Lang, place bool, id int64, score domain.Score) view {
+const maxQuickRateDishes = 3
+
+func rateSavedView(lang domain.Lang, place bool, id int64, score domain.Score, dishes []domain.Dish) view {
 	t := tr(lang)
-	prefix := "rvd:"
+	idStr := strconv.FormatInt(id, 10)
+	text := fmt.Sprintf(t.rateSavedText, score)
+	reviewPrefix, backPrefix, backLabel := "rvd:", "d:", t.btnBackDishCard
 	if place {
-		prefix = "rvp:"
+		reviewPrefix, backPrefix, backLabel = "rvp:", "p:", t.btnBackCard
+		if len(dishes) > 0 {
+			text += t.rateDishPrompt
+		} else {
+			text += t.rateDishEmptyPrompt
+		}
+	}
+	rows := [][]models.InlineKeyboardButton{{
+		{Text: t.btnReview, CallbackData: reviewPrefix + idStr, Style: btnStylePrimary},
+		{Text: backLabel, CallbackData: backPrefix + idStr},
+	}}
+	if place {
+		limit := len(dishes)
+		if limit > maxQuickRateDishes {
+			limit = maxQuickRateDishes
+		}
+		for _, d := range dishes[:limit] {
+			rows = append(rows, button(btnDishPrefix+dishSummary(d), "rd:"+strconv.FormatInt(d.ID, 10)))
+		}
+		rows = append(rows, button(t.btnAddDish, "ad:"+idStr))
 	}
 	return view{
-		text:   fmt.Sprintf(t.rateSavedText, score),
-		markup: inline(button(t.btnReview, prefix+strconv.FormatInt(id, 10))),
+		text:   text,
+		markup: inline(rows...),
 	}
 }
 
@@ -617,17 +654,21 @@ func validationReason(lang domain.Lang, err error) string {
 	}
 }
 
-func rateView(lang domain.Lang, name, kind string, id int64) view {
+func rateView(lang domain.Lang, name, kind string, id int64, myScore domain.Score) view {
 	t := tr(lang)
 	data := "s" + kind + ":" + strconv.FormatInt(id, 10) + ":"
 	stars := make([]models.InlineKeyboardButton, 0, 5)
 	for n := 1; n <= 5; n++ {
 		stars = append(stars, models.InlineKeyboardButton{Text: "★" + strconv.Itoa(n), CallbackData: data + strconv.Itoa(n)})
 	}
+	text := fmt.Sprintf(t.askRateText, html.EscapeString(name))
+	if myScore > 0 {
+		text += "\n\n" + fmt.Sprintf(t.myScoreLine, myScore)
+	}
 	return view{
-		text:   fmt.Sprintf(t.askRateText, html.EscapeString(name)),
+		text:   text,
 		markup: inline(stars, button(t.btnCancel, "x")),
-		widget: rateWidget(lang, name, kind, id),
+		widget: rateWidget(lang, name, kind, id, myScore),
 	}
 }
 

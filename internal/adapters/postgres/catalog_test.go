@@ -104,6 +104,15 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RateDish(ctx, dish, 2, 50, now); err != nil {
 		t.Fatal(err)
 	}
+	if sc, err := s.UserPlaceScore(ctx, near, 1); err != nil || sc != 45 {
+		t.Fatalf("UserPlaceScore: %d, %v", sc, err)
+	}
+	if sc, err := s.UserDishScore(ctx, dish, 2); err != nil || sc != 50 {
+		t.Fatalf("UserDishScore: %d, %v", sc, err)
+	}
+	if sc, err := s.UserPlaceScore(ctx, near, 999); err != nil || sc != 0 {
+		t.Fatalf("UserPlaceScore без оценки: %d, %v", sc, err)
+	}
 	if err := s.SaveDishReview(ctx, dish, 2, "Лучшая в центре", "photo_1", now); err != nil {
 		t.Fatal(err)
 	}

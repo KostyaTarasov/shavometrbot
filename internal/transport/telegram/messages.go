@@ -111,6 +111,8 @@ type texts struct {
 	btnMap              string
 	btnGoogleReviews    string
 	btnBack             string
+	btnBackCard         string
+	btnBackDishCard     string
 	btnCancel           string
 	btnAllCities        string
 	btnShare            string
@@ -145,6 +147,9 @@ type texts struct {
 	mergeNoTargetsText  string
 	addressNotFound     string
 	rateSavedText       string
+	rateDishPrompt      string
+	rateDishEmptyPrompt string
+	myScoreLine         string
 	reviewSavedText     string
 	placeSavedText      string
 	dishSavedText       string
@@ -294,6 +299,8 @@ var locales = map[domain.Lang]texts{
 		btnMap:              "🗺 На карте",
 		btnGoogleReviews:    "⭐ Отзывы в Google Картах",
 		btnBack:             "← К заведению",
+		btnBackCard:         "← К карточке",
+		btnBackDishCard:     "← К блюду",
 		btnCancel:           "✖️ Отмена",
 		btnAllCities:        "🏙 Все города",
 		btnShare:            "📤 Поделиться",
@@ -320,26 +327,29 @@ var locales = map[domain.Lang]texts{
 		askPlaceWhereText: "Где находится заведение?\n\n" +
 			"📎 → <b>Геопозиция</b> — можно выбрать точку на карте или место из списка\n" +
 			"или просто напиши адрес, например: <i>Москва, Тверская 7</i>",
-		askPlaceNameText:   "📍 %s\n\nКак называется заведение?",
-		askDishNameText:    "Какое блюдо добавить в «%s»? Например: <i>Шаурма классическая</i>",
-		askDishPriceText:   "Сколько стоит «%s»? Напиши число, например <i>290</i>\nНе знаешь — отправь «-»",
-		askRateText:        "Оцени «%s» от 1 до 5\nМожно точнее — просто напиши, например <b>4.4</b>",
-		askReviewText:      "💬 Напиши короткий отзыв (до 300 символов) или пришли фото шаурмы",
-		askConfirmCityText: "📍 Чтобы ставить оценки в городе <b>%s</b>, один раз отправь геопозицию из любой точки этого города — например, кнопкой «📍 Рядом со мной»",
-		cityMismatchText:   "📍 Геопозиция в городе <b>%s</b>, а заведение находится в городе <b>%s</b>",
-		rateLimitText:      "⏳ Достигнут дневной лимит оценок. Попробуй завтра",
-		askMergeTargetText: "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
-		mergeNoTargetsText: "В этом городе пока нет других заведений для объединения",
-		addressNotFound:    "Не нашёл такой адрес 🤔 Уточни его или отправь геопозицию через 📎",
-		rateSavedText:      "✅ Оценка %s сохранена",
-		reviewSavedText:    "✅ Отзыв сохранён",
-		placeSavedText:     "✅ Заведение добавлено. Поставь первую оценку!",
-		dishSavedText:      "✅ Блюдо добавлено",
-		toastPlaceSaved:    "🔖 Добавлено в «Хочу попробовать»",
-		toastPlaceUnsaved:  "Убрано из сохранённых",
-		savedPlacesTitle:   "🔖 <b>Хочу попробовать</b>",
-		savedPlacesEmpty:   "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «🔖 Хочу попробовать».",
-		pioneerLine:        "🧭 Первооткрыватель: <b>%s</b>",
+		askPlaceNameText:    "📍 %s\n\nКак называется заведение?",
+		askDishNameText:     "Какое блюдо добавить в «%s»? Например: <i>Шаурма классическая</i>",
+		askDishPriceText:    "Сколько стоит «%s»? Напиши число, например <i>290</i>\nНе знаешь — отправь «-»",
+		askRateText:         "Оцени «%s» от 1 до 5\nМожно точнее — просто напиши, например <b>4.4</b>",
+		askReviewText:       "💬 Напиши короткий отзыв (до 300 символов) или пришли фото шаурмы",
+		askConfirmCityText:  "📍 Чтобы ставить оценки в городе <b>%s</b>, один раз отправь геопозицию из любой точки этого города — например, кнопкой «📍 Рядом со мной»",
+		cityMismatchText:    "📍 Геопозиция в городе <b>%s</b>, а заведение находится в городе <b>%s</b>",
+		rateLimitText:       "⏳ Достигнут дневной лимит оценок. Попробуй завтра",
+		askMergeTargetText:  "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
+		mergeNoTargetsText:  "В этом городе пока нет других заведений для объединения",
+		addressNotFound:     "Не нашёл такой адрес 🤔 Уточни его или отправь геопозицию через 📎",
+		rateSavedText:       "✅ Оценка %s сохранена",
+		rateDishPrompt:      "\n🍽 Что пробовал? Оцени блюдо:",
+		rateDishEmptyPrompt: "\n🍽 Добавь блюдо, которое пробовал:",
+		myScoreLine:         "⭐ Твоя оценка: <b>%s</b>",
+		reviewSavedText:     "✅ Отзыв сохранён",
+		placeSavedText:      "✅ Заведение добавлено. Поставь первую оценку!",
+		dishSavedText:       "✅ Блюдо добавлено",
+		toastPlaceSaved:     "🔖 Добавлено в «Хочу попробовать»",
+		toastPlaceUnsaved:   "Убрано из сохранённых",
+		savedPlacesTitle:    "🔖 <b>Хочу попробовать</b>",
+		savedPlacesEmpty:    "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «🔖 Хочу попробовать».",
+		pioneerLine:         "🧭 Первооткрыватель: <b>%s</b>",
 		profileText: "👤 <b>Твой профиль в Шавометре</b>\n\n" +
 			"⭐ Поставлено оценок: <b>%d</b>\n" +
 			"➕ Добавлено заведений: <b>%d</b>\n" +
@@ -486,6 +496,8 @@ var locales = map[domain.Lang]texts{
 		btnMap:              "🗺 On map",
 		btnGoogleReviews:    "⭐ Google Maps reviews",
 		btnBack:             "← Back to place",
+		btnBackCard:         "← To card",
+		btnBackDishCard:     "← To dish",
 		btnCancel:           "✖️ Cancel",
 		btnAllCities:        "🏙 All cities",
 		btnShare:            "📤 Share",
@@ -512,26 +524,29 @@ var locales = map[domain.Lang]texts{
 		askPlaceWhereText: "Where is the place located?\n\n" +
 			"📎 → <b>Location</b> — pick a point on the map or a venue from the list\n" +
 			"or type the address, for example: <i>Tbilisi, Rustaveli 1</i>",
-		askPlaceNameText:   "📍 %s\n\nWhat is the name of the place?",
-		askDishNameText:    "Which dish to add to \"%s\"? For example: <i>Classic shawarma</i>",
-		askDishPriceText:   "How much does \"%s\" cost? Enter a number, e.g. <i>14</i>\nIf unknown, send \"-\"",
-		askRateText:        "Rate \"%s\" from 1 to 5\nFor a precise score, just type it, e.g. <b>4.4</b>",
-		askReviewText:      "💬 Write a short review (up to 300 characters) or send a photo of the shawarma",
-		askConfirmCityText: "📍 To rate places in <b>%s</b>, share your location once from anywhere in this city — for example via \"📍 Nearby\"",
-		cityMismatchText:   "📍 Your location is in <b>%s</b>, while the place is in <b>%s</b>",
-		rateLimitText:      "⏳ Daily rating limit reached. Please try again tomorrow",
-		askMergeTargetText: "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
-		mergeNoTargetsText: "No other places in this city to merge with",
-		addressNotFound:    "Couldn't find that address 🤔 Try refining it or send a location via 📎",
-		rateSavedText:      "✅ Rating %s saved",
-		reviewSavedText:    "✅ Review saved",
-		placeSavedText:     "✅ Place added. Leave the first rating!",
-		dishSavedText:      "✅ Dish added",
-		toastPlaceSaved:    "🔖 Added to saved places",
-		toastPlaceUnsaved:  "Removed from saved places",
-		savedPlacesTitle:   "🔖 <b>Want to try</b>",
-		savedPlacesEmpty:   "🔖 Your saved places list is empty.\nOpen any place card and tap \"🔖 Want to try\".",
-		pioneerLine:        "🧭 Pioneer: <b>%s</b>",
+		askPlaceNameText:    "📍 %s\n\nWhat is the name of the place?",
+		askDishNameText:     "Which dish to add to \"%s\"? For example: <i>Classic shawarma</i>",
+		askDishPriceText:    "How much does \"%s\" cost? Enter a number, e.g. <i>14</i>\nIf unknown, send \"-\"",
+		askRateText:         "Rate \"%s\" from 1 to 5\nFor a precise score, just type it, e.g. <b>4.4</b>",
+		askReviewText:       "💬 Write a short review (up to 300 characters) or send a photo of the shawarma",
+		askConfirmCityText:  "📍 To rate places in <b>%s</b>, share your location once from anywhere in this city — for example via \"📍 Nearby\"",
+		cityMismatchText:    "📍 Your location is in <b>%s</b>, while the place is in <b>%s</b>",
+		rateLimitText:       "⏳ Daily rating limit reached. Please try again tomorrow",
+		askMergeTargetText:  "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
+		mergeNoTargetsText:  "No other places in this city to merge with",
+		addressNotFound:     "Couldn't find that address 🤔 Try refining it or send a location via 📎",
+		rateSavedText:       "✅ Rating %s saved",
+		rateDishPrompt:      "\n🍽 What did you order? Rate a dish:",
+		rateDishEmptyPrompt: "\n🍽 Add the dish you tried:",
+		myScoreLine:         "⭐ Your rating: <b>%s</b>",
+		reviewSavedText:     "✅ Review saved",
+		placeSavedText:      "✅ Place added. Leave the first rating!",
+		dishSavedText:       "✅ Dish added",
+		toastPlaceSaved:     "🔖 Added to saved places",
+		toastPlaceUnsaved:   "Removed from saved places",
+		savedPlacesTitle:    "🔖 <b>Want to try</b>",
+		savedPlacesEmpty:    "🔖 Your saved places list is empty.\nOpen any place card and tap \"🔖 Want to try\".",
+		pioneerLine:         "🧭 Pioneer: <b>%s</b>",
 		profileText: "👤 <b>Your Shavometr Profile</b>\n\n" +
 			"⭐ Ratings given: <b>%d</b>\n" +
 			"➕ Places added: <b>%d</b>\n" +
@@ -678,6 +693,8 @@ var locales = map[domain.Lang]texts{
 		btnMap:              "🗺 რუკაზე",
 		btnGoogleReviews:    "⭐ Google Maps მიმოხილვები",
 		btnBack:             "← ობიექტზე",
+		btnBackCard:         "← ბარათზე",
+		btnBackDishCard:     "← კერძზე",
 		btnCancel:           "✖️ გაუქმება",
 		btnAllCities:        "🏙 ყველა ქალაქი",
 		btnShare:            "📤 გაზიარება",
@@ -704,26 +721,29 @@ var locales = map[domain.Lang]texts{
 		askPlaceWhereText: "სად მდებარეობს ობიექტი?\n\n" +
 			"📎 → <b>მდებარეობა</b> — აირჩიეთ წერტილი რუკაზე\n" +
 			"ან მოგვწერეთ მისამართი, მაგალითად: <i>თბილისი, რუსთაველის 1</i>",
-		askPlaceNameText:   "📍 %s\n\nრა ჰქვია ობიექტს?",
-		askDishNameText:    "რომელი კერძი დავამატოთ «%s»-ში? მაგალითად: <i>კლასიკური შაურმა</i>",
-		askDishPriceText:   "რა ღირს «%s»? დაწერეთ რიცხვი, მაგალითად <i>14</i>\nთუ არ იცით — გაგზავნეთ «-»",
-		askRateText:        "შეაფასეთ «%s» 1-დან 5-მდე\nუფრო ზუსტად — უბრალოდ მოგვწერეთ, მაგალითად <b>4.4</b>",
-		askReviewText:      "💬 დაწერეთ მოკლე მიმოხილვა (300 სიმბოლომდე) ან გამოგზავნეთ შაურმის ფოტო",
-		askConfirmCityText: "📍 ქალაქ <b>%s</b>-ში შესაფასებლად ერთხელ გაგზავნეთ მდებარეობა ამ ქალაქის ნებისმიერი წერტილიდან — მაგალითად ღილაკით «📍 ჩემთან ახლოს»",
-		cityMismatchText:   "📍 მდებარეობა არის ქალაქში <b>%s</b>, ხოლო ობიექტი მდებარეობს ქალაქში <b>%s</b>",
-		rateLimitText:      "⏳ შეფასებების დღიური ლიმიტი ამოიწურა. სცადეთ ხვალ",
-		askMergeTargetText: "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
-		mergeNoTargetsText: "ამ ქალაქში გასაერთიანებელი სხვა ობიექტები არ არის",
-		addressNotFound:    "მისამართი ვერ მოიძებნა 🤔 დააზუსტეთ ან გაგზავნეთ მდებარეობა 📎-ით",
-		rateSavedText:      "✅ შეფასება %s შენახულია",
-		reviewSavedText:    "✅ მიმოხილვა შენახულია",
-		placeSavedText:     "✅ ობიექტი დამატებულია. დაწერეთ პირველი შეფასება!",
-		dishSavedText:      "✅ კერძი დამატებულია",
-		toastPlaceSaved:    "🔖 დაემატა შენახულებში",
-		toastPlaceUnsaved:  "წაიშალა შენახულებიდან",
-		savedPlacesTitle:   "🔖 <b>მინდა გავსინჯო</b>",
-		savedPlacesEmpty:   "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენით ნებისმიერი ობიექტის ბარათი და დააჭირეთ «🔖 მინდა გავსინჯო».",
-		pioneerLine:        "🧭 პირველაღმომჩენი: <b>%s</b>",
+		askPlaceNameText:    "📍 %s\n\nრა ჰქვია ობიექტს?",
+		askDishNameText:     "რომელი კერძი დავამატოთ «%s»-ში? მაგალითად: <i>კლასიკური შაურმა</i>",
+		askDishPriceText:    "რა ღირს «%s»? დაწერეთ რიცხვი, მაგალითად <i>14</i>\nთუ არ იცით — გაგზავნეთ «-»",
+		askRateText:         "შეაფასეთ «%s» 1-დან 5-მდე\nუფრო ზუსტად — უბრალოდ მოგვწერეთ, მაგალითად <b>4.4</b>",
+		askReviewText:       "💬 დაწერეთ მოკლე მიმოხილვა (300 სიმბოლომდე) ან გამოგზავნეთ შაურმის ფოტო",
+		askConfirmCityText:  "📍 ქალაქ <b>%s</b>-ში შესაფასებლად ერთხელ გაგზავნეთ მდებარეობა ამ ქალაქის ნებისმიერი წერტილიდან — მაგალითად ღილაკით «📍 ჩემთან ახლოს»",
+		cityMismatchText:    "📍 მდებარეობა არის ქალაქში <b>%s</b>, ხოლო ობიექტი მდებარეობს ქალაქში <b>%s</b>",
+		rateLimitText:       "⏳ შეფასებების დღიური ლიმიტი ამოიწურა. სცადეთ ხვალ",
+		askMergeTargetText:  "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
+		mergeNoTargetsText:  "ამ ქალაქში გასაერთიანებელი სხვა ობიექტები არ არის",
+		addressNotFound:     "მისამართი ვერ მოიძებნა 🤔 დააზუსტეთ ან გაგზავნეთ მდებარეობა 📎-ით",
+		rateSavedText:       "✅ შეფასება %s შენახულია",
+		rateDishPrompt:      "\n🍽 რა გასინჯეთ? შეაფასეთ კერძი:",
+		rateDishEmptyPrompt: "\n🍽 დაამატეთ კერძი, რომელიც გასინჯეთ:",
+		myScoreLine:         "⭐ თქვენი შეფასება: <b>%s</b>",
+		reviewSavedText:     "✅ მიმოხილვა შენახულია",
+		placeSavedText:      "✅ ობიექტი დამატებულია. დაწერეთ პირველი შეფასება!",
+		dishSavedText:       "✅ კერძი დამატებულია",
+		toastPlaceSaved:     "🔖 დაემატა შენახულებში",
+		toastPlaceUnsaved:   "წაიშალა შენახულებიდან",
+		savedPlacesTitle:    "🔖 <b>მინდა გავსინჯო</b>",
+		savedPlacesEmpty:    "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენით ნებისმიერი ობიექტის ბარათი და დააჭირეთ «🔖 მინდა გავსინჯო».",
+		pioneerLine:         "🧭 პირველაღმომჩენი: <b>%s</b>",
 		profileText: "👤 <b>თქვენი პროფილი შავომეტრში</b>\n\n" +
 			"⭐ შეფასებები: <b>%d</b>\n" +
 			"➕ დამატებული ობიექტები: <b>%d</b>\n" +
