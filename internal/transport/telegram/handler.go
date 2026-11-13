@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -82,14 +83,22 @@ type Catalog interface {
 }
 
 type Handler struct {
-	users    Users
-	catalog  Catalog
-	username string
-	logger   *slog.Logger
+	users        Users
+	catalog      Catalog
+	username     string
+	logger       *slog.Logger
+	albumMu      sync.Mutex
+	reviewAlbums map[int64]string
 }
 
 func New(users Users, catalog Catalog, logger *slog.Logger) *Handler {
-	return &Handler{users: users, catalog: catalog, username: defaultBotUsername, logger: logger}
+	return &Handler{
+		users:        users,
+		catalog:      catalog,
+		username:     defaultBotUsername,
+		logger:       logger,
+		reviewAlbums: make(map[int64]string),
+	}
 }
 
 func (h *Handler) WithUsername(username string) *Handler {
@@ -193,6 +202,9 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	lang, ok := h.register(ctx, msg.From, payload)
 	if !ok {
 		return
+	}
+	if msg.MediaGroupID == "" {
+		h.clearReviewAlbum(userID)
 	}
 	t := tr(lang)
 	d := h.dialog(ctx, userID)
@@ -321,6 +333,9 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		h.saveScore(ctx, b, userID, lang, d.Step == domain.StepPlaceScore, d.TargetID, score, "text")
 	case domain.StepPlaceReview, domain.StepDishReview:
+		if msg.MediaGroupID != "" && h.isHandledReviewAlbum(userID, msg.MediaGroupID) {
+			return
+		}
 		reviewText := text
 		if reviewText == "" {
 			reviewText = strings.TrimSpace(msg.Caption)
@@ -329,8 +344,13 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		if len(msg.Photo) > 0 {
 			photoID = msg.Photo[len(msg.Photo)-1].FileID
 		}
-		h.saveReview(ctx, b, userID, lang, d.Step == domain.StepPlaceReview, d.TargetID, reviewText, photoID)
+		if h.saveReview(ctx, b, userID, lang, d.Step == domain.StepPlaceReview, d.TargetID, reviewText, photoID) && msg.MediaGroupID != "" {
+			h.rememberReviewAlbum(userID, msg.MediaGroupID)
+		}
 	default:
+		if msg.MediaGroupID != "" && h.isHandledReviewAlbum(userID, msg.MediaGroupID) {
+			return
+		}
 		if text == "" || strings.HasPrefix(text, "/") {
 			h.send(ctx, b, userID, view{text: t.helpText, markup: mainMenu(lang)})
 			return
@@ -369,6 +389,9 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.showCity(ctx, b, userID, lang, id)
 	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
+	case "pd":
+		page, _ := strconv.Atoi(extra)
+		h.showPlaceDishes(ctx, b, userID, lang, id, page)
 	case "d":
 		h.showDish(ctx, b, userID, lang, id)
 	case "ap":
@@ -495,12 +518,17 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		_, places, err := h.catalog.CityTop(ctx, place.CityID)
+		similar, err := h.catalog.SimilarPlaces(ctx, place.CityID, place.Name, place.Address, place.Point)
 		if err != nil {
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.send(ctx, b, userID, mergeView(lang, place, places))
+		_, top, err := h.catalog.CityTop(ctx, place.CityID)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, mergeView(lang, place, mergeCandidates(similar, top)))
 	case "mto":
 		targetID, err := strconv.ParseInt(extra, 10, 64)
 		if err != nil {
@@ -644,8 +672,9 @@ func (h *Handler) confirmCity(ctx context.Context, b *bot.Bot, userID int64, lan
 		return
 	}
 	if city.ID != d.City.ID {
-		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).cityMismatchText, html.EscapeString(city.Name), html.EscapeString(d.City.Name)), markup: mainMenu(lang)})
+		d.LastPoint = &p
+		h.setDialog(ctx, userID, d)
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).cityMismatchText, html.EscapeString(city.Name), html.EscapeString(d.City.Name)), markup: retryLocationKeyboard(lang)})
 		return
 	}
 	h.promptRate(ctx, b, userID, lang, d.RatePlace, d.TargetID, d.DishName)
@@ -765,7 +794,7 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 	h.send(ctx, b, userID, rateSavedView(lang, place, id, score, dishes))
 }
 
-func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reviewText, photoID string) {
+func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reviewText, photoID string) bool {
 	save, show := h.catalog.SaveDishReview, h.showDish
 	target := "dish"
 	if place {
@@ -774,7 +803,7 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	}
 	if err := save(ctx, userID, id, reviewText, photoID); err != nil {
 		h.fail(ctx, b, userID, lang, err)
-		return
+		return false
 	}
 	h.logger.InfoContext(ctx, "сохранён отзыв", "event", "review_saved", "user_id", userID, "target", target, "target_id", id)
 	h.reset(ctx, userID)
@@ -795,6 +824,52 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 			}
 		}
 	}
+	return true
+}
+
+func (h *Handler) showPlaceDishes(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, placeID int64, page int) {
+	place, dishes, err := h.catalog.Place(ctx, placeID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.send(ctx, b, userID, placeDishesView(lang, place, dishes, page))
+}
+
+func mergeCandidates(similar, top []domain.Place) []domain.Place {
+	seen := make(map[int64]bool, len(similar)+len(top))
+	out := make([]domain.Place, 0, len(similar)+len(top))
+	for _, p := range similar {
+		if !seen[p.ID] {
+			seen[p.ID] = true
+			out = append(out, p)
+		}
+	}
+	for _, p := range top {
+		if !seen[p.ID] && len(out) < catalog.ListLimit {
+			seen[p.ID] = true
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (h *Handler) rememberReviewAlbum(userID int64, groupID string) {
+	h.albumMu.Lock()
+	h.reviewAlbums[userID] = groupID
+	h.albumMu.Unlock()
+}
+
+func (h *Handler) clearReviewAlbum(userID int64) {
+	h.albumMu.Lock()
+	delete(h.reviewAlbums, userID)
+	h.albumMu.Unlock()
+}
+
+func (h *Handler) isHandledReviewAlbum(userID int64, groupID string) bool {
+	h.albumMu.Lock()
+	defer h.albumMu.Unlock()
+	return groupID != "" && h.reviewAlbums[userID] == groupID
 }
 
 func (h *Handler) notifyAdmins(ctx context.Context, b *bot.Bot, place bool, targetID int64, buildText func(texts) string) {

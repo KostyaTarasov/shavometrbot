@@ -114,6 +114,17 @@ func stepKeyboard(lang domain.Lang, placeholder string, withLocation bool) *mode
 	}
 }
 
+func retryLocationKeyboard(lang domain.Lang) *models.ReplyKeyboardMarkup {
+	t := tr(lang)
+	return &models.ReplyKeyboardMarkup{
+		Keyboard: [][]models.KeyboardButton{
+			{{Text: t.btnSendLocationAgain, RequestLocation: true}},
+			{{Text: t.btnCancel}},
+		},
+		ResizeKeyboard: true,
+	}
+}
+
 func placeList(lang domain.Lang, title string, places []domain.Place, withDistance bool) (string, [][]models.InlineKeyboardButton) {
 	t := tr(lang)
 	lines := []string{title, ""}
@@ -355,9 +366,16 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 	} else {
 		lines = append(lines, t.dishesTitle)
 	}
-	for _, d := range dishes {
+	shownDishes := dishes
+	if len(shownDishes) > maxCardDishes {
+		shownDishes = shownDishes[:maxCardDishes]
+	}
+	for _, d := range shownDishes {
 		lines = append(lines, fmt.Sprintf(dishLine, html.EscapeString(dishLineSummary(lang, d))))
 		rows = append(rows, button(btnDishPrefix+dishSummary(d), "d:"+strconv.FormatInt(d.ID, 10)))
+	}
+	if len(dishes) > maxCardDishes {
+		rows = append(rows, button(fmt.Sprintf(t.btnAllDishesFmt, len(dishes)), "pd:"+id+":0"))
 	}
 	footer := ""
 	if p.OSMID > 0 {
@@ -437,7 +455,60 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, myScore domai
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
 }
 
-const minCoverPhotoScore domain.Score = 40
+const (
+	maxCardDishes                   = 10
+	minCoverPhotoScore domain.Score = 40
+)
+
+func placeDishesView(lang domain.Lang, p domain.Place, dishes []domain.Dish, page int) view {
+	t := tr(lang)
+	id := strconv.FormatInt(p.ID, 10)
+	if len(dishes) == 0 {
+		return view{
+			text:   fmt.Sprintf(t.placeDishesTitle, html.EscapeString(p.Name)) + t.dishesEmpty,
+			markup: inline(button(t.btnAddDish, "ad:"+id), button(t.btnBack, "p:"+id)),
+		}
+	}
+	pages := (len(dishes) + maxCardDishes - 1) / maxCardDishes
+	if page < 0 {
+		page = 0
+	}
+	if page >= pages {
+		page = pages - 1
+	}
+	start := page * maxCardDishes
+	end := start + maxCardDishes
+	if end > len(dishes) {
+		end = len(dishes)
+	}
+	header := fmt.Sprintf(t.placeDishesTitle, html.EscapeString(p.Name))
+	if pages > 1 {
+		header += fmt.Sprintf(pageHeaderSuffix, page+1, pages)
+	}
+	lines := []string{header, ""}
+	var rows [][]models.InlineKeyboardButton
+	for i, d := range dishes[start:end] {
+		lines = append(lines, fmt.Sprintf(numberedDishLine, start+i+1, html.EscapeString(dishLineSummary(lang, d))))
+		rows = append(rows, button(btnDishPrefix+dishSummary(d), "d:"+strconv.FormatInt(d.ID, 10)))
+	}
+	if pages > 1 {
+		var nav []models.InlineKeyboardButton
+		if page > 0 {
+			nav = append(nav, models.InlineKeyboardButton{Text: btnPagePrev, CallbackData: "pd:" + id + ":" + strconv.Itoa(page-1)})
+		}
+		if page+1 < pages {
+			nav = append(nav, models.InlineKeyboardButton{Text: btnPageNext, CallbackData: "pd:" + id + ":" + strconv.Itoa(page+1)})
+		}
+		if len(nav) > 0 {
+			rows = append(rows, nav)
+		}
+	}
+	rows = append(rows, []models.InlineKeyboardButton{
+		{Text: t.btnAddDish, CallbackData: "ad:" + id},
+		{Text: t.btnBack, CallbackData: "p:" + id},
+	})
+	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+}
 
 func reviewHideButtons(lang domain.Lang, prefix, id string, reviews []domain.Review) [][]models.InlineKeyboardButton {
 	if len(reviews) == 0 {

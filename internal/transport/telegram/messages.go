@@ -61,185 +61,192 @@ const (
 	inlineTitleRatedFmt = "%s · ★%s"
 	ratingBadgeFmt      = "★%s (%d)"
 	ratingBadgeFewFmt   = "★%s (%d · %s)"
+	numberedDishLine    = "%d. %s"
+	pageHeaderSuffix    = " (%d/%d)"
+	btnPagePrev         = "‹"
+	btnPageNext         = "›"
 )
 
 type texts struct {
-	welcomeText         string
-	deepLinkMenuHint    string
-	helpText            string
-	commandHelpText     string
-	privacyText         string
-	askDeleteMeText     string
-	deletedMeText       string
-	btnDeleteMe         string
-	btnConfirmDeleteMe  string
-	askNearbyText       string
-	cancelledText       string
-	botName             string
-	botShortDesc        string
-	botDesc             string
-	cmdNearbyDesc       string
-	cmdTopDesc          string
-	cmdSavedDesc        string
-	cmdMeDesc           string
-	cmdAddDesc          string
-	cmdLangDesc         string
-	cmdHelpDesc         string
-	searchPlaceholder   string
-	phPlaceWhere        string
-	phPlaceName         string
-	phDishName          string
-	phDishPrice         string
-	phReview            string
-	searchTitle         string
-	searchPlacesTitle   string
-	searchEmptyText     string
-	searchPlaceUnrated  string
-	btnNearby           string
-	btnCities           string
-	btnAdd              string
-	btnLang             string
-	btnAddHere          string
-	btnRate             string
-	btnAddDish          string
-	btnSavePlace        string
-	btnSavedPlace       string
-	btnMyRatings        string
-	btnPublicNameOn     string
-	btnPublicNameOff    string
-	btnBackProfile      string
-	btnMap              string
-	btnGoogleReviews    string
-	btnBack             string
-	btnBackCard         string
-	btnBackDishCard     string
-	btnCancel           string
-	btnAllCities        string
-	btnShare            string
-	btnOpenInBot        string
-	inlineEmptyTitle    string
-	inlineEmptyDesc     string
-	inlineEmptyMsg      string
-	btnReport           string
-	btnReview           string
-	btnPhoto            string
-	btnHide             string
-	btnConfirmHide      string
-	btnHideReview       string
-	btnMerge            string
-	btnModOpenPlace     string
-	btnModOpenDish      string
-	btnDupMatchPrefix   string
-	btnDupCreateNew     string
-	duplicatePlacesText string
-	dupOpenedText       string
-	duplicateDishText   string
-	dupDishOpenedText   string
-	askLangText         string
-	langSavedText       string
-	askPlaceWhereText   string
-	askPlaceNameText    string
-	askDishNameText     string
-	askDishPriceText    string
-	askRateText         string
-	askReviewText       string
-	askConfirmCityText  string
-	cityMismatchText    string
-	rateLimitText       string
-	askMergeTargetText  string
-	mergeNoTargetsText  string
-	addressNotFound     string
-	rateSavedText       string
-	rateDishPrompt      string
-	rateDishEmptyPrompt string
-	myScoreLine         string
-	reviewSavedText     string
-	placeSavedText      string
-	dishSavedText       string
-	toastPlaceSaved     string
-	toastPlaceUnsaved   string
-	savedPlacesTitle    string
-	savedPlacesEmpty    string
-	pioneerLine         string
-	profileText         string
-	pubNameOn           string
-	pubNameOff          string
-	toastPubNameOn      string
-	toastPubNameOff     string
-	myRatingsTitle      string
-	myRatingsEmpty      string
-	reportSavedText     string
-	askHidePlaceText    string
-	askHideDishText     string
-	placeHiddenText     string
-	dishHiddenText      string
-	reviewHiddenText    string
-	placeMergedText     string
-	modReportPlaceText  string
-	modReportDishText   string
-	modNewPlaceText     string
-	modPhotoPlaceText   string
-	modPhotoDishText    string
-	unsupportedText     string
-	notFoundText        string
-	geoFailedText       string
-	internalErrorText   string
-	errScoreRange       string
-	errScoreStep        string
-	errPriceFormat      string
-	errNameEmpty        string
-	errNameTooLong      string
-	errAddressEmpty     string
-	errAddressTooLong   string
-	errQueryTooLong     string
-	errDuplicateDish    string
-	errReviewEmpty      string
-	errReviewTooLong    string
-	errInvalidPhoto     string
-	errMergeSamePlace   string
-	invalidInputText    string
-	nearbyTitle         string
-	nearbyExtTitle      string
-	nearbyUnratedHint   string
-	nearbyEmptyCity     string
-	nearbyEmpty         string
-	citiesTitle         string
-	citiesEmpty         string
-	cityTitle           string
-	cityEmpty           string
-	cityNoPlaces        string
-	noRatings           string
-	fewRatings          string
-	placeLineUnrated    string
-	unratedLine         string
-	lastRatedSuffix     string
-	dishesTitle         string
-	dishesEmpty         string
-	reviewsTitle        string
-	anonymousAuthor     string
-	googleAvgCheck      string
-	metersText          string
-	kilometersText      string
-	wPresetGreat        string
-	wPresetOkay         string
-	wPresetMeh          string
-	wBtnRate            string
-	wBtnChange          string
-	wSaving             string
-	wSavedPrefix        string
-	wNearbyHdr          string
-	wNearbyExtHdr       string
-	wTabPlaces          string
-	wTabDishes          string
-	wSortNear           string
-	wSortRating         string
-	wSortReviews        string
-	wListEmpty          string
-	wLoading            string
-	wOpening            string
-	wWaitHint           string
-	ratingWords         [3]string
-	placeWords          [3]string
+	welcomeText          string
+	deepLinkMenuHint     string
+	helpText             string
+	commandHelpText      string
+	privacyText          string
+	askDeleteMeText      string
+	deletedMeText        string
+	btnDeleteMe          string
+	btnConfirmDeleteMe   string
+	askNearbyText        string
+	cancelledText        string
+	botName              string
+	botShortDesc         string
+	botDesc              string
+	cmdNearbyDesc        string
+	cmdTopDesc           string
+	cmdSavedDesc         string
+	cmdMeDesc            string
+	cmdAddDesc           string
+	cmdLangDesc          string
+	cmdHelpDesc          string
+	searchPlaceholder    string
+	phPlaceWhere         string
+	phPlaceName          string
+	phDishName           string
+	phDishPrice          string
+	phReview             string
+	searchTitle          string
+	searchPlacesTitle    string
+	searchEmptyText      string
+	searchPlaceUnrated   string
+	btnNearby            string
+	btnCities            string
+	btnAdd               string
+	btnLang              string
+	btnAddHere           string
+	btnSendLocationAgain string
+	btnRate              string
+	btnAddDish           string
+	btnAllDishesFmt      string
+	btnSavePlace         string
+	btnSavedPlace        string
+	btnMyRatings         string
+	btnPublicNameOn      string
+	btnPublicNameOff     string
+	btnBackProfile       string
+	btnMap               string
+	btnGoogleReviews     string
+	btnBack              string
+	btnBackCard          string
+	btnBackDishCard      string
+	btnCancel            string
+	btnAllCities         string
+	btnShare             string
+	btnOpenInBot         string
+	inlineEmptyTitle     string
+	inlineEmptyDesc      string
+	inlineEmptyMsg       string
+	btnReport            string
+	btnReview            string
+	btnPhoto             string
+	btnHide              string
+	btnConfirmHide       string
+	btnHideReview        string
+	btnMerge             string
+	btnModOpenPlace      string
+	btnModOpenDish       string
+	btnDupMatchPrefix    string
+	btnDupCreateNew      string
+	duplicatePlacesText  string
+	dupOpenedText        string
+	duplicateDishText    string
+	dupDishOpenedText    string
+	askLangText          string
+	langSavedText        string
+	askPlaceWhereText    string
+	askPlaceNameText     string
+	askDishNameText      string
+	askDishPriceText     string
+	askRateText          string
+	askReviewText        string
+	askConfirmCityText   string
+	cityMismatchText     string
+	rateLimitText        string
+	askMergeTargetText   string
+	mergeNoTargetsText   string
+	addressNotFound      string
+	rateSavedText        string
+	rateDishPrompt       string
+	rateDishEmptyPrompt  string
+	myScoreLine          string
+	reviewSavedText      string
+	placeSavedText       string
+	dishSavedText        string
+	toastPlaceSaved      string
+	toastPlaceUnsaved    string
+	savedPlacesTitle     string
+	savedPlacesEmpty     string
+	pioneerLine          string
+	profileText          string
+	pubNameOn            string
+	pubNameOff           string
+	toastPubNameOn       string
+	toastPubNameOff      string
+	myRatingsTitle       string
+	myRatingsEmpty       string
+	reportSavedText      string
+	askHidePlaceText     string
+	askHideDishText      string
+	placeHiddenText      string
+	dishHiddenText       string
+	reviewHiddenText     string
+	placeMergedText      string
+	modReportPlaceText   string
+	modReportDishText    string
+	modNewPlaceText      string
+	modPhotoPlaceText    string
+	modPhotoDishText     string
+	unsupportedText      string
+	notFoundText         string
+	geoFailedText        string
+	internalErrorText    string
+	errScoreRange        string
+	errScoreStep         string
+	errPriceFormat       string
+	errNameEmpty         string
+	errNameTooLong       string
+	errAddressEmpty      string
+	errAddressTooLong    string
+	errQueryTooLong      string
+	errDuplicateDish     string
+	errReviewEmpty       string
+	errReviewTooLong     string
+	errInvalidPhoto      string
+	errMergeSamePlace    string
+	invalidInputText     string
+	nearbyTitle          string
+	nearbyExtTitle       string
+	nearbyUnratedHint    string
+	nearbyEmptyCity      string
+	nearbyEmpty          string
+	citiesTitle          string
+	citiesEmpty          string
+	cityTitle            string
+	cityEmpty            string
+	cityNoPlaces         string
+	noRatings            string
+	fewRatings           string
+	placeLineUnrated     string
+	unratedLine          string
+	lastRatedSuffix      string
+	dishesTitle          string
+	placeDishesTitle     string
+	dishesEmpty          string
+	reviewsTitle         string
+	anonymousAuthor      string
+	googleAvgCheck       string
+	metersText           string
+	kilometersText       string
+	wPresetGreat         string
+	wPresetOkay          string
+	wPresetMeh           string
+	wBtnRate             string
+	wBtnChange           string
+	wSaving              string
+	wSavedPrefix         string
+	wNearbyHdr           string
+	wNearbyExtHdr        string
+	wTabPlaces           string
+	wTabDishes           string
+	wSortNear            string
+	wSortRating          string
+	wSortReviews         string
+	wListEmpty           string
+	wLoading             string
+	wOpening             string
+	wWaitHint            string
+	ratingWords          [3]string
+	placeWords           [3]string
 }
 
 var locales = map[domain.Lang]texts{
@@ -294,46 +301,48 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 По запросу «%s» ничего не нашлось.\nНет в списке? Добавь заведение!",
 		searchPlaceUnrated: "• %s (%s) — пока без оценок",
 
-		btnNearby:           "📍 Рядом со мной",
-		btnCities:           "🏙 Города",
-		btnAdd:              "➕ Добавить заведение",
-		btnLang:             "🌐 Язык",
-		btnAddHere:          "➕ Добавить заведение здесь",
-		btnRate:             "⭐ Оценить",
-		btnAddDish:          "➕ Блюдо",
-		btnSavePlace:        "🔖 Хочу попробовать",
-		btnSavedPlace:       "🔖 В сохранённых ✓",
-		btnMyRatings:        "📋 Мои оценки",
-		btnPublicNameOn:     "🧭 Показывать моё имя в отзывах и открытиях",
-		btnPublicNameOff:    "🙈 Скрыть моё имя в отзывах и открытиях",
-		btnBackProfile:      "← В профиль",
-		btnMap:              "🗺 На карте",
-		btnGoogleReviews:    "⭐ Отзывы в Google Картах",
-		btnBack:             "← К заведению",
-		btnBackCard:         "← К карточке",
-		btnBackDishCard:     "← К блюду",
-		btnCancel:           "✖️ Отмена",
-		btnAllCities:        "🏙 Все города",
-		btnShare:            "📤 Поделиться",
-		btnOpenInBot:        "🌯 Открыть в Шавометре",
-		inlineEmptyTitle:    "Ничего не нашлось — добавить заведение",
-		inlineEmptyDesc:     "Открой Шавометр, чтобы добавить место или найти рядом",
-		inlineEmptyMsg:      "🌯 В <b>Шавометре</b> можно найти лучшую шаурму рядом, посмотреть оценки блюд и добавить своё место!",
-		btnReport:           "🚩 Пожаловаться",
-		btnReview:           "💬 Отзыв / фото",
-		btnPhoto:            "📷 Фото",
-		btnHide:             "🙈 Скрыть",
-		btnConfirmHide:      "🙈 Да, скрыть",
-		btnHideReview:       "🧹 Скрыть отзыв",
-		btnMerge:            "🔀 Объединить",
-		btnModOpenPlace:     "🌯 Открыть заведение",
-		btnModOpenDish:      "🍽 Открыть блюдо",
-		btnDupMatchPrefix:   "✅ Да, это %s",
-		btnDupCreateNew:     "➕ Нет, добавить новое",
-		duplicatePlacesText: "🤔 Похожее место рядом уже может быть в каталоге для «%s».\nЭто одно из них?",
-		dupOpenedText:       "Открываю карточку заведения",
-		duplicateDishText:   "⚠️ Блюдо «%s» уже есть в этом заведении.\nОткрой его, чтобы поставить оценку, или напиши другое название.",
-		dupDishOpenedText:   "Открываю карточку блюда",
+		btnNearby:            "📍 Рядом со мной",
+		btnCities:            "🏙 Города",
+		btnAdd:               "➕ Добавить заведение",
+		btnLang:              "🌐 Язык",
+		btnAddHere:           "➕ Добавить заведение здесь",
+		btnSendLocationAgain: "📍 Отправить геопозицию ещё раз",
+		btnRate:              "⭐ Оценить",
+		btnAddDish:           "➕ Блюдо",
+		btnAllDishesFmt:      "🍽 Все блюда (%d)",
+		btnSavePlace:         "🔖 Хочу попробовать",
+		btnSavedPlace:        "🔖 В сохранённых ✓",
+		btnMyRatings:         "📋 Мои оценки",
+		btnPublicNameOn:      "🧭 Показывать моё имя в отзывах и открытиях",
+		btnPublicNameOff:     "🙈 Скрыть моё имя в отзывах и открытиях",
+		btnBackProfile:       "← В профиль",
+		btnMap:               "🗺 На карте",
+		btnGoogleReviews:     "⭐ Отзывы в Google Картах",
+		btnBack:              "← К заведению",
+		btnBackCard:          "← К карточке",
+		btnBackDishCard:      "← К блюду",
+		btnCancel:            "✖️ Отмена",
+		btnAllCities:         "🏙 Все города",
+		btnShare:             "📤 Поделиться",
+		btnOpenInBot:         "🌯 Открыть в Шавометре",
+		inlineEmptyTitle:     "Ничего не нашлось — добавить заведение",
+		inlineEmptyDesc:      "Открой Шавометр, чтобы добавить место или найти рядом",
+		inlineEmptyMsg:       "🌯 В <b>Шавометре</b> можно найти лучшую шаурму рядом, посмотреть оценки блюд и добавить своё место!",
+		btnReport:            "🚩 Пожаловаться",
+		btnReview:            "💬 Отзыв / фото",
+		btnPhoto:             "📷 Фото",
+		btnHide:              "🙈 Скрыть",
+		btnConfirmHide:       "🙈 Да, скрыть",
+		btnHideReview:        "🧹 Скрыть отзыв",
+		btnMerge:             "🔀 Объединить",
+		btnModOpenPlace:      "🌯 Открыть заведение",
+		btnModOpenDish:       "🍽 Открыть блюдо",
+		btnDupMatchPrefix:    "✅ Да, это %s",
+		btnDupCreateNew:      "➕ Нет, добавить новое",
+		duplicatePlacesText:  "🤔 Похожее место рядом уже может быть в каталоге для «%s».\nЭто одно из них?",
+		dupOpenedText:        "Открываю карточку заведения",
+		duplicateDishText:    "⚠️ Блюдо «%s» уже есть в этом заведении.\nОткрой его, чтобы поставить оценку, или напиши другое название.",
+		dupDishOpenedText:    "Открываю карточку блюда",
 
 		askLangText:   "🌐 Выбери язык интерфейса:",
 		langSavedText: "✅ Язык изменён на русский",
@@ -347,7 +356,7 @@ var locales = map[domain.Lang]texts{
 		askRateText:         "Оцени «%s» от 1 до 5\nМожно точнее — просто напиши, например <b>4.4</b>",
 		askReviewText:       "💬 Напиши короткий отзыв (до 300 символов) или пришли фото шаурмы",
 		askConfirmCityText:  "📍 Чтобы ставить оценки в городе <b>%s</b>, один раз отправь геопозицию из любой точки этого города — например, кнопкой «📍 Рядом со мной»",
-		cityMismatchText:    "📍 Геопозиция в городе <b>%s</b>, а заведение находится в городе <b>%s</b>",
+		cityMismatchText:    "📍 Геопозиция в городе <b>%s</b>, а заведение находится в городе <b>%s</b>.\nОтправь точку из нужного города или нажми «Отмена»",
 		rateLimitText:       "⏳ Достигнут дневной лимит оценок. Попробуй завтра",
 		askMergeTargetText:  "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
 		mergeNoTargetsText:  "В этом городе пока нет других заведений для объединения",
@@ -424,6 +433,7 @@ var locales = map[domain.Lang]texts{
 		unratedLine:       "☆ пока без оценок",
 		lastRatedSuffix:   " · последняя <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:       "\n<b>Блюда:</b>",
+		placeDishesTitle:  "🍽 <b>Блюда в «%s»</b>",
 		dishesEmpty:       "\nБлюд пока нет — добавь первое",
 		reviewsTitle:      "\n<b>Отзывы:</b>",
 		anonymousAuthor:   "Гость",
@@ -502,46 +512,48 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 Nothing found for \"%s\".\nDidn't find it? Add the place!",
 		searchPlaceUnrated: "• %s (%s) — no ratings yet",
 
-		btnNearby:           "📍 Nearby",
-		btnCities:           "🏙 Cities",
-		btnAdd:              "➕ Add place",
-		btnLang:             "🌐 Language",
-		btnAddHere:          "➕ Add place here",
-		btnRate:             "⭐ Rate",
-		btnAddDish:          "➕ Dish",
-		btnSavePlace:        "🔖 Want to try",
-		btnSavedPlace:       "🔖 In Want to try ✓",
-		btnMyRatings:        "📋 My ratings",
-		btnPublicNameOn:     "🧭 Show my name in reviews & discoveries",
-		btnPublicNameOff:    "🙈 Hide my name in reviews & discoveries",
-		btnBackProfile:      "← Back to profile",
-		btnMap:              "🗺 On map",
-		btnGoogleReviews:    "⭐ Google Maps reviews",
-		btnBack:             "← Back to place",
-		btnBackCard:         "← To card",
-		btnBackDishCard:     "← To dish",
-		btnCancel:           "✖️ Cancel",
-		btnAllCities:        "🏙 All cities",
-		btnShare:            "📤 Share",
-		btnOpenInBot:        "🌯 Open in Shavometr",
-		inlineEmptyTitle:    "Nothing found — add a place",
-		inlineEmptyDesc:     "Open Shavometr to add a spot or search nearby",
-		inlineEmptyMsg:      "🌯 Find the best shawarma nearby, check dish ratings, and add your favorite spots in <b>Shavometr</b>!",
-		btnReport:           "🚩 Report",
-		btnReview:           "💬 Review / photo",
-		btnPhoto:            "📷 Photo",
-		btnHide:             "🙈 Hide",
-		btnConfirmHide:      "🙈 Yes, hide",
-		btnHideReview:       "🧹 Hide review",
-		btnMerge:            "🔀 Merge",
-		btnModOpenPlace:     "🌯 Open place",
-		btnModOpenDish:      "🍽 Open dish",
-		btnDupMatchPrefix:   "✅ Yes, %s",
-		btnDupCreateNew:     "➕ No, add as new",
-		duplicatePlacesText: "🤔 A similar spot nearby may already exist for \"%s\".\nIs it one of these?",
-		dupOpenedText:       "Opening place card",
-		duplicateDishText:   "⚠️ \"%s\" already exists at this place.\nOpen it to leave a rating, or type another dish name.",
-		dupDishOpenedText:   "Opening dish card",
+		btnNearby:            "📍 Nearby",
+		btnCities:            "🏙 Cities",
+		btnAdd:               "➕ Add place",
+		btnLang:              "🌐 Language",
+		btnAddHere:           "➕ Add place here",
+		btnSendLocationAgain: "📍 Send location again",
+		btnRate:              "⭐ Rate",
+		btnAddDish:           "➕ Dish",
+		btnAllDishesFmt:      "🍽 All dishes (%d)",
+		btnSavePlace:         "🔖 Want to try",
+		btnSavedPlace:        "🔖 In Want to try ✓",
+		btnMyRatings:         "📋 My ratings",
+		btnPublicNameOn:      "🧭 Show my name in reviews & discoveries",
+		btnPublicNameOff:     "🙈 Hide my name in reviews & discoveries",
+		btnBackProfile:       "← Back to profile",
+		btnMap:               "🗺 On map",
+		btnGoogleReviews:     "⭐ Google Maps reviews",
+		btnBack:              "← Back to place",
+		btnBackCard:          "← To card",
+		btnBackDishCard:      "← To dish",
+		btnCancel:            "✖️ Cancel",
+		btnAllCities:         "🏙 All cities",
+		btnShare:             "📤 Share",
+		btnOpenInBot:         "🌯 Open in Shavometr",
+		inlineEmptyTitle:     "Nothing found — add a place",
+		inlineEmptyDesc:      "Open Shavometr to add a spot or search nearby",
+		inlineEmptyMsg:       "🌯 Find the best shawarma nearby, check dish ratings, and add your favorite spots in <b>Shavometr</b>!",
+		btnReport:            "🚩 Report",
+		btnReview:            "💬 Review / photo",
+		btnPhoto:             "📷 Photo",
+		btnHide:              "🙈 Hide",
+		btnConfirmHide:       "🙈 Yes, hide",
+		btnHideReview:        "🧹 Hide review",
+		btnMerge:             "🔀 Merge",
+		btnModOpenPlace:      "🌯 Open place",
+		btnModOpenDish:       "🍽 Open dish",
+		btnDupMatchPrefix:    "✅ Yes, %s",
+		btnDupCreateNew:      "➕ No, add as new",
+		duplicatePlacesText:  "🤔 A similar spot nearby may already exist for \"%s\".\nIs it one of these?",
+		dupOpenedText:        "Opening place card",
+		duplicateDishText:    "⚠️ \"%s\" already exists at this place.\nOpen it to leave a rating, or type another dish name.",
+		dupDishOpenedText:    "Opening dish card",
 
 		askLangText:   "🌐 Choose your language:",
 		langSavedText: "✅ Language switched to English",
@@ -555,7 +567,7 @@ var locales = map[domain.Lang]texts{
 		askRateText:         "Rate \"%s\" from 1 to 5\nFor a precise score, just type it, e.g. <b>4.4</b>",
 		askReviewText:       "💬 Write a short review (up to 300 characters) or send a photo of the shawarma",
 		askConfirmCityText:  "📍 To rate places in <b>%s</b>, share your location once from anywhere in this city — for example via \"📍 Nearby\"",
-		cityMismatchText:    "📍 Your location is in <b>%s</b>, while the place is in <b>%s</b>",
+		cityMismatchText:    "📍 Your location is in <b>%s</b>, while the place is in <b>%s</b>.\nSend a location from that city or tap \"Cancel\"",
 		rateLimitText:       "⏳ Daily rating limit reached. Please try again tomorrow",
 		askMergeTargetText:  "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
 		mergeNoTargetsText:  "No other places in this city to merge with",
@@ -632,6 +644,7 @@ var locales = map[domain.Lang]texts{
 		unratedLine:       "☆ no ratings yet",
 		lastRatedSuffix:   " · last <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:       "\n<b>Dishes:</b>",
+		placeDishesTitle:  "🍽 <b>Dishes at \"%s\"</b>",
 		dishesEmpty:       "\nNo dishes yet — add the first one",
 		reviewsTitle:      "\n<b>Reviews:</b>",
 		anonymousAuthor:   "Guest",
@@ -710,46 +723,48 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 «%s»-ით ვერაფერი მოიძებნა.\nვერ იპოვეთ? დაამატეთ ობიექტი!",
 		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
 
-		btnNearby:           "📍 ჩემთან ახლოს",
-		btnCities:           "🏙 ქალაქები",
-		btnAdd:              "➕ ობიექტის დამატება",
-		btnLang:             "🌐 ენა",
-		btnAddHere:          "➕ ობიექტის დამატება აქ",
-		btnRate:             "⭐ შეფასება",
-		btnAddDish:          "➕ კერძი",
-		btnSavePlace:        "🔖 მინდა გავსინჯო",
-		btnSavedPlace:       "🔖 შენახულია ✓",
-		btnMyRatings:        "📋 ჩემი შეფასებები",
-		btnPublicNameOn:     "🧭 ჩემი სახელის ჩვენება ბარათზე",
-		btnPublicNameOff:    "🙈 ჩემი სახელის დამალვა",
-		btnBackProfile:      "← პროფილზე",
-		btnMap:              "🗺 რუკაზე",
-		btnGoogleReviews:    "⭐ Google Maps მიმოხილვები",
-		btnBack:             "← ობიექტზე",
-		btnBackCard:         "← ბარათზე",
-		btnBackDishCard:     "← კერძზე",
-		btnCancel:           "✖️ გაუქმება",
-		btnAllCities:        "🏙 ყველა ქალაქი",
-		btnShare:            "📤 გაზიარება",
-		btnOpenInBot:        "🌯 გახსნა შავომეტრში",
-		inlineEmptyTitle:    "ვერაფერი მოიძებნა — ობიექტის დამატება",
-		inlineEmptyDesc:     "გახსენით შავომეტრი ობიექტის დასამატებლად",
-		inlineEmptyMsg:      "🌯 იპოვეთ საუკეთესო შაურმა ახლოს, ნახეთ კერძების შეფასებები და დაამატეთ ადგილი <b>შავომეტრში</b>!",
-		btnReport:           "🚩 გასაჩივრება",
-		btnReview:           "💬 მიმოხილვა / ფოტო",
-		btnPhoto:            "📷 ფოტო",
-		btnHide:             "🙈 დამალვა",
-		btnConfirmHide:      "🙈 დიახ, დამალვა",
-		btnHideReview:       "🧹 მიმოხილვის დამალვა",
-		btnMerge:            "🔀 გაერთიანება",
-		btnModOpenPlace:     "🌯 ობიექტის გახსნა",
-		btnModOpenDish:      "🍽 კერძის გახსნა",
-		btnDupMatchPrefix:   "✅ დიახ, %s",
-		btnDupCreateNew:     "➕ არა, ახლის დამატება",
-		duplicatePlacesText: "🤔 მსგავსი ადგილი ახლოს უკვე შეიძლება იყოს «%s»-ისთვის.\nეს ერთ-ერთი მათგანია?",
-		dupOpenedText:       "ვხსნი ობიექტის ბარათს",
-		duplicateDishText:   "⚠️ კერძი «%s» აქ უკვე დამატებულია.\nგახსენით შესაფასებლად ან დაწერეთ სხვა სახელი.",
-		dupDishOpenedText:   "ვხსნი კერძის ბარათს",
+		btnNearby:            "📍 ჩემთან ახლოს",
+		btnCities:            "🏙 ქალაქები",
+		btnAdd:               "➕ ობიექტის დამატება",
+		btnLang:              "🌐 ენა",
+		btnAddHere:           "➕ ობიექტის დამატება აქ",
+		btnSendLocationAgain: "📍 მდებარეობის ხელახლა გაგზავნა",
+		btnRate:              "⭐ შეფასება",
+		btnAddDish:           "➕ კერძი",
+		btnAllDishesFmt:      "🍽 ყველა კერძი (%d)",
+		btnSavePlace:         "🔖 მინდა გავსინჯო",
+		btnSavedPlace:        "🔖 შენახულია ✓",
+		btnMyRatings:         "📋 ჩემი შეფასებები",
+		btnPublicNameOn:      "🧭 ჩემი სახელის ჩვენება ბარათზე",
+		btnPublicNameOff:     "🙈 ჩემი სახელის დამალვა",
+		btnBackProfile:       "← პროფილზე",
+		btnMap:               "🗺 რუკაზე",
+		btnGoogleReviews:     "⭐ Google Maps მიმოხილვები",
+		btnBack:              "← ობიექტზე",
+		btnBackCard:          "← ბარათზე",
+		btnBackDishCard:      "← კერძზე",
+		btnCancel:            "✖️ გაუქმება",
+		btnAllCities:         "🏙 ყველა ქალაქი",
+		btnShare:             "📤 გაზიარება",
+		btnOpenInBot:         "🌯 გახსნა შავომეტრში",
+		inlineEmptyTitle:     "ვერაფერი მოიძებნა — ობიექტის დამატება",
+		inlineEmptyDesc:      "გახსენით შავომეტრი ობიექტის დასამატებლად",
+		inlineEmptyMsg:       "🌯 იპოვეთ საუკეთესო შაურმა ახლოს, ნახეთ კერძების შეფასებები და დაამატეთ ადგილი <b>შავომეტრში</b>!",
+		btnReport:            "🚩 გასაჩივრება",
+		btnReview:            "💬 მიმოხილვა / ფოტო",
+		btnPhoto:             "📷 ფოტო",
+		btnHide:              "🙈 დამალვა",
+		btnConfirmHide:       "🙈 დიახ, დამალვა",
+		btnHideReview:        "🧹 მიმოხილვის დამალვა",
+		btnMerge:             "🔀 გაერთიანება",
+		btnModOpenPlace:      "🌯 ობიექტის გახსნა",
+		btnModOpenDish:       "🍽 კერძის გახსნა",
+		btnDupMatchPrefix:    "✅ დიახ, %s",
+		btnDupCreateNew:      "➕ არა, ახლის დამატება",
+		duplicatePlacesText:  "🤔 მსგავსი ადგილი ახლოს უკვე შეიძლება იყოს «%s»-ისთვის.\nეს ერთ-ერთი მათგანია?",
+		dupOpenedText:        "ვხსნი ობიექტის ბარათს",
+		duplicateDishText:    "⚠️ კერძი «%s» აქ უკვე დამატებულია.\nგახსენით შესაფასებლად ან დაწერეთ სხვა სახელი.",
+		dupDishOpenedText:    "ვხსნი კერძის ბარათს",
 
 		askLangText:   "🌐 აირჩიეთ ინტერფეისის ენა:",
 		langSavedText: "✅ ენა შეიცვალა ქართულზე",
@@ -763,7 +778,7 @@ var locales = map[domain.Lang]texts{
 		askRateText:         "შეაფასეთ «%s» 1-დან 5-მდე\nუფრო ზუსტად — უბრალოდ მოგვწერეთ, მაგალითად <b>4.4</b>",
 		askReviewText:       "💬 დაწერეთ მოკლე მიმოხილვა (300 სიმბოლომდე) ან გამოგზავნეთ შაურმის ფოტო",
 		askConfirmCityText:  "📍 ქალაქ <b>%s</b>-ში შესაფასებლად ერთხელ გაგზავნეთ მდებარეობა ამ ქალაქის ნებისმიერი წერტილიდან — მაგალითად ღილაკით «📍 ჩემთან ახლოს»",
-		cityMismatchText:    "📍 მდებარეობა არის ქალაქში <b>%s</b>, ხოლო ობიექტი მდებარეობს ქალაქში <b>%s</b>",
+		cityMismatchText:    "📍 მდებარეობა არის ქალაქში <b>%s</b>, ხოლო ობიექტი მდებარეობს ქალაქში <b>%s</b>.\nგაგზავნეთ წერტილი საჭირო ქალაქიდან ან დააჭირეთ «გაუქმება»",
 		rateLimitText:       "⏳ შეფასებების დღიური ლიმიტი ამოიწურა. სცადეთ ხვალ",
 		askMergeTargetText:  "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
 		mergeNoTargetsText:  "ამ ქალაქში გასაერთიანებელი სხვა ობიექტები არ არის",
@@ -840,6 +855,7 @@ var locales = map[domain.Lang]texts{
 		unratedLine:       "☆ ჯერ შეფასების გარეშე",
 		lastRatedSuffix:   " · ბოლო <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:       "\n<b>კერძები:</b>",
+		placeDishesTitle:  "🍽 <b>კერძები «%s»-ში</b>",
 		dishesEmpty:       "\nკერძები ჯერ არ არის — დაამატეთ პირველი",
 		reviewsTitle:      "\n<b>მიმოხილვები:</b>",
 		anonymousAuthor:   "სტუმარი",

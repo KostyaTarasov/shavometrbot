@@ -213,7 +213,9 @@ func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
 type stubCatalog struct {
 	Catalog
 	places       []domain.Place
+	similar      []domain.Place
 	dishes       []domain.Dish
+	locatedCity  domain.City
 	query        string
 	inlineLoc    *domain.Point
 	saved        map[int64]bool
@@ -350,7 +352,17 @@ func (c *stubCatalog) FindAddress(context.Context, string) (domain.Point, domain
 	return domain.Point{Lat: 41.7, Lon: 44.8}, domain.City{ID: 1, Name: "Тбилиси"}, nil
 }
 
+func (c *stubCatalog) LocateUser(context.Context, int64, domain.Point) (domain.City, error) {
+	if c.locatedCity.ID != 0 {
+		return c.locatedCity, nil
+	}
+	return domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, nil
+}
+
 func (c *stubCatalog) SimilarPlaces(_ context.Context, _ int64, name, _ string, _ *domain.Point) ([]domain.Place, error) {
+	if c.similar != nil {
+		return c.similar, nil
+	}
 	var out []domain.Place
 	for _, p := range c.places {
 		if strings.Contains(strings.ToLower(p.Name), strings.ToLower(name)) {
@@ -1118,5 +1130,109 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	})
 	if users.markedUnsupported != 1 {
 		t.Fatalf("явная неподдержка виджета должна помечать клиент как неподдерживаемый: %d", users.markedUnsupported)
+	}
+}
+
+func TestHandlerMergeSimilarDishesCapConfirmCityAndAlbumReview(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, admin: true}
+	var manyDishes []domain.Dish
+	for i := 1; i <= 12; i++ {
+		manyDishes = append(manyDishes, domain.Dish{
+			ID:      int64(100 + i),
+			PlaceID: 5,
+			Name:    "Блюдо " + jsonNumber(i),
+		})
+	}
+	cat := &stubCatalog{
+		places:  []domain.Place{{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1"}, {ID: 6, CityID: 1, CityName: "Тбилиси", Name: "Лидер топа"}},
+		similar: []domain.Place{{ID: 99, CityID: 1, CityName: "Тбилиси", Name: "OSM Дубль вне топа"}},
+		dishes:  manyDishes,
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_p", From: models.User{ID: 10}, Data: "p:5"},
+	})
+	calls := fb.listCalls()
+	cardText, _ := calls[1].body["text"].(string)
+	cardMarkup, _ := json.Marshal(calls[1].body["reply_markup"])
+	if strings.Contains(cardText, "Блюдо 11") || !strings.Contains(string(cardMarkup), "pd:5:0") {
+		t.Fatalf("карточка должна показывать не более 10 блюд и кнопку Все блюда (12): text=%s markup=%s", cardText, string(cardMarkup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_pd1", From: models.User{ID: 10}, Data: "pd:5:1"},
+	})
+	calls = fb.listCalls()
+	pageText, _ := calls[len(calls)-1].body["text"].(string)
+	if !strings.Contains(pageText, "11. Блюдо 11") || !strings.Contains(pageText, "12. Блюдо 12") {
+		t.Fatalf("вторая страница всех блюд должна содержать блюда 11 и 12: %s", pageText)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_mp", From: models.User{ID: 10}, Data: "mp:5"},
+	})
+	calls = fb.listCalls()
+	mergeMarkup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
+	idxSimilar := strings.Index(string(mergeMarkup), "mto:5:99")
+	idxTop := strings.Index(string(mergeMarkup), "mto:5:6")
+	if idxSimilar < 0 || idxTop < 0 || idxSimilar > idxTop {
+		t.Fatalf("похожее место из SimilarPlaces должно идти первым в списке объединения: %s", string(mergeMarkup))
+	}
+
+	users.dialog = domain.Dialog{
+		Step:      domain.StepConfirmCity,
+		City:      domain.City{ID: 1, Name: "Тбилиси"},
+		TargetID:  5,
+		DishName:  "Шаурма №1",
+		RatePlace: true,
+	}
+	cat.locatedCity = domain.City{ID: 2, Name: "Мцхета", CountryCode: "GE"}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From:     &models.User{ID: 10},
+			Location: &models.Location{Latitude: 41.84, Longitude: 44.72},
+		},
+	})
+	if users.dialog.Step != domain.StepConfirmCity || users.dialog.TargetID != 5 {
+		t.Fatalf("при несовпадении города шаг подтверждения оценки должен сохраняться: %+v", users.dialog)
+	}
+
+	cat.locatedCity = domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From:     &models.User{ID: 10},
+			Location: &models.Location{Latitude: 41.71, Longitude: 44.82},
+		},
+	})
+	if users.dialog.Step != domain.StepPlaceScore || users.dialog.TargetID != 5 {
+		t.Fatalf("после повторной отправки нужного города должен открыться шаг оценки: %+v", users.dialog)
+	}
+
+	users.dialog = domain.Dialog{Step: domain.StepPlaceReview, TargetID: 5}
+	beforeAlbum := len(fb.listCalls())
+	for i, fileID := range []string{"alb_1", "alb_2", "alb_3"} {
+		capText := ""
+		if i == 0 {
+			capText = "Сочная!"
+		}
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			Message: &models.Message{
+				Chat:         models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				From:         &models.User{ID: 10},
+				MediaGroupID: "group_77",
+				Caption:      capText,
+				Photo:        []models.PhotoSize{{FileID: fileID}},
+			},
+		})
+	}
+	afterAlbum := fb.listCalls()[beforeAlbum:]
+	for _, call := range afterAlbum {
+		if txt, _ := call.body["text"].(string); txt == tr(domain.LangRU).helpText {
+			t.Fatalf("последующие фото альбома не должны вызывать helpText: %+v", afterAlbum)
+		}
 	}
 }
