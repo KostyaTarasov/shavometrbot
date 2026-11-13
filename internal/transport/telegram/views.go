@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"net/url"
@@ -567,6 +568,53 @@ func duplicatePlacesView(lang domain.Lang, name string, candidates []domain.Plac
 	rows = append(rows, button(t.btnDupCreateNew, "apf"))
 	rows = append(rows, button(t.btnCancel, "x"))
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+}
+
+func duplicateDishView(lang domain.Lang, d domain.Dish) view {
+	t := tr(lang)
+	openBtn := models.InlineKeyboardButton{
+		Text:         btnDishPrefix + dishSummary(d),
+		CallbackData: "dupd:" + strconv.FormatInt(d.ID, 10),
+		Style:        btnStylePrimary,
+	}
+	return view{
+		text:   fmt.Sprintf(t.duplicateDishText, html.EscapeString(d.Name)),
+		markup: inline([]models.InlineKeyboardButton{openBtn}, button(t.btnCancel, "x")),
+	}
+}
+
+func validationReason(lang domain.Lang, err error) string {
+	t := tr(lang)
+	switch {
+	case errors.Is(err, domain.ErrScoreStep):
+		return t.errScoreStep
+	case errors.Is(err, domain.ErrScoreRange):
+		return t.errScoreRange
+	case errors.Is(err, domain.ErrPriceFormat):
+		return t.errPriceFormat
+	case errors.Is(err, domain.ErrNameEmpty):
+		return t.errNameEmpty
+	case errors.Is(err, domain.ErrNameTooLong):
+		return t.errNameTooLong
+	case errors.Is(err, domain.ErrAddressEmpty):
+		return t.errAddressEmpty
+	case errors.Is(err, domain.ErrAddressTooLong):
+		return t.errAddressTooLong
+	case errors.Is(err, domain.ErrQueryTooLong):
+		return t.errQueryTooLong
+	case errors.Is(err, domain.ErrDuplicateDish):
+		return t.errDuplicateDish
+	case errors.Is(err, domain.ErrReviewEmpty):
+		return t.errReviewEmpty
+	case errors.Is(err, domain.ErrReviewTooLong):
+		return t.errReviewTooLong
+	case errors.Is(err, domain.ErrInvalidPhoto):
+		return t.errInvalidPhoto
+	case errors.Is(err, domain.ErrMergeSamePlace):
+		return t.errMergeSamePlace
+	default:
+		return t.invalidInputText
+	}
 }
 
 func rateView(lang domain.Lang, name, kind string, id int64) view {

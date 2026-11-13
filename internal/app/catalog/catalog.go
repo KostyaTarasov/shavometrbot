@@ -42,6 +42,7 @@ type Repository interface {
 	SetGooglePlaceID(ctx context.Context, placeID int64, googlePlaceID string) error
 	Place(ctx context.Context, id int64) (domain.Place, error)
 	Dishes(ctx context.Context, placeID int64, prior domain.RankPrior) ([]domain.Dish, error)
+	FindDishByName(ctx context.Context, placeID int64, name string) (*domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error)
 	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, now time.Time) error
@@ -136,7 +137,7 @@ func (s *Service) LocateUser(ctx context.Context, userID int64, p domain.Point) 
 }
 
 func (s *Service) FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error) {
-	address, err := text(address, maxAddressLen, "адрес")
+	address, err := text(address, maxAddressLen, domain.ErrAddressEmpty, domain.ErrAddressTooLong)
 	if err != nil {
 		return domain.Point{}, domain.City{}, err
 	}
@@ -210,7 +211,7 @@ func (s *Service) preferredCity(ctx context.Context, userID int64) (int64, error
 }
 
 func (s *Service) Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error) {
-	query, err := text(query, maxNameLen, "запрос")
+	query, err := text(query, maxNameLen, domain.ErrNameEmpty, domain.ErrQueryTooLong)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -288,13 +289,13 @@ func (s *Service) SimilarPlaces(ctx context.Context, cityID int64, name, address
 }
 
 func cleanPlaceInput(name, address string) (string, string, error) {
-	name, err := text(name, maxNameLen, "название")
+	name, err := text(name, maxNameLen, domain.ErrNameEmpty, domain.ErrNameTooLong)
 	if err != nil {
 		return "", "", err
 	}
 	address = strings.TrimSpace(address)
 	if utf8.RuneCountInString(address) > maxAddressLen {
-		return "", "", fmt.Errorf("%w: адрес длиннее %d символов", domain.ErrValidation, maxAddressLen)
+		return "", "", domain.ValidationError(domain.ErrAddressTooLong)
 	}
 	return name, address, nil
 }
@@ -307,7 +308,7 @@ func (s *Service) ImportOSM(ctx context.Context, gc domain.GeoCity, items []doma
 	now := s.now()
 	imported := 0
 	for _, item := range items {
-		name, err := text(item.Name, maxNameLen, "название")
+		name, err := text(item.Name, maxNameLen, domain.ErrNameEmpty, domain.ErrNameTooLong)
 		if err != nil {
 			continue
 		}
@@ -327,8 +328,27 @@ func (s *Service) ImportOSM(ctx context.Context, gc domain.GeoCity, items []doma
 	return imported, nil
 }
 
+func (s *Service) PrepareDish(ctx context.Context, placeID int64, name string) (string, *domain.Dish, error) {
+	if placeID <= 0 {
+		return "", nil, fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	name, err := text(name, maxNameLen, domain.ErrNameEmpty, domain.ErrNameTooLong)
+	if err != nil {
+		return "", nil, err
+	}
+	p, err := s.repo.Place(ctx, placeID)
+	if err != nil {
+		return "", nil, err
+	}
+	existing, err := s.repo.FindDishByName(ctx, p.ID, name)
+	if err != nil {
+		return "", nil, err
+	}
+	return name, existing, nil
+}
+
 func (s *Service) AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error) {
-	name, err := text(name, maxNameLen, "название")
+	name, err := text(name, maxNameLen, domain.ErrNameEmpty, domain.ErrNameTooLong)
 	if err != nil {
 		return 0, err
 	}
@@ -369,7 +389,7 @@ func (s *Service) CanRate(ctx context.Context, userID, cityID int64) error {
 
 func (s *Service) RatePlace(ctx context.Context, userID, placeID int64, score domain.Score) error {
 	if score < domain.MinScore || score > domain.MaxScore {
-		return fmt.Errorf("%w: оценка вне шкалы", domain.ErrValidation)
+		return domain.ValidationError(domain.ErrScoreRange)
 	}
 	p, err := s.repo.Place(ctx, placeID)
 	if err != nil {
@@ -383,7 +403,7 @@ func (s *Service) RatePlace(ctx context.Context, userID, placeID int64, score do
 
 func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score domain.Score) error {
 	if score < domain.MinScore || score > domain.MaxScore {
-		return fmt.Errorf("%w: оценка вне шкалы", domain.ErrValidation)
+		return domain.ValidationError(domain.ErrScoreRange)
 	}
 	d, err := s.repo.Dish(ctx, dishID)
 	if err != nil {
@@ -548,7 +568,7 @@ func (s *Service) HideDish(ctx context.Context, dishID int64) error {
 
 func (s *Service) MergePlace(ctx context.Context, targetID, duplicateID int64) error {
 	if targetID <= 0 || duplicateID <= 0 || targetID == duplicateID {
-		return fmt.Errorf("%w: выбери другое заведение для объединения", domain.ErrValidation)
+		return domain.ValidationError(domain.ErrMergeSamePlace)
 	}
 	return s.repo.MergePlace(ctx, targetID, duplicateID, s.now())
 }
@@ -588,14 +608,14 @@ func geoError(op string, err error) error {
 	return fmt.Errorf("%s: %w: %w", op, domain.ErrGeoUnavailable, err)
 }
 
-func text(s string, limit int, field string) (string, error) {
+func text(s string, limit int, emptyErr, longErr error) (string, error) {
 	s = strings.Join(strings.Fields(s), " ")
 	n := utf8.RuneCountInString(s)
 	if n == 0 {
-		return "", fmt.Errorf("%w: пустое %s", domain.ErrValidation, field)
+		return "", domain.ValidationError(emptyErr)
 	}
 	if n > limit {
-		return "", fmt.Errorf("%w: %s длиннее %d символов", domain.ErrValidation, field, limit)
+		return "", domain.ValidationError(longErr)
 	}
 	return s, nil
 }
@@ -604,13 +624,13 @@ func cleanReview(review, photoFileID string) (string, string, error) {
 	review = strings.Join(strings.Fields(review), " ")
 	photoFileID = strings.TrimSpace(photoFileID)
 	if utf8.RuneCountInString(review) > maxReviewLen {
-		return "", "", fmt.Errorf("%w: отзыв длиннее %d символов", domain.ErrValidation, maxReviewLen)
+		return "", "", domain.ValidationError(domain.ErrReviewTooLong)
 	}
 	if len(photoFileID) > maxPhotoIDLen {
-		return "", "", fmt.Errorf("%w: некорректное фото", domain.ErrValidation)
+		return "", "", domain.ValidationError(domain.ErrInvalidPhoto)
 	}
 	if review == "" && photoFileID == "" {
-		return "", "", fmt.Errorf("%w: напиши отзыв или отправь фото", domain.ErrValidation)
+		return "", "", domain.ValidationError(domain.ErrReviewEmpty)
 	}
 	return review, photoFileID, nil
 }

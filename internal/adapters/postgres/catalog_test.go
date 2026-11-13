@@ -92,8 +92,14 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddDish(ctx, domain.Dish{PlaceID: near, Name: "классика"}, 1, now); !errors.Is(err, domain.ErrValidation) {
+	if _, err := s.AddDish(ctx, domain.Dish{PlaceID: near, Name: "классика"}, 1, now); !errors.Is(err, domain.ErrValidation) || !errors.Is(err, domain.ErrDuplicateDish) {
 		t.Fatalf("дубль блюда: %v", err)
+	}
+	if found, err := s.FindDishByName(ctx, near, "классика"); err != nil || found == nil || found.ID != dish {
+		t.Fatalf("поиск блюда по имени: %+v, %v", found, err)
+	}
+	if missing, err := s.FindDishByName(ctx, near, "сырная"); err != nil || missing != nil {
+		t.Fatalf("несуществующее блюдо по имени: %+v, %v", missing, err)
 	}
 	if err := s.RateDish(ctx, dish, 2, 50, now); err != nil {
 		t.Fatal(err)

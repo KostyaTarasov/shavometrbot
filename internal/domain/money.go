@@ -21,7 +21,7 @@ var currencySigns = map[string]string{
 
 func ParseMoney(s string, c Country) (Money, error) {
 	whole, frac, hasFrac := strings.Cut(strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(s), " ", ""), ",", "."), ".")
-	bad := fmt.Errorf("%w: цена должна быть числом, например 290 или 12.50", ErrValidation)
+	bad := ValidationError(ErrPriceFormat)
 	if whole == "" || !digitsOnly(whole) || hasFrac && (len(frac) == 0 || len(frac) > c.Digits || !digitsOnly(frac)) {
 		return Money{}, bad
 	}

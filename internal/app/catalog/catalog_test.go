@@ -66,6 +66,16 @@ func (f *fakeRepo) Dishes(_ context.Context, _ int64, prior domain.RankPrior) ([
 	return nil, nil
 }
 
+func (f *fakeRepo) FindDishByName(_ context.Context, placeID int64, name string) (*domain.Dish, error) {
+	for _, d := range f.dishes {
+		if d.PlaceID == placeID && strings.EqualFold(d.Name, name) {
+			found := d
+			return &found, nil
+		}
+	}
+	return nil, nil
+}
+
 func (f *fakeRepo) PlaceReviews(context.Context, int64, int) ([]domain.Review, error) {
 	return nil, nil
 }
@@ -685,6 +695,47 @@ func TestInlineSearch(t *testing.T) {
 			places, dishes, err := New(repo, fakeGeo{}).InlineSearch(t.Context(), 10, tt.query, tt.loc)
 			if err != nil || len(places) != tt.wantPlaces || len(dishes) != tt.wantDishes || repo.searchCityID != tt.wantCityID {
 				t.Fatalf("InlineSearch: places=%d dishes=%d cityID=%d err=%v", len(places), len(dishes), repo.searchCityID, err)
+			}
+		})
+	}
+}
+
+func TestPrepareDish(t *testing.T) {
+	repo := &fakeRepo{
+		dishes: []domain.Dish{{ID: 12, PlaceID: 1, Name: "Шаурма классическая"}},
+	}
+	svc := New(repo, fakeGeo{})
+
+	tests := []struct {
+		name      string
+		placeID   int64
+		input     string
+		wantClean string
+		wantDupID int64
+		wantErr   error
+	}{
+		{name: "пустое название", placeID: 1, input: "   ", wantErr: domain.ErrNameEmpty},
+		{name: "слишком длинное название", placeID: 1, input: strings.Repeat("ш", maxNameLen+1), wantErr: domain.ErrNameTooLong},
+		{name: "дубль без учёта регистра", placeID: 1, input: "  шаурма КЛАССИЧЕСКАЯ ", wantClean: "шаурма КЛАССИЧЕСКАЯ", wantDupID: 12},
+		{name: "новое блюдо", placeID: 1, input: "  Сырная  ", wantClean: "Сырная"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clean, dup, err := svc.PrepareDish(t.Context(), tt.placeID, tt.input)
+			if tt.wantErr != nil {
+				if !errors.Is(err, domain.ErrValidation) || !errors.Is(err, tt.wantErr) {
+					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil || clean != tt.wantClean {
+				t.Fatalf("PrepareDish: clean=%q err=%v", clean, err)
+			}
+			if tt.wantDupID == 0 && dup != nil {
+				t.Fatalf("не ожидался дубль: %+v", dup)
+			}
+			if tt.wantDupID != 0 && (dup == nil || dup.ID != tt.wantDupID) {
+				t.Fatalf("ожидался дубль %d, получено %+v", tt.wantDupID, dup)
 			}
 		})
 	}

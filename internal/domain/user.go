@@ -8,6 +8,10 @@ import (
 
 var ErrValidation = errors.New("некорректные данные")
 
+func ValidationError(err error) error {
+	return fmt.Errorf("%w: %w", ErrValidation, err)
+}
+
 type Lang string
 
 const (

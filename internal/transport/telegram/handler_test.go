@@ -234,6 +234,32 @@ func (c *stubCatalog) Place(_ context.Context, id int64) (domain.Place, []domain
 	return domain.Place{}, nil, domain.ErrNotFound
 }
 
+func (c *stubCatalog) Dish(_ context.Context, id int64) (domain.Dish, error) {
+	for _, d := range c.dishes {
+		if d.ID == id {
+			return d, nil
+		}
+	}
+	return domain.Dish{}, domain.ErrNotFound
+}
+
+func (c *stubCatalog) PrepareDish(_ context.Context, placeID int64, name string) (string, *domain.Dish, error) {
+	name = strings.Join(strings.Fields(name), " ")
+	if name == "" {
+		return "", nil, domain.ValidationError(domain.ErrNameEmpty)
+	}
+	if utf8.RuneCountInString(name) > 100 {
+		return "", nil, domain.ValidationError(domain.ErrNameTooLong)
+	}
+	for _, d := range c.dishes {
+		if d.PlaceID == placeID && strings.EqualFold(d.Name, name) {
+			found := d
+			return name, &found, nil
+		}
+	}
+	return name, nil, nil
+}
+
 func (c *stubCatalog) Cities(context.Context) ([]domain.CityStat, error) {
 	return []domain.CityStat{{City: domain.City{ID: 1, Name: "Тбилиси"}, Places: 3}}, nil
 }
@@ -766,5 +792,72 @@ func TestHandlerQRDeepLinkAndTgTimeFallback(t *testing.T) {
 	retried, _ := calls[1].body["text"].(string)
 	if strings.Contains(retried, "<tg-time") || !strings.Contains(retried, "13.11.2026") {
 		t.Fatalf("ожидалась подстановка резервной даты без tg-time: %s", retried)
+	}
+}
+
+func TestHandlerLocalizedValidationAndEarlyDishCheck(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:   domain.LangEN,
+		dialog: domain.Dialog{Step: domain.StepPlaceScore, TargetID: 5},
+	}
+	cat := &stubCatalog{
+		places: []domain.Place{{ID: 5, Name: "Shawarma #1", CityID: 1, CityName: "Tbilisi"}},
+		dishes: []domain.Dish{{ID: 17, PlaceID: 5, PlaceName: "Shawarma #1", Name: "Classic"}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10, LanguageCode: "en"},
+			Text: "9",
+		},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 1 || !strings.Contains(calls[0].body["text"].(string), tr(domain.LangEN).errScoreRange) {
+		t.Fatalf("ожидалась локализованная ошибка оценки на EN: %+v", calls)
+	}
+
+	users.lang = domain.LangKA
+	users.dialog = domain.Dialog{Step: domain.StepDishName, TargetID: 5}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10, LanguageCode: "ka"},
+			Text: strings.Repeat("შ", 101),
+		},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 2 || users.dialog.Step != domain.StepDishName || !strings.Contains(calls[1].body["text"].(string), tr(domain.LangKA).errNameTooLong) {
+		t.Fatalf("ожидалась ошибка длины названия на KA без перехода к цене: step=%q calls=%+v", users.dialog.Step, calls)
+	}
+
+	users.lang = domain.LangRU
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10, LanguageCode: "ru"},
+			Text: "  classic  ",
+		},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 3 || users.dialog.Step != domain.StepDishName {
+		t.Fatalf("дубль блюда не должен переводить на шаг цены: step=%q calls=%+v", users.dialog.Step, calls)
+	}
+	rawMarkup, _ := json.Marshal(calls[2].body["reply_markup"])
+	if !strings.Contains(string(rawMarkup), "dupd:17") {
+		t.Fatalf("ожидалась кнопка перехода к существующему блюду dupd:17: %s", string(rawMarkup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_dupd",
+			From: models.User{ID: 10, LanguageCode: "ru"},
+			Data: "dupd:17",
+		},
+	})
+	if users.dialog.Step != domain.StepNone {
+		t.Fatalf("после открытия существующего блюда диалог должен сбрасываться: %q", users.dialog.Step)
 	}
 }

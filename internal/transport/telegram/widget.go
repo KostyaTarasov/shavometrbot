@@ -306,8 +306,7 @@ func (h *Handler) widgetErrorText(lang domain.Lang, err error) string {
 	case errors.Is(err, domain.ErrNotFound):
 		return t.notFoundText
 	case errors.Is(err, domain.ErrValidation):
-		_, reason, _ := strings.Cut(err.Error(), ": ")
-		return reason
+		return validationReason(lang, err)
 	default:
 		return t.internalErrorText
 	}

@@ -52,6 +52,7 @@ type Catalog interface {
 	InlineSearch(ctx context.Context, userID int64, query string, loc *domain.Point) ([]domain.Place, []domain.Dish, error)
 	SimilarPlaces(ctx context.Context, cityID int64, name, address string, p *domain.Point) ([]domain.Place, error)
 	AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error)
+	PrepareDish(ctx context.Context, placeID int64, name string) (string, *domain.Dish, error)
 	AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error)
 	CanRate(ctx context.Context, userID, cityID int64) error
 	RatePlace(ctx context.Context, userID, placeID int64, s domain.Score) error
@@ -287,9 +288,18 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case domain.StepPlaceName, domain.StepConfirmPlace:
 		h.savePlace(ctx, b, userID, lang, d, text)
 	case domain.StepDishName:
-		d.Step, d.DishName = domain.StepDishPrice, text
+		cleanName, existing, err := h.catalog.PrepareDish(ctx, d.TargetID, text)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		if existing != nil {
+			h.send(ctx, b, userID, duplicateDishView(lang, *existing))
+			return
+		}
+		d.Step, d.DishName = domain.StepDishPrice, cleanName
 		h.setDialog(ctx, userID, d)
-		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishPriceText, html.EscapeString(text)), markup: stepKeyboard(lang, t.phDishPrice, false)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishPriceText, html.EscapeString(cleanName)), markup: stepKeyboard(lang, t.phDishPrice, false)})
 	case domain.StepDishPrice:
 		id, err := h.catalog.AddDish(ctx, userID, d.TargetID, d.DishName, text)
 		if err != nil {
@@ -371,6 +381,10 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.dupOpenedText, markup: mainMenu(lang)})
 		h.showPlace(ctx, b, userID, lang, id)
+	case "dupd":
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.dupDishOpenedText, markup: mainMenu(lang)})
+		h.showDish(ctx, b, userID, lang, id)
 	case "ah":
 		h.addHere(ctx, b, userID, lang)
 	case "ad":
@@ -967,8 +981,7 @@ func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, lang domai
 	text := t.internalErrorText
 	switch {
 	case errors.Is(err, domain.ErrValidation):
-		_, reason, _ := strings.Cut(err.Error(), ": ")
-		text = fmt.Sprintf(invalidText, html.EscapeString(reason))
+		text = fmt.Sprintf(invalidText, html.EscapeString(validationReason(lang, err)))
 	case errors.Is(err, domain.ErrUnsupportedCountry):
 		h.logger.InfoContext(ctx, "страна не поддерживается", "event", "unsupported_country", "user_id", userID)
 		text = t.unsupportedText

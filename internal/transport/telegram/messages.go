@@ -128,6 +128,8 @@ type texts struct {
 	btnDupCreateNew     string
 	duplicatePlacesText string
 	dupOpenedText       string
+	duplicateDishText   string
+	dupDishOpenedText   string
 	askLangText         string
 	langSavedText       string
 	askPlaceWhereText   string
@@ -167,6 +169,20 @@ type texts struct {
 	notFoundText        string
 	geoFailedText       string
 	internalErrorText   string
+	errScoreRange       string
+	errScoreStep        string
+	errPriceFormat      string
+	errNameEmpty        string
+	errNameTooLong      string
+	errAddressEmpty     string
+	errAddressTooLong   string
+	errQueryTooLong     string
+	errDuplicateDish    string
+	errReviewEmpty      string
+	errReviewTooLong    string
+	errInvalidPhoto     string
+	errMergeSamePlace   string
+	invalidInputText    string
 	nearbyTitle         string
 	nearbyExtTitle      string
 	nearbyUnratedHint   string
@@ -295,6 +311,8 @@ var locales = map[domain.Lang]texts{
 		btnDupCreateNew:     "➕ Нет, добавить новое",
 		duplicatePlacesText: "🤔 Похожее место рядом уже может быть в каталоге для «%s».\nЭто одно из них?",
 		dupOpenedText:       "Открываю карточку заведения",
+		duplicateDishText:   "⚠️ Блюдо «%s» уже есть в этом заведении.\nОткрой его, чтобы поставить оценку, или напиши другое название.",
+		dupDishOpenedText:   "Открываю карточку блюда",
 
 		askLangText:   "🌐 Выбери язык интерфейса:",
 		langSavedText: "✅ Язык изменён на русский",
@@ -344,6 +362,20 @@ var locales = map[domain.Lang]texts{
 		notFoundText:      "Не нашёл — возможно, запись скрыли",
 		geoFailedText:     "Не получилось определить город, попробуй ещё раз чуть позже",
 		internalErrorText: "Что-то пошло не так, попробуй ещё раз",
+		errScoreRange:     "оценка должна быть числом от 1 до 5",
+		errScoreStep:      "после запятой нужна одна цифра, например 4.4",
+		errPriceFormat:    "цена должна быть числом, например 290 или 12.50",
+		errNameEmpty:      "напиши название",
+		errNameTooLong:    "название длиннее 100 символов",
+		errAddressEmpty:   "напиши адрес",
+		errAddressTooLong: "адрес длиннее 200 символов",
+		errQueryTooLong:   "запрос длиннее 100 символов",
+		errDuplicateDish:  "такое блюдо уже есть в этом заведении",
+		errReviewEmpty:    "напиши отзыв или отправь фото",
+		errReviewTooLong:  "отзыв длиннее 300 символов",
+		errInvalidPhoto:   "не удалось принять это фото",
+		errMergeSamePlace: "выбери другое заведение для объединения",
+		invalidInputText:  "проверь введённые данные",
 
 		nearbyTitle:       "📍 <b>Рядом с тобой</b>",
 		nearbyExtTitle:    "📍 <b>В 3 км пусто — ближайшие в 10 км</b>",
@@ -471,6 +503,8 @@ var locales = map[domain.Lang]texts{
 		btnDupCreateNew:     "➕ No, add as new",
 		duplicatePlacesText: "🤔 A similar spot nearby may already exist for \"%s\".\nIs it one of these?",
 		dupOpenedText:       "Opening place card",
+		duplicateDishText:   "⚠️ \"%s\" already exists at this place.\nOpen it to leave a rating, or type another dish name.",
+		dupDishOpenedText:   "Opening dish card",
 
 		askLangText:   "🌐 Choose your language:",
 		langSavedText: "✅ Language switched to English",
@@ -520,6 +554,20 @@ var locales = map[domain.Lang]texts{
 		notFoundText:      "Not found — it may have been hidden",
 		geoFailedText:     "Couldn't detect the city, please try again in a moment",
 		internalErrorText: "Something went wrong, please try again",
+		errScoreRange:     "Score must be a number from 1 to 5",
+		errScoreStep:      "Use one decimal digit, e.g. 4.4",
+		errPriceFormat:    "Price must be a number, e.g. 14 or 12.50",
+		errNameEmpty:      "Please enter a name",
+		errNameTooLong:    "Name must be up to 100 characters",
+		errAddressEmpty:   "Please enter an address",
+		errAddressTooLong: "Address must be up to 200 characters",
+		errQueryTooLong:   "Search query must be up to 100 characters",
+		errDuplicateDish:  "This dish already exists at this place",
+		errReviewEmpty:    "Write a review or send a photo",
+		errReviewTooLong:  "Review must be up to 300 characters",
+		errInvalidPhoto:   "Invalid photo",
+		errMergeSamePlace: "Choose a different place to merge with",
+		invalidInputText:  "Please check your input",
 
 		nearbyTitle:       "📍 <b>Near you</b>",
 		nearbyExtTitle:    "📍 <b>Nothing within 3 km — nearest within 10 km</b>",
@@ -647,6 +695,8 @@ var locales = map[domain.Lang]texts{
 		btnDupCreateNew:     "➕ არა, ახლის დამატება",
 		duplicatePlacesText: "🤔 მსგავსი ადგილი ახლოს უკვე შეიძლება იყოს «%s»-ისთვის.\nეს ერთ-ერთი მათგანია?",
 		dupOpenedText:       "ვხსნი ობიექტის ბარათს",
+		duplicateDishText:   "⚠️ კერძი «%s» აქ უკვე დამატებულია.\nგახსენით შესაფასებლად ან დაწერეთ სხვა სახელი.",
+		dupDishOpenedText:   "ვხსნი კერძის ბარათს",
 
 		askLangText:   "🌐 აირჩიეთ ინტერფეისის ენა:",
 		langSavedText: "✅ ენა შეიცვალა ქართულზე",
@@ -696,6 +746,20 @@ var locales = map[domain.Lang]texts{
 		notFoundText:      "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
 		geoFailedText:     "ქალაქის განსაზღვრა ვერ მოხერხდა, სცადეთ მოგვიანებით",
 		internalErrorText: "დაფიქსირდა შეცდომა, სცადეთ თავიდან",
+		errScoreRange:     "შეფასება უნდა იყოს რიცხვი 1-დან 5-მდე",
+		errScoreStep:      "მძიმის შემდეგ ერთი ციფრი დაწერეთ, მაგ. 4.4",
+		errPriceFormat:    "ფასი უნდა იყოს რიცხვი, მაგალითად 14 ან 12.50",
+		errNameEmpty:      "შეიყვანეთ დასახელება",
+		errNameTooLong:    "დასახელება 100 სიმბოლომდე უნდა იყოს",
+		errAddressEmpty:   "შეიყვანეთ მისამართი",
+		errAddressTooLong: "მისამართი 200 სიმბოლომდე უნდა იყოს",
+		errQueryTooLong:   "საძიებო მოთხოვნა 100 სიმბოლომდე უნდა იყოს",
+		errDuplicateDish:  "ასეთი კერძი აქ უკვე დამატებულია",
+		errReviewEmpty:    "დაწერეთ მიმოხილვა ან გამოგზავნეთ ფოტო",
+		errReviewTooLong:  "მიმოხილვა 300 სიმბოლომდე უნდა იყოს",
+		errInvalidPhoto:   "ფოტოს მიღება ვერ მოხერხდა",
+		errMergeSamePlace: "აირჩიეთ სხვა ობიექტი გასაერთიანებლად",
+		invalidInputText:  "შეამოწმეთ შეყვანილი მონაცემები",
 
 		nearbyTitle:       "📍 <b>თქვენთან ახლოს</b>",
 		nearbyExtTitle:    "📍 <b>3 კმ-ში ცარიელია — უახლოესი 10 კმ-ში</b>",

@@ -292,7 +292,7 @@ func (s *Store) AddDish(ctx context.Context, d domain.Dish, userID int64, now ti
 		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, d.PlaceID, d.Name, price, currency, userID, now).Scan(&id)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return 0, fmt.Errorf("%w: такое блюдо уже есть", domain.ErrValidation)
+		return 0, domain.ValidationError(domain.ErrDuplicateDish)
 	}
 	return id, err
 }
@@ -314,6 +314,24 @@ func (s *Store) Dishes(ctx context.Context, placeID int64, prior domain.RankPrio
 		return nil, err
 	}
 	return scanDishes(rows)
+}
+
+func (s *Store) FindDishByName(ctx context.Context, placeID int64, name string) (*domain.Dish, error) {
+	rows, err := s.pool.Query(ctx, dishSelect+`
+		WHERE d.place_id = $1 AND lower(d.name) = lower($2) AND d.hidden_at IS NULL AND p.hidden_at IS NULL
+		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
+		LIMIT 1`, placeID, name)
+	if err != nil {
+		return nil, err
+	}
+	dishes, err := scanDishes(rows)
+	if err != nil {
+		return nil, err
+	}
+	if len(dishes) == 0 {
+		return nil, nil
+	}
+	return &dishes[0], nil
 }
 
 func (s *Store) Dish(ctx context.Context, id int64) (domain.Dish, error) {
