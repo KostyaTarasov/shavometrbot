@@ -237,6 +237,14 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(foundPlaces) != 1 || foundPlaces[0].Name != "OSM Шаурма" {
 		t.Fatalf("поиск заведений: %+v, %v", foundPlaces, err)
 	}
+	byCityPlaces, err := s.SearchPlaces(ctx, city.Name, 0, 10)
+	if err != nil || len(byCityPlaces) == 0 {
+		t.Fatalf("поиск заведений по названию города: %+v, %v", byCityPlaces, err)
+	}
+	topRated, err := s.TopRatedPlaces(ctx, lastCity, 10)
+	if err != nil || len(topRated) == 0 {
+		t.Fatalf("топ заведений для инлайн-режима: %+v, %v", topRated, err)
+	}
 	if hiddenFound, err := s.SearchPlaces(ctx, "Рядом", lastCity, 10); err != nil || len(hiddenFound) != 0 {
 		t.Fatalf("скрытое заведение в поиске: %+v, %v", hiddenFound, err)
 	}

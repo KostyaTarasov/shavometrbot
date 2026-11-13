@@ -45,6 +45,7 @@ type Catalog interface {
 	NearbyPlacesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Place, int, int, error)
 	NearbyDishesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Dish, int, int, error)
 	Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error)
+	InlineSearch(ctx context.Context, userID int64, query string, loc *domain.Point) ([]domain.Place, []domain.Dish, error)
 	SimilarPlaces(ctx context.Context, cityID int64, name, address string, p *domain.Point) ([]domain.Place, error)
 	AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error)
 	AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error)
@@ -152,6 +153,8 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 		}
 	case update.WidgetQuery != nil:
 		h.onWidgetQuery(ctx, b, update.WidgetQuery)
+	case update.InlineQuery != nil:
+		h.onInlineQuery(ctx, b, update.InlineQuery)
 	}
 }
 

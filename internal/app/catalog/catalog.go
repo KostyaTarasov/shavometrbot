@@ -22,6 +22,7 @@ const (
 	nearbyExtendedRadiusM = 10000
 	duplicateRadiusM      = 150
 	searchLimit           = 10
+	inlineLimit           = 15
 	similarLimit          = 5
 	reviewLimit           = 3
 	dailyRatingLimit      = 20
@@ -52,6 +53,7 @@ type Repository interface {
 	Cities(ctx context.Context, limit int) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
 	TopPlaces(ctx context.Context, cityID int64, limit int) ([]domain.Place, error)
+	TopRatedPlaces(ctx context.Context, preferredCityID int64, limit int) ([]domain.Place, error)
 	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Place, int, error)
 	CityDishesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Dish, int, error)
 	HidePlace(ctx context.Context, placeID int64, now time.Time) error
@@ -191,17 +193,61 @@ func (s *Service) NearbyDishesPage(ctx context.Context, p domain.Point, extended
 	})
 }
 
+func (s *Service) preferredCity(ctx context.Context, userID int64) (int64, error) {
+	if userID <= 0 {
+		return 0, nil
+	}
+	return s.repo.LastVisitedCity(ctx, userID)
+}
+
 func (s *Service) Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error) {
 	query, err := text(query, maxNameLen, "запрос")
 	if err != nil {
 		return nil, nil, err
 	}
-	var cityID int64
-	if userID > 0 {
-		cityID, err = s.repo.LastVisitedCity(ctx, userID)
+	cityID, err := s.preferredCity(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	places, err := s.repo.SearchPlaces(ctx, query, cityID, searchLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	dishes, err := s.repo.SearchDishes(ctx, query, cityID, searchLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	return places, dishes, nil
+}
+
+func (s *Service) InlineSearch(ctx context.Context, userID int64, query string, loc *domain.Point) ([]domain.Place, []domain.Dish, error) {
+	query = strings.Join(strings.Fields(query), " ")
+	if utf8.RuneCountInString(query) > maxNameLen {
+		query = string([]rune(query)[:maxNameLen])
+	}
+	if query == "" {
+		if loc != nil && validatePoint(*loc) == nil {
+			places, _, err := s.Nearby(ctx, userID, *loc)
+			if err != nil {
+				return nil, nil, err
+			}
+			if len(places) > 0 {
+				if len(places) > inlineLimit {
+					places = places[:inlineLimit]
+				}
+				return places, nil, nil
+			}
+		}
+		cityID, err := s.preferredCity(ctx, userID)
 		if err != nil {
 			return nil, nil, err
 		}
+		places, err := s.repo.TopRatedPlaces(ctx, cityID, inlineLimit)
+		return places, nil, err
+	}
+	cityID, err := s.preferredCity(ctx, userID)
+	if err != nil {
+		return nil, nil, err
 	}
 	places, err := s.repo.SearchPlaces(ctx, query, cityID, searchLimit)
 	if err != nil {

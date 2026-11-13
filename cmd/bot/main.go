@@ -61,7 +61,7 @@ func run(logger *slog.Logger) error {
 	handler := telegram.New(user.New(store, adminIDs), cat, logger).WithUsername(botUsername)
 	b, err := bot.New(
 		token,
-		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "widget_query"}),
+		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "widget_query", "inline_query"}),
 		bot.WithDefaultHandler(handler.Handle),
 		bot.WithErrorsHandler(func(err error) {
 			logger.Warn("ошибка Telegram API", "event", "telegram_api_failed", "error_kind", telegram.ErrorKind(err))

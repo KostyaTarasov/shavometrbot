@@ -130,6 +130,14 @@ func (f *fakeRepo) SearchDishes(_ context.Context, query string, _ int64, _ int)
 	return out, nil
 }
 
+func (f *fakeRepo) TopRatedPlaces(_ context.Context, preferredCityID int64, limit int) ([]domain.Place, error) {
+	f.searchCityID = preferredCityID
+	if len(f.places) > limit {
+		return f.places[:limit], nil
+	}
+	return f.places, nil
+}
+
 func (f *fakeRepo) DailyRatings(context.Context, int64, time.Time) (int, error) {
 	return f.dailyRatings, nil
 }
@@ -613,5 +621,61 @@ func TestSavedPlaces(t *testing.T) {
 	ratings, err := svc.UserRatings(t.Context(), 10)
 	if err != nil || len(ratings) != 1 || ratings[0].Score != 48 {
 		t.Fatalf("оценки пользователя: %+v, %v", ratings, err)
+	}
+}
+
+func TestInlineSearch(t *testing.T) {
+	pt := domain.Point{Lat: 41.7, Lon: 44.8}
+	tests := []struct {
+		name       string
+		query      string
+		loc        *domain.Point
+		places     []domain.Place
+		dishes     []domain.Dish
+		lastCityID int64
+		wantPlaces int
+		wantDishes int
+		wantCityID int64
+	}{
+		{
+			name:       "пустой запрос без гео возвращает топ с приоритетом города",
+			query:      "   ",
+			places:     []domain.Place{{ID: 1, CityID: 7, Name: "Мимино"}},
+			lastCityID: 7,
+			wantPlaces: 1,
+			wantCityID: 7,
+		},
+		{
+			name:       "пустой запрос с гео ищет рядом",
+			query:      "",
+			loc:        &pt,
+			places:     []domain.Place{{ID: 2, CityID: 7, Name: "Рядом", Distance: 400}},
+			wantPlaces: 1,
+		},
+		{
+			name:       "текстовый запрос ищет заведения и блюда",
+			query:      "  Шаурма  ",
+			places:     []domain.Place{{ID: 3, CityID: 9, Name: "Шаурма №1"}},
+			dishes:     []domain.Dish{{ID: 4, PlaceID: 3, Name: "Шаурма сырная"}},
+			lastCityID: 9,
+			wantPlaces: 1,
+			wantDishes: 1,
+			wantCityID: 9,
+		},
+		{
+			name:       "слишком длинный запрос обрезается без ошибки",
+			query:      strings.Repeat("ш", 150),
+			lastCityID: 5,
+			wantCityID: 5,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{places: tt.places, dishes: tt.dishes, lastCityID: tt.lastCityID}
+			places, dishes, err := New(repo, fakeGeo{}).InlineSearch(t.Context(), 10, tt.query, tt.loc)
+			if err != nil || len(places) != tt.wantPlaces || len(dishes) != tt.wantDishes || repo.searchCityID != tt.wantCityID {
+				t.Fatalf("InlineSearch: places=%d dishes=%d cityID=%d err=%v", len(places), len(dishes), repo.searchCityID, err)
+			}
+		})
 	}
 }

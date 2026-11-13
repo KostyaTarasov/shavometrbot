@@ -18,40 +18,49 @@ const (
 	btnLangEN = "🇬🇧 English"
 	btnLangKA = "🇬🇪 ქართული"
 
-	placeLineRated     = "%d. %s — ★%s (%d)"
-	searchPlaceRated   = "• %s (%s) — ★%s (%d)"
-	searchDishLine     = "• %s — %s (%s)"
-	userRatingLine     = "• %s%s (%s) — ★%s"
-	distanceSuffix     = " · %s"
-	placeCardTitle     = "🌯 <b>%s</b>"
-	placeCardWhere     = "📍 %s"
-	ratingLine         = "★ <b>%s</b> · %d %s"
-	fallbackDateLayout = "02.01.2006"
-	googleRateLine     = "🌐 Google: ★ <b>%s</b> (%d)"
-	dishLine           = "• %s"
-	dishCardTitle      = "🍽 <b>%s</b>"
-	dishCardPlace      = "🌯 %s"
-	reviewLine         = "💬 <b>%s</b> ★%s%s"
-	reviewTextPart     = " — %s"
-	reviewPhotoTag     = " 📷"
-	osmAttribution     = "\n<i>© OpenStreetMap</i>"
-	invalidText        = "⚠️ %s"
-	btnPlacePrefix     = "🌯 "
-	btnDishPrefix      = "🍽 "
-	defaultBotUsername = "shavometrbot"
-	deepLinkFormat     = "https://t.me/%s?start=%s_%d"
-	shareLinkPrefix    = "https://t.me/share/url?url="
-	shareLinkTextParam = "&text="
-	sharePlaceText     = "🌯 %s (%s)"
-	sharePlaceRated    = "🌯 %s (%s) — ★%s"
-	shareDishText      = "🍽 %s — %s"
-	shareCityText      = "🏆 %s"
-	btnStylePrimary    = "primary"
-	btnStyleDanger     = "danger"
-	btnGoogleMaps      = "🌐 Google Maps"
-	googleMapsURL      = "https://maps.google.com/?q=%.6f,%.6f"
-	wCityHdrFmt        = "🏆 %s"
-	listSubSep         = " · "
+	placeLineRated      = "%d. %s — ★%s (%d)"
+	searchPlaceRated    = "• %s (%s) — ★%s (%d)"
+	searchDishLine      = "• %s — %s (%s)"
+	userRatingLine      = "• %s%s (%s) — ★%s"
+	distanceSuffix      = " · %s"
+	placeCardTitle      = "🌯 <b>%s</b>"
+	placeCardWhere      = "📍 %s"
+	ratingLine          = "★ <b>%s</b> · %d %s"
+	fallbackDateLayout  = "02.01.2006"
+	googleRateLine      = "🌐 Google: ★ <b>%s</b> (%d)"
+	dishLine            = "• %s"
+	dishCardTitle       = "🍽 <b>%s</b>"
+	dishCardPlace       = "🌯 %s"
+	reviewLine          = "💬 <b>%s</b> ★%s%s"
+	reviewTextPart      = " — %s"
+	reviewPhotoTag      = " 📷"
+	osmAttribution      = "\n<i>© OpenStreetMap</i>"
+	invalidText         = "⚠️ %s"
+	btnPlacePrefix      = "🌯 "
+	btnDishPrefix       = "🍽 "
+	defaultBotUsername  = "shavometrbot"
+	deepLinkFormat      = "https://t.me/%s?start=%s_%d"
+	shareLinkPrefix     = "https://t.me/share/url?url="
+	shareLinkTextParam  = "&text="
+	sharePlaceText      = "🌯 %s (%s)"
+	sharePlaceRated     = "🌯 %s (%s) — ★%s"
+	shareDishText       = "🍽 %s — %s"
+	shareCityText       = "🏆 %s"
+	btnStylePrimary     = "primary"
+	btnStyleDanger      = "danger"
+	btnGoogleMaps       = "🌐 Google Maps"
+	googleMapsURL       = "https://maps.google.com/?q=%.6f,%.6f"
+	wCityHdrFmt         = "🏆 %s"
+	listSubSep          = " · "
+	dishPriceSep        = " — "
+	inlineAddrSep       = ", "
+	inlinePlaceIDPrefix = "p_"
+	inlineDishIDPrefix  = "d_"
+	inlineEmptyResultID = "empty"
+	inlineStartSource   = "src_inline"
+	inlineStartLinkFmt  = "https://t.me/%s?start=%s"
+	inlineTitleRatedFmt = "%s · ★%s"
+	inlineRatingDescFmt = "★%s (%d)"
 )
 
 type texts struct {
@@ -103,6 +112,10 @@ type texts struct {
 	btnCancel           string
 	btnAllCities        string
 	btnShare            string
+	btnOpenInBot        string
+	inlineEmptyTitle    string
+	inlineEmptyDesc     string
+	inlineEmptyMsg      string
 	btnReport           string
 	btnReview           string
 	btnPhoto            string
@@ -203,6 +216,7 @@ var locales = map[domain.Lang]texts{
 		helpText: "Выбери действие в меню снизу, напиши название заведения или отправь геопозицию 📍",
 		commandHelpText: "🌯 <b>Справка по Шавометру</b>\n\n" +
 			"• <b>Поиск по названию</b> — просто напиши название заведения или блюда в чат\n" +
+			"• <b>Инлайн-режим</b> — набери <code>@shavometrbot</code> в любом чате, чтобы поделиться карточкой места или блюда\n" +
 			"• /nearby — шаурмичные рядом по геопозиции\n" +
 			"• /top — города и лучшие места\n" +
 			"• /saved — сохранённые заведения «Хочу попробовать»\n" +
@@ -262,6 +276,10 @@ var locales = map[domain.Lang]texts{
 		btnCancel:           "✖️ Отмена",
 		btnAllCities:        "🏙 Все города",
 		btnShare:            "📤 Поделиться",
+		btnOpenInBot:        "🌯 Открыть в Шавометре",
+		inlineEmptyTitle:    "Ничего не нашлось — добавить заведение",
+		inlineEmptyDesc:     "Открой Шавометр, чтобы добавить место или найти рядом",
+		inlineEmptyMsg:      "🌯 В <b>Шавометре</b> можно найти лучшую шаурму рядом, посмотреть оценки блюд и добавить своё место!",
 		btnReport:           "🚩 Пожаловаться",
 		btnReview:           "💬 Отзыв / фото",
 		btnPhoto:            "📷 Фото",
@@ -371,6 +389,7 @@ var locales = map[domain.Lang]texts{
 		helpText: "Choose an action below, type a place name, or send your location 📍",
 		commandHelpText: "🌯 <b>Shavometr Help</b>\n\n" +
 			"• <b>Search by name</b> — type any place or dish name directly in chat\n" +
+			"• <b>Inline mode</b> — type <code>@shavometrbot</code> in any chat to share a place or dish card\n" +
 			"• /nearby — find shawarma spots near your location\n" +
 			"• /top — browse cities and top-rated places\n" +
 			"• /saved — your saved \"Want to try\" places\n" +
@@ -430,6 +449,10 @@ var locales = map[domain.Lang]texts{
 		btnCancel:           "✖️ Cancel",
 		btnAllCities:        "🏙 All cities",
 		btnShare:            "📤 Share",
+		btnOpenInBot:        "🌯 Open in Shavometr",
+		inlineEmptyTitle:    "Nothing found — add a place",
+		inlineEmptyDesc:     "Open Shavometr to add a spot or search nearby",
+		inlineEmptyMsg:      "🌯 Find the best shawarma nearby, check dish ratings, and add your favorite spots in <b>Shavometr</b>!",
 		btnReport:           "🚩 Report",
 		btnReview:           "💬 Review / photo",
 		btnPhoto:            "📷 Photo",
@@ -539,6 +562,7 @@ var locales = map[domain.Lang]texts{
 		helpText: "აირჩიეთ მოქმედება ქვედა მენიუში, მოგვწერეთ სახელი ან გაგზავნეთ მდებარეობა 📍",
 		commandHelpText: "🌯 <b>შავომეტრის დახმარება</b>\n\n" +
 			"• <b>ძებნა სახელით</b> — უბრალოდ მოგვწერეთ ობიექტის ან კერძის სახელი ჩატში\n" +
+			"• <b>ინლაინ რეჟიმი</b> — აკრიფეთ <code>@shavometrbot</code> ნებისმიერ ჩატში ბარათის გასაზიარებლად\n" +
 			"• /nearby — საშაურმეები ახლოს მდებარეობით\n" +
 			"• /top — ქალაქები და საუკეთესო ობიექტები\n" +
 			"• /saved — შენახული ობიექტები «მინდა გავსინჯო»\n" +
@@ -598,6 +622,10 @@ var locales = map[domain.Lang]texts{
 		btnCancel:           "✖️ გაუქმება",
 		btnAllCities:        "🏙 ყველა ქალაქი",
 		btnShare:            "📤 გაზიარება",
+		btnOpenInBot:        "🌯 გახსნა შავომეტრში",
+		inlineEmptyTitle:    "ვერაფერი მოიძებნა — ობიექტის დამატება",
+		inlineEmptyDesc:     "გახსენით შავომეტრი ობიექტის დასამატებლად",
+		inlineEmptyMsg:      "🌯 იპოვეთ საუკეთესო შაურმა ახლოს, ნახეთ კერძების შეფასებები და დაამატეთ ადგილი <b>შავომეტრში</b>!",
 		btnReport:           "🚩 გასაჩივრება",
 		btnReview:           "💬 მიმოხილვა / ფოტო",
 		btnPhoto:            "📷 ფოტო",

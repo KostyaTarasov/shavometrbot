@@ -208,6 +208,18 @@ func (s *Store) TopPlaces(ctx context.Context, cityID int64, limit int) ([]domai
 	return scanPlaces(rows)
 }
 
+func (s *Store) TopRatedPlaces(ctx context.Context, preferredCityID int64, limit int) ([]domain.Place, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
+		WHERE p.hidden_at IS NULL
+		GROUP BY p.id, c.name
+		ORDER BY (p.city_id = $1) DESC, count(r.score) = 0, avg(r.score) DESC NULLS LAST, count(r.score) DESC, p.name, p.id
+		LIMIT $2`, preferredCityID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanPlaces(rows)
+}
+
 func (s *Store) CityPlacesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Place, int, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0, count(*) OVER() `+placeJoins+`
 		WHERE p.city_id = $1 AND p.hidden_at IS NULL
@@ -466,7 +478,7 @@ func (s *Store) SearchPlaces(ctx context.Context, query string, preferredCityID 
 	pattern := ilikePattern(query)
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
 		WHERE p.hidden_at IS NULL
-			AND (p.name ILIKE $1 ESCAPE '\' OR (char_length($2) >= 3 AND word_similarity($2, p.name) >= 0.35))
+			AND (p.name ILIKE $1 ESCAPE '\' OR c.name ILIKE $1 ESCAPE '\' OR (char_length($2) >= 3 AND word_similarity($2, p.name) >= 0.35))
 		GROUP BY p.id, c.name
 		ORDER BY (p.city_id = $3) DESC,
 			(p.name ILIKE $1 ESCAPE '\') DESC,

@@ -157,6 +157,7 @@ type stubCatalog struct {
 	places      []domain.Place
 	dishes      []domain.Dish
 	query       string
+	inlineLoc   *domain.Point
 	saved       map[int64]bool
 	userRatings []domain.UserRating
 }
@@ -193,6 +194,12 @@ func (c *stubCatalog) SavedPlaces(context.Context, int64) ([]domain.Place, error
 
 func (c *stubCatalog) Search(_ context.Context, _ int64, query string) ([]domain.Place, []domain.Dish, error) {
 	c.query = query
+	return c.places, c.dishes, nil
+}
+
+func (c *stubCatalog) InlineSearch(_ context.Context, _ int64, query string, loc *domain.Point) ([]domain.Place, []domain.Dish, error) {
+	c.query = query
+	c.inlineLoc = loc
 	return c.places, c.dishes, nil
 }
 
@@ -616,5 +623,94 @@ func TestHandlerProfileAndUserRatings(t *testing.T) {
 	calls = fb.listCalls()
 	if len(calls) != 5 || !strings.Contains(calls[4].body["text"].(string), "Шаурма №1") {
 		t.Fatalf("ожидался список оценок автора: %+v", calls)
+	}
+}
+
+func TestHandlerInlineQuery(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	price := domain.Money{Minor: 1400, Currency: "GEL", Digits: 2}
+	pt := domain.Point{Lat: 41.7, Lon: 44.8}
+	cat := &stubCatalog{
+		places: []domain.Place{{
+			ID:       5,
+			Name:     "Шаурма <№1>",
+			CityName: "Тбилиси",
+			Address:  "Руставели 1",
+			Point:    &pt,
+			Distance: 350,
+			Rating:   domain.Rating{Score: 48, Count: 9},
+		}},
+		dishes: []domain.Dish{{
+			ID:        9,
+			PlaceID:   5,
+			PlaceName: "Шаурма <№1>",
+			CityName:  "Тбилиси",
+			Name:      "Сырная",
+			Price:     &price,
+			Rating:    domain.Rating{Score: 49, Count: 4},
+		}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithUsername("shavometrbot")
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		InlineQuery: &models.InlineQuery{
+			ID:       "iq_1",
+			From:     &models.User{ID: 10, LanguageCode: "ru"},
+			Query:    "Тбилиси",
+			Location: &models.Location{Latitude: 41.7, Longitude: 44.8},
+		},
+	})
+	calls := fb.listCalls()
+	if len(calls) != 1 || calls[0].method != "answerInlineQuery" {
+		t.Fatalf("ожидался вызов answerInlineQuery: %+v", calls)
+	}
+	if cat.query != "Тбилиси" || cat.inlineLoc == nil || users.payload != "src_inline" {
+		t.Fatalf("неожиданные аргументы инлайн-поиска: query=%q loc=%+v payload=%q", cat.query, cat.inlineLoc, users.payload)
+	}
+	rawResults, _ := json.Marshal(calls[0].body["results"])
+	if rawStr, ok := calls[0].body["results"].(string); ok {
+		rawResults = []byte(rawStr)
+	}
+	var parsed []struct {
+		Type                string `json:"type"`
+		ID                  string `json:"id"`
+		Title               string `json:"title"`
+		Description         string `json:"description"`
+		InputMessageContent struct {
+			MessageText string `json:"message_text"`
+			ParseMode   string `json:"parse_mode"`
+		} `json:"input_message_content"`
+		ReplyMarkup models.InlineKeyboardMarkup `json:"reply_markup"`
+	}
+	if err := json.Unmarshal(rawResults, &parsed); err != nil || len(parsed) != 2 {
+		t.Fatalf("некорректный JSON результатов: len=%d err=%v raw=%s", len(parsed), err, string(rawResults))
+	}
+	if parsed[0].Type != "article" || !strings.Contains(parsed[0].InputMessageContent.MessageText, "Шаурма &lt;№1&gt;") ||
+		parsed[0].ReplyMarkup.InlineKeyboard[0][0].URL != "https://t.me/shavometrbot?start=p_5" {
+		t.Fatalf("неожиданная карточка заведения: %+v", parsed[0])
+	}
+	if parsed[1].Type != "article" || parsed[1].ReplyMarkup.InlineKeyboard[0][0].URL != "https://t.me/shavometrbot?start=d_9" {
+		t.Fatalf("неожиданная карточка блюда: %+v", parsed[1])
+	}
+
+	cat.places, cat.dishes = nil, nil
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		InlineQuery: &models.InlineQuery{
+			ID:    "iq_empty",
+			From:  &models.User{ID: 10, LanguageCode: "en"},
+			Query: "несуществующее",
+		},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 2 || calls[1].method != "answerInlineQuery" {
+		t.Fatalf("ожидался ответ answerInlineQuery на пустую выдачу: %+v", calls)
+	}
+	emptyRaw, _ := json.Marshal(calls[1].body["results"])
+	if rawStr, ok := calls[1].body["results"].(string); ok {
+		emptyRaw = []byte(rawStr)
+	}
+	if !strings.Contains(string(emptyRaw), `https://t.me/shavometrbot?start=src_inline`) {
+		t.Fatalf("ожидалась карточка перехода в бота при пустой выдаче: %s", string(emptyRaw))
 	}
 }
