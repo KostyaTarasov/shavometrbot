@@ -8,7 +8,7 @@ Go 1.25, PostgreSQL 16, Docker Compose
 
 ## Оформление
 
-[Логотип](assets/logo.jpg), [скриншот обложки](assets/welcome.png). Промоматериалы: [карточка блюда](assets/business1-shavometr.png) и [карта заведений](assets/business2-shavometr.png); интерфейсы на них — концепты оформления. Новые изображения сохраняем в `assets/`; видео в репозиторий не добавляем. Планируемая палитра записана в разделе «Решения» файла `notes-todo.md`.
+[Логотип](assets/logo.jpg), [скриншот обложки](assets/welcome.png). Промоматериалы: [карточка блюда](assets/business1-shavometr.png) и [карта заведений](assets/business2-shavometr.png); интерфейсы на них — концепты оформления. Новые изображения сохраняем в `assets/`; видео в репозиторий не добавляем. Планируемая палитра записана в разделе «Решения» файла `todo/notes-todo.md`.
 
 ## План (MVP)
 

@@ -6,5 +6,5 @@
 .DS_Store
 bin/
 coverage.out
-notes-todo.md
+/todo/
 .claude/settings.local.json

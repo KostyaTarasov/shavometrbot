@@ -18,7 +18,7 @@ Shavometr — Telegram-бот @shavometrbot: пользователи сами �
 - Tests: table-driven unit tests for `app` with fake ports.
 - Checks: `make fmt vet lint test` after Go changes (the Stop hook runs them). Do not add dependencies without a clear need.
 - Use without reminders: gopls LSP for type errors instead of guessing; `pr-review-toolkit` agents before pushing a finished feature, fixes go into separate commits; `ponytail`. If a plugin is missing, say so instead of silently skipping the step.
-- Unclear requirement: ask; if there is no answer, decide and record it in the «Решения» section of `notes-todo.md`, never in `README.md`. Keep README short and plain, without bookish phrases.
+- Unclear requirement: ask. Keep cards with unresolved questions in «Очередь». In other cases, if there is no answer, decide and record it in the «Решения» section of `todo/notes-todo.md`, never in `README.md`. Keep README short and plain, without bookish phrases.
 - The server is shared with the first bot (task-expenses): keep memory limits in `docker-compose.yml`, never touch the other project's containers, volumes or database.
 - Create commits as `KostyaTarasov <mixtmneon@gmail.com>`. Never mention AI assistants in commits, pull requests, code, or comments
 - Atomic commits: one logical change per commit, the project builds and checks pass on every commit; never deliver a large feature as one commit.
@@ -34,4 +34,7 @@ Shavometr — Telegram-бот @shavometrbot: пользователи сами �
   ```
 - Always respond in Russian, briefly and in a structured format
 - Never add comments to the code. Remove existing comments when modifying the affected code, without changing its behavior
-- At the end of every task, update `notes-todo.md` to reflect the completed work and current status.
+- Keep one Markdown checkbox per task under «Канбан» in `todo/notes-todo.md`, the only card source for Obsidian Task List Kanban. Match by stable S/R ID and meaning before adding a card. Update the existing card's status in place. Link new cards to the original section when one exists and preserve the source notes and unrelated edits.
+- Use `[?]` («Очередь») for the general backlog, including concrete follow-ups from work or discussion and tasks with unresolved questions. Discuss unresolved questions with the user. Use `[ ]` (Ready) as a shortlist of clear, actionable candidates for the user's review before assignment. When asked to prepare or move candidates, select eligible cards and move them to Ready. If the user only asks what to take, suggest candidates without changing statuses. Set `[/]` (In Progress) only when the user explicitly instructs you to start the task or to start selected Ready work, and implementation actually begins. Set `[x]` (Done) only after completion and relevant checks. Keep unfinished work open.
+- Set `[n]` («Отклонено») only when the user explicitly rejects a task. Keep its card and briefly record the reason if the user gave one. Exclude rejected tasks from suggestions and implementation. Reopen only at the user's explicit request.
+- At the end of every task, update `todo/notes-todo.md` to reflect the completed work and current status.
