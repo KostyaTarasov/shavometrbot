@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
@@ -11,10 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const defaultMaxConns = 8
+
 type Store struct{ pool *pgxpool.Pool }
 
+func parsePoolConfig(url string) (*pgxpool.Config, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("некорректный адрес PostgreSQL: %w", err)
+	}
+	if !strings.Contains(url, "pool_max_conns") {
+		cfg.MaxConns = defaultMaxConns
+	}
+	return cfg, nil
+}
+
 func Open(ctx context.Context, url string) (*Store, error) {
-	pool, err := pgxpool.New(ctx, url)
+	cfg, err := parsePoolConfig(url)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("не удалось подключиться к PostgreSQL: %w", err)
 	}

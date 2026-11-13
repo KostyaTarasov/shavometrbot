@@ -351,19 +351,45 @@ func (s *Store) Dish(ctx context.Context, id int64) (domain.Dish, error) {
 	return dishes[0], nil
 }
 
-func (s *Store) RatePlace(ctx context.Context, placeID, userID int64, score domain.Score, now time.Time) error {
-	return s.rate(ctx, `INSERT INTO place_ratings (place_id, user_id, score, created_at, updated_at)
-		SELECT $1, $2, $3, $4, $4 FROM places WHERE id = $1 AND hidden_at IS NULL
-		ON CONFLICT (place_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at`,
-		placeID, userID, score, now)
+func (s *Store) RatePlace(ctx context.Context, placeID, userID int64, score domain.Score, since time.Time, dailyLimit int, now time.Time) error {
+	return s.rate(ctx, `WITH target AS (
+		SELECT id FROM places WHERE id = $1 AND hidden_at IS NULL
+	), saved AS (
+		INSERT INTO place_ratings (place_id, user_id, score, created_at, updated_at)
+		SELECT t.id, $2, $3, $4, $4
+		FROM target t
+		WHERE $6::int <= 0
+			OR EXISTS (SELECT 1 FROM place_ratings WHERE place_id = $1 AND user_id = $2)
+			OR (
+				(SELECT count(*) FROM place_ratings WHERE user_id = $2 AND created_at >= $5) +
+				(SELECT count(*) FROM dish_ratings WHERE user_id = $2 AND created_at >= $5)
+			) < $6::int
+		ON CONFLICT (place_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
+		RETURNING 1
+	)
+	SELECT EXISTS (SELECT 1 FROM target), EXISTS (SELECT 1 FROM saved)`,
+		placeID, userID, score, now, since, dailyLimit)
 }
 
-func (s *Store) RateDish(ctx context.Context, dishID, userID int64, score domain.Score, now time.Time) error {
-	return s.rate(ctx, `INSERT INTO dish_ratings (dish_id, user_id, score, created_at, updated_at)
-		SELECT d.id, $2, $3, $4, $4 FROM dishes d JOIN places p ON p.id = d.place_id
+func (s *Store) RateDish(ctx context.Context, dishID, userID int64, score domain.Score, since time.Time, dailyLimit int, now time.Time) error {
+	return s.rate(ctx, `WITH target AS (
+		SELECT d.id FROM dishes d JOIN places p ON p.id = d.place_id
 		WHERE d.id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-		ON CONFLICT (dish_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at`,
-		dishID, userID, score, now)
+	), saved AS (
+		INSERT INTO dish_ratings (dish_id, user_id, score, created_at, updated_at)
+		SELECT t.id, $2, $3, $4, $4
+		FROM target t
+		WHERE $6::int <= 0
+			OR EXISTS (SELECT 1 FROM dish_ratings WHERE dish_id = $1 AND user_id = $2)
+			OR (
+				(SELECT count(*) FROM place_ratings WHERE user_id = $2 AND created_at >= $5) +
+				(SELECT count(*) FROM dish_ratings WHERE user_id = $2 AND created_at >= $5)
+			) < $6::int
+		ON CONFLICT (dish_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
+		RETURNING 1
+	)
+	SELECT EXISTS (SELECT 1 FROM target), EXISTS (SELECT 1 FROM saved)`,
+		dishID, userID, score, now, since, dailyLimit)
 }
 
 func (s *Store) HidePlace(ctx context.Context, placeID int64, now time.Time) error {
@@ -395,13 +421,25 @@ func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	var matched int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM places p1
-		JOIN places p2 ON p2.id = $2 AND p2.hidden_at IS NULL AND p2.city_id = p1.city_id
-		WHERE p1.id = $1 AND p1.hidden_at IS NULL`, targetID, duplicateID).Scan(&matched); err != nil {
+	rows, err := tx.Query(ctx, `SELECT id, city_id FROM places WHERE id IN ($1, $2) AND hidden_at IS NULL ORDER BY id FOR UPDATE`, targetID, duplicateID)
+	if err != nil {
 		return err
 	}
-	if matched != 1 {
+	var cityIDs []int64
+	for rows.Next() {
+		var id, cityID int64
+		if err := rows.Scan(&id, &cityID); err != nil {
+			rows.Close()
+			return err
+		}
+		cityIDs = append(cityIDs, cityID)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if len(cityIDs) != 2 || cityIDs[0] != cityIDs[1] {
 		return domain.ErrNotFound
 	}
 
@@ -549,8 +587,8 @@ func ilikePattern(s string) string {
 func (s *Store) DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error) {
 	var count int
 	err := s.pool.QueryRow(ctx, `SELECT
-		(SELECT count(*) FROM place_ratings WHERE user_id = $1 AND updated_at >= $2) +
-		(SELECT count(*) FROM dish_ratings WHERE user_id = $1 AND updated_at >= $2)`, userID, since).Scan(&count)
+		(SELECT count(*) FROM place_ratings WHERE user_id = $1 AND created_at >= $2) +
+		(SELECT count(*) FROM dish_ratings WHERE user_id = $1 AND created_at >= $2)`, userID, since).Scan(&count)
 	return count, err
 }
 
@@ -769,15 +807,27 @@ func scanReviews(rows pgx.Rows) ([]domain.Review, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score domain.Score, now time.Time) error {
-	tag, err := s.pool.Exec(ctx, sql, id, userID, score, now)
+func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score domain.Score, now, since time.Time, dailyLimit int) error {
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, userID); err != nil {
+		return err
+	}
+	var targetExists, saved bool
+	if err := tx.QueryRow(ctx, sql, id, userID, score, now, since, dailyLimit).Scan(&targetExists, &saved); err != nil {
+		return err
+	}
+	if !targetExists {
 		return domain.ErrNotFound
 	}
-	return nil
+	if !saved {
+		return domain.ErrRateLimit
+	}
+	return tx.Commit(ctx)
 }
 
 func scanPlaces(rows pgx.Rows) ([]domain.Place, error) {

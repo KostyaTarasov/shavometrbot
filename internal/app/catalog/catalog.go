@@ -45,8 +45,8 @@ type Repository interface {
 	FindDishByName(ctx context.Context, placeID int64, name string) (*domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error)
-	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, now time.Time) error
-	RateDish(ctx context.Context, dishID, userID int64, s domain.Score, now time.Time) error
+	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, since time.Time, dailyLimit int, now time.Time) error
+	RateDish(ctx context.Context, dishID, userID int64, s domain.Score, since time.Time, dailyLimit int, now time.Time) error
 	SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) error
 	SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, now time.Time) error
 	PlaceReviews(ctx context.Context, placeID int64, limit int) ([]domain.Review, error)
@@ -369,6 +369,10 @@ func (s *Service) AddDish(ctx context.Context, userID, placeID int64, name, pric
 	return s.repo.AddDish(ctx, d, userID, s.now())
 }
 
+func startOfDay(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+}
+
 func (s *Service) CanRate(ctx context.Context, userID, cityID int64) error {
 	visited, err := s.repo.HasVisitedCity(ctx, userID, cityID)
 	if err != nil {
@@ -377,9 +381,7 @@ func (s *Service) CanRate(ctx context.Context, userID, cityID int64) error {
 	if !visited {
 		return domain.ErrCityNotVisited
 	}
-	now := s.now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	count, err := s.repo.DailyRatings(ctx, userID, today)
+	count, err := s.repo.DailyRatings(ctx, userID, startOfDay(s.now()))
 	if err != nil {
 		return err
 	}
@@ -397,10 +399,15 @@ func (s *Service) RatePlace(ctx context.Context, userID, placeID int64, score do
 	if err != nil {
 		return err
 	}
-	if err := s.CanRate(ctx, userID, p.CityID); err != nil {
+	visited, err := s.repo.HasVisitedCity(ctx, userID, p.CityID)
+	if err != nil {
 		return err
 	}
-	return s.repo.RatePlace(ctx, placeID, userID, score, s.now())
+	if !visited {
+		return domain.ErrCityNotVisited
+	}
+	now := s.now()
+	return s.repo.RatePlace(ctx, placeID, userID, score, startOfDay(now), dailyRatingLimit, now)
 }
 
 func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score domain.Score) error {
@@ -411,10 +418,15 @@ func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score doma
 	if err != nil {
 		return err
 	}
-	if err := s.CanRate(ctx, userID, d.CityID); err != nil {
+	visited, err := s.repo.HasVisitedCity(ctx, userID, d.CityID)
+	if err != nil {
 		return err
 	}
-	return s.repo.RateDish(ctx, dishID, userID, score, s.now())
+	if !visited {
+		return domain.ErrCityNotVisited
+	}
+	now := s.now()
+	return s.repo.RateDish(ctx, dishID, userID, score, startOfDay(now), dailyRatingLimit, now)
 }
 
 func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64) error {

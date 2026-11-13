@@ -58,13 +58,13 @@ func TestUserStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RatePlace(ctx, place, 80001, 40, weekStart); err != nil {
+	if err := s.RatePlace(ctx, place, 80001, 40, weekStart, 20, weekStart); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RatePlace(ctx, place, 80001, 45, today); err != nil {
+	if err := s.RatePlace(ctx, place, 80001, 45, today, 20, today); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RateDish(ctx, dish, 80002, 50, today); err != nil {
+	if err := s.RateDish(ctx, dish, 80002, 50, today, 20, today); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Stats(ctx, today, weekStart, previousStart)

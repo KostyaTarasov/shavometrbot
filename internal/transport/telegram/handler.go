@@ -611,8 +611,20 @@ func (h *Handler) placeAt(ctx context.Context, b *bot.Bot, userID int64, lang do
 	h.askPlaceName(ctx, b, userID, lang, d)
 }
 
+func (h *Handler) userTargetScore(ctx context.Context, userID int64, place bool, id int64) domain.Score {
+	if place {
+		score, _ := h.catalog.UserPlaceScore(ctx, userID, id)
+		return score
+	}
+	score, _ := h.catalog.UserDishScore(ctx, userID, id)
+	return score
+}
+
 func (h *Handler) startRate(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, name string, city domain.City) {
 	err := h.catalog.CanRate(ctx, userID, city.ID)
+	if errors.Is(err, domain.ErrRateLimit) && h.userTargetScore(ctx, userID, place, id) > 0 {
+		err = nil
+	}
 	switch {
 	case errors.Is(err, domain.ErrCityNotVisited):
 		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepConfirmCity, City: city, TargetID: id, DishName: name, RatePlace: place})
@@ -645,12 +657,7 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 		s, kind = domain.StepPlaceScore, "p"
 	}
 	h.setDialog(ctx, userID, domain.Dialog{Step: s, TargetID: id})
-	var myScore domain.Score
-	if place {
-		myScore, _ = h.catalog.UserPlaceScore(ctx, userID, id)
-	} else {
-		myScore, _ = h.catalog.UserDishScore(ctx, userID, id)
-	}
+	myScore := h.userTargetScore(ctx, userID, place, id)
 	v := rateView(lang, name, kind, id, myScore)
 	if place {
 		if p, _, err := h.catalog.Place(ctx, id); err == nil {

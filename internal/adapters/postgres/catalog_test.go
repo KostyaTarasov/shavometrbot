@@ -10,6 +10,26 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
+func TestParsePoolConfig(t *testing.T) {
+	cfg, err := parsePoolConfig("postgres://user:pass@localhost:5432/shavometr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MaxConns != defaultMaxConns {
+		t.Fatalf("ожидался лимит пула %d, получено %d", defaultMaxConns, cfg.MaxConns)
+	}
+	custom, err := parsePoolConfig("postgres://user:pass@localhost:5432/shavometr?pool_max_conns=16")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if custom.MaxConns != 16 {
+		t.Fatalf("ожидался явный лимит пула 16, получено %d", custom.MaxConns)
+	}
+	if _, err := parsePoolConfig("://bad"); err == nil {
+		t.Fatal("ожидалась ошибка на некорректном адресе")
+	}
+}
+
 func TestCatalogQueries(t *testing.T) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -22,6 +42,7 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	defer s.Close()
 	now := time.Now()
+	since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	for _, id := range []int64{1, 2} {
 		if _, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Автор"}, domain.LangRU, "", now); err != nil {
 			t.Fatal(err)
@@ -57,11 +78,11 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatal(err)
 	}
 	for user, score := range map[int64]domain.Score{1: 44, 2: 41} {
-		if err := s.RatePlace(ctx, near, user, score, now); err != nil {
+		if err := s.RatePlace(ctx, near, user, score, since, 20, now); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := s.RatePlace(ctx, near, 1, 45, now); err != nil {
+	if err := s.RatePlace(ctx, near, 1, 45, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
 	if pioneer, err := s.PlacePioneer(ctx, near); err != nil || pioneer != "" {
@@ -73,7 +94,7 @@ func TestCatalogQueries(t *testing.T) {
 	if pioneer, err := s.PlacePioneer(ctx, near); err != nil || pioneer != "Автор" {
 		t.Fatalf("первооткрыватель с согласием: %q, %v", pioneer, err)
 	}
-	if err := s.RatePlace(ctx, 999, 1, 45, now); !errors.Is(err, domain.ErrNotFound) {
+	if err := s.RatePlace(ctx, 999, 1, 45, since, 20, now); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("оценка несуществующего: %v", err)
 	}
 
@@ -101,7 +122,7 @@ func TestCatalogQueries(t *testing.T) {
 	if missing, err := s.FindDishByName(ctx, near, "сырная"); err != nil || missing != nil {
 		t.Fatalf("несуществующее блюдо по имени: %+v, %v", missing, err)
 	}
-	if err := s.RateDish(ctx, dish, 2, 50, now); err != nil {
+	if err := s.RateDish(ctx, dish, 2, 50, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
 	if sc, err := s.UserPlaceScore(ctx, near, 1); err != nil || sc != 45 {
@@ -168,7 +189,7 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RatePlace(ctx, dupPlace, 1, 10, now); err != nil {
+	if err := s.RatePlace(ctx, dupPlace, 1, 10, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
 	if saved, err := s.ToggleSavedPlace(ctx, 2, dupPlace, now); err != nil || !saved {
@@ -178,7 +199,7 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RateDish(ctx, dupDishSame, 1, 40, now); err != nil {
+	if err := s.RateDish(ctx, dupDishSame, 1, 40, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
 	dupDishNew, err := s.AddDish(ctx, domain.Dish{PlaceID: dupPlace, Name: "Острая"}, 1, now)
@@ -311,16 +332,22 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RatePlace(ctx, oneFive, 10, 50, now); err != nil {
+	if err := s.RatePlace(ctx, oneFive, 10, 50, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
 	for id := int64(10); id < 15; id++ {
-		if err := s.RatePlace(ctx, proven, id, 46, now); err != nil {
+		if err := s.RatePlace(ctx, proven, id, 46, since, 20, now); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := s.RatePlace(ctx, lowRated, 10, 30, now); err != nil {
+	if err := s.RatePlace(ctx, lowRated, 10, 30, since, 20, now); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.RatePlace(ctx, unrated, 10, 40, since, 3, now); !errors.Is(err, domain.ErrRateLimit) {
+		t.Fatalf("ожидался атомарный дневной лимит оценок: %v", err)
+	}
+	if err := s.RatePlace(ctx, lowRated, 10, 30, since, 3, now); err != nil {
+		t.Fatalf("обновление существующей оценки при лимите должно проходить: %v", err)
 	}
 	tbTop, err := s.TopPlaces(ctx, tbilisi.ID, prior, 10)
 	if err != nil || len(tbTop) != 4 ||
@@ -346,11 +373,11 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RateDish(ctx, dishOneFive, 10, 50, now); err != nil {
+	if err := s.RateDish(ctx, dishOneFive, 10, 50, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
 	for id := int64(10); id < 15; id++ {
-		if err := s.RateDish(ctx, dishProven, id, 46, now); err != nil {
+		if err := s.RateDish(ctx, dishProven, id, 46, since, 20, now); err != nil {
 			t.Fatal(err)
 		}
 	}

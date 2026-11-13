@@ -30,6 +30,8 @@ type fakeRepo struct {
 	nearbyRadii  []int
 	prior        domain.RankPrior
 	saved        map[int64]bool
+	ratedPlaces  map[int64]bool
+	ratedDishes  map[int64]bool
 	pioneer      string
 	userRatings  []domain.UserRating
 }
@@ -177,7 +179,32 @@ func (f *fakeRepo) HidePlaceReview(_ context.Context, placeID, _ int64, _ time.T
 	return nil
 }
 
-func (f *fakeRepo) RatePlace(_ context.Context, _, _ int64, s domain.Score, _ time.Time) error {
+func (f *fakeRepo) RatePlace(_ context.Context, placeID, _ int64, s domain.Score, _ time.Time, dailyLimit int, _ time.Time) error {
+	if f.ratedPlaces == nil {
+		f.ratedPlaces = map[int64]bool{}
+	}
+	if !f.ratedPlaces[placeID] {
+		if dailyLimit > 0 && f.dailyRatings >= dailyLimit {
+			return domain.ErrRateLimit
+		}
+		f.ratedPlaces[placeID] = true
+		f.dailyRatings++
+	}
+	f.ratings = append(f.ratings, s)
+	return nil
+}
+
+func (f *fakeRepo) RateDish(_ context.Context, dishID, _ int64, s domain.Score, _ time.Time, dailyLimit int, _ time.Time) error {
+	if f.ratedDishes == nil {
+		f.ratedDishes = map[int64]bool{}
+	}
+	if !f.ratedDishes[dishID] {
+		if dailyLimit > 0 && f.dailyRatings >= dailyLimit {
+			return domain.ErrRateLimit
+		}
+		f.ratedDishes[dishID] = true
+		f.dailyRatings++
+	}
 	f.ratings = append(f.ratings, s)
 	return nil
 }
@@ -327,8 +354,17 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 		t.Fatalf("оценка после подтверждения города: %v", err)
 	}
 	repo.dailyRatings = dailyRatingLimit
+	if err := svc.CanRate(t.Context(), 1, 7); !errors.Is(err, domain.ErrRateLimit) {
+		t.Fatalf("ожидался дневной лимит в CanRate: %v", err)
+	}
 	if err := svc.RateDish(t.Context(), 1, 1, 45); !errors.Is(err, domain.ErrRateLimit) {
 		t.Fatalf("ожидался дневной лимит оценок: %v", err)
+	}
+	if err := svc.RatePlace(t.Context(), 1, 2, 45); !errors.Is(err, domain.ErrRateLimit) {
+		t.Fatalf("ожидался дневной лимит для нового заведения: %v", err)
+	}
+	if err := svc.RatePlace(t.Context(), 1, 1, 50); err != nil {
+		t.Fatalf("обновление существующей оценки не должно блокироваться лимитом: %v", err)
 	}
 	if err := svc.ReportPlace(t.Context(), 1, 1); err != nil {
 		t.Fatal(err)
