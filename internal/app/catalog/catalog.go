@@ -459,7 +459,7 @@ func (s *Service) HideDish(ctx context.Context, dishID int64) error {
 
 func (s *Service) MergePlace(ctx context.Context, targetID, duplicateID int64) error {
 	if targetID <= 0 || duplicateID <= 0 || targetID == duplicateID {
-		return fmt.Errorf("%w: выберите другое заведение для объединения", domain.ErrValidation)
+		return fmt.Errorf("%w: выбери другое заведение для объединения", domain.ErrValidation)
 	}
 	return s.repo.MergePlace(ctx, targetID, duplicateID, s.now())
 }
@@ -493,7 +493,7 @@ func cleanReview(review, photoFileID string) (string, string, error) {
 		return "", "", fmt.Errorf("%w: некорректное фото", domain.ErrValidation)
 	}
 	if review == "" && photoFileID == "" {
-		return "", "", fmt.Errorf("%w: напишите отзыв или отправьте фото", domain.ErrValidation)
+		return "", "", fmt.Errorf("%w: напиши отзыв или отправь фото", domain.ErrValidation)
 	}
 	return review, photoFileID, nil
 }
