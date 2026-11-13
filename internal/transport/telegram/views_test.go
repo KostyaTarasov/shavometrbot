@@ -112,6 +112,9 @@ func TestCitiesViewShowsEmptyCities(t *testing.T) {
 		{City: domain.City{ID: 2, Name: "Тбилиси"}, Places: 3},
 		{City: domain.City{ID: 3, Name: "Ереван"}},
 	})
+	if strings.Contains(v.text, "скобках") || !strings.Contains(v.text, "число заведений и средняя оценка") {
+		t.Fatalf("некорректная подпись списка городов: %s", v.text)
+	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	want := []string{"Москва · 12 мест · ★4.3", "Тбилиси · 3 места · пока без оценок", "Ереван · пока нет заведений"}
 	for i, w := range want {
@@ -159,11 +162,19 @@ func TestNearbyViewExtendedAndUnratedHint(t *testing.T) {
 	v := nearbyView(domain.LangRU, pt, []domain.Place{
 		{ID: 1, Name: "OSM Шаурма", Distance: 4200},
 	}, 1, true, "")
-	if !strings.Contains(v.text, "ближайшие в 10 км") || !strings.Contains(v.text, "Поставь первую оценку") {
-		t.Fatalf("нет заголовка 10 км или призыва к первой оценке: %s", v.text)
+	if !strings.Contains(v.text, "ближайшие в 10 км") || !strings.Contains(v.text, "Рядом 1 место без оценок") || !strings.Contains(v.text, "Поставь первую оценку") {
+		t.Fatalf("нет заголовка 10 км, числа мест без оценок или призыва к первой оценке: %s", v.text)
 	}
 	if v.widget == nil || v.widget.list == nil || v.widget.list.mode != "nx" {
 		t.Fatalf("ожидался виджет расширенного списка рядом: %+v", v.widget)
+	}
+	mixed := nearbyView(domain.LangRU, pt, []domain.Place{
+		{ID: 1, Name: "Оценённая", Distance: 300, Rating: domain.Rating{Score: 47, Count: 5}},
+		{ID: 2, Name: "OSM 1", Distance: 400},
+		{ID: 3, Name: "OSM 2", Distance: 500},
+	}, 3, false, "")
+	if !strings.Contains(mixed.text, "Рядом 2 места без оценок") {
+		t.Fatalf("ожидался счётчик 2 мест без оценок рядом: %s", mixed.text)
 	}
 	rated := nearbyView(domain.LangRU, pt, []domain.Place{
 		{ID: 1, Name: "Оценённая", Distance: 400, Rating: domain.Rating{Score: 47, Count: 3}},

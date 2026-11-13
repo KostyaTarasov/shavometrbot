@@ -147,8 +147,8 @@ func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total 
 		title = t.nearbyExtTitle
 	}
 	text, rows := placeList(lang, title, places, true)
-	if allUnrated(places) {
-		text += t.nearbyUnratedHint
+	if unrated := countUnrated(places); unrated > 0 {
+		text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 	}
 	return view{
 		text:   text,
@@ -157,13 +157,14 @@ func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total 
 	}
 }
 
-func allUnrated(places []domain.Place) bool {
+func countUnrated(places []domain.Place) int {
+	n := 0
 	for _, p := range places {
-		if p.Rating.Count > 0 {
-			return false
+		if p.Rating.Count == 0 {
+			n++
 		}
 	}
-	return len(places) > 0
+	return n
 }
 
 func citiesView(lang domain.Lang, cities []domain.CityStat) view {
