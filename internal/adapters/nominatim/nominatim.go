@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -49,7 +50,7 @@ type place struct {
 func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, error) {
 	q := url.Values{
 		"format": {"jsonv2"}, "zoom": {"10"}, "addressdetails": {"1"},
-		"lat": {strconv.FormatFloat(p.Lat, 'f', 6, 64)}, "lon": {strconv.FormatFloat(p.Lon, 'f', 6, 64)},
+		"lat": {roundCoord(p.Lat)}, "lon": {roundCoord(p.Lon)},
 	}
 	var r place
 	if err := c.get(ctx, "/reverse", q, &r); err != nil {
@@ -61,6 +62,14 @@ func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, e
 		return domain.GeoCity{}, fmt.Errorf("%w: город по точке", domain.ErrNotFound)
 	}
 	return domain.GeoCity{OSMType: osmType, OSMID: r.OSMID, CountryCode: strings.ToUpper(r.Address.CountryCode), Name: name}, nil
+}
+
+func roundCoord(v float64) string {
+	r := math.Round(v*100) / 100
+	if r == 0 {
+		return "0.00"
+	}
+	return strconv.FormatFloat(r, 'f', 2, 64)
 }
 
 func (c *Client) Search(ctx context.Context, query string) (domain.Point, error) {

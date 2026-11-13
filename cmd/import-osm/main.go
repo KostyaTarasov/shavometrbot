@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -13,7 +14,10 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/adapters/overpass"
 	"github.com/KostyaTarasov/shavometrbot/internal/adapters/postgres"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
+	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
+
+var tbilisiCenter = domain.Point{Lat: 41.7151, Lon: 44.8271}
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -42,14 +46,21 @@ func run(logger *slog.Logger) error {
 	}
 	defer store.Close()
 
+	geo := nominatim.New(nominatim.DefaultBaseURL)
+	city, err := geo.Reverse(ctx, tbilisiCenter)
+	if err != nil {
+		logger.Error("не удалось определить город Тбилиси в Nominatim", "event", "nominatim_failed")
+		return fmt.Errorf("определение города Тбилиси: %w", err)
+	}
+
 	items, err := overpass.New(overpass.DefaultURL).Tbilisi(ctx)
 	if err != nil {
 		logger.Error("не удалось загрузить заведения из Overpass", "event", "overpass_failed")
 		return err
 	}
 
-	svc := catalog.New(store, nominatim.New(nominatim.DefaultBaseURL))
-	count, err := svc.ImportOSM(ctx, overpass.TbilisiCity, items)
+	svc := catalog.New(store, geo)
+	count, err := svc.ImportOSM(ctx, city, items)
 	if err != nil {
 		logger.Error("не удалось сохранить заведения из Overpass", "event", "osm_import_failed")
 		return err

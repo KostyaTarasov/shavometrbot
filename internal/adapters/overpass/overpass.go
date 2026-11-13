@@ -18,13 +18,6 @@ const (
 	timeout    = 30 * time.Second
 )
 
-var TbilisiCity = domain.GeoCity{
-	OSMType:     "R",
-	OSMID:       1996871,
-	CountryCode: "GE",
-	Name:        "Тбилиси",
-}
-
 type Client struct {
 	url  string
 	http *http.Client
