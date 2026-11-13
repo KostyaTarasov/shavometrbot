@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
@@ -228,7 +229,7 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 	lines := []string{
 		fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
-		ratingText(lang, p.Rating),
+		ratingText(lang, p.Rating, p.LastRatedAt),
 	}
 	if p.Google != nil {
 		if p.Google.Rating.Count > 0 {
@@ -300,7 +301,7 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, admin bool) v
 	lines := []string{
 		fmt.Sprintf(dishCardTitle, html.EscapeString(title)),
 		fmt.Sprintf(dishCardPlace, html.EscapeString(d.PlaceName)),
-		ratingText(lang, d.Rating),
+		ratingText(lang, d.Rating, d.LastRatedAt),
 	}
 	cardText, photoID, showPhotoBtn := cardTextAndPhoto(lang, lines, d.Reviews, "")
 	id := strconv.FormatInt(d.ID, 10)
@@ -482,12 +483,16 @@ func dishSummary(d domain.Dish) string {
 	return s
 }
 
-func ratingText(lang domain.Lang, r domain.Rating) string {
+func ratingText(lang domain.Lang, r domain.Rating, lastAt *time.Time) string {
 	t := tr(lang)
 	if r.Count == 0 {
 		return t.unratedLine
 	}
-	return fmt.Sprintf(ratingLine, r.Score, r.Count, plural(lang, r.Count, t.ratingWords))
+	s := fmt.Sprintf(ratingLine, r.Score, r.Count, plural(lang, r.Count, t.ratingWords))
+	if lastAt != nil && !lastAt.IsZero() {
+		s += fmt.Sprintf(t.lastRatedSuffix, lastAt.Unix(), lastAt.UTC().Format(fallbackDateLayout))
+	}
+	return s
 }
 
 func distance(lang domain.Lang, m int) string {

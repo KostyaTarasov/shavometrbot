@@ -1,6 +1,9 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var (
 	ErrNotFound           = errors.New("не найдено")
@@ -67,6 +70,7 @@ type Place struct {
 	Address       string
 	Point         *Point
 	Rating        Rating
+	LastRatedAt   *time.Time
 	Distance      int
 	OSMID         int64
 	GooglePlaceID string
@@ -75,16 +79,17 @@ type Place struct {
 }
 
 type Dish struct {
-	ID        int64
-	PlaceID   int64
-	PlaceName string
-	CityID    int64
-	CityName  string
-	Name      string
-	Price     *Money
-	Rating    Rating
-	Distance  int
-	Reviews   []Review
+	ID          int64
+	PlaceID     int64
+	PlaceName   string
+	CityID      int64
+	CityName    string
+	Name        string
+	Price       *Money
+	Rating      Rating
+	LastRatedAt *time.Time
+	Distance    int
+	Reviews     []Review
 }
 
 type CityStat struct {

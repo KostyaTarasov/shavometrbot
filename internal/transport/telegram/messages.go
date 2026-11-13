@@ -25,6 +25,7 @@ const (
 	placeCardTitle     = "🌯 <b>%s</b>"
 	placeCardWhere     = "📍 %s"
 	ratingLine         = "★ <b>%s</b> · %d %s"
+	fallbackDateLayout = "02.01.2006"
 	googleRateLine     = "🌐 Google: ★ <b>%s</b> (%d)"
 	dishLine           = "• %s"
 	dishCardTitle      = "🍽 <b>%s</b>"
@@ -141,6 +142,7 @@ type texts struct {
 	noRatings           string
 	placeLineUnrated    string
 	unratedLine         string
+	lastRatedSuffix     string
 	dishesTitle         string
 	dishesEmpty         string
 	reviewsTitle        string
@@ -279,6 +281,7 @@ var locales = map[domain.Lang]texts{
 		noRatings:        "пока без оценок",
 		placeLineUnrated: "%d. %s — пока без оценок",
 		unratedLine:      "☆ пока без оценок",
+		lastRatedSuffix:  " · последняя <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:      "\n<b>Блюда:</b>",
 		dishesEmpty:      "\nБлюд пока нет — добавь первое",
 		reviewsTitle:     "\n<b>Отзывы:</b>",
@@ -415,6 +418,7 @@ var locales = map[domain.Lang]texts{
 		noRatings:        "no ratings yet",
 		placeLineUnrated: "%d. %s — no ratings yet",
 		unratedLine:      "☆ no ratings yet",
+		lastRatedSuffix:  " · last <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:      "\n<b>Dishes:</b>",
 		dishesEmpty:      "\nNo dishes yet — add the first one",
 		reviewsTitle:     "\n<b>Reviews:</b>",
@@ -551,6 +555,7 @@ var locales = map[domain.Lang]texts{
 		noRatings:        "ჯერ შეფასების გარეშე",
 		placeLineUnrated: "%d. %s — ჯერ შეფასების გარეშე",
 		unratedLine:      "☆ ჯერ შეფასების გარეშე",
+		lastRatedSuffix:  " · ბოლო <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:      "\n<b>კერძები:</b>",
 		dishesEmpty:      "\nკერძები ჯერ არ არის — დაამატეთ პირველი",
 		reviewsTitle:     "\n<b>მიმოხილვები:</b>",

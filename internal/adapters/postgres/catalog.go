@@ -16,7 +16,10 @@ import (
 const metersPerDegree = 111320.0
 
 const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0), p.google_place_id,
-	coalesce(round(avg(r.score))::int, 0), count(r.score)`
+	coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
+
+const dishColumns = `d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
+	coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
 
 const placeJoins = `FROM places p
 	JOIN cities c ON c.id = p.city_id
@@ -139,8 +142,7 @@ func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating b
 func (s *Store) NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM, offset, limit int) ([]domain.Dish, int, error) {
 	dLat := float64(radiusM) / metersPerDegree
 	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
-	rows, err := s.pool.Query(ctx, `SELECT d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
-			coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score),
+	rows, err := s.pool.Query(ctx, `SELECT `+dishColumns+`,
 			round(dist.m)::int, count(*) OVER()
 		FROM dishes d
 		JOIN places p ON p.id = d.place_id
@@ -220,8 +222,7 @@ func (s *Store) CityPlacesPage(ctx context.Context, cityID int64, byCount bool, 
 }
 
 func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, offset, limit int) ([]domain.Dish, int, error) {
-	rows, err := s.pool.Query(ctx, `SELECT d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
-			coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score),
+	rows, err := s.pool.Query(ctx, `SELECT `+dishColumns+`,
 			0, count(*) OVER()
 		FROM dishes d
 		JOIN places p ON p.id = d.place_id
@@ -279,8 +280,7 @@ func (s *Store) AddDish(ctx context.Context, d domain.Dish, userID int64, now ti
 	return id, err
 }
 
-const dishSelect = `SELECT d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
-		coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score)
+const dishSelect = `SELECT ` + dishColumns + `
 	FROM dishes d
 	JOIN places p ON p.id = d.place_id
 	JOIN cities c ON c.id = p.city_id
@@ -633,10 +633,10 @@ func scanPlacesPage(rows pgx.Rows, withTotal bool) ([]domain.Place, int, error) 
 		var err error
 		if withTotal {
 			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID, &p.GooglePlaceID,
-				&p.Rating.Score, &p.Rating.Count, &p.Distance, &total)
+				&p.Rating.Score, &p.Rating.Count, &p.LastRatedAt, &p.Distance, &total)
 		} else {
 			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID, &p.GooglePlaceID,
-				&p.Rating.Score, &p.Rating.Count, &p.Distance)
+				&p.Rating.Score, &p.Rating.Count, &p.LastRatedAt, &p.Distance)
 		}
 		if err != nil {
 			return nil, 0, err
@@ -666,10 +666,10 @@ func scanDishesPage(rows pgx.Rows, withExtra bool) ([]domain.Dish, int, error) {
 		var err error
 		if withExtra {
 			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits,
-				&d.Rating.Score, &d.Rating.Count, &d.Distance, &total)
+				&d.Rating.Score, &d.Rating.Count, &d.LastRatedAt, &d.Distance, &total)
 		} else {
 			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits,
-				&d.Rating.Score, &d.Rating.Count)
+				&d.Rating.Score, &d.Rating.Count, &d.LastRatedAt)
 		}
 		if err != nil {
 			return nil, 0, err
