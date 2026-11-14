@@ -58,12 +58,14 @@ type GeoCity struct {
 	OSMID       int64
 	CountryCode string
 	Name        string
+	Aliases     []string
 }
 
 type OSMPlace struct {
 	OSMType string
 	OSMID   int64
 	Name    string
+	Aliases []string
 	Address string
 	Point   Point
 }

@@ -3,6 +3,7 @@ package overpass
 import (
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -14,7 +15,7 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { re
 func TestTbilisiParsesNodesAndWays(t *testing.T) {
 	body := `{"elements":[` +
 		`{"type":"node","id":101,"lat":41.7151,"lon":44.8271,"tags":{"name":"Gldani Shawarma","addr:street":"Rustaveli","addr:housenumber":"12"}},` +
-		`{"type":"way","id":202,"center":{"lat":41.72,"lon":44.83},"tags":{"name:ru":"МакШаурма","addr:street":"Пек ина"}},` +
+		`{"type":"way","id":202,"center":{"lat":41.72,"lon":44.83},"tags":{"name:ru":"МакШаурма","name":"მაკშაურმა","name:en":"McShawarma","addr:street":"Пек ина"}},` +
 		`{"type":"node","id":303,"lat":41.7,"lon":44.8,"tags":{}}` +
 		`]}`
 	client := New("https://overpass.example/api")
@@ -36,7 +37,7 @@ func TestTbilisiParsesNodesAndWays(t *testing.T) {
 	if places[0].OSMType != "N" || places[0].OSMID != 101 || places[0].Address != "Rustaveli, 12" {
 		t.Fatalf("первое заведение: %+v", places[0])
 	}
-	if places[1].OSMType != "W" || places[1].Name != "МакШаурма" || places[1].Point.Lat != 41.72 {
+	if places[1].OSMType != "W" || places[1].Name != "МакШаурма" || places[1].Point.Lat != 41.72 || !slices.Equal(places[1].Aliases, []string{"მაკშაურმა", "McShawarma"}) {
 		t.Fatalf("второе заведение: %+v", places[1])
 	}
 }

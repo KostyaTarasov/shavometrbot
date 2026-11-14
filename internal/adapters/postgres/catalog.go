@@ -32,15 +32,18 @@ func bayesianOrder(weightParam, scoreParam int) string {
 
 func (s *Store) UpsertCity(ctx context.Context, gc domain.GeoCity, now time.Time) (domain.City, error) {
 	c := domain.City{Name: gc.Name, CountryCode: gc.CountryCode}
-	err := s.pool.QueryRow(ctx, `INSERT INTO cities (osm_type, osm_id, country_code, name, created_at)
-		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (osm_type, osm_id) DO UPDATE SET name = EXCLUDED.name
-		RETURNING id`, gc.OSMType, gc.OSMID, gc.CountryCode, gc.Name, now).Scan(&c.ID)
+	err := s.pool.QueryRow(ctx, `INSERT INTO cities (osm_type, osm_id, country_code, name, created_at, osm_aliases)
+		VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'))
+		ON CONFLICT (osm_type, osm_id) DO UPDATE SET name = EXCLUDED.name, osm_aliases = EXCLUDED.osm_aliases
+		RETURNING id`, gc.OSMType, gc.OSMID, gc.CountryCode, gc.Name, now, gc.Aliases).Scan(&c.ID)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
 		return domain.City{}, fmt.Errorf("%w: %s", domain.ErrUnsupportedCountry, gc.CountryCode)
 	}
-	return c, err
+	if err != nil {
+		return domain.City{}, fmt.Errorf("сохранение города OSM: %w", err)
+	}
+	return c, nil
 }
 
 func (s *Store) City(ctx context.Context, id int64) (domain.City, error) {
@@ -73,18 +76,19 @@ func (s *Store) UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OS
 	if _, err := s.pool.Exec(ctx, `INSERT INTO users (telegram_id, username, first_name, created_at, last_seen_at)
 		VALUES (0, 'openstreetmap', 'OpenStreetMap', $1, $1)
 		ON CONFLICT (telegram_id) DO NOTHING`, epoch); err != nil {
-		return false, err
+		return false, fmt.Errorf("сохранение системного автора OSM: %w", err)
 	}
-	tag, err := s.pool.Exec(ctx, `INSERT INTO places (city_id, name, address, lat, lon, osm_type, osm_id, created_by, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8)
+	tag, err := s.pool.Exec(ctx, `INSERT INTO places (city_id, name, address, lat, lon, osm_type, osm_id, created_by, created_at, osm_aliases)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, coalesce($9::text[], '{}'))
 		ON CONFLICT (osm_type, osm_id) WHERE osm_id IS NOT NULL DO UPDATE SET
 			name = EXCLUDED.name,
+			osm_aliases = EXCLUDED.osm_aliases,
 			address = CASE WHEN places.address = '' THEN EXCLUDED.address ELSE places.address END,
 			lat = EXCLUDED.lat,
 			lon = EXCLUDED.lon`,
-		cityID, item.Name, item.Address, item.Point.Lat, item.Point.Lon, item.OSMType, item.OSMID, now)
+		cityID, item.Name, item.Address, item.Point.Lat, item.Point.Lon, item.OSMType, item.OSMID, now, item.Aliases)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("сохранение заведения OSM: %w", err)
 	}
 	return tag.RowsAffected() > 0, nil
 }
@@ -257,16 +261,19 @@ func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, 
 	return scanDishesPage(rows, true)
 }
 
+const cityNameMatch = `(c.name ILIKE $1 ESCAPE '\' OR EXISTS (
+	SELECT FROM unnest(c.osm_aliases) AS alias WHERE alias ILIKE $1 ESCAPE '\'))`
+
 func (s *Store) Cities(ctx context.Context, query string, limit int) ([]domain.CityStat, error) {
 	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.country_code,
 			count(DISTINCT p.id), coalesce(round(avg(r.score))::int, 0), count(r.score)
 		FROM cities c
 		LEFT JOIN places p ON p.city_id = c.id AND p.hidden_at IS NULL
 		LEFT JOIN place_ratings r ON r.place_id = p.id
-		WHERE c.name ILIKE $1
-  GROUP BY c.id
-  ORDER BY count(r.score) DESC, count(DISTINCT p.id) DESC, c.name, c.id
-  LIMIT $2`, ilikePattern(query), limit)
+		WHERE `+cityNameMatch+`
+		GROUP BY c.id
+		ORDER BY count(r.score) DESC, count(DISTINCT p.id) DESC, c.name, c.id
+		LIMIT $2`, ilikePattern(query), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -581,12 +588,14 @@ func (s *Store) SetPreferredCity(ctx context.Context, userID, cityID int64) erro
 
 func (s *Store) SearchPlaces(ctx context.Context, query string, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error) {
 	pattern := ilikePattern(query)
+	const placeNameMatch = `(p.name ILIKE $1 ESCAPE '\' OR EXISTS (
+		SELECT FROM unnest(p.osm_aliases) AS alias WHERE alias ILIKE $1 ESCAPE '\'))`
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
 		WHERE p.hidden_at IS NULL
-			AND (p.name ILIKE $1 ESCAPE '\' OR c.name ILIKE $1 ESCAPE '\' OR (char_length($2) >= 3 AND word_similarity($2, p.name) >= 0.35))
+			AND (`+placeNameMatch+` OR `+cityNameMatch+` OR (char_length($2) >= 3 AND word_similarity($2, p.name) >= 0.35))
 		GROUP BY p.id, c.name
 		ORDER BY (p.city_id = $3) DESC,
-			(p.name ILIKE $1 ESCAPE '\') DESC,
+			`+placeNameMatch+` DESC,
 			word_similarity($2, p.name) DESC,
 			count(r.score) = 0,
 			`+bayesianOrder(5, 6)+`,

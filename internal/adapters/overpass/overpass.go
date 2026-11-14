@@ -81,8 +81,8 @@ func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon
 		if osmType == "" || el.ID <= 0 {
 			continue
 		}
-		name := pickName(el.Tags)
-		if name == "" {
+		names := placeNames(el.Tags)
+		if len(names) == 0 {
 			continue
 		}
 		var pt domain.Point
@@ -97,7 +97,8 @@ func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon
 		out = append(out, domain.OSMPlace{
 			OSMType: osmType,
 			OSMID:   el.ID,
-			Name:    name,
+			Name:    names[0],
+			Aliases: names[1:],
 			Address: pickAddress(el.Tags),
 			Point:   pt,
 		})
@@ -118,13 +119,14 @@ func shortOSMType(t string) string {
 	}
 }
 
-func pickName(tags map[string]string) string {
+func placeNames(tags map[string]string) []string {
+	var names []string
 	for _, key := range []string{"name:ru", "name", "name:en", "name:ka"} {
 		if v := strings.TrimSpace(tags[key]); v != "" {
-			return v
+			names = append(names, v)
 		}
 	}
-	return ""
+	return names
 }
 
 func pickAddress(tags map[string]string) string {

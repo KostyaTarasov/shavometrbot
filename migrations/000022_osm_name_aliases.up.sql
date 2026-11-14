@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE cities ADD COLUMN osm_aliases TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE places ADD COLUMN osm_aliases TEXT[] NOT NULL DEFAULT '{}';
+
+COMMIT;

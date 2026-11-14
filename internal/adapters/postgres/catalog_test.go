@@ -63,7 +63,7 @@ func TestCatalogQueries(t *testing.T) {
 	if _, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 9, CountryCode: "XX", Name: "Нигде"}, now); !errors.Is(err, domain.ErrUnsupportedCountry) {
 		t.Fatalf("неизвестная страна: %v", err)
 	}
-	city, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 2555133, CountryCode: "RU", Name: "Москва"}, now)
+	city, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 2555133, CountryCode: "RU", Name: "Москва", Aliases: []string{"Moscow"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,9 +293,11 @@ func TestCatalogQueries(t *testing.T) {
 	if dlg, err := s.Dialog(ctx, 1); err != nil || dlg.Step != domain.StepDishPrice || dlg.DishName != "Сырная" {
 		t.Fatalf("диалог: %+v, %v", dlg, err)
 	}
-	ok, err := s.UpsertOSMPlace(ctx, city.ID, domain.OSMPlace{
+	item := domain.OSMPlace{
 		OSMType: "N", OSMID: 777, Name: "OSM Шаурма", Address: "Арбат, 1", Point: domain.Point{Lat: 55.75, Lon: 37.6},
-	}, now)
+		Aliases: []string{"Wrap Spot", "Wrap Spot Arbat"},
+	}
+	ok, err := s.UpsertOSMPlace(ctx, city.ID, item, now)
 	if err != nil || !ok {
 		t.Fatalf("импорт OSM: %v, %v", ok, err)
 	}
@@ -307,9 +309,30 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(foundPlaces) != 1 || foundPlaces[0].Name != "OSM Шаурма" {
 		t.Fatalf("поиск заведений: %+v, %v", foundPlaces, err)
 	}
-	byCityPlaces, err := s.SearchPlaces(ctx, city.Name, 0, prior, 10)
-	if err != nil || len(byCityPlaces) == 0 {
-		t.Fatalf("поиск заведений по названию города: %+v, %v", byCityPlaces, err)
+	for _, query := range []string{city.Name, "MOSCOW"} {
+		byCityPlaces, err := s.SearchPlaces(ctx, query, 0, prior, 10)
+		if err != nil || len(byCityPlaces) == 0 {
+			t.Fatalf("поиск заведений по названию города %q: %+v, %v", query, byCityPlaces, err)
+		}
+	}
+	byCityAlias, err := s.Cities(ctx, "moscow", 10)
+	if err != nil || len(byCityAlias) != 1 || byCityAlias[0].ID != city.ID || byCityAlias[0].Name != city.Name {
+		t.Fatalf("поиск города по варианту названия: %+v, %v", byCityAlias, err)
+	}
+	byPlaceAlias, err := s.SearchPlaces(ctx, "wrap spot", 0, prior, 10)
+	if err != nil || len(byPlaceAlias) != 1 || byPlaceAlias[0].ID != foundPlaces[0].ID {
+		t.Fatalf("поиск заведения по варианту названия: %+v, %v", byPlaceAlias, err)
+	}
+	item.Aliases = []string{"Bosphorus Grill"}
+	if ok, err := s.UpsertOSMPlace(ctx, city.ID, item, now); err != nil || !ok {
+		t.Fatalf("повторный импорт OSM: %v, %v", ok, err)
+	}
+	updatedAlias, err := s.SearchPlaces(ctx, item.Aliases[0], 0, prior, 10)
+	if err != nil || len(updatedAlias) != 1 || updatedAlias[0].ID != foundPlaces[0].ID {
+		t.Fatalf("поиск по обновлённому названию: %+v, %v", updatedAlias, err)
+	}
+	if outdated, err := s.SearchPlaces(ctx, "wrap spot", 0, prior, 10); err != nil || len(outdated) != 0 {
+		t.Fatalf("устаревший вариант названия остался в поиске: %+v, %v", outdated, err)
 	}
 	topRated, err := s.TopRatedPlaces(ctx, lastCity, prior, 10)
 	if err != nil || len(topRated) == 0 {

@@ -267,6 +267,7 @@ func cleanPlaceInput(name, address string) (string, string, error) {
 }
 
 func (s *Service) ImportOSM(ctx context.Context, gc domain.GeoCity, items []domain.OSMPlace) (int, error) {
+	gc.Aliases = cleanOSMAliases(gc.Name, gc.Aliases)
 	city, err := s.repo.UpsertCity(ctx, gc, s.now())
 	if err != nil {
 		return 0, err
@@ -279,6 +280,7 @@ func (s *Service) ImportOSM(ctx context.Context, gc domain.GeoCity, items []doma
 			continue
 		}
 		item.Name = name
+		item.Aliases = cleanOSMAliases(name, item.Aliases)
 		item.Address = strings.TrimSpace(item.Address)
 		if utf8.RuneCountInString(item.Address) > maxAddressLen {
 			item.Address = ""
@@ -292,6 +294,23 @@ func (s *Service) ImportOSM(ctx context.Context, gc domain.GeoCity, items []doma
 		}
 	}
 	return imported, nil
+}
+
+func cleanOSMAliases(name string, aliases []string) []string {
+	var cleaned []string
+	seen := map[string]bool{strings.ToLower(strings.Join(strings.Fields(name), " ")): true}
+	for _, alias := range aliases {
+		value, err := text(alias, maxNameLen, domain.ErrNameEmpty, domain.ErrNameTooLong)
+		if err != nil || !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
+			continue
+		}
+		key := strings.ToLower(value)
+		if !seen[key] {
+			cleaned = append(cleaned, value)
+			seen[key] = true
+		}
+	}
+	return cleaned
 }
 
 func (s *Service) PrepareDish(ctx context.Context, placeID int64, name string) (string, *domain.Dish, error) {

@@ -52,12 +52,13 @@ func New(base string) *Client {
 }
 
 type place struct {
-	Lat     string `json:"lat"`
-	Lon     string `json:"lon"`
-	OSMType string `json:"osm_type"`
-	OSMID   int64  `json:"osm_id"`
-	Name    string `json:"name"`
-	Address struct {
+	Lat         string            `json:"lat"`
+	Lon         string            `json:"lon"`
+	OSMType     string            `json:"osm_type"`
+	OSMID       int64             `json:"osm_id"`
+	Name        string            `json:"name"`
+	NameDetails map[string]string `json:"namedetails"`
+	Address     struct {
 		City        string `json:"city"`
 		Town        string `json:"town"`
 		Village     string `json:"village"`
@@ -72,7 +73,7 @@ func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, e
 		return cached, nil
 	}
 	q := url.Values{
-		"format": {"jsonv2"}, "zoom": {"10"}, "addressdetails": {"1"},
+		"format": {"jsonv2"}, "zoom": {"10"}, "addressdetails": {"1"}, "namedetails": {"1"},
 		"lat": {lat}, "lon": {lon},
 	}
 	var r place
@@ -85,6 +86,13 @@ func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, e
 		return domain.GeoCity{}, fmt.Errorf("%w: город по точке", domain.ErrNotFound)
 	}
 	city := domain.GeoCity{OSMType: osmType, OSMID: r.OSMID, CountryCode: strings.ToUpper(r.Address.CountryCode), Name: name}
+	if strings.EqualFold(name, strings.TrimSpace(r.Name)) {
+		for _, key := range []string{"name", "name:ru", "name:en", "name:ka"} {
+			if alias := strings.TrimSpace(r.NameDetails[key]); alias != "" {
+				city.Aliases = append(city.Aliases, alias)
+			}
+		}
+	}
 	c.storeCached(key, city)
 	return city, nil
 }
