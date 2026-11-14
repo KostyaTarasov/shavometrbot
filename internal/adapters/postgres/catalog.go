@@ -49,6 +49,31 @@ func (s *Store) City(ctx context.Context, id int64) (domain.City, error) {
 	return c, notFound(err)
 }
 
+func (s *Store) CitySearchBias(ctx context.Context, cityID int64) (domain.GeoBias, error) {
+	var bias domain.GeoBias
+	var minLat, minLon, maxLat, maxLon *float64
+	err := s.pool.QueryRow(ctx, `SELECT c.country_code, min(p.lat), min(p.lon), max(p.lat), max(p.lon)
+		FROM cities c
+		LEFT JOIN places p ON p.city_id = c.id AND p.hidden_at IS NULL AND p.lat IS NOT NULL AND p.lon IS NOT NULL
+		WHERE c.id = $1
+		GROUP BY c.id, c.country_code`, cityID).Scan(&bias.CountryCode, &minLat, &minLon, &maxLat, &maxLon)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.GeoBias{}, nil
+	}
+	if err != nil {
+		return domain.GeoBias{}, err
+	}
+	if minLat != nil && minLon != nil && maxLat != nil && maxLon != nil {
+		bias.Bounds = &domain.GeoBounds{
+			MinLat: math.Max(-90, *minLat-0.1),
+			MinLon: math.Max(-180, *minLon-0.1),
+			MaxLat: math.Min(90, *maxLat+0.1),
+			MaxLon: math.Min(180, *maxLon+0.1),
+		}
+	}
+	return bias, nil
+}
+
 func (s *Store) PlaceCountry(ctx context.Context, placeID int64) (domain.Country, error) {
 	var c domain.Country
 	err := s.pool.QueryRow(ctx, `SELECT co.code, co.name, co.currency, co.currency_minor

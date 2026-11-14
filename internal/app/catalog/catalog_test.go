@@ -12,30 +12,35 @@ import (
 
 type fakeRepo struct {
 	Repository
-	places       []domain.Place
-	dishes       []domain.Dish
-	ratings      []domain.Score
-	city         domain.GeoCity
-	hidden       []int64
-	merged       [2]int64
-	visited      bool
-	dailyRatings int
-	reports      []string
-	review       string
-	photo        string
-	googleID     string
-	lastCityID   int64
-	searchQuery  string
-	searchCityID int64
-	nearbyRadii  []int
-	prior        domain.RankPrior
-	saved        map[int64]bool
-	ratedPlaces  map[int64]bool
-	ratedDishes  map[int64]bool
-	pioneer      string
-	userRatings  []domain.UserRating
-	updatedPrice *domain.Money
-	updatedBy    int64
+	places        []domain.Place
+	dishes        []domain.Dish
+	ratings       []domain.Score
+	city          domain.GeoCity
+	hidden        []int64
+	merged        [2]int64
+	visited       bool
+	visitedCityID int64
+	upsertCityID  int64
+	dailyRatings  int
+	reports       []string
+	review        string
+	photo         string
+	googleID      string
+	lastCityID    int64
+	bias          domain.GeoBias
+	biasErr       error
+	biasCityID    int64
+	searchQuery   string
+	searchCityID  int64
+	nearbyRadii   []int
+	prior         domain.RankPrior
+	saved         map[int64]bool
+	ratedPlaces   map[int64]bool
+	ratedDishes   map[int64]bool
+	pioneer       string
+	userRatings   []domain.UserRating
+	updatedPrice  *domain.Money
+	updatedBy     int64
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -117,17 +122,30 @@ func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
 	return domain.Dish{ID: id, PlaceID: 1, CityID: 7, Name: "Классика"}, nil
 }
 
-func (f *fakeRepo) VisitCity(context.Context, int64, int64, time.Time) error {
+func (f *fakeRepo) VisitCity(_ context.Context, _ int64, cityID int64, _ time.Time) error {
 	f.visited = true
+	f.visitedCityID = cityID
 	return nil
 }
 
-func (f *fakeRepo) HasVisitedCity(context.Context, int64, int64) (bool, error) {
-	return f.visited, nil
+func (f *fakeRepo) HasVisitedCity(_ context.Context, _ int64, cityID int64) (bool, error) {
+	return f.visited && (f.visitedCityID == 0 || f.visitedCityID == cityID), nil
 }
 
 func (f *fakeRepo) LastVisitedCity(context.Context, int64) (int64, error) {
 	return f.lastCityID, nil
+}
+
+func (f *fakeRepo) City(_ context.Context, id int64) (domain.City, error) {
+	return domain.City{ID: id, Name: "Тбилиси", CountryCode: "GE"}, nil
+}
+
+func (f *fakeRepo) CitySearchBias(_ context.Context, cityID int64) (domain.GeoBias, error) {
+	f.biasCityID = cityID
+	if f.biasErr != nil {
+		return domain.GeoBias{}, f.biasErr
+	}
+	return f.bias, nil
 }
 
 func (f *fakeRepo) SearchPlaces(_ context.Context, query string, preferredCityID int64, prior domain.RankPrior, _ int) ([]domain.Place, error) {
@@ -218,8 +236,15 @@ func (f *fakeRepo) RateDish(_ context.Context, dishID, _ int64, s domain.Score, 
 }
 
 func (f *fakeRepo) UpsertCity(_ context.Context, gc domain.GeoCity, _ time.Time) (domain.City, error) {
+	if gc.CountryCode == "XX" {
+		return domain.City{}, domain.ErrUnsupportedCountry
+	}
 	f.city = gc
-	return domain.City{ID: 7, Name: gc.Name, CountryCode: gc.CountryCode}, nil
+	id := int64(7)
+	if f.upsertCityID != 0 {
+		id = f.upsertCityID
+	}
+	return domain.City{ID: id, Name: gc.Name, CountryCode: gc.CountryCode}, nil
 }
 
 func (f *fakeRepo) HidePlace(_ context.Context, placeID int64, _ time.Time) error {
@@ -263,13 +288,28 @@ func (f *fakeRepo) SavedPlaces(context.Context, int64, int) ([]domain.Place, err
 	return out, nil
 }
 
-type fakeGeo struct{ err error }
-
-func (g fakeGeo) Reverse(context.Context, domain.Point) (domain.GeoCity, error) {
-	return domain.GeoCity{OSMType: "R", OSMID: 1, CountryCode: "GE", Name: "Тбилиси"}, g.err
+type fakeGeo struct {
+	err      error
+	city     domain.GeoCity
+	gotQuery *string
+	gotBias  *domain.GeoBias
 }
 
-func (g fakeGeo) Search(context.Context, string) (domain.Point, error) {
+func (g fakeGeo) Reverse(context.Context, domain.Point) (domain.GeoCity, error) {
+	c := g.city
+	if c == (domain.GeoCity{}) {
+		c = domain.GeoCity{OSMType: "R", OSMID: 1, CountryCode: "GE", Name: "Тбилиси"}
+	}
+	return c, g.err
+}
+
+func (g fakeGeo) Search(_ context.Context, q string, bias domain.GeoBias) (domain.Point, error) {
+	if g.gotQuery != nil {
+		*g.gotQuery = q
+	}
+	if g.gotBias != nil {
+		*g.gotBias = bias
+	}
 	return domain.Point{Lat: 41.7, Lon: 44.8}, g.err
 }
 
@@ -611,46 +651,229 @@ func TestPagedLists(t *testing.T) {
 func TestNearbyFallbackRadius(t *testing.T) {
 	pt := domain.Point{Lat: 41.7, Lon: 44.8}
 	tests := []struct {
-		name      string
-		places    []domain.Place
-		wantLen   int
-		wantExt   bool
-		wantRadii int
-		wantVisit bool
+		name          string
+		userID        int64
+		places        []domain.Place
+		upsertCityID  int64
+		geoCity       domain.GeoCity
+		geoErr        error
+		wantLen       int
+		wantExt       bool
+		wantCity      string
+		wantRadii     int
+		wantVisitCity int64
+		wantErr       error
 	}{
 		{
-			name:      "найдено в 3 км",
-			places:    []domain.Place{{ID: 1, CityID: 7, Name: "Близко", Distance: 800}},
+			name:          "найдено в 3 км",
+			userID:        10,
+			places:        []domain.Place{{ID: 1, CityID: 7, Name: "Близко", Distance: 800}},
+			wantLen:       1,
+			wantExt:       false,
+			wantCity:      "Тбилиси",
+			wantRadii:     1,
+			wantVisitCity: 7,
+		},
+		{
+			name:          "соседний город в радиусе 10 км не подтверждает чужой places[0].CityID",
+			userID:        10,
+			places:        []domain.Place{{ID: 2, CityID: 99, Name: "На границе", Distance: 5500}},
+			upsertCityID:  8,
+			geoCity:       domain.GeoCity{OSMType: "R", OSMID: 2, CountryCode: "GE", Name: "Мцхета"},
+			wantLen:       1,
+			wantExt:       true,
+			wantCity:      "Мцхета",
+			wantRadii:     2,
+			wantVisitCity: 8,
+		},
+		{
+			name:          "пусто даже в 10 км подтверждает город геокодера",
+			userID:        10,
+			places:        []domain.Place{{ID: 3, CityID: 7, Name: "В другом районе", Distance: 15000}},
+			wantLen:       0,
+			wantExt:       false,
+			wantCity:      "Тбилиси",
+			wantRadii:     2,
+			wantVisitCity: 7,
+		},
+		{
+			name:      "ошибка геокодера не прерывает выдачу и не подтверждает чужой город",
+			userID:    10,
+			places:    []domain.Place{{ID: 4, CityID: 99, Name: "Близко", Distance: 500}},
+			geoErr:    errors.New("timeout"),
 			wantLen:   1,
-			wantExt:   false,
 			wantRadii: 1,
-			wantVisit: true,
 		},
 		{
-			name:      "расширение до 10 км",
-			places:    []domain.Place{{ID: 2, CityID: 7, Name: "Подальше", Distance: 5500}},
-			wantLen:   1,
-			wantExt:   true,
-			wantRadii: 2,
-			wantVisit: true,
-		},
-		{
-			name:      "пусто даже в 10 км",
-			places:    []domain.Place{{ID: 3, CityID: 7, Name: "В другом районе", Distance: 15000}},
+			name:      "город не найден геокодером при пустой выдаче не падает",
+			userID:    10,
+			geoErr:    domain.ErrNotFound,
 			wantLen:   0,
-			wantExt:   false,
 			wantRadii: 2,
-			wantVisit: false,
+		},
+		{
+			name:      "неподдерживаемая страна при наличии заведений рядом не прерывает выдачу",
+			userID:    10,
+			places:    []domain.Place{{ID: 5, CityID: 99, Name: "У границы", Distance: 1200}},
+			geoCity:   domain.GeoCity{OSMType: "R", OSMID: 9, CountryCode: "XX", Name: "Чужой"},
+			wantLen:   1,
+			wantRadii: 1,
+		},
+		{
+			name:      "неподдерживаемая страна при пустой выдаче возвращает ошибку",
+			userID:    10,
+			geoCity:   domain.GeoCity{OSMType: "R", OSMID: 9, CountryCode: "XX", Name: "Чужой"},
+			wantRadii: 2,
+			wantErr:   domain.ErrUnsupportedCountry,
+		},
+		{
+			name:      "без пользователя не вызывает LocateUser",
+			userID:    0,
+			places:    []domain.Place{{ID: 6, CityID: 99, Name: "Инлайн", Distance: 400}},
+			geoErr:    errors.New("не должен вызываться"),
+			wantLen:   1,
+			wantRadii: 1,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &fakeRepo{places: tt.places}
-			got, ext, err := New(repo, fakeGeo{}).Nearby(t.Context(), 10, pt)
-			if err != nil || len(got) != tt.wantLen || ext != tt.wantExt || len(repo.nearbyRadii) != tt.wantRadii || repo.visited != tt.wantVisit {
-				t.Fatalf("результат Nearby: len=%d ext=%v radii=%v visited=%v err=%v", len(got), ext, repo.nearbyRadii, repo.visited, err)
+			repo := &fakeRepo{places: tt.places, upsertCityID: tt.upsertCityID}
+			svc := New(repo, fakeGeo{city: tt.geoCity, err: tt.geoErr})
+			got, ext, cityName, err := svc.Nearby(t.Context(), tt.userID, pt)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil || len(got) != tt.wantLen || ext != tt.wantExt || cityName != tt.wantCity ||
+				len(repo.nearbyRadii) != tt.wantRadii || repo.visitedCityID != tt.wantVisitCity || repo.visited != (tt.wantVisitCity > 0) {
+				t.Fatalf("результат Nearby: len=%d ext=%v city=%q radii=%v visited=%v visitedCity=%d err=%v",
+					len(got), ext, cityName, repo.nearbyRadii, repo.visited, repo.visitedCityID, err)
+			}
+			if len(got) > 0 && got[0].CityID == 99 {
+				if err := svc.CanRate(t.Context(), 10, 99); !errors.Is(err, domain.ErrCityNotVisited) {
+					t.Fatalf("чужой город places[0].CityID не должен считаться подтверждённым: %v", err)
+				}
 			}
 		})
+	}
+}
+
+func equalBias(a, b domain.GeoBias) bool {
+	if a.CountryCode != b.CountryCode || (a.Bounds == nil) != (b.Bounds == nil) {
+		return false
+	}
+	if a.Bounds != nil && *a.Bounds != *b.Bounds {
+		return false
+	}
+	return true
+}
+
+func TestFindAddress(t *testing.T) {
+	cityBounds := domain.GeoBounds{MinLat: 41.6, MinLon: 44.7, MaxLat: 41.8, MaxLon: 44.9}
+	biasErr := errors.New("ошибка БД")
+	tests := []struct {
+		name           string
+		userID         int64
+		lastCityID     int64
+		repoBias       domain.GeoBias
+		repoBiasErr    error
+		geoErr         error
+		address        string
+		wantQuery      string
+		wantBias       domain.GeoBias
+		wantBiasCityID int64
+		wantErr        error
+	}{
+		{
+			name:           "с привязкой к последнему городу и стране пользователя",
+			userID:         10,
+			lastCityID:     7,
+			repoBias:       domain.GeoBias{CountryCode: "GE", Bounds: &cityBounds},
+			address:        "  Руставели   1 ",
+			wantQuery:      "Руставели 1",
+			wantBias:       domain.GeoBias{CountryCode: "GE", Bounds: &cityBounds},
+			wantBiasCityID: 7,
+		},
+		{
+			name:       "без последнего города передаёт пустой bias",
+			userID:     10,
+			lastCityID: 0,
+			repoBias:   domain.GeoBias{CountryCode: "GE", Bounds: &cityBounds},
+			address:    "Тбилиси, Руставели 1",
+			wantQuery:  "Тбилиси, Руставели 1",
+		},
+		{
+			name:       "анонимный пользователь не запрашивает bias",
+			userID:     0,
+			lastCityID: 7,
+			repoBias:   domain.GeoBias{CountryCode: "GE", Bounds: &cityBounds},
+			address:    "Тбилиси, Руставели 1",
+			wantQuery:  "Тбилиси, Руставели 1",
+		},
+		{
+			name:        "ошибка чтения CitySearchBias возвращается наружу",
+			userID:      10,
+			lastCityID:  7,
+			repoBiasErr: biasErr,
+			address:     "Руставели 1",
+			wantErr:     biasErr,
+		},
+		{
+			name:    "пустой адрес",
+			userID:  10,
+			address: "   ",
+			wantErr: domain.ErrAddressEmpty,
+		},
+		{
+			name:    "длинный адрес",
+			userID:  10,
+			address: strings.Repeat("а", maxAddressLen+1),
+			wantErr: domain.ErrAddressTooLong,
+		},
+		{
+			name:    "адрес не найден",
+			userID:  10,
+			geoErr:  domain.ErrNotFound,
+			address: "Несуществующая 999",
+			wantErr: domain.ErrNotFound,
+		},
+		{
+			name:    "геокодер недоступен",
+			userID:  10,
+			geoErr:  errors.New("сеть"),
+			address: "Руставели 1",
+			wantErr: domain.ErrGeoUnavailable,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{lastCityID: tt.lastCityID, bias: tt.repoBias, biasErr: tt.repoBiasErr}
+			var gotQuery string
+			var gotBias domain.GeoBias
+			svc := New(repo, fakeGeo{err: tt.geoErr, gotQuery: &gotQuery, gotBias: &gotBias})
+			pt, city, err := svc.FindAddress(t.Context(), tt.userID, tt.address)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil || pt != (domain.Point{Lat: 41.7, Lon: 44.8}) || city.Name != "Тбилиси" || repo.visited {
+				t.Fatalf("FindAddress: pt=%+v city=%+v visited=%v err=%v", pt, city, repo.visited, err)
+			}
+			if gotQuery != tt.wantQuery || repo.biasCityID != tt.wantBiasCityID || !equalBias(gotBias, tt.wantBias) {
+				t.Fatalf("параметры поиска адреса: query=%q biasCity=%d bias=%+v", gotQuery, repo.biasCityID, gotBias)
+			}
+		})
+	}
+	svc := New(&fakeRepo{}, fakeGeo{})
+	if _, err := svc.City(t.Context(), 0); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась валидация города: %v", err)
+	}
+	if c, err := svc.City(t.Context(), 7); err != nil || c.ID != 7 {
+		t.Fatalf("ожидался город 7: %+v, %v", c, err)
 	}
 }
 

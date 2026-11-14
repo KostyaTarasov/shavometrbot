@@ -22,15 +22,20 @@ const (
 )
 
 type Client struct {
-	base string
-	http *http.Client
+	base     string
+	http     *http.Client
+	interval time.Duration
 
 	mu   sync.Mutex
 	last time.Time
 }
 
 func New(base string) *Client {
-	return &Client{base: strings.TrimRight(base, "/"), http: &http.Client{Timeout: 10 * time.Second}}
+	return &Client{
+		base:     strings.TrimRight(base, "/"),
+		http:     &http.Client{Timeout: 10 * time.Second},
+		interval: minInterval,
+	}
 }
 
 type place struct {
@@ -72,10 +77,24 @@ func roundCoord(v float64) string {
 	return strconv.FormatFloat(r, 'f', 2, 64)
 }
 
-func (c *Client) Search(ctx context.Context, query string) (domain.Point, error) {
+func (c *Client) Search(ctx context.Context, query string, bias domain.GeoBias) (domain.Point, error) {
+	cc := strings.ToLower(strings.TrimSpace(bias.CountryCode))
+	biased := cc != "" || bias.Bounds != nil
+	q := url.Values{"format": {"jsonv2"}, "limit": {"1"}, "q": {query}}
+	if cc != "" {
+		q.Set("countrycodes", cc)
+	}
+	if bias.Bounds != nil {
+		q.Set("viewbox", formatViewbox(*bias.Bounds))
+	}
 	var rs []place
-	if err := c.get(ctx, "/search", url.Values{"format": {"jsonv2"}, "limit": {"1"}, "q": {query}}, &rs); err != nil {
+	if err := c.get(ctx, "/search", q, &rs); err != nil {
 		return domain.Point{}, err
+	}
+	if len(rs) == 0 && biased {
+		if err := c.get(ctx, "/search", url.Values{"format": {"jsonv2"}, "limit": {"1"}, "q": {query}}, &rs); err != nil {
+			return domain.Point{}, err
+		}
 	}
 	if len(rs) == 0 {
 		return domain.Point{}, fmt.Errorf("%w: адрес", domain.ErrNotFound)
@@ -86,6 +105,15 @@ func (c *Client) Search(ctx context.Context, query string) (domain.Point, error)
 		return domain.Point{}, fmt.Errorf("координаты в ответе nominatim: %q %q", rs[0].Lat, rs[0].Lon)
 	}
 	return domain.Point{Lat: lat, Lon: lon}, nil
+}
+
+func formatViewbox(b domain.GeoBounds) string {
+	return strings.Join([]string{
+		strconv.FormatFloat(b.MinLon, 'f', 4, 64),
+		strconv.FormatFloat(b.MaxLat, 'f', 4, 64),
+		strconv.FormatFloat(b.MaxLon, 'f', 4, 64),
+		strconv.FormatFloat(b.MinLat, 'f', 4, 64),
+	}, ",")
 }
 
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
@@ -115,11 +143,13 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 func (c *Client) wait(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if d := time.Until(c.last.Add(minInterval)); d > 0 {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(d):
+	if c.interval > 0 {
+		if d := time.Until(c.last.Add(c.interval)); d > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(d):
+			}
 		}
 	}
 	c.last = time.Now()

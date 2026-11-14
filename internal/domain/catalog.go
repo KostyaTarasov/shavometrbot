@@ -28,6 +28,15 @@ var (
 
 type Point struct{ Lat, Lon float64 }
 
+type GeoBounds struct {
+	MinLat, MinLon, MaxLat, MaxLon float64
+}
+
+type GeoBias struct {
+	CountryCode string
+	Bounds      *GeoBounds
+}
+
 type Country struct {
 	Code     string
 	Name     string

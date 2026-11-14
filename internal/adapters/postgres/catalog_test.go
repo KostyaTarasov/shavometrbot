@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"testing"
 	"time"
@@ -318,6 +319,20 @@ func TestCatalogQueries(t *testing.T) {
 	tbilisi, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 1996871, CountryCode: "GE", Name: "Тбилиси"}, now)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if missingBias, err := s.CitySearchBias(ctx, 999999); err != nil || missingBias != (domain.GeoBias{}) {
+		t.Fatalf("CitySearchBias несуществующего города: %+v, %v", missingBias, err)
+	}
+	if emptyCityBias, err := s.CitySearchBias(ctx, tbilisi.ID); err != nil || emptyCityBias.CountryCode != "GE" || emptyCityBias.Bounds != nil {
+		t.Fatalf("CitySearchBias города без заведений: %+v, %v", emptyCityBias, err)
+	}
+	moscowBias, err := s.CitySearchBias(ctx, city.ID)
+	if err != nil || moscowBias.CountryCode != "RU" || moscowBias.Bounds == nil ||
+		math.Abs(moscowBias.Bounds.MinLat-55.65) > 1e-6 ||
+		math.Abs(moscowBias.Bounds.MinLon-37.5) > 1e-6 ||
+		math.Abs(moscowBias.Bounds.MaxLat-56.0) > 1e-6 ||
+		math.Abs(moscowBias.Bounds.MaxLon-38.0) > 1e-6 {
+		t.Fatalf("CitySearchBias города с заведениями: %+v, bounds=%+v, err=%v", moscowBias, moscowBias.Bounds, err)
 	}
 	for id := int64(10); id < 15; id++ {
 		if _, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Гость"}, domain.LangRU, "", now); err != nil {

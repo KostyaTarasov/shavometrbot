@@ -46,8 +46,8 @@ type Users interface {
 type Catalog interface {
 	Locate(context.Context, domain.Point) (domain.City, error)
 	LocateUser(ctx context.Context, userID int64, p domain.Point) (domain.City, error)
-	FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error)
-	Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, bool, error)
+	FindAddress(ctx context.Context, userID int64, address string) (domain.Point, domain.City, error)
+	Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, bool, string, error)
 	NearbyPlacesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Place, int, int, error)
 	NearbyDishesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Dish, int, int, error)
 	Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error)
@@ -75,6 +75,7 @@ type Catalog interface {
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	Cities(context.Context) ([]domain.CityStat, error)
+	City(ctx context.Context, id int64) (domain.City, error)
 	CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error)
 	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Place, int, int, error)
 	CityDishesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Dish, int, int, error)
@@ -291,8 +292,14 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	switch d.Step {
 	case domain.StepPlaceWhere:
 		h.sendLocationAction(ctx, b, userID)
-		p, city, err := h.catalog.FindAddress(ctx, text)
+		p, city, err := h.catalog.FindAddress(ctx, userID, text)
 		if errors.Is(err, domain.ErrNotFound) {
+			d.Address = strings.Join(strings.Fields(text), " ")
+			h.setDialog(ctx, userID, d)
+			if cities, cErr := h.catalog.Cities(ctx); cErr == nil && len(cities) > 0 {
+				h.send(ctx, b, userID, addressNotFoundCitiesView(lang, cities))
+				return
+			}
 			h.send(ctx, b, userID, view{text: t.addressNotFound, markup: stepKeyboard(lang, t.phPlaceWhere, true)})
 			return
 		}
@@ -300,7 +307,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.askPlaceName(ctx, b, userID, lang, domain.Dialog{Step: domain.StepPlaceName, City: city, Point: &p, Address: text})
+		h.askPlaceName(ctx, b, userID, lang, domain.Dialog{Step: domain.StepPlaceName, City: city, Point: &p, Address: text, LastPoint: d.LastPoint})
 	case domain.StepPlaceName, domain.StepConfirmPlace:
 		h.savePlace(ctx, b, userID, lang, d, text)
 	case domain.StepDishName:
@@ -406,6 +413,23 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.showDish(ctx, b, userID, lang, id)
 	case "ap":
 		h.startPlace(ctx, b, userID, lang)
+	case "addc":
+		city, err := h.catalog.City(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		d := h.dialog(ctx, userID)
+		address := ""
+		if d.Step == domain.StepPlaceWhere {
+			address = d.Address
+		}
+		h.askPlaceName(ctx, b, userID, lang, domain.Dialog{
+			Step:      domain.StepPlaceName,
+			City:      city,
+			Address:   address,
+			LastPoint: d.LastPoint,
+		})
 	case "apf":
 		d := h.dialog(ctx, userID)
 		if d.Step != domain.StepConfirmPlace || d.PlaceName == "" {
@@ -581,21 +605,13 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 
 func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point) {
 	h.setDialog(ctx, userID, domain.Dialog{LastPoint: &p})
-	places, extended, err := h.catalog.Nearby(ctx, userID, p)
+	h.sendLocationAction(ctx, b, userID)
+	places, extended, city, err := h.catalog.Nearby(ctx, userID, p)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
-	city := ""
-	if len(places) == 0 {
-		h.sendLocationAction(ctx, b, userID)
-		if c, err := h.catalog.LocateUser(ctx, userID, p); err == nil {
-			city = c.Name
-		} else {
-			h.logger.WarnContext(ctx, "не удалось определить город", "event", "city_lookup_failed", "user_id", userID, "error_kind", ErrorKind(err))
-		}
-	}
 	total := len(places)
 	if len(places) >= catalog.ListLimit {
 		if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, extended, false, 0); pErr == nil && cnt > total {

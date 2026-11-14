@@ -60,6 +60,7 @@ type Repository interface {
 	SimilarPlaces(ctx context.Context, cityID int64, name string, p *domain.Point, radiusM, limit int) ([]domain.Place, error)
 	Cities(ctx context.Context, limit int) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
+	CitySearchBias(ctx context.Context, cityID int64) (domain.GeoBias, error)
 	TopPlaces(ctx context.Context, cityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
 	TopRatedPlaces(ctx context.Context, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
 	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error)
@@ -85,7 +86,7 @@ type Repository interface {
 
 type Geocoder interface {
 	Reverse(context.Context, domain.Point) (domain.GeoCity, error)
-	Search(ctx context.Context, query string) (domain.Point, error)
+	Search(ctx context.Context, query string, bias domain.GeoBias) (domain.Point, error)
 }
 
 type PlaceEnricher interface {
@@ -139,12 +140,23 @@ func (s *Service) LocateUser(ctx context.Context, userID int64, p domain.Point) 
 	return c, nil
 }
 
-func (s *Service) FindAddress(ctx context.Context, address string) (domain.Point, domain.City, error) {
+func (s *Service) FindAddress(ctx context.Context, userID int64, address string) (domain.Point, domain.City, error) {
 	address, err := text(address, maxAddressLen, domain.ErrAddressEmpty, domain.ErrAddressTooLong)
 	if err != nil {
 		return domain.Point{}, domain.City{}, err
 	}
-	p, err := s.geo.Search(ctx, address)
+	cityID, err := s.preferredCity(ctx, userID)
+	if err != nil {
+		return domain.Point{}, domain.City{}, err
+	}
+	var bias domain.GeoBias
+	if cityID > 0 {
+		bias, err = s.repo.CitySearchBias(ctx, cityID)
+		if err != nil {
+			return domain.Point{}, domain.City{}, err
+		}
+	}
+	p, err := s.geo.Search(ctx, address, bias)
 	if err != nil {
 		return domain.Point{}, domain.City{}, geoError("поиск адреса", err)
 	}
@@ -152,29 +164,34 @@ func (s *Service) FindAddress(ctx context.Context, address string) (domain.Point
 	return p, c, err
 }
 
-func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, bool, error) {
+func (s *Service) Nearby(ctx context.Context, userID int64, p domain.Point) ([]domain.Place, bool, string, error) {
 	if err := validatePoint(p); err != nil {
-		return nil, false, err
+		return nil, false, "", err
 	}
 	prior := defaultPrior()
 	places, err := s.repo.Nearby(ctx, p, nearbyRadiusM, prior, ListLimit)
 	if err != nil {
-		return nil, false, err
+		return nil, false, "", err
 	}
 	extended := false
 	if len(places) == 0 {
 		places, err = s.repo.Nearby(ctx, p, nearbyExtendedRadiusM, prior, ListLimit)
 		if err != nil {
-			return nil, false, err
+			return nil, false, "", err
 		}
 		extended = len(places) > 0
 	}
-	if len(places) > 0 && userID > 0 {
-		if err := s.repo.VisitCity(ctx, userID, places[0].CityID, s.now()); err != nil {
-			return nil, false, err
-		}
+	if userID <= 0 {
+		return places, extended, "", nil
 	}
-	return places, extended, nil
+	c, geoErr := s.LocateUser(ctx, userID, p)
+	if geoErr == nil {
+		return places, extended, c.Name, nil
+	}
+	if errors.Is(geoErr, domain.ErrGeoUnavailable) || errors.Is(geoErr, domain.ErrNotFound) || (len(places) > 0 && errors.Is(geoErr, domain.ErrUnsupportedCountry)) {
+		return places, extended, "", nil
+	}
+	return nil, false, "", geoErr
 }
 
 func nearbyRadius(extended bool) int {
@@ -242,7 +259,7 @@ func (s *Service) InlineSearch(ctx context.Context, userID int64, query string, 
 	prior := defaultPrior()
 	if query == "" {
 		if loc != nil && validatePoint(*loc) == nil {
-			places, _, err := s.Nearby(ctx, 0, *loc)
+			places, _, _, err := s.Nearby(ctx, 0, *loc)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -538,6 +555,13 @@ func (s *Service) Dish(ctx context.Context, id int64) (domain.Dish, error) {
 
 func (s *Service) Cities(ctx context.Context) ([]domain.CityStat, error) {
 	return s.repo.Cities(ctx, ListLimit)
+}
+
+func (s *Service) City(ctx context.Context, id int64) (domain.City, error) {
+	if id <= 0 {
+		return domain.City{}, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
+	}
+	return s.repo.City(ctx, id)
 }
 
 func (s *Service) CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error) {

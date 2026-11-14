@@ -200,6 +200,22 @@ func citiesView(lang domain.Lang, cities []domain.CityStat) view {
 	return view{text: t.citiesTitle, markup: inline(rows...)}
 }
 
+const maxAddressFallbackCities = 8
+
+func addressNotFoundCitiesView(lang domain.Lang, cities []domain.CityStat) view {
+	t := tr(lang)
+	limit := len(cities)
+	if limit > maxAddressFallbackCities {
+		limit = maxAddressFallbackCities
+	}
+	rows := make([][]models.InlineKeyboardButton, 0, limit+1)
+	for _, c := range cities[:limit] {
+		rows = append(rows, button(btnCityPrefix+c.Name, "addc:"+strconv.FormatInt(c.ID, 10)))
+	}
+	rows = append(rows, button(t.btnCancel, "x"))
+	return view{text: t.addressNotFoundPickCity, markup: inline(rows...)}
+}
+
 func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place, total int) view {
 	t := tr(lang)
 	if len(places) == 0 {

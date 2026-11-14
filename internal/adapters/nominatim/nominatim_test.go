@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -82,11 +83,65 @@ func TestReverseRoundsCoordinates(t *testing.T) {
 }
 
 func TestSearch(t *testing.T) {
-	p, err := server(t, `[{"lat":"41.7151","lon":"44.8271"}]`).Search(context.Background(), "Тбилиси, Руставели 1")
+	p, err := server(t, `[{"lat":"41.7151","lon":"44.8271"}]`).Search(context.Background(), "Тбилиси, Руставели 1", domain.GeoBias{})
 	if err != nil || p != (domain.Point{Lat: 41.7151, Lon: 44.8271}) {
 		t.Fatalf("%+v, %v", p, err)
 	}
-	if _, err := server(t, `[]`).Search(context.Background(), "нет такого"); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("пустой ответ: %v", err)
+
+	var emptyCalls int
+	emptyClient := New("https://nominatim.example")
+	emptyClient.interval = 0
+	emptyClient.http = &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			emptyCalls++
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`[]`))}, nil
+		}),
+	}
+	if _, err := emptyClient.Search(t.Context(), "нет такого", domain.GeoBias{}); !errors.Is(err, domain.ErrNotFound) || emptyCalls != 1 {
+		t.Fatalf("пустой ответ без bias: calls=%d err=%v", emptyCalls, err)
+	}
+
+	bias := domain.GeoBias{
+		CountryCode: "GE",
+		Bounds:      &domain.GeoBounds{MinLat: 41.615, MinLon: 44.727, MaxLat: 41.815, MaxLon: 44.927},
+	}
+	var biasedQueries []url.Values
+	biasedClient := New("https://nominatim.example")
+	biasedClient.interval = 0
+	biasedClient.http = &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			biasedQueries = append(biasedQueries, r.URL.Query())
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`[{"lat":"41.7151","lon":"44.8271"}]`))}, nil
+		}),
+	}
+	got, err := biasedClient.Search(t.Context(), "Руставели 1", bias)
+	if err != nil || got != (domain.Point{Lat: 41.7151, Lon: 44.8271}) || len(biasedQueries) != 1 {
+		t.Fatalf("поиск с bias: got=%+v calls=%d err=%v", got, len(biasedQueries), err)
+	}
+	q := biasedQueries[0]
+	if q.Get("countrycodes") != "ge" || q.Get("viewbox") != "44.7270,41.8150,44.9270,41.6150" || q.Has("bounded") {
+		t.Fatalf("неожиданные параметры запроса с bias: %v", q)
+	}
+
+	var fallbackQueries []url.Values
+	responses := []string{`[]`, `[{"lat":"40.1772","lon":"44.5035"}]`}
+	fallbackClient := New("https://nominatim.example")
+	fallbackClient.interval = 0
+	fallbackClient.http = &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			idx := len(fallbackQueries)
+			fallbackQueries = append(fallbackQueries, r.URL.Query())
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(responses[idx]))}, nil
+		}),
+	}
+	gotFallback, err := fallbackClient.Search(t.Context(), "Ереван, Туманяна 10", bias)
+	if err != nil || gotFallback != (domain.Point{Lat: 40.1772, Lon: 44.5035}) || len(fallbackQueries) != 2 {
+		t.Fatalf("повтор без bias: got=%+v calls=%d err=%v", gotFallback, len(fallbackQueries), err)
+	}
+	if fallbackQueries[0].Get("countrycodes") != "ge" || fallbackQueries[0].Get("viewbox") == "" {
+		t.Fatalf("первый запрос должен содержать bias: %v", fallbackQueries[0])
+	}
+	if fallbackQueries[1].Has("countrycodes") || fallbackQueries[1].Has("viewbox") || fallbackQueries[1].Has("bounded") {
+		t.Fatalf("повторный запрос должен быть без countrycodes и viewbox: %v", fallbackQueries[1])
 	}
 }

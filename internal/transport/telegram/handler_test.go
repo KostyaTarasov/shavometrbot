@@ -212,18 +212,23 @@ func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
 
 type stubCatalog struct {
 	Catalog
-	places       []domain.Place
-	similar      []domain.Place
-	dishes       []domain.Dish
-	locatedCity  domain.City
-	query        string
-	inlineLoc    *domain.Point
-	saved        map[int64]bool
-	placeScores  map[int64]domain.Score
-	dishScores   map[int64]domain.Score
-	hiddenPlaces []int64
-	reportedIDs  []int64
-	userRatings  []domain.UserRating
+	places          []domain.Place
+	similar         []domain.Place
+	dishes          []domain.Dish
+	locatedCity     domain.City
+	addressUserID   int64
+	addressErr      error
+	nearbyCity      string
+	nearbyErr       error
+	locateUserCalls int
+	query           string
+	inlineLoc       *domain.Point
+	saved           map[int64]bool
+	placeScores     map[int64]domain.Score
+	dishScores      map[int64]domain.Score
+	hiddenPlaces    []int64
+	reportedIDs     []int64
+	userRatings     []domain.UserRating
 }
 
 func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64) error {
@@ -361,14 +366,30 @@ func (c *stubCatalog) PrepareDish(_ context.Context, placeID int64, name string)
 }
 
 func (c *stubCatalog) Cities(context.Context) ([]domain.CityStat, error) {
-	return []domain.CityStat{{City: domain.City{ID: 1, Name: "Тбилиси"}, Places: 3}}, nil
+	return []domain.CityStat{{City: domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, Places: 3}}, nil
 }
 
-func (c *stubCatalog) FindAddress(context.Context, string) (domain.Point, domain.City, error) {
+func (c *stubCatalog) City(_ context.Context, id int64) (domain.City, error) {
+	if id == 1 {
+		return domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, nil
+	}
+	return domain.City{}, domain.ErrNotFound
+}
+
+func (c *stubCatalog) FindAddress(_ context.Context, userID int64, _ string) (domain.Point, domain.City, error) {
+	c.addressUserID = userID
+	if c.addressErr != nil {
+		return domain.Point{}, domain.City{}, c.addressErr
+	}
 	return domain.Point{Lat: 41.7, Lon: 44.8}, domain.City{ID: 1, Name: "Тбилиси"}, nil
 }
 
+func (c *stubCatalog) Nearby(context.Context, int64, domain.Point) ([]domain.Place, bool, string, error) {
+	return c.places, false, c.nearbyCity, c.nearbyErr
+}
+
 func (c *stubCatalog) LocateUser(context.Context, int64, domain.Point) (domain.City, error) {
+	c.locateUserCalls++
 	if c.locatedCity.ID != 0 {
 		return c.locatedCity, nil
 	}
@@ -499,8 +520,8 @@ func TestChatActionVenueAndPlaceholders(t *testing.T) {
 		},
 	})
 	calls := fb.listCalls()
-	if len(calls) != 2 || calls[0].method != "sendChatAction" || calls[0].body["action"] != "find_location" || calls[1].method != "sendMessage" {
-		t.Fatalf("ожидался sendChatAction перед поиском адреса: %+v", calls)
+	if cat.addressUserID != 10 || len(calls) != 2 || calls[0].method != "sendChatAction" || calls[0].body["action"] != "find_location" || calls[1].method != "sendMessage" {
+		t.Fatalf("ожидался sendChatAction и передача userID перед поиском адреса: userID=%d calls=%+v", cat.addressUserID, calls)
 	}
 	markupRaw, _ := json.Marshal(calls[1].body["reply_markup"])
 	if !strings.Contains(string(markupRaw), tr(domain.LangRU).phPlaceName) {
@@ -1269,5 +1290,54 @@ func TestHandlerMergeSimilarDishesCapConfirmCityAndAlbumReview(t *testing.T) {
 	updatedCardText, _ := calls[len(calls)-1].body["text"].(string)
 	if !strings.Contains(updatedCardText, "16.50") || !strings.Contains(updatedCardText, "Цена обновлена") {
 		t.Fatalf("карточка блюда после обновления цены должна содержать новую цену и дату обновления: %s", updatedCardText)
+	}
+}
+
+func TestHandlerNearbyEmptyUsesNearbyCityAndAddressCityFallback(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{nearbyCity: "Батуми", addressErr: domain.ErrNotFound}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From:     &models.User{ID: 10},
+			Location: &models.Location{Latitude: 41.64, Longitude: 41.63},
+		},
+	})
+	calls := fb.listCalls()
+	if cat.locateUserCalls != 0 {
+		t.Fatalf("повторного вызова LocateUser быть не должно, получено %d", cat.locateUserCalls)
+	}
+	if len(calls) != 2 || calls[0].method != "sendChatAction" || calls[1].method != "sendMessage" || !strings.Contains(calls[1].body["text"].(string), "Батуми") {
+		t.Fatalf("ожидалось сообщение пустого поиска рядом с городом Батуми: %+v", calls)
+	}
+
+	users.dialog = domain.Dialog{Step: domain.StepPlaceWhere}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "  Руставели   999 ",
+		},
+	})
+	calls = fb.listCalls()
+	fallbackCall := calls[len(calls)-1]
+	fallbackMarkup, _ := json.Marshal(fallbackCall.body["reply_markup"])
+	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.Address != "Руставели 999" || !strings.Contains(string(fallbackMarkup), "addc:1") {
+		t.Fatalf("при неудаче адреса должны предлагаться известные города с сохранением адреса: dialog=%+v markup=%s", users.dialog, string(fallbackMarkup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_addc", From: models.User{ID: 10}, Data: "addc:1"},
+	})
+	if users.dialog.Step != domain.StepPlaceName || users.dialog.City.ID != 1 || users.dialog.Address != "Руставели 999" {
+		t.Fatalf("выбор города кнопкой должен переводить к названию заведения с сохранённым адресом: %+v", users.dialog)
+	}
+	calls = fb.listCalls()
+	askNameText, _ := calls[len(calls)-1].body["text"].(string)
+	if !strings.Contains(askNameText, "Тбилиси, Руставели 999") {
+		t.Fatalf("вопрос названия должен показывать выбранный город и адрес: %s", askNameText)
 	}
 }
