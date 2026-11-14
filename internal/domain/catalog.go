@@ -98,17 +98,18 @@ type Place struct {
 }
 
 type Dish struct {
-	ID          int64
-	PlaceID     int64
-	PlaceName   string
-	CityID      int64
-	CityName    string
-	Name        string
-	Price       *Money
-	Rating      Rating
-	LastRatedAt *time.Time
-	Distance    int
-	Reviews     []Review
+	ID             int64
+	PlaceID        int64
+	PlaceName      string
+	CityID         int64
+	CityName       string
+	Name           string
+	Price          *Money
+	PriceUpdatedAt *time.Time
+	Rating         Rating
+	LastRatedAt    *time.Time
+	Distance       int
+	Reviews        []Review
 }
 
 type CityStat struct {

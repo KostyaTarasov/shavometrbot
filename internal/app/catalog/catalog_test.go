@@ -34,6 +34,8 @@ type fakeRepo struct {
 	ratedDishes  map[int64]bool
 	pioneer      string
 	userRatings  []domain.UserRating
+	updatedPrice *domain.Money
+	updatedBy    int64
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -53,6 +55,12 @@ func (f *fakeRepo) UpsertOSMPlace(_ context.Context, cityID int64, item domain.O
 func (f *fakeRepo) AddDish(_ context.Context, d domain.Dish, _ int64, _ time.Time) (int64, error) {
 	f.dishes = append(f.dishes, d)
 	return int64(len(f.dishes)), nil
+}
+
+func (f *fakeRepo) UpdateDishPrice(_ context.Context, _ int64, price domain.Money, userID int64, _ time.Time) error {
+	f.updatedPrice = &price
+	f.updatedBy = userID
+	return nil
 }
 
 func (f *fakeRepo) PlaceCountry(context.Context, int64) (domain.Country, error) {
@@ -772,6 +780,37 @@ func TestPrepareDish(t *testing.T) {
 			}
 			if tt.wantDupID != 0 && (dup == nil || dup.ID != tt.wantDupID) {
 				t.Fatalf("ожидался дубль %d, получено %+v", tt.wantDupID, dup)
+			}
+		})
+	}
+}
+
+func TestUpdateDishPrice(t *testing.T) {
+	tests := []struct {
+		name      string
+		userID    int64
+		dishID    int64
+		price     string
+		wantMinor int64
+		wantErr   error
+	}{
+		{name: "пустой пользователь", userID: 0, dishID: 1, price: "12.50", wantErr: domain.ErrValidation},
+		{name: "некорректное блюдо", userID: 7, dishID: 0, price: "12.50", wantErr: domain.ErrValidation},
+		{name: "прочерк запрещён при обновлении", userID: 7, dishID: 1, price: "-", wantErr: domain.ErrPriceFormat},
+		{name: "корректная цена", userID: 7, dishID: 1, price: "15.50", wantMinor: 1550},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			err := New(repo, fakeGeo{}).UpdateDishPrice(t.Context(), tt.userID, tt.dishID, tt.price)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil || repo.updatedPrice == nil || repo.updatedPrice.Minor != tt.wantMinor || repo.updatedBy != tt.userID {
+				t.Fatalf("UpdateDishPrice: price=%+v by=%d err=%v", repo.updatedPrice, repo.updatedBy, err)
 			}
 		})
 	}

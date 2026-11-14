@@ -56,6 +56,7 @@ type Catalog interface {
 	AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error)
 	PrepareDish(ctx context.Context, placeID int64, name string) (string, *domain.Dish, error)
 	AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error)
+	UpdateDishPrice(ctx context.Context, userID, dishID int64, price string) error
 	CanRate(ctx context.Context, userID, cityID int64) error
 	RatePlace(ctx context.Context, userID, placeID int64, s domain.Score) error
 	RateDish(ctx context.Context, userID, dishID int64, s domain.Score) error
@@ -325,6 +326,15 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.dishSavedText, markup: mainMenu(lang)})
 		h.showPlace(ctx, b, userID, lang, d.TargetID)
+	case domain.StepDishPriceUpdate:
+		if err := h.catalog.UpdateDishPrice(ctx, userID, d.TargetID, text); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "обновлена цена блюда", "event", "dish_price_updated", "user_id", userID, "dish_id", d.TargetID)
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.dishPriceUpdatedText, markup: mainMenu(lang)})
+		h.showDish(ctx, b, userID, lang, d.TargetID)
 	case domain.StepPlaceScore, domain.StepDishScore:
 		score, err := domain.ParseScore(text)
 		if err != nil {
@@ -421,6 +431,14 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepDishName, TargetID: id})
 		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishNameText, html.EscapeString(place.Name)), markup: stepKeyboard(lang, t.phDishName, false)})
+	case "up":
+		dish, err := h.catalog.Dish(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepDishPriceUpdate, TargetID: dish.ID, DishName: dish.Name})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askUpdateDishPriceText, html.EscapeString(dish.Name)), markup: stepKeyboard(lang, t.phDishPriceUpdate, false)})
 	case "rp":
 		place, _, err := h.catalog.Place(ctx, id)
 		if err != nil {

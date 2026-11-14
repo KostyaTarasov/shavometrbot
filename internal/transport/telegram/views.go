@@ -425,6 +425,9 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, myScore domai
 		fmt.Sprintf(dishCardPlace, html.EscapeString(d.PlaceName)),
 		ratingText(lang, d.Rating, d.LastRatedAt),
 	}
+	if d.Price != nil && d.PriceUpdatedAt != nil && !d.PriceUpdatedAt.IsZero() {
+		lines = append(lines, fmt.Sprintf(t.priceUpdatedLine, d.PriceUpdatedAt.Unix(), d.PriceUpdatedAt.UTC().Format(fallbackDateLayout)))
+	}
 	if myScore > 0 {
 		lines = append(lines, fmt.Sprintf(t.myScoreLine, myScore))
 	}
@@ -434,12 +437,17 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, myScore domai
 	if myScore > 0 {
 		rateLabel = t.wBtnChange
 	}
+	priceLabel := t.btnSetPrice
+	if d.Price != nil {
+		priceLabel = t.btnUpdatePrice
+	}
 	share := shareButton(lang, botUsername, string(domain.DeepLinkDish), d.ID, fmt.Sprintf(shareDishText, dishSummary(d), d.PlaceName))
 	rows := [][]models.InlineKeyboardButton{
 		{
 			{Text: rateLabel, CallbackData: "rd:" + id, Style: btnStylePrimary},
-			share,
+			{Text: priceLabel, CallbackData: "up:" + id},
 		},
+		{share},
 	}
 	if showPhotoBtn {
 		rows = append(rows, button(t.btnPhoto, "phd:"+id))

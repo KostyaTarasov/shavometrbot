@@ -63,17 +63,18 @@ const (
 type Step string
 
 const (
-	StepNone         Step = ""
-	StepPlaceWhere   Step = "place_where"
-	StepPlaceName    Step = "place_name"
-	StepConfirmPlace Step = "confirm_place"
-	StepDishName     Step = "dish_name"
-	StepDishPrice    Step = "dish_price"
-	StepConfirmCity  Step = "confirm_city"
-	StepPlaceScore   Step = "place_score"
-	StepDishScore    Step = "dish_score"
-	StepPlaceReview  Step = "place_review"
-	StepDishReview   Step = "dish_review"
+	StepNone            Step = ""
+	StepPlaceWhere      Step = "place_where"
+	StepPlaceName       Step = "place_name"
+	StepConfirmPlace    Step = "confirm_place"
+	StepDishName        Step = "dish_name"
+	StepDishPrice       Step = "dish_price"
+	StepDishPriceUpdate Step = "dish_price_update"
+	StepConfirmCity     Step = "confirm_city"
+	StepPlaceScore      Step = "place_score"
+	StepDishScore       Step = "dish_score"
+	StepPlaceReview     Step = "place_review"
+	StepDishReview      Step = "dish_review"
 )
 
 type Dialog struct {

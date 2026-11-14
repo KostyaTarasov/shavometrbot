@@ -327,6 +327,22 @@ func (c *stubCatalog) Dish(_ context.Context, id int64) (domain.Dish, error) {
 	return domain.Dish{}, domain.ErrNotFound
 }
 
+func (c *stubCatalog) UpdateDishPrice(_ context.Context, _, dishID int64, price string) error {
+	m, err := domain.ParseMoney(price, domain.Country{Code: "GE", Currency: "GEL", Digits: 2})
+	if err != nil {
+		return err
+	}
+	now := time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
+	for i := range c.dishes {
+		if c.dishes[i].ID == dishID {
+			c.dishes[i].Price = &m
+			c.dishes[i].PriceUpdatedAt = &now
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+
 func (c *stubCatalog) PrepareDish(_ context.Context, placeID int64, name string) (string, *domain.Dish, error) {
 	name = strings.Join(strings.Fields(name), " ")
 	if name == "" {
@@ -1234,5 +1250,24 @@ func TestHandlerMergeSimilarDishesCapConfirmCityAndAlbumReview(t *testing.T) {
 		if txt, _ := call.body["text"].(string); txt == tr(domain.LangRU).helpText {
 			t.Fatalf("последующие фото альбома не должны вызывать helpText: %+v", afterAlbum)
 		}
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_up", From: models.User{ID: 10}, Data: "up:101"},
+	})
+	if users.dialog.Step != domain.StepDishPriceUpdate || users.dialog.TargetID != 101 {
+		t.Fatalf("ожидался шаг обновления цены блюда 101: %+v", users.dialog)
+	}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "16.50",
+		},
+	})
+	calls = fb.listCalls()
+	updatedCardText, _ := calls[len(calls)-1].body["text"].(string)
+	if !strings.Contains(updatedCardText, "16.50") || !strings.Contains(updatedCardText, "Цена обновлена") {
+		t.Fatalf("карточка блюда после обновления цены должна содержать новую цену и дату обновления: %s", updatedCardText)
 	}
 }

@@ -45,6 +45,7 @@ type Repository interface {
 	FindDishByName(ctx context.Context, placeID int64, name string) (*domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error)
+	UpdateDishPrice(ctx context.Context, dishID int64, price domain.Money, userID int64, now time.Time) error
 	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, since time.Time, dailyLimit int, now time.Time) error
 	RateDish(ctx context.Context, dishID, userID int64, s domain.Score, since time.Time, dailyLimit int, now time.Time) error
 	SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) error
@@ -367,6 +368,28 @@ func (s *Service) AddDish(ctx context.Context, userID, placeID int64, name, pric
 		d.Price = &m
 	}
 	return s.repo.AddDish(ctx, d, userID, s.now())
+}
+
+func (s *Service) UpdateDishPrice(ctx context.Context, userID, dishID int64, price string) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	if dishID <= 0 {
+		return fmt.Errorf("%w: некорректное блюдо", domain.ErrValidation)
+	}
+	d, err := s.repo.Dish(ctx, dishID)
+	if err != nil {
+		return err
+	}
+	c, err := s.repo.PlaceCountry(ctx, d.PlaceID)
+	if err != nil {
+		return err
+	}
+	m, err := domain.ParseMoney(strings.TrimSpace(price), c)
+	if err != nil {
+		return err
+	}
+	return s.repo.UpdateDishPrice(ctx, d.ID, m, userID, s.now())
 }
 
 func startOfDay(t time.Time) time.Time {

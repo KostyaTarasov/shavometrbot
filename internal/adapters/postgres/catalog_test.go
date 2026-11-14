@@ -154,8 +154,17 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("отзыв блюда не скрыт: %+v, %v", revs, err)
 	}
 	d, err := s.Dish(ctx, dish)
-	if err != nil || d.Price == nil || d.Price.String() != "290.50 ₽" || d.Rating.Score != 50 || d.LastRatedAt == nil || d.PlaceName != "Рядом" {
+	if err != nil || d.Price == nil || d.Price.String() != "290.50 ₽" || d.PriceUpdatedAt == nil || !d.PriceUpdatedAt.Equal(now) || d.Rating.Score != 50 || d.LastRatedAt == nil || d.PlaceName != "Рядом" {
 		t.Fatalf("блюдо: %+v, %v", d, err)
+	}
+	newPrice := domain.Money{Minor: 31000, Currency: "RUB", Digits: 2}
+	later := now.Add(2 * time.Hour)
+	if err := s.UpdateDishPrice(ctx, dish, newPrice, 2, later); err != nil {
+		t.Fatal(err)
+	}
+	d, err = s.Dish(ctx, dish)
+	if err != nil || d.Price == nil || d.Price.String() != "310 ₽" || d.PriceUpdatedAt == nil || !d.PriceUpdatedAt.Equal(later) {
+		t.Fatalf("обновление цены блюда: %+v, %v", d, err)
 	}
 	nPlaces, nTotal, err := s.NearbyPlacesPage(ctx, domain.Point{Lat: 55.75, Lon: 37.62}, true, 3000, prior, 0, 5)
 	if err != nil || nTotal != 1 || len(nPlaces) != 1 || nPlaces[0].ID != near {

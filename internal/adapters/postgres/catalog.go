@@ -19,7 +19,7 @@ const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, 
 	coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
 
 const dishColumns = `d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
-	coalesce(co.currency_minor, 2), coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
+	coalesce(co.currency_minor, 2), d.price_updated_at, coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
 
 const placeJoins = `FROM places p
 	JOIN cities c ON c.id = p.city_id
@@ -284,17 +284,35 @@ func (s *Store) Cities(ctx context.Context, limit int) ([]domain.CityStat, error
 func (s *Store) AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error) {
 	var price *int64
 	var currency *string
+	var priceAt *time.Time
+	var priceBy *int64
 	if d.Price != nil {
 		price, currency = &d.Price.Minor, &d.Price.Currency
+		priceAt, priceBy = &now, &userID
 	}
 	var id int64
-	err := s.pool.QueryRow(ctx, `INSERT INTO dishes (place_id, name, price_minor, currency, created_by, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, d.PlaceID, d.Name, price, currency, userID, now).Scan(&id)
+	err := s.pool.QueryRow(ctx, `INSERT INTO dishes (place_id, name, price_minor, currency, price_updated_at, price_updated_by, created_by, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, d.PlaceID, d.Name, price, currency, priceAt, priceBy, userID, now).Scan(&id)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return 0, domain.ValidationError(domain.ErrDuplicateDish)
 	}
 	return id, err
+}
+
+func (s *Store) UpdateDishPrice(ctx context.Context, dishID int64, price domain.Money, userID int64, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE dishes d
+		SET price_minor = $2, currency = $3, price_updated_at = $4, price_updated_by = $5
+		FROM places p
+		WHERE d.id = $1 AND d.place_id = p.id AND d.hidden_at IS NULL AND p.hidden_at IS NULL`,
+		dishID, price.Minor, price.Currency, now, userID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 const dishSelect = `SELECT ` + dishColumns + `
@@ -877,10 +895,10 @@ func scanDishesPage(rows pgx.Rows, withExtra bool) ([]domain.Dish, int, error) {
 		var digits int
 		var err error
 		if withExtra {
-			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits,
+			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
 				&d.Rating.Score, &d.Rating.Count, &d.LastRatedAt, &d.Distance, &total)
 		} else {
-			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits,
+			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
 				&d.Rating.Score, &d.Rating.Count, &d.LastRatedAt)
 		}
 		if err != nil {

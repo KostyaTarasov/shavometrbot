@@ -187,6 +187,7 @@ func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
 	for _, q := range []string{
 		`UPDATE places SET created_by = 0 WHERE created_by = $1`,
 		`UPDATE dishes SET created_by = 0 WHERE created_by = $1`,
+		`UPDATE dishes SET price_updated_by = 0 WHERE price_updated_by = $1`,
 		`DELETE FROM place_ratings WHERE user_id = $1`,
 		`DELETE FROM dish_ratings WHERE user_id = $1`,
 		`DELETE FROM users WHERE telegram_id = $1`,
