@@ -360,3 +360,41 @@ func TestProfileViewRank(t *testing.T) {
 		}
 	}
 }
+
+func hasCallbackButton(markup any, want string) bool {
+	kb, ok := markup.(*models.InlineKeyboardMarkup)
+	if !ok {
+		return false
+	}
+	for _, row := range kb.InlineKeyboard {
+		for _, btn := range row {
+			if btn.CallbackData == want {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func TestPlaceReminderViews(t *testing.T) {
+	place := domain.Place{ID: 14, Name: "<Шаурма>", CityName: "Тбилиси"}
+	unrated := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, false)
+	if !hasCallbackButton(unrated.markup, "rm:14") {
+		t.Fatalf("в карточке без своей оценки нет кнопки напоминания: %+v", unrated.markup)
+	}
+	rated := placeView(domain.LangRU, "shavometrbot", place, nil, 45, false, false)
+	if hasCallbackButton(rated.markup, "rm:14") {
+		t.Fatalf("в карточке со своей оценкой не должно быть кнопки напоминания: %+v", rated.markup)
+	}
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		dayView := reminderSetView(lang, place, false)
+		morningView := reminderSetView(lang, place, true)
+		if dayView.text == morningView.text || !strings.Contains(dayView.text, "&lt;Шаурма&gt;") || !hasCallbackButton(dayView.markup, "rmx:14") {
+			t.Fatalf("%s: неожиданный вид установки напоминания: day=%+v morning=%+v", lang, dayView, morningView)
+		}
+		dueView := reminderView(domain.RatingReminder{UserID: 1, Lang: lang, PlaceID: 14, PlaceName: "<Шаурма>"})
+		if !strings.Contains(dueView.text, "&lt;Шаурма&gt;") || !hasCallbackButton(dueView.markup, "rp:14") || !hasCallbackButton(dueView.markup, "p:14") {
+			t.Fatalf("%s: неожиданный вид напоминания: %+v", lang, dueView)
+		}
+	}
+}

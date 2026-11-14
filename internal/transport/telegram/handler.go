@@ -21,7 +21,10 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-const updateTimeout = 15 * time.Second
+const (
+	updateTimeout        = 15 * time.Second
+	reminderPollInterval = time.Minute
+)
 
 var tgTimeTagPattern = regexp.MustCompile(`<tg-time\b[^>]*>([^<]*)</tg-time>`)
 
@@ -75,6 +78,9 @@ type Catalog interface {
 	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason) (domain.Dish, error)
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
+	SetRatingReminder(ctx context.Context, userID, placeID int64) (bool, error)
+	CancelRatingReminder(ctx context.Context, userID, placeID int64) error
+	DueRatingReminders(ctx context.Context) ([]domain.RatingReminder, error)
 	SavedPlaces(ctx context.Context, userID int64) ([]domain.Place, error)
 	UserPlaceScore(ctx context.Context, userID, placeID int64) (domain.Score, error)
 	UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error)
@@ -540,6 +546,30 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.ratingDeletedText, markup: mainMenu(lang)})
 		show(ctx, b, userID, lang, id)
+	case "rm":
+		place, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		if myScore, sErr := h.catalog.UserPlaceScore(ctx, userID, place.ID); sErr == nil && myScore > 0 {
+			h.showPlace(ctx, b, userID, lang, place.ID)
+			return
+		}
+		morning, err := h.catalog.SetRatingReminder(ctx, userID, place.ID)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "создано напоминание об оценке", "event", "reminder_set", "user_id", userID, "place_id", place.ID)
+		h.send(ctx, b, userID, reminderSetView(lang, place, morning))
+	case "rmx":
+		if err := h.catalog.CancelRatingReminder(ctx, userID, id); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "отменено напоминание об оценке", "event", "reminder_cancelled", "user_id", userID, "place_id", id)
+		h.send(ctx, b, userID, view{text: t.reminderCancelledText, markup: mainMenu(lang)})
 	case "loc":
 		h.showLocation(ctx, b, userID, lang, id)
 	case "php", "phd":
@@ -1100,6 +1130,38 @@ func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, la
 	h.send(ctx, b, userID, view{text: tr(lang).deepLinkMenuHint, markup: mainMenu(lang)})
 }
 
+func (h *Handler) RunReminders(ctx context.Context, b *bot.Bot) {
+	ticker := time.NewTicker(reminderPollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			h.sendDueReminders(ctx, b)
+		}
+	}
+}
+
+func (h *Handler) sendDueReminders(ctx context.Context, b *bot.Bot) {
+	loadCtx, cancel := context.WithTimeout(ctx, updateTimeout)
+	due, err := h.catalog.DueRatingReminders(loadCtx)
+	cancel()
+	if err != nil {
+		h.logger.ErrorContext(ctx, "не удалось выбрать напоминания об оценке", "event", "reminders_load_failed", "error_kind", ErrorKind(err))
+		return
+	}
+	baseCtx := context.WithoutCancel(ctx)
+	for _, r := range due {
+		sendCtx, sendCancel := context.WithTimeout(baseCtx, updateTimeout)
+		ok := h.sendText(sendCtx, b, r.UserID, reminderView(r))
+		sendCancel()
+		if ok {
+			h.logger.InfoContext(baseCtx, "отправлено напоминание об оценке", "event", "reminder_sent", "user_id", r.UserID, "place_id", r.PlaceID)
+		}
+	}
+}
+
 func (h *Handler) showCity(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
 	if err := h.showCityErr(ctx, b, userID, lang, id); err != nil {
 		h.fail(ctx, b, userID, lang, err)
@@ -1343,6 +1405,10 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", ErrorAttrs(err, "event", "photo_card_fallback", "user_id", chatID)...)
 		}
 	}
+	h.sendText(ctx, b, chatID, v)
+}
+
+func (h *Handler) sendText(ctx context.Context, b *bot.Bot, chatID int64, v view) bool {
 	params := &bot.SendMessageParams{
 		ChatID:             chatID,
 		Text:               v.text,
@@ -1356,13 +1422,15 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 		if strings.Contains(v.text, "<tg-time") {
 			params.Text = stripTgTime(v.text)
 			if _, retryErr := b.SendMessage(ctx, params); retryErr == nil {
-				return
+				return true
 			} else {
 				err = retryErr
 			}
 		}
 		h.logger.ErrorContext(ctx, "не удалось отправить сообщение", ErrorAttrs(err, "event", "send_failed", "user_id", chatID)...)
+		return false
 	}
+	return true
 }
 
 func stripTgTime(s string) string {

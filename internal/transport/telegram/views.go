@@ -408,6 +408,8 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 	}
 	if myScore > 0 {
 		rows = append(rows, myRatingButtons(lang, "rvp:"+id, "xpask:"+id))
+	} else {
+		rows[1] = append(rows[1], models.InlineKeyboardButton{Text: t.btnRateLater, CallbackData: "rm:" + id})
 	}
 	if len(dishes) == 0 {
 		lines = append(lines, t.dishesEmpty)
@@ -602,6 +604,30 @@ func hideConfirmView(lang domain.Lang, place bool, id int64, name string) view {
 			[]models.InlineKeyboardButton{{Text: t.btnConfirmHide, CallbackData: confirmPrefix + idStr, Style: btnStyleDanger}},
 			button(t.btnCancel, backPrefix+idStr),
 		),
+	}
+}
+
+func reminderSetView(lang domain.Lang, p domain.Place, morning bool) view {
+	t := tr(lang)
+	text := t.reminderSetText
+	if morning {
+		text = t.reminderSetMorningText
+	}
+	return view{
+		text:   fmt.Sprintf(text, html.EscapeString(p.Name)),
+		markup: inline(button(t.btnCancelReminder, "rmx:"+strconv.FormatInt(p.ID, 10))),
+	}
+}
+
+func reminderView(r domain.RatingReminder) view {
+	t := tr(r.Lang)
+	id := strconv.FormatInt(r.PlaceID, 10)
+	return view{
+		text: fmt.Sprintf(t.reminderText, html.EscapeString(r.PlaceName)),
+		markup: inline([]models.InlineKeyboardButton{
+			{Text: t.btnRate, CallbackData: "rp:" + id, Style: btnStylePrimary},
+			{Text: t.btnBackCard, CallbackData: "p:" + id},
+		}),
 	}
 }
 

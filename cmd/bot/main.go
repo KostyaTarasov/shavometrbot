@@ -70,6 +70,12 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("бот запущен", "event", "service_started")
 	handler.SetupProfile(ctx, b)
+	remindersDone := make(chan struct{})
+	go func() {
+		defer close(remindersDone)
+		handler.RunReminders(ctx, b)
+	}()
+	defer func() { <-remindersDone }()
 	b.Start(ctx)
 	return nil
 }

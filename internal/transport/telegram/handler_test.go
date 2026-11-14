@@ -252,6 +252,9 @@ type stubCatalog struct {
 	reportedIDs    []int64
 	reportReasons  []domain.ReportReason
 	userRatings    []domain.UserRating
+	reminders      map[int64]bool
+	reminderMorn   bool
+	dueReminders   []domain.RatingReminder
 }
 
 func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64, reason domain.ReportReason) (domain.Place, error) {
@@ -361,6 +364,25 @@ func (c *stubCatalog) SavedPlaces(context.Context, int64) ([]domain.Place, error
 			out = append(out, p)
 		}
 	}
+	return out, nil
+}
+
+func (c *stubCatalog) SetRatingReminder(_ context.Context, _, placeID int64) (bool, error) {
+	if c.reminders == nil {
+		c.reminders = map[int64]bool{}
+	}
+	c.reminders[placeID] = true
+	return c.reminderMorn, nil
+}
+
+func (c *stubCatalog) CancelRatingReminder(_ context.Context, _, placeID int64) error {
+	delete(c.reminders, placeID)
+	return nil
+}
+
+func (c *stubCatalog) DueRatingReminders(context.Context) ([]domain.RatingReminder, error) {
+	out := c.dueReminders
+	c.dueReminders = nil
 	return out, nil
 }
 
@@ -1507,5 +1529,52 @@ func TestHandlerCityTopAuthors(t *testing.T) {
 				t.Fatalf("неожиданный экран авторов города: %+v", last)
 			}
 		})
+	}
+}
+
+func TestHandlerRatingReminders(t *testing.T) {
+	fb := newFakeBotServer(t)
+	cat := &stubCatalog{
+		places:       []domain.Place{{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"}},
+		dueReminders: []domain.RatingReminder{{UserID: 77, Lang: domain.LangKA, PlaceID: 5, PlaceName: "გლდანის შაურმა"}},
+	}
+	users := &stubUsers{lang: domain.LangRU}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	press := func(data string) apiCall {
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "cb_" + data, From: models.User{ID: 10}, Data: data},
+		})
+		calls := fb.listCalls()
+		return calls[len(calls)-1]
+	}
+
+	setCall := press("rm:5")
+	if !cat.reminders[5] || !strings.Contains(fmt.Sprintf("%+v", setCall), `"rmx:5"`) || !strings.Contains(setCall.body["text"].(string), "2 часа") {
+		t.Fatalf("ожидалось создание напоминания через 2 часа: %+v", setCall)
+	}
+
+	cat.reminderMorn = true
+	mornCall := press("rm:5")
+	if !strings.Contains(mornCall.body["text"].(string), "утром") {
+		t.Fatalf("ожидалось утреннее напоминание: %+v", mornCall)
+	}
+
+	cancelCall := press("rmx:5")
+	if cat.reminders[5] || cancelCall.body["text"] != tr(domain.LangRU).reminderCancelledText {
+		t.Fatalf("ожидалась отмена напоминания: reminders=%+v call=%+v", cat.reminders, cancelCall)
+	}
+
+	cat.placeScores = map[int64]domain.Score{5: 45}
+	alreadyRatedCall := press("rm:5")
+	if cat.reminders[5] || !strings.Contains(alreadyRatedCall.body["text"].(string), "Шаурма №1") || strings.Contains(fmt.Sprintf("%+v", alreadyRatedCall), `"rmx:5"`) {
+		t.Fatalf("для уже оценённого места ожидалась карточка без нового напоминания: %+v", alreadyRatedCall)
+	}
+
+	beforeDue := len(fb.listCalls())
+	h.sendDueReminders(t.Context(), fb.bot)
+	dueCalls := fb.listCalls()[beforeDue:]
+	if len(dueCalls) != 1 || fmt.Sprint(dueCalls[0].body["chat_id"]) != "77" || !strings.Contains(dueCalls[0].body["text"].(string), "გლდანის შაურმა") || !strings.Contains(fmt.Sprintf("%+v", dueCalls[0]), `"rp:5"`) {
+		t.Fatalf("неожиданная отправка отложенного напоминания: %+v", dueCalls)
 	}
 }

@@ -133,6 +133,12 @@ type texts struct {
 	btnLang                string
 	btnProfile             string
 	btnTopAuthors          string
+	btnRateLater           string
+	btnCancelReminder      string
+	reminderSetText        string
+	reminderSetMorningText string
+	reminderCancelledText  string
+	reminderText           string
 	topAuthorsTitle        string
 	topAuthorsEmpty        string
 	topAuthorsHint         string
@@ -351,6 +357,12 @@ var locales = map[domain.Lang]texts{
 		btnLang:                "🌐 Язык",
 		btnProfile:             "👤 Профиль",
 		btnTopAuthors:          "🏅 Авторы города",
+		btnRateLater:           "🔔 Оценить позже",
+		btnCancelReminder:      "🔕 Не напоминать",
+		reminderSetText:        "🔔 Напомню оценить «%s» через 2 часа. Пришлю одно сообщение.",
+		reminderSetMorningText: "🔔 Напомню оценить «%s» утром, чтобы не писать ночью. Пришлю одно сообщение.",
+		reminderCancelledText:  "🔕 Напоминание отменено",
+		reminderText:           "🌯 Как тебе «%s»? Поставь оценку, пока впечатление свежее.",
 		topAuthorsTitle:        "🏅 <b>Авторы города %s</b>",
 		topAuthorsEmpty:        "Пока здесь никого нет.",
 		topAuthorsHint:         "В список попадают те, кто включил показ имени в профиле. Число — оценки заведений и блюд в этом городе.",
@@ -588,6 +600,12 @@ var locales = map[domain.Lang]texts{
 		btnLang:                "🌐 Language",
 		btnProfile:             "👤 Profile",
 		btnTopAuthors:          "🏅 City authors",
+		btnRateLater:           "🔔 Rate later",
+		btnCancelReminder:      "🔕 Don't remind me",
+		reminderSetText:        "🔔 I'll remind you to rate \"%s\" in 2 hours. Just one message.",
+		reminderSetMorningText: "🔔 I'll remind you to rate \"%s\" in the morning, not at night. Just one message.",
+		reminderCancelledText:  "🔕 Reminder cancelled",
+		reminderText:           "🌯 How was \"%s\"? Rate it while the impression is fresh.",
 		topAuthorsTitle:        "🏅 <b>Top authors in %s</b>",
 		topAuthorsEmpty:        "No one here yet.",
 		topAuthorsHint:         "Only people who turned on name display in their profile are listed. The number counts their place and dish ratings in this city.",
@@ -825,6 +843,12 @@ var locales = map[domain.Lang]texts{
 		btnLang:                "🌐 ენა",
 		btnProfile:             "👤 პროფილი",
 		btnTopAuthors:          "🏅 ქალაქის ავტორები",
+		btnRateLater:           "🔔 მოგვიანებით შეფასება",
+		btnCancelReminder:      "🔕 არ შემახსენო",
+		reminderSetText:        "🔔 2 საათში შეგახსენებ «%s»-ის შეფასებას. მხოლოდ ერთ შეტყობინებას გამოგიგზავნი.",
+		reminderSetMorningText: "🔔 დილით შეგახსენებ «%s»-ის შეფასებას, ღამით არ შეგაწუხებ. მხოლოდ ერთ შეტყობინებას გამოგიგზავნი.",
+		reminderCancelledText:  "🔕 შეხსენება გაუქმებულია",
+		reminderText:           "🌯 როგორი იყო «%s»? შეაფასე, სანამ შთაბეჭდილება ახალია.",
 		topAuthorsTitle:        "🏅 <b>%s — ავტორები</b>",
 		topAuthorsEmpty:        "ჯერ აქ არავინაა.",
 		topAuthorsHint:         "სიაში ხვდებიან ისინი, ვინც პროფილში სახელის ჩვენება ჩართო. რიცხვი — ამ ქალაქში ობიექტებისა და კერძების შეფასებებია.",
