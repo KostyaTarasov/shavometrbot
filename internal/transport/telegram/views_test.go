@@ -275,3 +275,54 @@ func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
 		t.Fatalf("ожидались кнопка просмотра фото, подтверждение скрытия и кнопки на каждый отзыв: %+v", rows)
 	}
 }
+
+func TestStatsView(t *testing.T) {
+	zero := statsView(domain.UserStats{})
+	if !strings.Contains(zero.text, "<b>0/0</b>") {
+		t.Fatalf("при нулевом знаменателе ожидался формат 0/0 без деления на ноль: %s", zero.text)
+	}
+
+	filled := statsView(domain.UserStats{
+		Total:            20,
+		New7:             5,
+		PreviousNew7:     4,
+		ActiveToday:      3,
+		Active7:          9,
+		PreviousActive7:  6,
+		Retained7:        3,
+		RatersTotal:      7,
+		TrustedPlaces:    11,
+		CardUsers7:       8,
+		CardRaters7:      4,
+		Searches7:        10,
+		EmptySearches7:   3,
+		Places7:          2,
+		Dishes7:          6,
+		Ratings7:         14,
+		RatingsWidget7:   9,
+		RatingsButton7:   3,
+		RatingsText7:     2,
+		WidgetsSent7:     12,
+		WidgetsSeen7:     10,
+		WidgetsFallback7: 2,
+		DeepLinks7:       5,
+		DeepLinksNew7:    2,
+		InlineChosen7:    4,
+		Sources:          []domain.SourceCount{{Name: "<b>tbilisi</b>", Users: 6}, {Name: "", Users: 14}},
+	})
+	for _, want := range []string{
+		"3/4 (75%)",
+		"7/20 (35%)",
+		"4/8 (50%)",
+		"3/10 (30%)",
+		"Оценки: виджет 9 · кнопки 3 · текст 2",
+		"Виджеты: отпр. 12 · seen 10 · текст 2",
+		"Ссылки: 5 (новых: 2) · инлайн: 4",
+		"&lt;b&gt;tbilisi&lt;/b&gt;: 6",
+		"Без метки: 14",
+	} {
+		if !strings.Contains(filled.text, want) {
+			t.Errorf("в /stats отсутствует %q:\n%s", want, filled.text)
+		}
+	}
+}

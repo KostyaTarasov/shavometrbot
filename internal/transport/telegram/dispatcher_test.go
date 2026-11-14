@@ -128,10 +128,15 @@ func TestDispatcherInlineQueryDoesNotWaitOnUserLane(t *testing.T) {
 	chatStarted := make(chan struct{})
 	releaseChat := make(chan struct{})
 	inlineDone := make(chan struct{})
+	chosenDone := make(chan struct{})
 
 	d := NewDispatcher(func(_ context.Context, _ *bot.Bot, u *models.Update) {
 		if u.InlineQuery != nil {
 			close(inlineDone)
+			return
+		}
+		if u.ChosenInlineResult != nil {
+			close(chosenDone)
 			return
 		}
 		close(chatStarted)
@@ -160,11 +165,23 @@ func TestDispatcherInlineQueryDoesNotWaitOnUserLane(t *testing.T) {
 			Query: "шаурма",
 		},
 	})
+	d.Handle(t.Context(), nil, &models.Update{
+		ID: 3,
+		ChosenInlineResult: &models.ChosenInlineResult{
+			ResultID: "p:5",
+			From:     models.User{ID: 10},
+		},
+	})
 
 	select {
 	case <-inlineDone:
 	case <-t.Context().Done():
 		t.Fatal("инлайн-запрос заблокировался на диалоговой очереди пользователя")
+	}
+	select {
+	case <-chosenDone:
+	case <-t.Context().Done():
+		t.Fatal("выбор инлайн-результата заблокировался на диалоговой очереди пользователя")
 	}
 	close(releaseChat)
 	d.Stop()

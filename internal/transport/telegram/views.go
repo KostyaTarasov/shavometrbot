@@ -25,8 +25,21 @@ type view struct {
 
 func statsView(stats domain.UserStats) view {
 	var text strings.Builder
-	fmt.Fprintf(&text, statsText, stats.Total, stats.New7, stats.PreviousNew7,
-		stats.ActiveToday, stats.Active7, stats.PreviousActive7, stats.Places7, stats.Dishes7, stats.Ratings7)
+	fmt.Fprintf(&text, statsText,
+		stats.Total,
+		stats.New7, stats.PreviousNew7,
+		stats.ActiveToday,
+		stats.Active7, stats.PreviousActive7,
+		formatRatioPercent(stats.Retained7, stats.PreviousNew7),
+		formatRatioPercent(stats.RatersTotal, stats.Total),
+		stats.TrustedPlaces,
+		formatRatioPercent(stats.CardRaters7, stats.CardUsers7),
+		formatRatioPercent(stats.EmptySearches7, stats.Searches7),
+		stats.Places7, stats.Dishes7, stats.Ratings7,
+		stats.RatingsWidget7, stats.RatingsButton7, stats.RatingsText7,
+		stats.WidgetsSent7, stats.WidgetsSeen7, stats.WidgetsFallback7,
+		stats.DeepLinks7, stats.DeepLinksNew7, stats.InlineChosen7,
+	)
 	if len(stats.Sources) > 0 {
 		text.WriteString(statsSourcesText)
 	}
@@ -38,6 +51,14 @@ func statsView(stats domain.UserStats) view {
 		fmt.Fprintf(&text, statsSourceLine, html.EscapeString(name), source.Users)
 	}
 	return view{text: text.String()}
+}
+
+func formatRatioPercent(part, whole int64) string {
+	if whole <= 0 {
+		return fmt.Sprintf(statsRatioZeroFmt, part, whole)
+	}
+	pct := (part*100 + whole/2) / whole
+	return fmt.Sprintf(statsRatioPctFmt, part, whole, pct)
 }
 
 func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {

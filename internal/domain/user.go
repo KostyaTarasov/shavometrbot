@@ -89,11 +89,31 @@ type Dialog struct {
 	LastPoint *Point
 }
 
+const (
+	EventWidgetSent     = "widget_sent"
+	EventWidgetSeen     = "widget_seen"
+	EventWidgetFallback = "widget_fallback"
+	EventRatingSaved    = "rating_saved"
+	EventDeepLinkOpened = "deep_link_opened"
+	EventInlineChosen   = "inline_chosen"
+	EventCatalogSearch  = "catalog_search"
+	EventCardOpened     = "card_opened"
+)
+
 type UserStats struct {
-	Total, New7, PreviousNew7             int64
-	ActiveToday, Active7, PreviousActive7 int64
-	Places7, Dishes7, Ratings7            int64
-	Sources                               []SourceCount
+	Total, New7, PreviousNew7                    int64
+	ActiveToday, Active7, PreviousActive7        int64
+	Retained7                                    int64
+	Places7, Dishes7, Ratings7                   int64
+	RatersTotal                                  int64
+	TrustedPlaces                                int64
+	CardUsers7, CardRaters7                      int64
+	Searches7, EmptySearches7                    int64
+	RatingsWidget7, RatingsButton7, RatingsText7 int64
+	WidgetsSent7, WidgetsSeen7, WidgetsFallback7 int64
+	DeepLinks7, DeepLinksNew7                    int64
+	InlineChosen7                                int64
+	Sources                                      []SourceCount
 }
 
 type SourceCount struct {

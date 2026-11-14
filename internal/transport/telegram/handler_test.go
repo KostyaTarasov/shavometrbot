@@ -118,6 +118,13 @@ func jsonQuote(s string) string {
 	return string(b)
 }
 
+type recordedEvent struct {
+	userID int64
+	event  string
+	detail string
+	flag   bool
+}
+
 type stubUsers struct {
 	Users
 	lang              domain.Lang
@@ -131,15 +138,27 @@ type stubUsers struct {
 	adminIDs          []int64
 	deletedID         int64
 	publicName        bool
+	events            []recordedEvent
+	stats             domain.UserStats
 }
 
-func (s *stubUsers) Register(_ context.Context, _ domain.User, payload string) (domain.Lang, error) {
+func (s *stubUsers) Register(_ context.Context, _ domain.User, payload string) (domain.Lang, bool, error) {
 	s.registerCalls++
 	s.payload = payload
+	created := s.registerCalls == 1
 	if s.lang == "" {
-		return domain.LangRU, nil
+		return domain.LangRU, created, nil
 	}
-	return s.lang, nil
+	return s.lang, created, nil
+}
+
+func (s *stubUsers) RecordEvent(_ context.Context, userID int64, event, detail string, flag bool) error {
+	s.events = append(s.events, recordedEvent{userID: userID, event: event, detail: detail, flag: flag})
+	return nil
+}
+
+func (s *stubUsers) Stats(context.Context, int64) (domain.UserStats, error) {
+	return s.stats, nil
 }
 
 func (s *stubUsers) ResolveLang(_ context.Context, _ int64, code string) domain.Lang {
@@ -1339,5 +1358,102 @@ func TestHandlerNearbyEmptyUsesNearbyCityAndAddressCityFallback(t *testing.T) {
 	askNameText, _ := calls[len(calls)-1].body["text"].(string)
 	if !strings.Contains(askNameText, "Тбилиси, Руставели 999") {
 		t.Fatalf("вопрос названия должен показывать выбранный город и адрес: %s", askNameText)
+	}
+}
+
+func TestHandlerAnalyticsEventsAndStats(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:  domain.LangRU,
+		admin: true,
+		stats: domain.UserStats{
+			Total:          12,
+			Retained7:      3,
+			PreviousNew7:   5,
+			InlineChosen7:  4,
+			DeepLinks7:     6,
+			DeepLinksNew7:  2,
+			RatingsWidget7: 7,
+		},
+	}
+	cat := &stubCatalog{
+		places: []domain.Place{{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Глдани"}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/start p_5",
+		},
+	})
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		ChosenInlineResult: &models.ChosenInlineResult{
+			ResultID: "d_42",
+			From:     models.User{ID: 999},
+		},
+	})
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "Глдани",
+		},
+	})
+	cat.places = nil
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "Несуществующая",
+		},
+	})
+	cat.places = []domain.Place{{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Глдани"}}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rp_fb", From: models.User{ID: 10}, Data: "rp:5"},
+	})
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rate", From: models.User{ID: 10}, Data: "sp:5:5"},
+	})
+	users.useWidget = true
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rp_w", From: models.User{ID: 10}, Data: "rp:5"},
+	})
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		WidgetQuery: &models.WidgetQuery{ID: "wq_seen", From: models.User{ID: 10}, Data: "seen"},
+	})
+
+	wantEvents := []recordedEvent{
+		{userID: 10, event: domain.EventDeepLinkOpened, detail: "p", flag: true},
+		{userID: 10, event: domain.EventCardOpened, detail: "place", flag: false},
+		{userID: 0, event: domain.EventInlineChosen, detail: "dish", flag: false},
+		{userID: 10, event: domain.EventCatalogSearch, detail: "", flag: false},
+		{userID: 10, event: domain.EventCatalogSearch, detail: "", flag: true},
+		{userID: 10, event: domain.EventWidgetFallback, detail: "unsupported", flag: false},
+		{userID: 10, event: domain.EventRatingSaved, detail: "button", flag: false},
+		{userID: 10, event: domain.EventWidgetSent, detail: "", flag: false},
+		{userID: 10, event: domain.EventWidgetSeen, detail: "", flag: false},
+	}
+	if len(users.events) != len(wantEvents) {
+		t.Fatalf("записано событий %d (%+v), ожидалось %d (%+v)", len(users.events), users.events, len(wantEvents), wantEvents)
+	}
+	for i, w := range wantEvents {
+		if users.events[i] != w {
+			t.Errorf("событие [%d] = %+v, ожидалось %+v", i, users.events[i], w)
+		}
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/stats",
+		},
+	})
+	calls := fb.listCalls()
+	statsReply, _ := calls[len(calls)-1].body["text"].(string)
+	if !strings.Contains(statsReply, "3/5 (60%)") || !strings.Contains(statsReply, "инлайн: 4") {
+		t.Fatalf("ответ /stats не содержит расширенную аналитику: %s", statsReply)
 	}
 }

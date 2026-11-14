@@ -98,7 +98,7 @@ func (d *Dispatcher) Stop() {
 }
 
 func (d *Dispatcher) laneFor(update *models.Update) chan queuedUpdate {
-	if update.InlineQuery != nil {
+	if update.InlineQuery != nil || update.ChosenInlineResult != nil {
 		return d.inline
 	}
 	return d.lanes[userLaneIndex(update)]

@@ -63,7 +63,7 @@ func run(logger *slog.Logger) error {
 	defer dispatcher.Stop()
 	b, err := bot.New(
 		token,
-		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "widget_query", "inline_query"}),
+		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "widget_query", "inline_query", "chosen_inline_result"}),
 		bot.WithNotAsyncHandlers(),
 		bot.WithDefaultHandler(dispatcher.Handle),
 		bot.WithErrorsHandler(func(err error) {

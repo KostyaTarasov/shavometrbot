@@ -54,6 +54,21 @@ func (s *Service) AdminIDs() []int64 {
 	return slices.Clone(s.adminIDs)
 }
 
+func (s *Service) RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool) error {
+	if userID < 0 {
+		return fmt.Errorf("%w: некорректный Telegram ID", domain.ErrValidation)
+	}
+	event = strings.TrimSpace(event)
+	if event == "" {
+		return fmt.Errorf("%w: пустое событие аналитики", domain.ErrValidation)
+	}
+	detail = strings.TrimSpace(detail)
+	if err := s.repo.RecordEvent(ctx, userID, event, detail, flag, s.now()); err != nil {
+		return fmt.Errorf("запись события аналитики: %w", err)
+	}
+	return nil
+}
+
 func (s *Service) Stats(ctx context.Context, userID int64) (domain.UserStats, error) {
 	if !s.IsAdmin(userID) {
 		return domain.UserStats{}, ErrForbidden

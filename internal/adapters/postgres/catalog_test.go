@@ -45,15 +45,15 @@ func TestCatalogQueries(t *testing.T) {
 	now := time.Now()
 	since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	for _, id := range []int64{1, 2} {
-		if _, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Автор"}, domain.LangRU, "", now); err != nil {
-			t.Fatal(err)
+		if _, created, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Автор"}, domain.LangRU, "", now); err != nil || !created {
+			t.Fatalf("первое сохранение пользователя %d: created=%v, err=%v", id, created, err)
 		}
 	}
 	if err := s.SetUserLang(ctx, 1, domain.LangKA); err != nil {
 		t.Fatal(err)
 	}
-	if lang, err := s.UpsertUser(ctx, domain.User{ID: 1, FirstName: "Автор"}, domain.LangEN, "", now); err != nil || lang != domain.LangKA {
-		t.Fatalf("ручной язык перезаписан: %q, %v", lang, err)
+	if lang, created, err := s.UpsertUser(ctx, domain.User{ID: 1, FirstName: "Автор"}, domain.LangEN, "", now); err != nil || lang != domain.LangKA || created {
+		t.Fatalf("ручной язык перезаписан или повторное сохранение помечено новым: %q, created=%v, %v", lang, created, err)
 	}
 	if err := s.SetWidgetState(ctx, 1, domain.WidgetSupported, &now); err != nil {
 		t.Fatal(err)
@@ -335,7 +335,7 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("CitySearchBias города с заведениями: %+v, bounds=%+v, err=%v", moscowBias, moscowBias.Bounds, err)
 	}
 	for id := int64(10); id < 15; id++ {
-		if _, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Гость"}, domain.LangRU, "", now); err != nil {
+		if _, _, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Гость"}, domain.LangRU, "", now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -408,5 +408,41 @@ func TestCatalogQueries(t *testing.T) {
 	tbDishes, err := s.Dishes(ctx, proven, prior)
 	if err != nil || len(tbDishes) != 2 || tbDishes[0].ID != dishProven || tbDishes[0].Rating.Score != 46 || tbDishes[1].ID != dishOneFive || tbDishes[1].Rating.Score != 50 {
 		t.Fatalf("байесовский порядок блюд в карточке нарушен: %+v, err=%v", tbDishes, err)
+	}
+
+	yesterday := now.Add(-25 * time.Hour)
+	yesterdaySince := time.Date(yesterday.Year(), yesterday.Month(), yesterday.Day(), 0, 0, 0, 0, yesterday.Location())
+	if _, created, err := s.UpsertUser(ctx, domain.User{ID: 16, FirstName: "Вчерашний"}, domain.LangRU, "", yesterday); err != nil || !created {
+		t.Fatalf("создание пользователя для проверки вчерашних оценок: created=%v, err=%v", created, err)
+	}
+	if err := s.RatePlace(ctx, oneFive, 16, 44, yesterdaySince, 3, yesterday); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RateDish(ctx, dishOneFive, 16, 48, yesterdaySince, 3, yesterday); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SavePlaceReview(ctx, oneFive, 16, "Вчерашняя шаурма", "photo_prev_place", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveDishReview(ctx, dishOneFive, 16, "Вчерашнее блюдо", "photo_prev_dish", now); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := s.DailyRatings(ctx, 16, since); err != nil || count != 0 {
+		t.Fatalf("отзыв к вчерашней оценке не должен расходовать дневной лимит: count=%d, err=%v", count, err)
+	}
+	if err := s.RatePlace(ctx, lowRated, 16, 41, since, 3, now); err != nil {
+		t.Fatalf("первая новая оценка сегодня после вчерашних отзывов: %v", err)
+	}
+	if err := s.RatePlace(ctx, unrated, 16, 42, since, 3, now); err != nil {
+		t.Fatalf("вторая новая оценка сегодня после вчерашних отзывов: %v", err)
+	}
+	if err := s.RateDish(ctx, dishProven, 16, 47, since, 3, now); err != nil {
+		t.Fatalf("третья новая оценка сегодня в пределах дневного лимита: %v", err)
+	}
+	if count, err := s.DailyRatings(ctx, 16, since); err != nil || count != 3 {
+		t.Fatalf("ожидались 3 сегодняшние оценки: count=%d, err=%v", count, err)
+	}
+	if err := s.RatePlace(ctx, proven, 16, 49, since, 3, now); !errors.Is(err, domain.ErrRateLimit) {
+		t.Fatalf("ожидался дневной лимит после исчерпания лимита сегодня: %v", err)
 	}
 }

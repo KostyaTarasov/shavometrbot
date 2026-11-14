@@ -50,7 +50,7 @@ func ParseDeepLink(payload string) (domain.DeepLink, bool) {
 }
 
 type Repository interface {
-	UpsertUser(ctx context.Context, u domain.User, lang domain.Lang, source string, now time.Time) (domain.Lang, error)
+	UpsertUser(ctx context.Context, u domain.User, lang domain.Lang, source string, now time.Time) (domain.Lang, bool, error)
 	UserLang(ctx context.Context, userID int64) (domain.Lang, bool, error)
 	SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error
 	WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, error)
@@ -60,6 +60,7 @@ type Repository interface {
 	DeleteUser(ctx context.Context, userID int64) error
 	AuthorProfile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
 	TogglePublicName(ctx context.Context, userID int64) (bool, error)
+	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool, now time.Time) error
 	Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error)
 }
 
@@ -73,9 +74,9 @@ func New(repo Repository, adminIDs []int64) *Service {
 	return &Service{repo: repo, adminIDs: adminIDs, now: time.Now}
 }
 
-func (s *Service) Register(ctx context.Context, u domain.User, payload string) (domain.Lang, error) {
+func (s *Service) Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error) {
 	if u.ID <= 0 {
-		return "", fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+		return "", false, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
 	u.Username = clip(u.Username)
 	u.FirstName = clip(u.FirstName)
@@ -89,11 +90,11 @@ func (s *Service) Register(ctx context.Context, u domain.User, payload string) (
 			source = shareSource
 		}
 	}
-	lang, err := s.repo.UpsertUser(ctx, u, domain.DetectLang(u.LanguageCode), source, s.now())
+	lang, created, err := s.repo.UpsertUser(ctx, u, domain.DetectLang(u.LanguageCode), source, s.now())
 	if err != nil {
-		return "", fmt.Errorf("сохранение пользователя и активности: %w", err)
+		return "", false, fmt.Errorf("сохранение пользователя и активности: %w", err)
 	}
-	return lang, nil
+	return lang, created, nil
 }
 
 func (s *Service) ResolveLang(ctx context.Context, userID int64, languageCode string) domain.Lang {

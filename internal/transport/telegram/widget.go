@@ -204,10 +204,11 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 		h.answerWidget(ctx, b, q.ID, "")
 		h.markWidgetSupported(ctx, userID)
 		h.logger.InfoContext(ctx, "поддержка виджетов подтверждена", "event", "widget_seen", "user_id", userID)
+		h.recordEvent(ctx, userID, domain.EventWidgetSeen, "", false)
 		return
 	}
 	h.markWidgetSupported(ctx, userID)
-	lang, ok := h.register(ctx, &q.From, "")
+	lang, _, ok := h.register(ctx, &q.From, "")
 	if !ok {
 		h.answerWidget(ctx, b, q.ID, "")
 		return
@@ -291,6 +292,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 		}
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", "widget")
+	h.recordEvent(ctx, userID, domain.EventRatingSaved, "widget", false)
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score, dishes))
 }

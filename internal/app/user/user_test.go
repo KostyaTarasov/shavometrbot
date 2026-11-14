@@ -12,6 +12,14 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
+type recordedEvent struct {
+	userID int64
+	event  string
+	detail string
+	flag   bool
+	at     time.Time
+}
+
 type fakeRepo struct {
 	saved        []domain.User
 	lang         domain.Lang
@@ -22,6 +30,8 @@ type fakeRepo struct {
 	widgetAt     *time.Time
 	deletedID    int64
 	publicName   bool
+	events       []recordedEvent
+	eventErr     error
 }
 
 func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *time.Time, error) {
@@ -34,16 +44,25 @@ func (f *fakeRepo) SetWidgetState(_ context.Context, _ int64, status domain.Widg
 	return nil
 }
 
+func (f *fakeRepo) RecordEvent(_ context.Context, userID int64, event, detail string, flag bool, now time.Time) error {
+	if f.eventErr != nil {
+		return f.eventErr
+	}
+	f.events = append(f.events, recordedEvent{userID: userID, event: event, detail: detail, flag: flag, at: now})
+	return nil
+}
+
 func (f *fakeRepo) Stats(_ context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error) {
 	f.bounds = []time.Time{today, weekStart, previousWeekStart}
 	return domain.UserStats{Total: 10}, nil
 }
 
-func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, lang domain.Lang, source string, _ time.Time) (domain.Lang, error) {
+func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, lang domain.Lang, source string, _ time.Time) (domain.Lang, bool, error) {
+	created := !slices.ContainsFunc(f.saved, func(prev domain.User) bool { return prev.ID == u.ID })
 	f.saved = append(f.saved, u)
 	f.lang = lang
 	f.source = source
-	return lang, nil
+	return lang, created, nil
 }
 
 func (f *fakeRepo) UserLang(context.Context, int64) (domain.Lang, bool, error) {
@@ -83,21 +102,27 @@ func (f *fakeRepo) TogglePublicName(context.Context, int64) (bool, error) {
 
 func TestRegisterRejectsEmptyID(t *testing.T) {
 	repo := &fakeRepo{}
-	_, err := New(repo, nil).Register(context.Background(), domain.User{}, "")
+	_, _, err := New(repo, nil).Register(context.Background(), domain.User{}, "")
 	if !errors.Is(err, domain.ErrValidation) || len(repo.saved) != 0 {
 		t.Fatalf("ожидалась ошибка валидации без сохранения, получено %v, %d", err, len(repo.saved))
 	}
 }
 
-func TestRegisterTrimsAndClipsNames(t *testing.T) {
+func TestRegisterTrimsClipsAndReportsNew(t *testing.T) {
 	repo := &fakeRepo{}
+	svc := New(repo, nil)
 	long := strings.Repeat("ш", maxNameLen+10)
-	if _, err := New(repo, nil).Register(context.Background(), domain.User{ID: 1, Username: " kostya ", FirstName: long}, ""); err != nil {
-		t.Fatal(err)
+	_, created, err := svc.Register(context.Background(), domain.User{ID: 1, Username: " kostya ", FirstName: long}, "")
+	if err != nil || !created {
+		t.Fatalf("первая регистрация: created=%v, err=%v", created, err)
 	}
 	got := repo.saved[0]
 	if got.Username != "kostya" || utf8.RuneCountInString(got.FirstName) != maxNameLen || !utf8.ValidString(got.FirstName) {
 		t.Fatalf("неожиданный пользователь %+v", got)
+	}
+	_, created, err = svc.Register(context.Background(), domain.User{ID: 1, Username: "kostya"}, "")
+	if err != nil || created {
+		t.Fatalf("повторная регистрация: created=%v, err=%v", created, err)
 	}
 }
 
@@ -122,7 +147,7 @@ func TestRegisterSource(t *testing.T) {
 	} {
 		t.Run(tc.payload, func(t *testing.T) {
 			repo := &fakeRepo{}
-			if _, err := New(repo, nil).Register(t.Context(), domain.User{ID: 1}, tc.payload); err != nil {
+			if _, _, err := New(repo, nil).Register(t.Context(), domain.User{ID: 1}, tc.payload); err != nil {
 				t.Fatal(err)
 			}
 			if repo.source != tc.want {
@@ -146,7 +171,7 @@ func TestLanguageDetectionAndSwitch(t *testing.T) {
 		{"ka-GE", domain.LangKA},
 	} {
 		repo := &fakeRepo{}
-		got, err := New(repo, nil).Register(t.Context(), domain.User{ID: 1, LanguageCode: tc.code}, "")
+		got, _, err := New(repo, nil).Register(t.Context(), domain.User{ID: 1, LanguageCode: tc.code}, "")
 		if err != nil || got != tc.want {
 			t.Fatalf("код %q: получено %q, %v", tc.code, got, err)
 		}
@@ -251,6 +276,74 @@ func TestWidgetLifecycle(t *testing.T) {
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
 	if err != nil || !use || !probe {
 		t.Fatalf("сброс по /start должен снова проверить виджет: use=%v probe=%v err=%v", use, probe, err)
+	}
+}
+
+func TestRecordEvent(t *testing.T) {
+	now := time.Date(2026, 11, 13, 15, 30, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name    string
+		userID  int64
+		event   string
+		detail  string
+		flag    bool
+		repoErr error
+		wantErr error
+		want    *recordedEvent
+	}{
+		{
+			name:   "user event",
+			userID: 42,
+			event:  " " + domain.EventRatingSaved + " ",
+			detail: " widget ",
+			flag:   true,
+			want:   &recordedEvent{userID: 42, event: domain.EventRatingSaved, detail: "widget", flag: true, at: now},
+		},
+		{
+			name:   "anonymous inline event",
+			userID: 0,
+			event:  domain.EventInlineChosen,
+			detail: "place",
+			want:   &recordedEvent{userID: 0, event: domain.EventInlineChosen, detail: "place", at: now},
+		},
+		{
+			name:    "negative user id",
+			userID:  -1,
+			event:   domain.EventCardOpened,
+			wantErr: domain.ErrValidation,
+		},
+		{
+			name:    "empty event",
+			userID:  1,
+			event:   "   ",
+			wantErr: domain.ErrValidation,
+		},
+		{
+			name:    "repo failure",
+			userID:  1,
+			event:   domain.EventCardOpened,
+			repoErr: domain.ErrNotFound,
+			wantErr: domain.ErrNotFound,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &fakeRepo{eventErr: tc.repoErr}
+			svc := New(repo, nil)
+			svc.now = func() time.Time { return now }
+			err := svc.RecordEvent(t.Context(), tc.userID, tc.event, tc.detail, tc.flag)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("ошибка %v, ожидалась %v", err, tc.wantErr)
+			}
+			if tc.want == nil {
+				if len(repo.events) != 0 {
+					t.Fatalf("ожидалось 0 записей, получено %+v", repo.events)
+				}
+				return
+			}
+			if len(repo.events) != 1 || repo.events[0] != *tc.want {
+				t.Fatalf("записано %+v, ожидалось %+v", repo.events, *tc.want)
+			}
+		})
 	}
 }
 

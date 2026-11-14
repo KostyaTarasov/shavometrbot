@@ -25,7 +25,7 @@ const updateTimeout = 15 * time.Second
 var tgTimeTagPattern = regexp.MustCompile(`<tg-time\b[^>]*>([^<]*)</tg-time>`)
 
 type Users interface {
-	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, error)
+	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error)
 	ResolveLang(ctx context.Context, userID int64, languageCode string) domain.Lang
 	SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error)
 	PrepareWidget(ctx context.Context, userID int64) (bool, bool, error)
@@ -38,6 +38,7 @@ type Users interface {
 	Delete(ctx context.Context, userID int64) error
 	Profile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
 	TogglePublicName(ctx context.Context, userID int64) (bool, error)
+	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool) error
 	Stats(ctx context.Context, userID int64) (domain.UserStats, error)
 	IsAdmin(userID int64) bool
 	AdminIDs() []int64
@@ -155,7 +156,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 		h.onMessage(ctx, b, update.Message)
 	case update.CallbackQuery != nil:
 		q := update.CallbackQuery
-		lang, ok := h.register(ctx, &q.From, "")
+		lang, _, ok := h.register(ctx, &q.From, "")
 		if ok && strings.HasPrefix(q.Data, "sv:") {
 			h.onToggleSaved(ctx, b, q, lang)
 			return
@@ -174,11 +175,13 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 		h.onWidgetQuery(ctx, b, update.WidgetQuery)
 	case update.InlineQuery != nil:
 		h.onInlineQuery(ctx, b, update.InlineQuery)
+	case update.ChosenInlineResult != nil:
+		h.onChosenInlineResult(ctx, update.ChosenInlineResult)
 	}
 }
 
-func (h *Handler) register(ctx context.Context, u *models.User, payload string) (domain.Lang, bool) {
-	lang, err := h.users.Register(ctx, domain.User{
+func (h *Handler) register(ctx context.Context, u *models.User, payload string) (domain.Lang, bool, bool) {
+	lang, created, err := h.users.Register(ctx, domain.User{
 		ID:           u.ID,
 		Username:     u.Username,
 		FirstName:    u.FirstName,
@@ -187,7 +190,13 @@ func (h *Handler) register(ctx context.Context, u *models.User, payload string) 
 	if err != nil {
 		h.logger.ErrorContext(ctx, "не удалось сохранить пользователя", "event", "registration_failed", "user_id", u.ID, "error_kind", ErrorKind(err))
 	}
-	return lang, err == nil
+	return lang, created, err == nil
+}
+
+func (h *Handler) recordEvent(ctx context.Context, userID int64, event, detail string, flag bool) {
+	if err := h.users.RecordEvent(ctx, userID, event, detail, flag); err != nil {
+		h.logger.WarnContext(ctx, "не удалось сохранить событие аналитики", "event", "analytics_event_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
 }
 
 func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message) {
@@ -201,7 +210,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	if command != "/start" {
 		payload = ""
 	}
-	lang, ok := h.register(ctx, msg.From, payload)
+	lang, isNew, ok := h.register(ctx, msg.From, payload)
 	if !ok {
 		return
 	}
@@ -230,6 +239,8 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.resetWidgetProbe(ctx, userID)
 		if link, ok := user.ParseDeepLink(payload); ok {
+			h.logger.InfoContext(ctx, "открыта глубокая ссылка", "event", "deep_link_opened", "user_id", userID, "kind", string(link.Kind), "is_new", isNew)
+			h.recordEvent(ctx, userID, domain.EventDeepLinkOpened, string(link.Kind), isNew)
 			h.openDeepLink(ctx, b, userID, lang, link)
 			return
 		}
@@ -637,6 +648,7 @@ func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		return
 	}
 	h.logger.InfoContext(ctx, "поиск по названию", "event", "catalog_search", "user_id", userID, "places_count", len(places), "dishes_count", len(dishes))
+	h.recordEvent(ctx, userID, domain.EventCatalogSearch, "", len(places) == 0 && len(dishes) == 0)
 	h.send(ctx, b, userID, searchView(lang, query, places, dishes))
 }
 
@@ -824,6 +836,7 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 		}
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", source)
+	h.recordEvent(ctx, userID, domain.EventRatingSaved, source, false)
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, rateSavedView(lang, place, id, score, dishes))
 }
@@ -1055,6 +1068,7 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 	saved, _ := h.catalog.IsPlaceSaved(ctx, userID, place.ID)
 	myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", place.ID)
+	h.recordEvent(ctx, userID, domain.EventCardOpened, "place", false)
 	h.send(ctx, b, userID, placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID)))
 	return nil
 }
@@ -1174,6 +1188,7 @@ func (h *Handler) showDishErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	}
 	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
+	h.recordEvent(ctx, userID, domain.EventCardOpened, "dish", false)
 	h.send(ctx, b, userID, dishView(lang, h.username, dish, myScore, h.users.IsAdmin(userID)))
 	return nil
 }
@@ -1225,13 +1240,18 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 			}
 			if _, err := b.SendWidget(ctx, wParams); err == nil {
 				h.logger.InfoContext(ctx, "виджет отправлен", "event", "widget_sent", "user_id", chatID)
+				h.recordEvent(ctx, chatID, domain.EventWidgetSent, "", false)
 				return
 			} else {
 				h.logger.WarnContext(ctx, "не удалось отправить виджет", "event", "widget_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
+				h.recordEvent(ctx, chatID, domain.EventWidgetFallback, ErrorKind(err), false)
 				if isWidgetExplicitlyUnsupported(err) {
 					h.markWidgetUnsupported(ctx, chatID)
 				}
 			}
+		} else {
+			h.logger.InfoContext(ctx, "возврат виджета к тексту", "event", "widget_fallback", "user_id", chatID, "reason", "unsupported")
+			h.recordEvent(ctx, chatID, domain.EventWidgetFallback, "unsupported", false)
 		}
 	}
 	if v.photo != "" && utf8.RuneCountInString(v.text) <= maxCaptionRunes {

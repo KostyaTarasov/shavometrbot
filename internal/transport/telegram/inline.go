@@ -157,3 +157,18 @@ func inlineEmptyResult(lang domain.Lang, botUsername string) *models.InlineQuery
 		ReplyMarkup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenInBot, URL: startURL}}),
 	}
 }
+
+func (h *Handler) onChosenInlineResult(ctx context.Context, r *models.ChosenInlineResult) {
+	if r == nil {
+		return
+	}
+	kind := inlineEmptyResultID
+	switch {
+	case strings.HasPrefix(r.ResultID, inlinePlaceIDPrefix):
+		kind = "place"
+	case strings.HasPrefix(r.ResultID, inlineDishIDPrefix):
+		kind = "dish"
+	}
+	h.logger.InfoContext(ctx, "выбран инлайн-результат", "event", "inline_chosen", "kind", kind)
+	h.recordEvent(ctx, 0, domain.EventInlineChosen, kind, false)
+}
