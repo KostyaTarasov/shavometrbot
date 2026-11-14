@@ -130,6 +130,7 @@ type texts struct {
 	btnCities              string
 	btnAdd                 string
 	btnLang                string
+	btnProfile             string
 	btnDeleteRating        string
 	btnConfirmDeleteRating string
 	askDeleteRatingText    string
@@ -341,6 +342,7 @@ var locales = map[domain.Lang]texts{
 		btnCities:              "🏙 Города",
 		btnAdd:                 "➕ Добавить заведение",
 		btnLang:                "🌐 Язык",
+		btnProfile:             "👤 Профиль",
 		btnDeleteRating:        "🗑 Удалить оценку",
 		btnConfirmDeleteRating: "🗑 Да, удалить",
 		askDeleteRatingText:    "🗑 Удалить твою оценку «%s» вместе с отзывом и фото?",
@@ -570,6 +572,7 @@ var locales = map[domain.Lang]texts{
 		btnCities:              "🏙 Cities",
 		btnAdd:                 "➕ Add place",
 		btnLang:                "🌐 Language",
+		btnProfile:             "👤 Profile",
 		btnDeleteRating:        "🗑 Delete rating",
 		btnConfirmDeleteRating: "🗑 Yes, delete",
 		askDeleteRatingText:    "🗑 Delete your rating for \"%s\" along with its review and photo?",
@@ -799,6 +802,7 @@ var locales = map[domain.Lang]texts{
 		btnCities:              "🏙 ქალაქები",
 		btnAdd:                 "➕ ობიექტის დამატება",
 		btnLang:                "🌐 ენა",
+		btnProfile:             "👤 პროფილი",
 		btnDeleteRating:        "🗑 შეფასების წაშლა",
 		btnConfirmDeleteRating: "🗑 დიახ, წაშალე",
 		askDeleteRatingText:    "🗑 წავშალო შენი შეფასება «%s» მიმოხილვასა და ფოტოსთან ერთად?",
@@ -1003,6 +1007,15 @@ func isAddButton(text string) bool {
 func isLangButton(text string) bool {
 	for _, t := range locales {
 		if text == t.btnLang {
+			return true
+		}
+	}
+	return false
+}
+
+func isProfileButton(text string) bool {
+	for _, t := range locales {
+		if text == t.btnProfile {
 			return true
 		}
 	}

@@ -67,7 +67,7 @@ func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
 		Keyboard: [][]models.KeyboardButton{
 			{{Text: t.btnNearby}},
 			{{Text: t.btnCities}, {Text: t.btnAdd}},
-			{{Text: t.btnLang}},
+			{{Text: t.btnProfile}, {Text: t.btnLang}},
 		},
 		ResizeKeyboard:        true,
 		IsPersistent:          true,

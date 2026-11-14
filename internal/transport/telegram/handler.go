@@ -304,7 +304,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.savedPlaces(ctx, b, userID, lang)
 		return
-	case command == "/me":
+	case command == "/me" || isProfileButton(text):
 		h.reset(ctx, userID)
 		h.showProfile(ctx, b, userID, lang)
 		return

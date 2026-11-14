@@ -130,8 +130,8 @@ func TestLangViewAndMenu(t *testing.T) {
 		t.Fatalf("неожиданная клавиатура языка: %+v", rows)
 	}
 	menu := mainMenu(domain.LangEN)
-	if len(menu.Keyboard) != 3 || !isLangButton(menu.Keyboard[2][0].Text) || menu.InputFieldPlaceholder == "" {
-		t.Fatalf("нет кнопки смены языка или подсказки поиска в меню: %+v", menu)
+	if len(menu.Keyboard) != 3 || !isProfileButton(menu.Keyboard[2][0].Text) || !isLangButton(menu.Keyboard[2][1].Text) || menu.InputFieldPlaceholder == "" {
+		t.Fatalf("нет кнопок профиля и языка или подсказки поиска в меню: %+v", menu)
 	}
 }
 

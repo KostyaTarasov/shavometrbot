@@ -1452,3 +1452,21 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 		})
 	}
 }
+
+func TestHandlerProfileMenuButton(t *testing.T) {
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		fb := newFakeBotServer(t)
+		h := New(&stubUsers{lang: lang}, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			Message: &models.Message{
+				Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				From: &models.User{ID: 10},
+				Text: tr(lang).btnProfile,
+			},
+		})
+		calls := fb.listCalls()
+		if len(calls) != 1 || !strings.Contains(fmt.Sprintf("%+v", calls), `"myr"`) {
+			t.Fatalf("%s: кнопка меню не открыла профиль: %+v", lang, calls)
+		}
+	}
+}
