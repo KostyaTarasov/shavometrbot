@@ -40,7 +40,7 @@ func (h *Handler) onInlineQuery(ctx context.Context, b *bot.Bot, q *models.Inlin
 		CacheTime:     inlineCacheSeconds,
 		IsPersonal:    true,
 	}); err != nil {
-		h.logger.WarnContext(ctx, "не удалось ответить на инлайн-запрос", "event", "inline_answer_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		h.logger.WarnContext(ctx, "не удалось ответить на инлайн-запрос", ErrorAttrs(err, "event", "inline_answer_failed", "user_id", userID)...)
 	}
 }
 

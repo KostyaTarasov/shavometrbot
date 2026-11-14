@@ -280,7 +280,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 			MessageID: q.MessageID,
 			ChatData:  &updatedData,
 		}); err != nil {
-			h.logger.WarnContext(ctx, "не удалось обновить состояние виджета", "event", "widget_edit_failed", "user_id", userID, "error_kind", ErrorKind(err))
+			h.logger.WarnContext(ctx, "не удалось обновить состояние виджета", ErrorAttrs(err, "event", "widget_edit_failed", "user_id", userID)...)
 		}
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", "widget")
@@ -310,7 +310,7 @@ func (h *Handler) answerWidget(ctx context.Context, b *bot.Bot, queryID, data st
 		WidgetQueryID: queryID,
 		Data:          data,
 	}); err != nil {
-		h.logger.WarnContext(ctx, "не удалось ответить на запрос виджета", "event", "widget_answer_failed", "error_kind", ErrorKind(err))
+		h.logger.WarnContext(ctx, "не удалось ответить на запрос виджета", ErrorAttrs(err, "event", "widget_answer_failed")...)
 	}
 }
 

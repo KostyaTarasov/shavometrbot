@@ -134,16 +134,16 @@ func (h *Handler) SetupProfile(ctx context.Context, b *bot.Bot) {
 			{Command: "help", Description: t.cmdHelpDesc},
 		}
 		if _, err := b.SetMyCommands(ctx, &bot.SetMyCommandsParams{Commands: cmds, LanguageCode: item.code}); err != nil {
-			h.logger.WarnContext(ctx, "не удалось обновить меню команд", "event", "bot_commands_failed", "lang", item.code, "error_kind", ErrorKind(err))
+			h.logger.WarnContext(ctx, "не удалось обновить меню команд", ErrorAttrs(err, "event", "bot_commands_failed", "lang", item.code)...)
 		}
 		if _, err := b.SetMyName(ctx, &bot.SetMyNameParams{Name: t.botName, LanguageCode: item.code}); err != nil {
-			h.logger.WarnContext(ctx, "не удалось обновить имя бота", "event", "bot_profile_failed", "lang", item.code, "error_kind", ErrorKind(err))
+			h.logger.WarnContext(ctx, "не удалось обновить имя бота", ErrorAttrs(err, "event", "bot_profile_failed", "lang", item.code)...)
 		}
 		if _, err := b.SetMyShortDescription(ctx, &bot.SetMyShortDescriptionParams{ShortDescription: t.botShortDesc, LanguageCode: item.code}); err != nil {
-			h.logger.WarnContext(ctx, "не удалось обновить короткое описание бота", "event", "bot_profile_failed", "lang", item.code, "error_kind", ErrorKind(err))
+			h.logger.WarnContext(ctx, "не удалось обновить короткое описание бота", ErrorAttrs(err, "event", "bot_profile_failed", "lang", item.code)...)
 		}
 		if _, err := b.SetMyDescription(ctx, &bot.SetMyDescriptionParams{Description: t.botDesc, LanguageCode: item.code}); err != nil {
-			h.logger.WarnContext(ctx, "не удалось обновить описание бота", "event", "bot_profile_failed", "lang", item.code, "error_kind", ErrorKind(err))
+			h.logger.WarnContext(ctx, "не удалось обновить описание бота", ErrorAttrs(err, "event", "bot_profile_failed", "lang", item.code)...)
 		}
 	}
 }
@@ -166,7 +166,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 			return
 		}
 		if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID}); err != nil {
-			h.logger.WarnContext(ctx, "не удалось ответить на нажатие", "event", "callback_answer_failed", "user_id", q.From.ID, "error_kind", ErrorKind(err))
+			h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", q.From.ID)...)
 		}
 		if ok {
 			h.onCallback(ctx, b, q.From.ID, lang, q.Data)
@@ -956,7 +956,7 @@ func (h *Handler) showLocation(ctx context.Context, b *bot.Bot, userID int64, la
 			Title:     place.Name,
 			Address:   place.Address,
 		}); err != nil {
-			h.logger.ErrorContext(ctx, "не удалось отправить точку заведения", "event", "send_venue_failed", "user_id", userID, "error_kind", ErrorKind(err))
+			h.logger.ErrorContext(ctx, "не удалось отправить точку заведения", ErrorAttrs(err, "event", "send_venue_failed", "user_id", userID)...)
 		}
 		return
 	}
@@ -965,7 +965,7 @@ func (h *Handler) showLocation(ctx context.Context, b *bot.Bot, userID int64, la
 		Latitude:  place.Point.Lat,
 		Longitude: place.Point.Lon,
 	}); err != nil {
-		h.logger.ErrorContext(ctx, "не удалось отправить координаты заведения", "event", "send_location_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		h.logger.ErrorContext(ctx, "не удалось отправить координаты заведения", ErrorAttrs(err, "event", "send_location_failed", "user_id", userID)...)
 	}
 }
 
@@ -974,7 +974,7 @@ func (h *Handler) sendLocationAction(ctx context.Context, b *bot.Bot, userID int
 		ChatID: userID,
 		Action: models.ChatActionFindLocation,
 	}); err != nil {
-		h.logger.WarnContext(ctx, "не удалось отправить статус поиска геопозиции", "event", "chat_action_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		h.logger.WarnContext(ctx, "не удалось отправить статус поиска геопозиции", ErrorAttrs(err, "event", "chat_action_failed", "user_id", userID)...)
 	}
 }
 
@@ -1003,7 +1003,7 @@ func (h *Handler) showPhoto(ctx context.Context, b *bot.Bot, userID int64, lang 
 			ChatID: userID,
 			Photo:  &models.InputFileString{Data: r.PhotoFileID},
 		}); err != nil {
-			h.logger.ErrorContext(ctx, "не удалось отправить фото", "event", "send_photo_failed", "user_id", userID, "error_kind", ErrorKind(err))
+			h.logger.ErrorContext(ctx, "не удалось отправить фото", ErrorAttrs(err, "event", "send_photo_failed", "user_id", userID)...)
 		}
 		return
 	}
@@ -1115,7 +1115,7 @@ func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.
 		toast = tr(lang).toastPubNameOn
 	}
 	if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast}); err != nil {
-		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", "event", "callback_answer_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", userID)...)
 	}
 	h.logger.InfoContext(ctx, "изменён показ имени первооткрывателя", "event", "public_name_toggled", "user_id", userID, "enabled", enabled)
 	prof, err := h.users.Profile(ctx, userID)
@@ -1131,7 +1131,7 @@ func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.
 			ParseMode:   models.ParseModeHTML,
 			ReplyMarkup: v.markup,
 		}); eErr != nil {
-			h.logger.WarnContext(ctx, "не удалось обновить профиль", "event", "edit_profile_failed", "user_id", userID, "error_kind", ErrorKind(eErr))
+			h.logger.WarnContext(ctx, "не удалось обновить профиль", ErrorAttrs(eErr, "event", "edit_profile_failed", "user_id", userID)...)
 		}
 		return
 	}
@@ -1156,7 +1156,7 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 		toast = tr(lang).toastPlaceSaved
 	}
 	if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast}); err != nil {
-		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", "event", "callback_answer_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", userID)...)
 	}
 	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", placeID, "saved", saved)
 	if q.Message.Message != nil {
@@ -1168,7 +1168,7 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 				MessageID:   q.Message.Message.ID,
 				ReplyMarkup: v.markup,
 			}); eErr != nil {
-				h.logger.WarnContext(ctx, "не удалось обновить кнопки карточки", "event", "edit_markup_failed", "user_id", userID, "error_kind", ErrorKind(eErr))
+				h.logger.WarnContext(ctx, "не удалось обновить кнопки карточки", ErrorAttrs(eErr, "event", "edit_markup_failed", "user_id", userID)...)
 			}
 		}
 	}
@@ -1242,7 +1242,7 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 				h.recordEvent(ctx, chatID, domain.EventWidgetSent, "", false)
 				return
 			} else {
-				h.logger.WarnContext(ctx, "не удалось отправить виджет", "event", "widget_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
+				h.logger.WarnContext(ctx, "не удалось отправить виджет", ErrorAttrs(err, "event", "widget_fallback", "user_id", chatID)...)
 				h.recordEvent(ctx, chatID, domain.EventWidgetFallback, ErrorKind(err), false)
 				if isWidgetExplicitlyUnsupported(err) {
 					h.markWidgetUnsupported(ctx, chatID)
@@ -1265,14 +1265,16 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 		}
 		if _, err := b.SendPhoto(ctx, pParams); err == nil {
 			return
-		} else if strings.Contains(v.text, "<tg-time") {
-			pParams.Caption = stripTgTime(v.text)
-			if _, retryErr := b.SendPhoto(ctx, pParams); retryErr == nil {
-				return
-			}
-			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", "event", "photo_card_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
 		} else {
-			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", "event", "photo_card_fallback", "user_id", chatID, "error_kind", ErrorKind(err))
+			if strings.Contains(v.text, "<tg-time") {
+				pParams.Caption = stripTgTime(v.text)
+				if _, retryErr := b.SendPhoto(ctx, pParams); retryErr == nil {
+					return
+				} else {
+					err = retryErr
+				}
+			}
+			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", ErrorAttrs(err, "event", "photo_card_fallback", "user_id", chatID)...)
 		}
 	}
 	params := &bot.SendMessageParams{
@@ -1289,9 +1291,11 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 			params.Text = stripTgTime(v.text)
 			if _, retryErr := b.SendMessage(ctx, params); retryErr == nil {
 				return
+			} else {
+				err = retryErr
 			}
 		}
-		h.logger.ErrorContext(ctx, "не удалось отправить сообщение", "event", "send_failed", "user_id", chatID, "error_kind", ErrorKind(err))
+		h.logger.ErrorContext(ctx, "не удалось отправить сообщение", ErrorAttrs(err, "event", "send_failed", "user_id", chatID)...)
 	}
 }
 

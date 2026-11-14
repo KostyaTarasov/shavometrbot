@@ -63,11 +63,11 @@ func run(logger *slog.Logger) error {
 		bot.WithNotAsyncHandlers(),
 		bot.WithDefaultHandler(dispatcher.Handle),
 		bot.WithErrorsHandler(func(err error) {
-			logger.Warn("ошибка Telegram API", "event", "telegram_api_failed", "error_kind", telegram.ErrorKind(err))
+			logger.Warn("ошибка Telegram API", telegram.ErrorAttrs(err, "event", "telegram_api_failed")...)
 		}),
 	)
 	if err != nil {
-		logger.Error("не удалось запустить бота", "event", "telegram_start_failed", "error_kind", telegram.ErrorKind(err))
+		logger.Error("не удалось запустить бота", telegram.ErrorAttrs(err, "event", "telegram_start_failed")...)
 		return fmt.Errorf("инициализация Telegram: %w", err)
 	}
 	logger.Info("бот запущен", "event", "service_started")
