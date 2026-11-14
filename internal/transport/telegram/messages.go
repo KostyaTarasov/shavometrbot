@@ -266,6 +266,7 @@ type texts struct {
 	wBtnChange             string
 	wSaving                string
 	wSavedPrefix           string
+	wDragHint              string
 	wNearbyHdr             string
 	wNearbyExtHdr          string
 	wTabPlaces             string
@@ -480,6 +481,7 @@ var locales = map[domain.Lang]texts{
 		wBtnChange:             "✏️ Изменить",
 		wSaving:                "Сохраняю…",
 		wSavedPrefix:           "Твоя оценка",
+		wDragHint:              "Потяни ползунок →",
 		wNearbyHdr:             "📍 Рядом с тобой",
 		wNearbyExtHdr:          "📍 Ближайшие в 10 км",
 		wTabPlaces:             "🌯 Заведения",
@@ -705,6 +707,7 @@ var locales = map[domain.Lang]texts{
 		wBtnChange:             "✏️ Change",
 		wSaving:                "Saving…",
 		wSavedPrefix:           "Your rating",
+		wDragHint:              "Drag slider →",
 		wNearbyHdr:             "📍 Near you",
 		wNearbyExtHdr:          "📍 Within 10 km",
 		wTabPlaces:             "🌯 Places",
@@ -930,6 +933,7 @@ var locales = map[domain.Lang]texts{
 		wBtnChange:             "✏️ შეცვლა",
 		wSaving:                "ინახება…",
 		wSavedPrefix:           "თქვენი შეფასება",
+		wDragHint:              "გაასრიალეთ →",
 		wNearbyHdr:             "📍 თქვენთან ახლოს",
 		wNearbyExtHdr:          "📍 უახლოესი 10 კმ-ში",
 		wTabPlaces:             "🌯 ობიექტები",

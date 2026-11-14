@@ -37,9 +37,29 @@ func TestWidgetHTMLSizeGuard(t *testing.T) {
 		"chatDataChanged",
 		"HapticFeedback",
 		`request("seen")`,
+		`id="thb">↔<`,
+		`id="val">★ —<`,
+		"score < 10",
 	} {
 		if !strings.Contains(widgetHTML, needle) {
 			t.Errorf("в HTML виджета отсутствует %q", needle)
+		}
+	}
+	for _, forbidden := range []string{
+		"opacity",
+		"line-clamp",
+		"clip-path",
+		"position: sticky",
+		"text-shadow",
+		"box-shadow",
+		"oklch",
+		"color-mix",
+		"innerHTML",
+		`id="val">★ 4.5<`,
+		`id="thb">4.5<`,
+	} {
+		if strings.Contains(widgetHTML, forbidden) {
+			t.Errorf("в HTML виджета найдено запрещённое свойство или старое значение %q", forbidden)
 		}
 	}
 }
@@ -67,7 +87,7 @@ func TestChatDataGeorgianByteLimitGuard(t *testing.T) {
 	if err := json.Unmarshal([]byte(chatData), &parsed); err != nil {
 		t.Fatalf("некорректный JSON chat_data: %v", err)
 	}
-	if parsed.Kind != "p" || parsed.ID != 987654 || parsed.Avg != 48 || parsed.MyScore != 47 || parsed.Probe != 1 {
+	if parsed.Kind != "p" || parsed.ID != 987654 || parsed.Avg != 48 || parsed.MyScore != 47 || parsed.Probe != 1 || parsed.Labels[7] != tr(domain.LangKA).wDragHint {
 		t.Fatalf("неожиданное содержимое chat_data: %+v", parsed)
 	}
 }

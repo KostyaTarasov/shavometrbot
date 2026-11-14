@@ -102,6 +102,9 @@ body {
   color: var(--acc);
   line-height: 1.1;
 }
+.val.idle {
+  color: var(--hint);
+}
 .st {
   font-size: 0.8em;
   color: var(--hint);
@@ -118,7 +121,6 @@ body {
   align-items: center;
   gap: 0.45em;
   margin-bottom: 0.65em;
-  padding-left: 4px;
 }
 .step {
   min-width: 44px;
@@ -159,9 +161,9 @@ body {
 .thb {
   position: absolute;
   top: 0;
+  left: 0;
   width: 44px;
   height: 44px;
-  margin-left: -22px;
   border-radius: 22px;
   background: var(--acc);
   color: var(--acc-fg);
@@ -183,6 +185,11 @@ body {
   font-size: 0.95em;
   font-weight: 700;
   cursor: pointer;
+}
+.act.idle {
+  background: var(--sec);
+  color: var(--hint);
+  cursor: default;
 }
 </style>
 </head>
@@ -210,7 +217,7 @@ body {
   <button type="button" class="chip" id="c2" data-v="25">😕 2.5</button>
 </div>
 <div class="val-row">
-  <div class="val" id="val">★ 4.5</div>
+  <div class="val idle" id="val">★ —</div>
   <div class="st" id="st"></div>
 </div>
 <div class="sld">
@@ -218,19 +225,19 @@ body {
   <div class="trk" id="trk">
     <div class="bar"></div>
     <div class="fill" id="fill"></div>
-    <div class="thb" id="thb">4.5</div>
+    <div class="thb" id="thb">↔</div>
   </div>
   <button type="button" class="step" id="inc">+0.1</button>
 </div>
-<button type="button" class="act" id="act">⭐ Оценить</button>
+<button type="button" class="act idle" id="act">⭐ Оценить</button>
 <script>
 (function () {
   var w = window.TelegramWidget || {};
   var nf = typeof Intl !== "undefined" && Intl.NumberFormat
     ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : { format: function (x) { return x.toFixed(1); } };
-  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, m: 0, p: 0, l: ["😍 4.7", "🙂 3.7", "😕 2.5", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Твоя оценка"] };
-  var score = 45, prevScore = 45, rect = null, busy = false, probed = false;
+  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, m: 0, p: 0, l: ["😍 4.7", "🙂 3.7", "😕 2.5", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Твоя оценка", "Потяни ползунок →"] };
+  var score = 0, prevScore = 0, rect = null, busy = false, probed = false;
 
   function fmt(v) { return nf.format(v / 10); }
   function sKey() { return "shv_" + state.k + "_" + state.i; }
@@ -239,7 +246,7 @@ body {
       var v = parseInt(localStorage.getItem(sKey()) || "", 10);
       if (v >= 10 && v <= 50) return v;
     } catch (e) {}
-    return state.m >= 10 && state.m <= 50 ? state.m : 45;
+    return state.m >= 10 && state.m <= 50 ? state.m : 0;
   }
   function saveDraft(v) {
     try { localStorage.setItem(sKey(), String(v)); } catch (e) {}
@@ -253,17 +260,34 @@ body {
     }
   }
   function setScore(v, withHaptic) {
+    var fill = document.getElementById("fill");
+    var thb = document.getElementById("thb");
+    var val = document.getElementById("val");
+    var chips = [47, 37, 25];
+    if (v < 10) {
+      score = 0;
+      fill.style.width = "0px";
+      thb.style.left = "0px";
+      thb.textContent = "↔";
+      val.className = "val idle";
+      val.textContent = "★ —";
+      for (var n = 0; n < 3; n++) {
+        document.getElementById("c" + n).className = "chip";
+      }
+      return;
+    }
     var clamped = Math.max(10, Math.min(50, Math.round(v)));
     if (withHaptic) haptic(score, clamped);
     score = clamped;
-    var pct = ((score - 10) / 40) * 100;
-    document.getElementById("fill").style.width = pct + "%";
-    var thb = document.getElementById("thb");
-    thb.style.left = pct + "%";
+    var u = score - 10;
+    var pct = u * 2.5;
+    var off = (u * 1.1).toFixed(1);
+    fill.style.width = "calc(" + pct + "% + 22px - " + off + "px)";
+    thb.style.left = "calc(" + pct + "% - " + off + "px)";
     var txt = fmt(score);
     thb.textContent = txt;
-    document.getElementById("val").textContent = "★ " + txt;
-    var chips = [47, 37, 25];
+    val.className = "val";
+    val.textContent = "★ " + txt;
     for (var idx = 0; idx < 3; idx++) {
       var el = document.getElementById("c" + idx);
       el.className = score === chips[idx] ? "chip on" : "chip";
@@ -279,7 +303,13 @@ body {
     if (l[1]) document.getElementById("c1").textContent = l[1];
     if (l[2]) document.getElementById("c2").textContent = l[2];
     var act = document.getElementById("act");
-    act.textContent = busy ? (l[5] || "…") : (state.m > 0 ? (l[4] || "✏️") : (l[3] || "⭐")) + " " + fmt(score);
+    if (score < 10) {
+      act.className = "act idle";
+      act.textContent = busy ? (l[5] || "…") : (l[3] || "⭐");
+    } else {
+      act.className = "act";
+      act.textContent = busy ? (l[5] || "…") : (state.m > 0 ? (l[4] || "✏️") : (l[3] || "⭐")) + " " + fmt(score);
+    }
     var st = document.getElementById("st");
     if (state.e) {
       st.className = "st err";
@@ -287,21 +317,26 @@ body {
     } else if (state.m > 0) {
       st.className = "st";
       st.textContent = (l[6] || "") + " " + fmt(state.m) + (state.a > 0 ? " · ★ " + fmt(state.a) : "");
+    } else if (score < 10) {
+      st.className = "st";
+      st.textContent = l[7] || "";
     } else {
       st.className = "st";
       st.textContent = "";
     }
   }
   function applyData(raw) {
-    if (!raw) return;
-    try {
-      var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-      if (!parsed || typeof parsed !== "object") return;
-      for (var k in parsed) state[k] = parsed[k];
-      score = loadDraft();
-      setScore(score, false);
-      render();
-    } catch (e) {}
+    if (raw) {
+      try {
+        var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (parsed && typeof parsed === "object") {
+          for (var k in parsed) state[k] = parsed[k];
+        }
+      } catch (e) {}
+    }
+    score = loadDraft();
+    setScore(score, false);
+    render();
   }
   applyData(w.chatData);
   if (state.p === 1 && !probed && w.request) {
@@ -317,8 +352,9 @@ body {
   }
   var trk = document.getElementById("trk");
   function scoreFromX(clientX) {
-    if (!rect || rect.width <= 0) return score;
-    var ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    if (!rect || rect.width <= 0) return score || 10;
+    var span = rect.width - 44;
+    var ratio = span > 0 ? Math.max(0, Math.min(1, (clientX - rect.left - 22) / span)) : 0;
     return 10 + Math.round(ratio * 40);
   }
   trk.addEventListener("pointerdown", function (e) {
@@ -336,7 +372,7 @@ body {
   function endDrag(save) {
     if (!rect) return;
     rect = null;
-    if (save) saveDraft(score);
+    if (save && score >= 10) saveDraft(score);
   }
   trk.addEventListener("pointerup", function () { endDrag(true); });
   trk.addEventListener("pointercancel", function () {
@@ -345,12 +381,12 @@ body {
     render();
   });
   document.getElementById("dec").addEventListener("click", function () {
-    setScore(score - 1, true);
+    setScore(score < 10 ? 10 : score - 1, true);
     saveDraft(score);
     render();
   });
   document.getElementById("inc").addEventListener("click", function () {
-    setScore(score + 1, true);
+    setScore(score < 10 ? 11 : score + 1, true);
     saveDraft(score);
     render();
   });
@@ -363,7 +399,7 @@ body {
     });
   }
   document.getElementById("act").addEventListener("click", function () {
-    if (busy || !w.request || !state.i) return;
+    if (busy || score < 10 || !w.request || !state.i) return;
     busy = true;
     state.e = "";
     render();
