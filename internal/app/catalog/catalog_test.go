@@ -13,33 +13,35 @@ import (
 
 type fakeRepo struct {
 	Repository
-	places       []domain.Place
-	dishes       []domain.Dish
-	ratings      []domain.Score
-	osmAliases   []string
-	city         domain.GeoCity
-	hidden       []int64
-	deleted      [][2]int64
-	unhidden     []int64
-	merged       [2]int64
-	upsertCityID int64
-	dailyRatings int
-	reports      []string
-	review       string
-	photo        string
-	lastCityID   int64
-	searchQuery  string
-	searchCityID int64
-	nearbyRadii  []int
-	prior        domain.RankPrior
-	saved        map[int64]bool
-	ratedPlaces  map[int64]bool
-	ratedDishes  map[int64]bool
-	pioneer      string
-	userRatings  []domain.UserRating
-	updatedPrice *domain.Money
-	updatedBy    int64
-	lastSince    time.Time
+	places        []domain.Place
+	dishes        []domain.Dish
+	ratings       []domain.Score
+	osmAliases    []string
+	city          domain.GeoCity
+	hidden        []int64
+	deleted       [][2]int64
+	authorsCityID int64
+	authorsLimit  int
+	unhidden      []int64
+	merged        [2]int64
+	upsertCityID  int64
+	dailyRatings  int
+	reports       []string
+	review        string
+	photo         string
+	lastCityID    int64
+	searchQuery   string
+	searchCityID  int64
+	nearbyRadii   []int
+	prior         domain.RankPrior
+	saved         map[int64]bool
+	ratedPlaces   map[int64]bool
+	ratedDishes   map[int64]bool
+	pioneer       string
+	userRatings   []domain.UserRating
+	updatedPrice  *domain.Money
+	updatedBy     int64
+	lastSince     time.Time
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -109,6 +111,11 @@ func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
 
 func (f *fakeRepo) PreferredCityID(context.Context, int64) (int64, error) {
 	return f.lastCityID, nil
+}
+
+func (f *fakeRepo) CityTopAuthors(_ context.Context, cityID int64, limit int) ([]domain.TopAuthor, error) {
+	f.authorsCityID, f.authorsLimit = cityID, limit
+	return []domain.TopAuthor{{Name: "Костя", Ratings: 2}}, nil
 }
 
 func (f *fakeRepo) City(_ context.Context, id int64) (domain.City, error) {
@@ -893,6 +900,32 @@ func TestDeleteOwnRating(t *testing.T) {
 			}
 			if !slices.Equal(repo.deleted, want) {
 				t.Fatalf("удалено в хранилище: %v, ожидалось %v", repo.deleted, want)
+			}
+		})
+	}
+}
+
+func TestCityTopAuthors(t *testing.T) {
+	tests := []struct {
+		name    string
+		cityID  int64
+		wantErr bool
+	}{
+		{name: "город из каталога", cityID: 4},
+		{name: "некорректный город", cityID: 0, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			c, authors, err := New(repo).CityTopAuthors(t.Context(), tt.cityID)
+			if tt.wantErr {
+				if !errors.Is(err, domain.ErrValidation) || repo.authorsLimit != 0 {
+					t.Fatalf("ожидалась ошибка проверки без запроса: %v, limit=%d", err, repo.authorsLimit)
+				}
+				return
+			}
+			if err != nil || c.ID != tt.cityID || len(authors) != 1 || repo.authorsCityID != tt.cityID || repo.authorsLimit != topAuthorsLimit {
+				t.Fatalf("топ авторов: %+v, %+v, %v, repo=%d/%d", c, authors, err, repo.authorsCityID, repo.authorsLimit)
 			}
 		})
 	}

@@ -821,6 +821,40 @@ func (s *Store) PlacePioneer(ctx context.Context, placeID int64) (string, error)
 	return name, err
 }
 
+func (s *Store) CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error) {
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(nullif(u.first_name, ''), u.username), count(*)
+		FROM (
+			SELECT pr.user_id
+			FROM place_ratings pr
+			JOIN places p ON p.id = pr.place_id
+			WHERE p.city_id = $1 AND p.hidden_at IS NULL
+			UNION ALL
+			SELECT dr.user_id
+			FROM dish_ratings dr
+			JOIN dishes d ON d.id = dr.dish_id
+			JOIN places p ON p.id = d.place_id
+			WHERE p.city_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
+		) r
+		JOIN users u ON u.telegram_id = r.user_id
+		WHERE u.public_name AND (u.first_name <> '' OR u.username <> '')
+		GROUP BY u.telegram_id
+		ORDER BY count(*) DESC, u.telegram_id
+		LIMIT $2`, cityID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.TopAuthor
+	for rows.Next() {
+		var a domain.TopAuthor
+		if err := rows.Scan(&a.Name, &a.Ratings); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error) {
 	rows, err := s.pool.Query(ctx, `SELECT is_place, id, name, ctx_name, score
 		FROM (

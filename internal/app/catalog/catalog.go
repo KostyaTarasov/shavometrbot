@@ -27,6 +27,7 @@ const (
 	inlineLimit                        = 15
 	similarLimit                       = 5
 	reviewLimit                        = 3
+	topAuthorsLimit                    = 10
 	dailyRatingLimit                   = 20
 	ratingLimitWindow                  = 24 * time.Hour
 )
@@ -81,6 +82,7 @@ type Repository interface {
 	UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error)
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
+	CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, now time.Time) error
 	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) error
@@ -539,6 +541,18 @@ func (s *Service) City(ctx context.Context, id int64) (domain.City, error) {
 		return domain.City{}, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
 	}
 	return s.repo.City(ctx, id)
+}
+
+func (s *Service) CityTopAuthors(ctx context.Context, cityID int64) (domain.City, []domain.TopAuthor, error) {
+	c, err := s.City(ctx, cityID)
+	if err != nil {
+		return domain.City{}, nil, err
+	}
+	authors, err := s.repo.CityTopAuthors(ctx, c.ID, topAuthorsLimit)
+	if err != nil {
+		return domain.City{}, nil, fmt.Errorf("топ авторов города: %w", err)
+	}
+	return c, authors, nil
 }
 
 func (s *Service) CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error) {

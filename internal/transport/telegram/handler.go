@@ -79,6 +79,7 @@ type Catalog interface {
 	UserPlaceScore(ctx context.Context, userID, placeID int64) (domain.Score, error)
 	UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
+	CityTopAuthors(ctx context.Context, cityID int64) (domain.City, []domain.TopAuthor, error)
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	Cities(context.Context) ([]domain.CityStat, error)
@@ -415,6 +416,14 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.savedPlaces(ctx, b, userID, lang)
 	case "c":
 		h.showCity(ctx, b, userID, lang, id)
+	case "ta":
+		city, authors, err := h.catalog.CityTopAuthors(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "загружен топ авторов города", "event", "city_authors_loaded", "user_id", userID, "city_id", id, "result_count", len(authors))
+		h.send(ctx, b, userID, topAuthorsView(lang, city, authors))
 	case "usec", "addc":
 		if action == "addc" && h.dialog(ctx, userID).Step != domain.StepPlaceCity {
 			return

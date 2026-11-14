@@ -34,6 +34,7 @@ const (
 	searchPlaceRated    = "• %s (%s) — %s"
 	searchDishLine      = "• %s — %s (%s)"
 	userRatingLine      = "• %s%s (%s) — ★%s"
+	topAuthorLine       = "%d. <b>%s</b> · ⭐ %d"
 	distanceSuffix      = " · %s"
 	placeCardTitle      = "🌯 <b>%s</b>"
 	placeCardWhere      = "📍 %s"
@@ -131,6 +132,10 @@ type texts struct {
 	btnAdd                 string
 	btnLang                string
 	btnProfile             string
+	btnTopAuthors          string
+	topAuthorsTitle        string
+	topAuthorsEmpty        string
+	topAuthorsHint         string
 	btnDeleteRating        string
 	btnConfirmDeleteRating string
 	askDeleteRatingText    string
@@ -309,7 +314,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
-			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, оценки, отзывы и жалобы. Технические логи с ID удаляются при ротации. Опубликованные карточки остаются в каталоге без связи с профилем.",
+			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, оценки, отзывы и жалобы. Имя в отзывах, у первооткрывателя и в авторах города с числом оценок показывается, только если включить это в профиле. Технические логи с ID удаляются при ротации. Опубликованные карточки остаются в каталоге без связи с профилем.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
 		cmdPrivacyDesc:     "Политика данных и удаление аккаунта",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
@@ -343,6 +348,10 @@ var locales = map[domain.Lang]texts{
 		btnAdd:                 "➕ Добавить заведение",
 		btnLang:                "🌐 Язык",
 		btnProfile:             "👤 Профиль",
+		btnTopAuthors:          "🏅 Авторы города",
+		topAuthorsTitle:        "🏅 <b>Авторы города %s</b>",
+		topAuthorsEmpty:        "Пока здесь никого нет.",
+		topAuthorsHint:         "В список попадают те, кто включил показ имени в профиле. Число — оценки заведений и блюд в этом городе.",
 		btnDeleteRating:        "🗑 Удалить оценку",
 		btnConfirmDeleteRating: "🗑 Да, удалить",
 		askDeleteRatingText:    "🗑 Удалить твою оценку «%s» вместе с отзывом и фото?",
@@ -355,8 +364,8 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:           "🔖 Хочу попробовать",
 		btnSavedPlace:          "🔖 В сохранённых ✓",
 		btnMyRatings:           "📋 Мои оценки",
-		btnPublicNameOn:        "🧭 Показывать моё имя в отзывах и открытиях",
-		btnPublicNameOff:       "🙈 Скрыть моё имя в отзывах и открытиях",
+		btnPublicNameOn:        "🧭 Показывать моё имя",
+		btnPublicNameOff:       "🙈 Скрыть моё имя",
 		btnBackProfile:         "← В профиль",
 		btnMap:                 "🗺 На карте",
 		btnGoogleReviews:       "⭐ Отзывы в Google Картах",
@@ -421,11 +430,11 @@ var locales = map[domain.Lang]texts{
 			"➕ Добавлено заведений: <b>%d</b>\n" +
 			"🧭 Открыто мест первым: <b>%d</b>\n" +
 			"🔖 Хочу попробовать: <b>%d</b>\n\n" +
-			"Показ твоего имени в отзывах и у первооткрывателя: <b>%s</b>",
+			"Показ твоего имени в отзывах, у первооткрывателя и в авторах города: <b>%s</b>",
 		pubNameOn:          "включено",
 		pubNameOff:         "выключено",
-		toastPubNameOn:     "🧭 Имя первооткрывателя включено",
-		toastPubNameOff:    "🙈 Имя первооткрывателя скрыто",
+		toastPubNameOn:     "🧭 Показ имени включён",
+		toastPubNameOff:    "🙈 Показ имени выключен",
 		myRatingsTitle:     "📋 <b>Твои оценки</b>",
 		myRatingsEmpty:     "📋 У тебя пока нет оценок.\nОткрой заведение рядом или в городе и поставь первую оценку!",
 		askReportPlaceText: "🚩 <b>Что не так с «%s»?</b>",
@@ -539,7 +548,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
-			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, ratings, reviews and reports. Technical logs with your ID are cleared on rotation. Published cards stay in the catalog without a link to your profile.",
+			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, ratings, reviews and reports. Your name in reviews, pioneer badges and city authors (with your rating count) is shown only if you turn it on in your profile. Technical logs with your ID are cleared on rotation. Published cards stay in the catalog without a link to your profile.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
 		cmdPrivacyDesc:     "Privacy policy and account deletion",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
@@ -573,6 +582,10 @@ var locales = map[domain.Lang]texts{
 		btnAdd:                 "➕ Add place",
 		btnLang:                "🌐 Language",
 		btnProfile:             "👤 Profile",
+		btnTopAuthors:          "🏅 City authors",
+		topAuthorsTitle:        "🏅 <b>Top authors in %s</b>",
+		topAuthorsEmpty:        "No one here yet.",
+		topAuthorsHint:         "Only people who turned on name display in their profile are listed. The number counts their place and dish ratings in this city.",
 		btnDeleteRating:        "🗑 Delete rating",
 		btnConfirmDeleteRating: "🗑 Yes, delete",
 		askDeleteRatingText:    "🗑 Delete your rating for \"%s\" along with its review and photo?",
@@ -585,8 +598,8 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:           "🔖 Want to try",
 		btnSavedPlace:          "🔖 In Want to try ✓",
 		btnMyRatings:           "📋 My ratings",
-		btnPublicNameOn:        "🧭 Show my name in reviews & discoveries",
-		btnPublicNameOff:       "🙈 Hide my name in reviews & discoveries",
+		btnPublicNameOn:        "🧭 Show my name",
+		btnPublicNameOff:       "🙈 Hide my name",
 		btnBackProfile:         "← Back to profile",
 		btnMap:                 "🗺 On map",
 		btnGoogleReviews:       "⭐ Google Maps reviews",
@@ -651,11 +664,11 @@ var locales = map[domain.Lang]texts{
 			"➕ Places added: <b>%d</b>\n" +
 			"🧭 Pioneered places: <b>%d</b>\n" +
 			"🔖 Want to try: <b>%d</b>\n\n" +
-			"Show your name in reviews and as a pioneer: <b>%s</b>",
+			"Show your name in reviews, as a pioneer and in city authors: <b>%s</b>",
 		pubNameOn:          "on",
 		pubNameOff:         "off",
-		toastPubNameOn:     "🧭 Pioneer name enabled",
-		toastPubNameOff:    "🙈 Pioneer name hidden",
+		toastPubNameOn:     "🧭 Name display on",
+		toastPubNameOff:    "🙈 Name display off",
 		myRatingsTitle:     "📋 <b>Your ratings</b>",
 		myRatingsEmpty:     "📋 You haven't rated anything yet.\nOpen a spot nearby or in your city to leave your first score!",
 		askReportPlaceText: "🚩 <b>What's wrong with \"%s\"?</b>",
@@ -769,7 +782,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
-			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასებები, მიმოხილვები და საჩივრები. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
+			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასებები, მიმოხილვები და საჩივრები. შენი სახელი მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში (შეფასებების რაოდენობით) ჩანს მხოლოდ მაშინ, თუ ამას პროფილში ჩართავ. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
 		cmdPrivacyDesc:     "მონაცემთა პოლიტიკა და ანგარიშის წაშლა",
 		deletedMeText:      "✅ შენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
@@ -803,6 +816,10 @@ var locales = map[domain.Lang]texts{
 		btnAdd:                 "➕ ობიექტის დამატება",
 		btnLang:                "🌐 ენა",
 		btnProfile:             "👤 პროფილი",
+		btnTopAuthors:          "🏅 ქალაქის ავტორები",
+		topAuthorsTitle:        "🏅 <b>%s — ავტორები</b>",
+		topAuthorsEmpty:        "ჯერ აქ არავინაა.",
+		topAuthorsHint:         "სიაში ხვდებიან ისინი, ვინც პროფილში სახელის ჩვენება ჩართო. რიცხვი — ამ ქალაქში ობიექტებისა და კერძების შეფასებებია.",
 		btnDeleteRating:        "🗑 შეფასების წაშლა",
 		btnConfirmDeleteRating: "🗑 დიახ, წაშალე",
 		askDeleteRatingText:    "🗑 წავშალო შენი შეფასება «%s» მიმოხილვასა და ფოტოსთან ერთად?",
@@ -815,8 +832,8 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:           "🔖 მინდა გავსინჯო",
 		btnSavedPlace:          "🔖 შენახულია ✓",
 		btnMyRatings:           "📋 ჩემი შეფასებები",
-		btnPublicNameOn:        "🧭 სახელის ჩვენება მიმოხილვებსა და აღმოჩენებში",
-		btnPublicNameOff:       "🙈 სახელის დამალვა მიმოხილვებსა და აღმოჩენებში",
+		btnPublicNameOn:        "🧭 სახელის ჩვენება",
+		btnPublicNameOff:       "🙈 სახელის დამალვა",
 		btnBackProfile:         "← პროფილზე",
 		btnMap:                 "🗺 რუკაზე",
 		btnGoogleReviews:       "⭐ Google Maps მიმოხილვები",
@@ -881,7 +898,7 @@ var locales = map[domain.Lang]texts{
 			"➕ დამატებული ობიექტები: <b>%d</b>\n" +
 			"🧭 პირველი შეფასება: <b>%d</b>\n" +
 			"🔖 შენახული: <b>%d</b>\n\n" +
-			"სახელის ჩვენება მიმოხილვებსა და პირველაღმომჩენში: <b>%s</b>",
+			"სახელის ჩვენება მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში: <b>%s</b>",
 		pubNameOn:          "ჩართულია",
 		pubNameOff:         "გამორთულია",
 		toastPubNameOn:     "🧭 სახელის ჩვენება ჩართულია",

@@ -235,6 +235,7 @@ func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
 }
 
 type stubCatalog struct {
+	authors   []domain.TopAuthor
 	preferred int64
 	Catalog
 	places         []domain.Place
@@ -476,6 +477,10 @@ func (c *stubCatalog) AddPlace(_ context.Context, _, cityID int64, name, address
 	id := int64(len(c.places) + 1)
 	c.places = append(c.places, domain.Place{ID: id, CityID: cityID, CityName: "Тбилиси", Name: name, Address: address, Point: p})
 	return id, nil
+}
+
+func (c *stubCatalog) CityTopAuthors(_ context.Context, cityID int64) (domain.City, []domain.TopAuthor, error) {
+	return domain.City{ID: cityID, Name: "Тбилиси", CountryCode: "GE"}, c.authors, nil
 }
 
 func (c *stubCatalog) CityTop(_ context.Context, cityID int64) (domain.City, []domain.Place, error) {
@@ -1468,5 +1473,31 @@ func TestHandlerProfileMenuButton(t *testing.T) {
 		if len(calls) != 1 || !strings.Contains(fmt.Sprintf("%+v", calls), `"myr"`) {
 			t.Fatalf("%s: кнопка меню не открыла профиль: %+v", lang, calls)
 		}
+	}
+}
+
+func TestHandlerCityTopAuthors(t *testing.T) {
+	tests := []struct {
+		name    string
+		authors []domain.TopAuthor
+		want    string
+	}{
+		{name: "есть авторы", authors: []domain.TopAuthor{{Name: "<Костя>", Ratings: 12}, {Name: "Нино", Ratings: 3}}, want: "1. <b>&lt;Костя&gt;</b> · ⭐ 12\n2. <b>Нино</b> · ⭐ 3"},
+		{name: "пусто", want: tr(domain.LangRU).topAuthorsEmpty},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fb := newFakeBotServer(t)
+			h := New(&stubUsers{lang: domain.LangRU}, &stubCatalog{authors: tt.authors}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			h.Handle(t.Context(), fb.bot, &models.Update{
+				CallbackQuery: &models.CallbackQuery{ID: "cb_ta", From: models.User{ID: 10}, Data: "ta:1"},
+			})
+			calls := fb.listCalls()
+			last := calls[len(calls)-1]
+			text, _ := last.body["text"].(string)
+			if !strings.Contains(text, tt.want) || !strings.Contains(text, tr(domain.LangRU).topAuthorsHint) || !strings.Contains(fmt.Sprintf("%+v", last), `"c:1"`) {
+				t.Fatalf("неожиданный экран авторов города: %+v", last)
+			}
+		})
 	}
 }

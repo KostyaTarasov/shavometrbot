@@ -198,6 +198,9 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || c.Currency != "RUB" || c.Digits != 2 {
 		t.Fatalf("страна заведения: %+v, %v", c, err)
 	}
+	if authors, err := s.CityTopAuthors(ctx, city.ID, 10); err != nil || len(authors) != 1 || authors[0].Name != "Автор" || authors[0].Ratings < 1 {
+		t.Fatalf("топ авторов города (только с согласием на имя): %+v, %v", authors, err)
+	}
 	cities, err := s.Cities(ctx, "", 20)
 	if err != nil || len(cities) != 1 || cities[0].Places != 3 || cities[0].Rating != (domain.Rating{Score: 43, Count: 2}) {
 		t.Fatalf("города: %+v, %v", cities, err)

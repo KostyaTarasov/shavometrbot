@@ -129,6 +129,11 @@ type CityStat struct {
 	Rating Rating
 }
 
+type TopAuthor struct {
+	Name    string
+	Ratings int
+}
+
 type UserRating struct {
 	Place   bool
 	ID      int64

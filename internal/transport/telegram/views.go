@@ -239,11 +239,31 @@ func cityView(lang domain.Lang, botUsername string, c domain.City, places []doma
 		{Text: t.btnAllCities, CallbackData: "cities"},
 		share,
 	}
+	authors := button(t.btnTopAuthors, "ta:"+strconv.FormatInt(c.ID, 10))
 	return view{
 		text:         text,
-		markup:       inline(append(rows, footer)...),
-		widgetMarkup: inline(footer),
+		markup:       inline(append(rows, footer, authors)...),
+		widgetMarkup: inline(footer, authors),
 		widget:       cityListWidget(lang, c, places, total),
+	}
+}
+
+func topAuthorsView(lang domain.Lang, c domain.City, authors []domain.TopAuthor) view {
+	t := tr(lang)
+	lines := []string{fmt.Sprintf(t.topAuthorsTitle, html.EscapeString(c.Name)), ""}
+	if len(authors) == 0 {
+		lines = append(lines, t.topAuthorsEmpty)
+	}
+	for i, a := range authors {
+		lines = append(lines, fmt.Sprintf(topAuthorLine, i+1, html.EscapeString(a.Name), a.Ratings))
+	}
+	lines = append(lines, "", t.topAuthorsHint)
+	return view{
+		text: strings.Join(lines, "\n"),
+		markup: inline([]models.InlineKeyboardButton{
+			{Text: t.btnProfile, CallbackData: "me"},
+			{Text: t.btnBack, CallbackData: "c:" + strconv.FormatInt(c.ID, 10)},
+		}),
 	}
 }
 
