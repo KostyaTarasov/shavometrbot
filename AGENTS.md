@@ -14,6 +14,9 @@ Shavometr — Telegram-бот @shavometrbot: пользователи сами �
 - `context.Context` is the first argument; every external call (Telegram, DB) has a timeout or a cancellable context.
 - Configuration comes from env, validated at startup; keep `.env.example` in sync.
 - Structured `slog` logs without secrets or personal data beyond the Telegram ID.
+- Keep a user's location separate from a venue's public map point. Explain the purpose before requesting location for Nearby. Use it on the bot server, keep it in memory for at most 10 minutes, and clear it on cancellation or account deletion. Widget data contains an opaque reference. Keep personal coordinates out of the database, logs, widgets, and external geocoders. Nominatim is used only for public catalog imports. Publish a venue's address or map point only after explicit confirmation.
+- Reuse the user's chosen city for search and new places, with an option to change it. Read the city from the venue card when rating. Nearby searches by distance and does not record visits.
+- When a task changes what personal data the bot collects, keeps, shares, or deletes, check the purpose, retention, recipients, and deletion path. Update `PRIVACY.md` and `/privacy` together when user-facing disclosures change. Keep jurisdiction and hosting decisions in `todo/notes-todo.md`. Add the operator's name and contact to the policy only after confirming the requirement and the details to publish.
 - No dead or commented-out code, no abstractions for the future, no duplicated code. No DTO that copies a domain model.
 - Tests: table-driven unit tests for `app` with fake ports.
 - Checks: `make fmt vet lint test` after Go changes (the Stop hook runs them). Do not add dependencies without a clear need.
