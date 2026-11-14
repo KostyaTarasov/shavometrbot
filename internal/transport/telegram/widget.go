@@ -19,7 +19,7 @@ var widgetHTML string
 
 const (
 	widgetWidth     = 360
-	widgetHeight    = 235
+	widgetHeight    = 0
 	maxCaptionRunes = 1024
 	maxTitleBytes   = 180
 	maxSubBytes     = 240

@@ -75,6 +75,7 @@ body {
 }
 .chip {
   flex: 1;
+  min-height: 44px;
   border: 1px solid var(--sec);
   background: var(--sec);
   color: var(--fg);
@@ -85,7 +86,7 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
-.chip.on {
+.chip.on, .chip:active, .step:active {
   border-color: var(--acc);
   background: var(--badge-bg);
   color: var(--badge-fg);
@@ -94,6 +95,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 0.4em;
   margin-bottom: 0.25em;
 }
 .val {
@@ -101,6 +103,7 @@ body {
   font-weight: 800;
   color: var(--acc);
   line-height: 1.1;
+  white-space: nowrap;
 }
 .val.idle {
   color: var(--hint);
@@ -108,10 +111,8 @@ body {
 .st {
   font-size: 0.8em;
   color: var(--hint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   max-width: 65%;
+  text-align: right;
 }
 .st.err {
   color: var(--err);
@@ -176,7 +177,7 @@ body {
 }
 .act {
   width: 100%;
-  min-height: 2.6em;
+  min-height: max(44px, 2.6em);
   border: none;
   border-radius: 0.7em;
   background: var(--acc);
@@ -316,7 +317,7 @@ body {
       st.textContent = state.e;
     } else if (state.m > 0) {
       st.className = "st";
-      st.textContent = (l[6] || "") + " " + fmt(state.m) + (state.a > 0 ? " · ★ " + fmt(state.a) : "");
+      st.textContent = (l[6] || "") + " " + fmt(state.m);
     } else if (score < 10) {
       st.className = "st";
       st.textContent = l[7] || "";

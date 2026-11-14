@@ -20,7 +20,7 @@ var listWidgetHTML string
 
 const (
 	listWidgetWidth    = 360
-	listWidgetHeight   = 370
+	listWidgetHeight   = 0
 	maxWidgetDataBytes = 1024
 	maxListTitleBytes  = 90
 )

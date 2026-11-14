@@ -46,6 +46,8 @@ body {
 }
 .srt {
   flex-shrink: 0;
+  max-width: 60%;
+  min-height: 44px;
   border: 1px solid var(--acc);
   background: var(--badge-bg);
   color: var(--badge-fg);
@@ -63,6 +65,7 @@ body {
 }
 .tab {
   flex: 1;
+  min-height: 44px;
   border: 1px solid var(--sec);
   background: var(--sec);
   color: var(--fg);
@@ -80,7 +83,7 @@ body {
 }
 .vp {
   position: relative;
-  height: 15.2em;
+  height: max(236px, 15.2em);
   margin-bottom: 0.5em;
 }
 .pane {
@@ -99,6 +102,7 @@ body {
 }
 .row {
   height: 2.84em;
+  min-height: 44px;
   width: 100%;
   display: flex;
   align-items: center;
@@ -181,7 +185,7 @@ body {
 }
 .pg {
   min-width: 44px;
-  min-height: 2.3em;
+  min-height: max(44px, 2.3em);
   border: none;
   border-radius: 0.6em;
   background: var(--sec);
@@ -195,15 +199,20 @@ body {
   color: var(--hint);
   cursor: default;
 }
+.srt:active {
+  background: var(--acc);
+  color: var(--acc-fg);
+}
+.tab:active, .row:active, .pg:not(.dis):active {
+  background: var(--badge-bg);
+  color: var(--fg);
+}
 .inf {
   flex: 1;
   min-width: 0;
   text-align: center;
   font-size: 0.82em;
   color: var(--hint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .inf.err {
   color: var(--err);
@@ -244,7 +253,7 @@ body {
     n: 0,
     p: 0,
     e: "",
-    u: ["🌯 Заведения", "🍽 Блюда", "★ Рейтинг", "🔥 Оценки", "Пока пусто", "Загрузка…", "Открываю…", "мало оценок", "Подожди пару секунд…"],
+    u: ["🌯 Заведения", "🍽 Блюда", "По рейтингу ↕", "По числу оценок ↕", "Пока пусто", "Загрузка…", "Открываю…", "мало оценок", "Подожди пару секунд…"],
     x: []
   };
   var busy = false, statusMsg = "", probed = false, reqTimes = [];
