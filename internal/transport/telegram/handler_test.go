@@ -246,13 +246,33 @@ type stubCatalog struct {
 	placeScores     map[int64]domain.Score
 	dishScores      map[int64]domain.Score
 	hiddenPlaces    []int64
+	unhiddenPlaces  []int64
 	reportedIDs     []int64
+	reportReasons   []domain.ReportReason
+	autoHideReport  bool
 	userRatings     []domain.UserRating
 }
 
-func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64) error {
+func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64, reason domain.ReportReason) (domain.Place, bool, error) {
 	c.reportedIDs = append(c.reportedIDs, placeID)
-	return nil
+	c.reportReasons = append(c.reportReasons, reason)
+	for _, p := range c.places {
+		if p.ID == placeID {
+			return p, c.autoHideReport && reason == domain.ReportClosed, nil
+		}
+	}
+	return domain.Place{}, false, domain.ErrNotFound
+}
+
+func (c *stubCatalog) ReportDish(_ context.Context, _, dishID int64, reason domain.ReportReason) (domain.Dish, error) {
+	c.reportedIDs = append(c.reportedIDs, dishID)
+	c.reportReasons = append(c.reportReasons, reason)
+	for _, d := range c.dishes {
+		if d.ID == dishID {
+			return d, nil
+		}
+	}
+	return domain.Dish{}, domain.ErrNotFound
 }
 
 func (c *stubCatalog) SavePlaceReview(context.Context, int64, int64, string, string) error {
@@ -261,6 +281,11 @@ func (c *stubCatalog) SavePlaceReview(context.Context, int64, int64, string, str
 
 func (c *stubCatalog) HidePlace(_ context.Context, placeID int64) error {
 	c.hiddenPlaces = append(c.hiddenPlaces, placeID)
+	return nil
+}
+
+func (c *stubCatalog) UnhidePlace(_ context.Context, placeID int64) error {
+	c.unhiddenPlaces = append(c.unhiddenPlaces, placeID)
 	return nil
 }
 
@@ -1070,14 +1095,62 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		CallbackQuery: &models.CallbackQuery{
-			ID:   "cb_rep",
+			ID:   "cb_rep_ask",
 			From: models.User{ID: 10},
 			Data: "fgp:5",
 		},
 	})
 	calls := fb.listCalls()
-	if len(calls) != 3 || calls[2].method != "sendMessage" || calls[2].body["chat_id"] != "900" {
-		t.Fatalf("ожидалось уведомление администратору 900 о жалобе: %+v", calls)
+	if len(calls) != 2 || calls[1].method != "sendMessage" || calls[1].body["chat_id"] != "10" {
+		t.Fatalf("ожидался выбор причины жалобы для пользователя 10: %+v", calls)
+	}
+	pickerMarkup, _ := json.Marshal(calls[1].body["reply_markup"])
+	for _, want := range []string{"fgp:5:closed", "fgp:5:duplicate", "fgp:5:wrong_info", "fgp:5:inappropriate"} {
+		if !strings.Contains(string(pickerMarkup), want) {
+			t.Fatalf("в выборе причины ожидалась кнопка %s: %s", want, string(pickerMarkup))
+		}
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_rep_send",
+			From: models.User{ID: 10},
+			Data: "fgp:5:duplicate",
+		},
+	})
+	calls = fb.listCalls()
+	if len(calls) != 5 || calls[4].method != "sendMessage" || calls[4].body["chat_id"] != "900" || !strings.Contains(calls[4].body["text"].(string), tr(domain.LangRU).btnReportDuplicate) {
+		t.Fatalf("ожидалось уведомление администратору 900 о жалобе с причиной: %+v", calls)
+	}
+
+	cat.autoHideReport = true
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_rep_closed",
+			From: models.User{ID: 10},
+			Data: "fgp:5:closed",
+		},
+	})
+	calls = fb.listCalls()
+	userAutoHide := calls[len(calls)-2]
+	adminAutoHide := calls[len(calls)-1]
+	if userAutoHide.body["text"] != tr(domain.LangRU).reportAutoHiddenText {
+		t.Fatalf("ожидалось сообщение об автоскрытии пользователю: %+v", userAutoHide)
+	}
+	autoHideMarkup, _ := json.Marshal(adminAutoHide.body["reply_markup"])
+	if adminAutoHide.body["chat_id"] != "900" || !strings.Contains(string(autoHideMarkup), "unhp:5") {
+		t.Fatalf("ожидалось уведомление админу об автоскрытии с кнопкой unhp:5: %+v (%s)", adminAutoHide, string(autoHideMarkup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_unhp",
+			From: models.User{ID: 900},
+			Data: "unhp:5",
+		},
+	})
+	if len(cat.unhiddenPlaces) != 1 || cat.unhiddenPlaces[0] != 5 {
+		t.Fatalf("нажатие unhp:5 админом должно восстанавливать заведение: %+v", cat.unhiddenPlaces)
 	}
 
 	users.dialog = domain.Dialog{Step: domain.StepPlaceName, City: domain.City{ID: 1, Name: "Тбилиси"}}

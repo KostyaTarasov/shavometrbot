@@ -24,6 +24,16 @@ var (
 	ErrReviewTooLong      = errors.New("отзыв длиннее 300 символов")
 	ErrInvalidPhoto       = errors.New("некорректное фото")
 	ErrMergeSamePlace     = errors.New("выбери другое заведение для объединения")
+	ErrInvalidReport      = errors.New("некорректная причина жалобы")
+)
+
+type ReportReason string
+
+const (
+	ReportClosed        ReportReason = "closed"
+	ReportDuplicate     ReportReason = "duplicate"
+	ReportWrongInfo     ReportReason = "wrong_info"
+	ReportInappropriate ReportReason = "inappropriate"
 )
 
 type Point struct{ Lat, Lon float64 }

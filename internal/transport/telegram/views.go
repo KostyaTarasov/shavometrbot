@@ -583,6 +583,49 @@ func hideConfirmView(lang domain.Lang, place bool, id int64, name string) view {
 	}
 }
 
+func reportReasonsView(lang domain.Lang, place bool, id int64, name string) view {
+	t := tr(lang)
+	idStr := strconv.FormatInt(id, 10)
+	if place {
+		prefix := "fgp:" + idStr + ":"
+		return view{
+			text: fmt.Sprintf(t.askReportPlaceText, html.EscapeString(name)),
+			markup: inline(
+				button(t.btnReportClosed, prefix+string(domain.ReportClosed)),
+				button(t.btnReportDuplicate, prefix+string(domain.ReportDuplicate)),
+				button(t.btnReportWrongInfo, prefix+string(domain.ReportWrongInfo)),
+				button(t.btnReportInappropriate, prefix+string(domain.ReportInappropriate)),
+				button(t.btnBackCard, "p:"+idStr),
+			),
+		}
+	}
+	prefix := "fgd:" + idStr + ":"
+	return view{
+		text: fmt.Sprintf(t.askReportDishText, html.EscapeString(name)),
+		markup: inline(
+			button(t.btnReportDuplicate, prefix+string(domain.ReportDuplicate)),
+			button(t.btnReportWrongInfo, prefix+string(domain.ReportWrongInfo)),
+			button(t.btnReportInappropriate, prefix+string(domain.ReportInappropriate)),
+			button(t.btnBackDishCard, "d:"+idStr),
+		),
+	}
+}
+
+func reportReasonLabel(t texts, reason domain.ReportReason) string {
+	switch reason {
+	case domain.ReportClosed:
+		return t.btnReportClosed
+	case domain.ReportDuplicate:
+		return t.btnReportDuplicate
+	case domain.ReportWrongInfo:
+		return t.btnReportWrongInfo
+	case domain.ReportInappropriate:
+		return t.btnReportInappropriate
+	default:
+		return string(reason)
+	}
+}
+
 func cardTextAndPhoto(lang domain.Lang, baseLines []string, reviews []domain.Review, footer string) (string, string, bool) {
 	photoID := ""
 	for _, r := range reviews {
@@ -788,6 +831,8 @@ func validationReason(lang domain.Lang, err error) string {
 		return t.errInvalidPhoto
 	case errors.Is(err, domain.ErrMergeSamePlace):
 		return t.errMergeSamePlace
+	case errors.Is(err, domain.ErrInvalidReport):
+		return t.errInvalidReport
 	default:
 		return t.invalidInputText
 	}

@@ -17,12 +17,15 @@ type fakeRepo struct {
 	ratings       []domain.Score
 	city          domain.GeoCity
 	hidden        []int64
+	unhidden      []int64
 	merged        [2]int64
 	visited       bool
 	visitedCityID int64
 	upsertCityID  int64
 	dailyRatings  int
 	reports       []string
+	autoHide      bool
+	lastThreshold int
 	review        string
 	photo         string
 	lastCityID    int64
@@ -169,8 +172,14 @@ func (f *fakeRepo) DailyRatings(context.Context, int64, time.Time) (int, error) 
 	return f.dailyRatings, nil
 }
 
-func (f *fakeRepo) Report(_ context.Context, _ int64, kind string, _ int64, _ time.Time) error {
-	f.reports = append(f.reports, kind)
+func (f *fakeRepo) ReportPlace(_ context.Context, _, _ int64, reason domain.ReportReason, autoHideThreshold int, _ time.Time) (bool, error) {
+	f.reports = append(f.reports, "place:"+string(reason))
+	f.lastThreshold = autoHideThreshold
+	return f.autoHide && reason == domain.ReportClosed, nil
+}
+
+func (f *fakeRepo) ReportDish(_ context.Context, _, _ int64, reason domain.ReportReason, _ time.Time) error {
+	f.reports = append(f.reports, "dish:"+string(reason))
 	return nil
 }
 
@@ -233,6 +242,11 @@ func (f *fakeRepo) UpsertCity(_ context.Context, gc domain.GeoCity, _ time.Time)
 
 func (f *fakeRepo) HidePlace(_ context.Context, placeID int64, _ time.Time) error {
 	f.hidden = append(f.hidden, placeID)
+	return nil
+}
+
+func (f *fakeRepo) UnhidePlace(_ context.Context, placeID int64) error {
+	f.unhidden = append(f.unhidden, placeID)
 	return nil
 }
 
@@ -398,13 +412,13 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 	if err := svc.RatePlace(t.Context(), 1, 1, 50); err != nil {
 		t.Fatalf("обновление существующей оценки не должно блокироваться лимитом: %v", err)
 	}
-	if err := svc.ReportPlace(t.Context(), 1, 1); err != nil {
+	if _, _, err := svc.ReportPlace(t.Context(), 1, 1, domain.ReportDuplicate); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.ReportDish(t.Context(), 1, 1); err != nil {
+	if _, err := svc.ReportDish(t.Context(), 1, 1, domain.ReportWrongInfo); err != nil {
 		t.Fatal(err)
 	}
-	if len(repo.reports) != 2 || repo.reports[0] != "place" || repo.reports[1] != "dish" {
+	if len(repo.reports) != 2 || repo.reports[0] != "place:duplicate" || repo.reports[1] != "dish:wrong_info" {
 		t.Fatalf("жалобы: %v", repo.reports)
 	}
 	if err := svc.SavePlaceReview(t.Context(), 1, 1, "", ""); !errors.Is(err, domain.ErrValidation) {
@@ -471,14 +485,84 @@ func TestModeration(t *testing.T) {
 	if err := svc.HidePlace(t.Context(), 10); err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.UnhidePlace(t.Context(), 0); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("некорректное восстановление заведения: %v", err)
+	}
+	if err := svc.UnhidePlace(t.Context(), 10); err != nil {
+		t.Fatal(err)
+	}
 	if err := svc.HideDish(t.Context(), 20); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.MergePlace(t.Context(), 1, 2); err != nil {
 		t.Fatal(err)
 	}
-	if len(repo.hidden) != 2 || repo.hidden[0] != 10 || repo.hidden[1] != 20 || repo.merged != [2]int64{1, 2} {
-		t.Fatalf("не сохранены действия модерации: hidden=%v, merged=%v", repo.hidden, repo.merged)
+	if len(repo.hidden) != 2 || repo.hidden[0] != 10 || repo.hidden[1] != 20 || len(repo.unhidden) != 1 || repo.unhidden[0] != 10 || repo.merged != [2]int64{1, 2} {
+		t.Fatalf("не сохранены действия модерации: hidden=%v, unhidden=%v, merged=%v", repo.hidden, repo.unhidden, repo.merged)
+	}
+}
+
+func TestReportReasonsAndAutoHide(t *testing.T) {
+	placeTests := []struct {
+		name     string
+		userID   int64
+		placeID  int64
+		reason   domain.ReportReason
+		autoHide bool
+		wantHide bool
+		ok       bool
+	}{
+		{"закрылось без автоскрытия", 1, 5, domain.ReportClosed, false, false, true},
+		{"закрылось с автоскрытием", 1, 5, domain.ReportClosed, true, true, true},
+		{"дубль", 1, 5, domain.ReportDuplicate, true, false, true},
+		{"неверные данные", 1, 5, domain.ReportWrongInfo, false, false, true},
+		{"неуместный отзыв", 1, 5, domain.ReportInappropriate, false, false, true},
+		{"пустая причина", 1, 5, "", false, false, false},
+		{"неизвестная причина", 1, 5, "spam", false, false, false},
+		{"нулевой пользователь", 0, 5, domain.ReportClosed, false, false, false},
+		{"нулевое заведение", 1, 0, domain.ReportClosed, false, false, false},
+	}
+	for _, tt := range placeTests {
+		t.Run("place_"+tt.name, func(t *testing.T) {
+			repo := &fakeRepo{autoHide: tt.autoHide}
+			p, hidden, err := New(repo, fakeGeo{}).ReportPlace(t.Context(), tt.userID, tt.placeID, tt.reason)
+			if tt.ok != (err == nil) {
+				t.Fatalf("ошибка %v", err)
+			}
+			if !tt.ok {
+				if !errors.Is(err, domain.ErrValidation) {
+					t.Fatalf("ожидалась валидация: %v", err)
+				}
+				return
+			}
+			if p.ID != tt.placeID || hidden != tt.wantHide || repo.lastThreshold != closedReportAutoHideThreshold {
+				t.Fatalf("результат жалобы: place=%+v hidden=%v threshold=%d", p, hidden, repo.lastThreshold)
+			}
+		})
+	}
+
+	dishTests := []struct {
+		name   string
+		reason domain.ReportReason
+		ok     bool
+	}{
+		{"дубль блюда", domain.ReportDuplicate, true},
+		{"неверные данные блюда", domain.ReportWrongInfo, true},
+		{"неуместный отзыв блюда", domain.ReportInappropriate, true},
+		{"закрылось недопустимо для блюда", domain.ReportClosed, false},
+		{"пустая причина блюда", "", false},
+	}
+	for _, tt := range dishTests {
+		t.Run("dish_"+tt.name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			_, err := New(repo, fakeGeo{}).ReportDish(t.Context(), 1, 7, tt.reason)
+			if tt.ok != (err == nil) {
+				t.Fatalf("ошибка %v", err)
+			}
+			if !tt.ok && !errors.Is(err, domain.ErrValidation) {
+				t.Fatalf("ожидалась валидация: %v", err)
+			}
+		})
 	}
 }
 

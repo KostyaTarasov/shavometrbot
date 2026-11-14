@@ -12,22 +12,23 @@ import (
 )
 
 const (
-	ListPageSize                       = 5
-	ListLimit                          = 20
-	MinTrustedRatings                  = 3
-	bayesianPriorScore    domain.Score = 40
-	maxNameLen                         = 100
-	maxAddressLen                      = 200
-	maxReviewLen                       = 300
-	maxPhotoIDLen                      = 256
-	nearbyRadiusM                      = 3000
-	nearbyExtendedRadiusM              = 10000
-	duplicateRadiusM                   = 150
-	searchLimit                        = 10
-	inlineLimit                        = 15
-	similarLimit                       = 5
-	reviewLimit                        = 3
-	dailyRatingLimit                   = 20
+	ListPageSize                               = 5
+	ListLimit                                  = 20
+	MinTrustedRatings                          = 3
+	bayesianPriorScore            domain.Score = 40
+	maxNameLen                                 = 100
+	maxAddressLen                              = 200
+	maxReviewLen                               = 300
+	maxPhotoIDLen                              = 256
+	nearbyRadiusM                              = 3000
+	nearbyExtendedRadiusM                      = 10000
+	duplicateRadiusM                           = 150
+	searchLimit                                = 10
+	inlineLimit                                = 15
+	similarLimit                               = 5
+	reviewLimit                                = 3
+	dailyRatingLimit                           = 20
+	closedReportAutoHideThreshold              = 2
 )
 
 func defaultPrior() domain.RankPrior {
@@ -65,6 +66,7 @@ type Repository interface {
 	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error)
 	CityDishesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error)
 	HidePlace(ctx context.Context, placeID int64, now time.Time) error
+	UnhidePlace(ctx context.Context, placeID int64) error
 	HideDish(ctx context.Context, dishID int64, now time.Time) error
 	MergePlace(ctx context.Context, targetID, duplicateID int64, now time.Time) error
 	VisitCity(ctx context.Context, userID, cityID int64, now time.Time) error
@@ -80,7 +82,8 @@ type Repository interface {
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
-	Report(ctx context.Context, userID int64, kind string, targetID int64, now time.Time) error
+	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, autoHideThreshold int, now time.Time) (bool, error)
+	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) error
 }
 
 type Geocoder interface {
@@ -458,18 +461,51 @@ func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score doma
 	return s.repo.RateDish(ctx, dishID, userID, score, startOfDay(now), dailyRatingLimit, now)
 }
 
-func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64) error {
-	if _, err := s.repo.Place(ctx, placeID); err != nil {
-		return err
+func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason) (domain.Place, bool, error) {
+	if userID <= 0 || placeID <= 0 {
+		return domain.Place{}, false, fmt.Errorf("%w: некорректная жалоба", domain.ErrValidation)
 	}
-	return s.repo.Report(ctx, userID, "place", placeID, s.now())
+	if err := validateReportReason(reason, true); err != nil {
+		return domain.Place{}, false, err
+	}
+	p, err := s.repo.Place(ctx, placeID)
+	if err != nil {
+		return domain.Place{}, false, err
+	}
+	autoHidden, err := s.repo.ReportPlace(ctx, userID, p.ID, reason, closedReportAutoHideThreshold, s.now())
+	if err != nil {
+		return domain.Place{}, false, err
+	}
+	return p, autoHidden, nil
 }
 
-func (s *Service) ReportDish(ctx context.Context, userID, dishID int64) error {
-	if _, err := s.repo.Dish(ctx, dishID); err != nil {
-		return err
+func (s *Service) ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason) (domain.Dish, error) {
+	if userID <= 0 || dishID <= 0 {
+		return domain.Dish{}, fmt.Errorf("%w: некорректная жалоба", domain.ErrValidation)
 	}
-	return s.repo.Report(ctx, userID, "dish", dishID, s.now())
+	if err := validateReportReason(reason, false); err != nil {
+		return domain.Dish{}, err
+	}
+	d, err := s.repo.Dish(ctx, dishID)
+	if err != nil {
+		return domain.Dish{}, err
+	}
+	if err := s.repo.ReportDish(ctx, userID, d.ID, reason, s.now()); err != nil {
+		return domain.Dish{}, err
+	}
+	return d, nil
+}
+
+func validateReportReason(reason domain.ReportReason, place bool) error {
+	switch reason {
+	case domain.ReportClosed:
+		if place {
+			return nil
+		}
+	case domain.ReportDuplicate, domain.ReportWrongInfo, domain.ReportInappropriate:
+		return nil
+	}
+	return domain.ValidationError(domain.ErrInvalidReport)
 }
 
 func (s *Service) SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) error {
@@ -596,6 +632,13 @@ func (s *Service) HidePlace(ctx context.Context, placeID int64) error {
 		return fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
 	}
 	return s.repo.HidePlace(ctx, placeID, s.now())
+}
+
+func (s *Service) UnhidePlace(ctx context.Context, placeID int64) error {
+	if placeID <= 0 {
+		return fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	return s.repo.UnhidePlace(ctx, placeID)
 }
 
 func (s *Service) HideDish(ctx context.Context, dishID int64) error {

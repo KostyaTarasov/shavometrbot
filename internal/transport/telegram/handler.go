@@ -65,8 +65,8 @@ type Catalog interface {
 	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) error
 	HidePlaceReview(ctx context.Context, placeID, userID int64) error
 	HideDishReview(ctx context.Context, dishID, userID int64) error
-	ReportPlace(ctx context.Context, userID, placeID int64) error
-	ReportDish(ctx context.Context, userID, dishID int64) error
+	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason) (domain.Place, bool, error)
+	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason) (domain.Dish, error)
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64) ([]domain.Place, error)
@@ -81,6 +81,7 @@ type Catalog interface {
 	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Place, int, int, error)
 	CityDishesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Dish, int, int, error)
 	HidePlace(ctx context.Context, placeID int64) error
+	UnhidePlace(ctx context.Context, placeID int64) error
 	HideDish(ctx context.Context, dishID int64) error
 	MergePlace(ctx context.Context, targetID, duplicateID int64) error
 }
@@ -506,7 +507,25 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	case "php", "phd":
 		h.showPhoto(ctx, b, userID, lang, action == "php", id)
 	case "fgp", "fgd":
-		h.report(ctx, b, userID, lang, action == "fgp", id)
+		if extra == "" {
+			if action == "fgp" {
+				place, _, err := h.catalog.Place(ctx, id)
+				if err != nil {
+					h.fail(ctx, b, userID, lang, err)
+					return
+				}
+				h.send(ctx, b, userID, reportReasonsView(lang, true, place.ID, place.Name))
+				return
+			}
+			dish, err := h.catalog.Dish(ctx, id)
+			if err != nil {
+				h.fail(ctx, b, userID, lang, err)
+				return
+			}
+			h.send(ctx, b, userID, reportReasonsView(lang, false, dish.ID, dish.Name))
+			return
+		}
+		h.report(ctx, b, userID, lang, action == "fgp", id, domain.ReportReason(extra))
 	case "delask":
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, deleteConfirmView(lang))
@@ -517,7 +536,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		}
 		h.logger.InfoContext(ctx, "данные пользователя удалены", "event", "user_deleted", "user_id", userID)
 		h.send(ctx, b, userID, view{text: t.deletedMeText, markup: mainMenu(lang)})
-	case "hpask", "hdask", "hp", "hd", "mp", "mto", "hmp", "hmd":
+	case "hpask", "hdask", "hp", "hd", "unhp", "mp", "mto", "hmp", "hmd":
 		h.onModeration(ctx, b, userID, lang, action, id, extra)
 	}
 }
@@ -551,6 +570,15 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		h.logger.InfoContext(ctx, "заведение скрыто", "event", "place_hidden", "user_id", userID, "place_id", id)
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.placeHiddenText, markup: mainMenu(lang)})
+	case "unhp":
+		if err := h.catalog.UnhidePlace(ctx, id); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "заведение возвращено в каталог", "event", "place_unhidden", "user_id", userID, "place_id", id)
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.placeUnhiddenText, markup: mainMenu(lang)})
+		h.showPlace(ctx, b, userID, lang, id)
 	case "hd":
 		dish, err := h.catalog.Dish(ctx, id)
 		if err != nil {
@@ -749,30 +777,45 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 	h.send(ctx, b, userID, v)
 }
 
-func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64) {
-	rep, target := h.catalog.ReportDish, "dish"
+func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reason domain.ReportReason) {
 	if place {
-		rep, target = h.catalog.ReportPlace, "place"
+		p, autoHidden, err := h.catalog.ReportPlace(ctx, userID, id, reason)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", "place", "target_id", p.ID, "reason", string(reason), "auto_hidden", autoHidden)
+		reply := tr(lang).reportSavedText
+		if autoHidden {
+			reply = tr(lang).reportAutoHiddenText
+		}
+		h.send(ctx, b, userID, view{text: reply})
+		if autoHidden {
+			cbData := "unhp:" + strconv.FormatInt(p.ID, 10)
+			for _, adminID := range h.users.AdminIDs() {
+				at := tr(h.users.ResolveLang(ctx, adminID, "ru"))
+				h.send(ctx, b, adminID, view{
+					text:   fmt.Sprintf(at.modReportAutoHiddenText, html.EscapeString(p.Name), html.EscapeString(p.CityName), html.EscapeString(reportReasonLabel(at, reason))),
+					markup: inline([]models.InlineKeyboardButton{{Text: at.btnModUnhidePlace, CallbackData: cbData, Style: btnStylePrimary}}),
+				})
+			}
+			return
+		}
+		h.notifyAdmins(ctx, b, true, p.ID, func(at texts) string {
+			return fmt.Sprintf(at.modReportPlaceText, html.EscapeString(p.Name), html.EscapeString(p.CityName), html.EscapeString(reportReasonLabel(at, reason)))
+		})
+		return
 	}
-	if err := rep(ctx, userID, id); err != nil {
+	d, err := h.catalog.ReportDish(ctx, userID, id, reason)
+	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", target, "target_id", id)
+	h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", "dish", "target_id", d.ID, "reason", string(reason))
 	h.send(ctx, b, userID, view{text: tr(lang).reportSavedText})
-	if place {
-		if p, _, err := h.catalog.Place(ctx, id); err == nil {
-			h.notifyAdmins(ctx, b, true, p.ID, func(t texts) string {
-				return fmt.Sprintf(t.modReportPlaceText, html.EscapeString(p.Name), html.EscapeString(p.CityName))
-			})
-		}
-	} else {
-		if d, err := h.catalog.Dish(ctx, id); err == nil {
-			h.notifyAdmins(ctx, b, false, d.ID, func(t texts) string {
-				return fmt.Sprintf(t.modReportDishText, html.EscapeString(d.Name), html.EscapeString(d.PlaceName))
-			})
-		}
-	}
+	h.notifyAdmins(ctx, b, false, d.ID, func(at texts) string {
+		return fmt.Sprintf(at.modReportDishText, html.EscapeString(d.Name), html.EscapeString(d.PlaceName), html.EscapeString(reportReasonLabel(at, reason)))
+	})
 }
 
 func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog) {

@@ -446,6 +446,27 @@ func (s *Store) HidePlace(ctx context.Context, placeID int64, now time.Time) err
 	return nil
 }
 
+func (s *Store) UnhidePlace(ctx context.Context, placeID int64) error {
+	var count int
+	err := s.pool.QueryRow(ctx, `WITH restored AS (
+		UPDATE places
+		SET hidden_at = NULL
+		WHERE id = $1 AND merged_into IS NULL
+		RETURNING id
+	), cleared AS (
+		DELETE FROM reports
+		WHERE target_kind = 'place' AND target_id IN (SELECT id FROM restored) AND reason = 'closed'
+	)
+	SELECT count(*) FROM restored`, placeID).Scan(&count)
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) HideDish(ctx context.Context, dishID int64, now time.Time) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE dishes SET hidden_at = $2 WHERE id = $1 AND hidden_at IS NULL`, dishID, now)
 	if err != nil {
@@ -635,10 +656,60 @@ func (s *Store) DailyRatings(ctx context.Context, userID int64, since time.Time)
 	return count, err
 }
 
-func (s *Store) Report(ctx context.Context, userID int64, kind string, targetID int64, now time.Time) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO reports (user_id, target_kind, target_id, created_at)
-		VALUES ($1, $2, $3, $4)
-		ON CONFLICT (user_id, target_kind, target_id) DO NOTHING`, userID, kind, targetID, now)
+func (s *Store) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, autoHideThreshold int, now time.Time) (bool, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var cityID int64
+	var active bool
+	err = tx.QueryRow(ctx, `SELECT city_id, hidden_at IS NULL FROM places WHERE id = $1 FOR UPDATE`, placeID).Scan(&cityID, &active)
+	if errors.Is(err, pgx.ErrNoRows) || !active {
+		return false, domain.ErrNotFound
+	}
+	if err != nil {
+		return false, err
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
+		VALUES ($1, 'place', $2, $3, $4)
+		ON CONFLICT (user_id, target_kind, target_id) DO UPDATE SET reason = EXCLUDED.reason, created_at = EXCLUDED.created_at`,
+		userID, placeID, string(reason), now); err != nil {
+		return false, err
+	}
+
+	autoHidden := false
+	if reason == domain.ReportClosed && autoHideThreshold > 0 {
+		var verifiedCount int
+		if err := tx.QueryRow(ctx, `SELECT count(*)
+			FROM reports r
+			JOIN user_cities uc ON uc.user_id = r.user_id AND uc.city_id = $2
+			WHERE r.target_kind = 'place' AND r.target_id = $1 AND r.reason = 'closed'`,
+			placeID, cityID).Scan(&verifiedCount); err != nil {
+			return false, err
+		}
+		if verifiedCount >= autoHideThreshold {
+			tag, err := tx.Exec(ctx, `UPDATE places SET hidden_at = $2 WHERE id = $1 AND hidden_at IS NULL`, placeID, now)
+			if err != nil {
+				return false, err
+			}
+			autoHidden = tag.RowsAffected() > 0
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	return autoHidden, nil
+}
+
+func (s *Store) ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) error {
+	_, err := s.pool.Exec(ctx, `INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
+		VALUES ($1, 'dish', $2, $3, $4)
+		ON CONFLICT (user_id, target_kind, target_id) DO UPDATE SET reason = EXCLUDED.reason, created_at = EXCLUDED.created_at`,
+		userID, dishID, string(reason), now)
 	return err
 }
 

@@ -266,10 +266,60 @@ func TestCatalogQueries(t *testing.T) {
 	if count, err := s.DailyRatings(ctx, 2, now.Add(-time.Hour)); err != nil || count != 2 {
 		t.Fatalf("число оценок за день: %d, %v", count, err)
 	}
-	if err := s.Report(ctx, 1, "place", near, now); err != nil {
+	if _, _, err := s.UpsertUser(ctx, domain.User{ID: 3, FirstName: "Нино"}, domain.LangRU, "", now); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Report(ctx, 1, "place", near, now); err != nil {
+	if err := s.VisitCity(ctx, 3, city.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	closingPlace, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Под закрытие", Address: "Тверская, 5"}, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closingDish, err := s.AddDish(ctx, domain.Dish{PlaceID: closingPlace, Name: "Донер"}, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ReportDish(ctx, 1, closingDish, domain.ReportWrongInfo, now); err != nil {
+		t.Fatalf("жалоба на блюдо: %v", err)
+	}
+	if err := s.ReportDish(ctx, 1, closingDish, domain.ReportDuplicate, now.Add(time.Minute)); err != nil {
+		t.Fatalf("повторная жалоба на блюдо: %v", err)
+	}
+	if autoHidden, err := s.ReportPlace(ctx, 1, closingPlace, domain.ReportClosed, 2, now); err != nil || autoHidden {
+		t.Fatalf("одна подтверждённая жалоба не должна скрывать: hidden=%v, err=%v", autoHidden, err)
+	}
+	if autoHidden, err := s.ReportPlace(ctx, 1, closingPlace, domain.ReportClosed, 2, now.Add(time.Minute)); err != nil || autoHidden {
+		t.Fatalf("повтор от того же пользователя не должен скрывать: hidden=%v, err=%v", autoHidden, err)
+	}
+	if autoHidden, err := s.ReportPlace(ctx, 2, closingPlace, domain.ReportClosed, 2, now); err != nil || autoHidden {
+		t.Fatalf("жалоба без подтверждённого города не должна скрывать: hidden=%v, err=%v", autoHidden, err)
+	}
+	if autoHidden, err := s.ReportPlace(ctx, 3, closingPlace, domain.ReportDuplicate, 2, now); err != nil || autoHidden {
+		t.Fatalf("другая причина жалобы не должна скрывать: hidden=%v, err=%v", autoHidden, err)
+	}
+	if _, err := s.Place(ctx, closingPlace); err != nil {
+		t.Fatalf("заведение должно оставаться видимым до второй жалобы о закрытии: %v", err)
+	}
+	if autoHidden, err := s.ReportPlace(ctx, 3, closingPlace, domain.ReportClosed, 2, now.Add(time.Minute)); err != nil || !autoHidden {
+		t.Fatalf("вторая подтверждённая жалоба о закрытии должна скрывать: hidden=%v, err=%v", autoHidden, err)
+	}
+	if _, err := s.Place(ctx, closingPlace); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("автоскрытое заведение доступно: %v", err)
+	}
+	if err := s.UnhidePlace(ctx, closingPlace); err != nil {
+		t.Fatalf("восстановление автоскрытого заведения: %v", err)
+	}
+	if restored, err := s.Place(ctx, closingPlace); err != nil || restored.ID != closingPlace {
+		t.Fatalf("восстановленное заведение недоступно: %+v, %v", restored, err)
+	}
+	if autoHidden, err := s.ReportPlace(ctx, 1, closingPlace, domain.ReportClosed, 2, now.Add(2*time.Minute)); err != nil || autoHidden {
+		t.Fatalf("после восстановления модератором одна жалоба снова не должна скрывать: hidden=%v, err=%v", autoHidden, err)
+	}
+	if err := s.UnhidePlace(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("объединённый дубль не должен восстанавливаться UnhidePlace: %v", err)
+	}
+	if err := s.HidePlace(ctx, closingPlace, now); err != nil {
 		t.Fatal(err)
 	}
 	pt := domain.Point{Lat: 41.7, Lon: 44.8}

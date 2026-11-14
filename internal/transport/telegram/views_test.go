@@ -325,3 +325,22 @@ func TestStatsView(t *testing.T) {
 		}
 	}
 }
+
+func TestReportReasonsView(t *testing.T) {
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		pv := reportReasonsView(lang, true, 9, "<b>Шаурма</b>")
+		if strings.Contains(pv.text, "<b>Шаурма</b>") || !strings.Contains(pv.text, "&lt;b&gt;Шаурма&lt;/b&gt;") {
+			t.Fatalf("lang=%s: название заведения не экранировано: %s", lang, pv.text)
+		}
+		pRows := pv.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+		if len(pRows) != 5 || pRows[0][0].CallbackData != "fgp:9:closed" || pRows[4][0].CallbackData != "p:9" {
+			t.Fatalf("lang=%s: неожиданные кнопки жалобы на заведение: %+v", lang, pRows)
+		}
+
+		dv := reportReasonsView(lang, false, 12, "Классика")
+		dRows := dv.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+		if len(dRows) != 4 || dRows[0][0].CallbackData != "fgd:12:duplicate" || dRows[3][0].CallbackData != "d:12" {
+			t.Fatalf("lang=%s: неожиданные кнопки жалобы на блюдо: %+v", lang, dRows)
+		}
+	}
+}
