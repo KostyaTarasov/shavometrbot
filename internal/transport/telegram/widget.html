@@ -350,6 +350,7 @@ body {
     });
   }
   var trk = document.getElementById("trk");
+  var grabOffset = 0;
   function scoreFromX(clientX) {
     if (!rect || rect.width <= 0) return score || 10;
     var span = rect.width - 44;
@@ -360,12 +361,15 @@ body {
     prevScore = score;
     rect = trk.getBoundingClientRect();
     try { trk.setPointerCapture(e.pointerId); } catch (err) {}
-    setScore(scoreFromX(e.clientX), true);
+    grabOffset = score >= 10 && e.target.id === "thb"
+      ? e.clientX - e.target.getBoundingClientRect().left - 22
+      : 0;
+    setScore(scoreFromX(e.clientX - grabOffset), true);
     render();
   });
   trk.addEventListener("pointermove", function (e) {
     if (!rect) return;
-    setScore(scoreFromX(e.clientX), true);
+    setScore(scoreFromX(e.clientX - grabOffset), true);
     render();
   });
   function endDrag(save) {
