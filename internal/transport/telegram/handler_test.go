@@ -973,7 +973,7 @@ func TestHandlerLocalizedValidationAndEarlyDishCheck(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{
 		lang:   domain.LangEN,
-		dialog: domain.Dialog{Step: domain.StepPlaceScore, TargetID: 5},
+		dialog: domain.Dialog{Step: domain.StepDishName, TargetID: 5},
 	}
 	cat := &stubCatalog{
 		places: []domain.Place{{ID: 5, Name: "Shawarma #1", CityID: 1, CityName: "Tbilisi"}},
@@ -985,12 +985,12 @@ func TestHandlerLocalizedValidationAndEarlyDishCheck(t *testing.T) {
 		Message: &models.Message{
 			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
 			From: &models.User{ID: 10, LanguageCode: "en"},
-			Text: "9",
+			Text: strings.Repeat("a", 101),
 		},
 	})
 	calls := fb.listCalls()
-	if len(calls) != 1 || !strings.Contains(calls[0].body["text"].(string), tr(domain.LangEN).errScoreRange) {
-		t.Fatalf("ожидалась локализованная ошибка оценки на EN: %+v", calls)
+	if len(calls) != 1 || !strings.Contains(calls[0].body["text"].(string), tr(domain.LangEN).errNameTooLong) {
+		t.Fatalf("ожидалась локализованная ошибка длины названия на EN: %+v", calls)
 	}
 
 	users.lang = domain.LangKA

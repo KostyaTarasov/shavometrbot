@@ -5,36 +5,9 @@ import (
 	"testing"
 )
 
-func TestParseScore(t *testing.T) {
-	tests := []struct {
-		in   string
-		want Score
-		ok   bool
-	}{
-		{"4", 40, true},
-		{"4.4", 44, true},
-		{" 4,4 ", 44, true},
-		{"1.0", 10, true},
-		{"5", 50, true},
-		{"5.1", 0, false},
-		{"0.9", 0, false},
-		{"4.45", 0, false},
-		{"4.", 0, false},
-		{"44", 0, false},
-		{"-1", 0, false},
-		{"четыре", 0, false},
-	}
-	for _, tt := range tests {
-		got, err := ParseScore(tt.in)
-		if tt.ok != (err == nil) || got != tt.want {
-			t.Errorf("ParseScore(%q) = %v, %v", tt.in, got, err)
-		}
-		if err != nil && !errors.Is(err, ErrValidation) {
-			t.Errorf("ParseScore(%q): ошибка не валидации: %v", tt.in, err)
-		}
-	}
-	if s := Score(44).String(); s != "4.4" {
-		t.Errorf("Score(44) = %q", s)
+func TestScoreString(t *testing.T) {
+	if got := Score(44).String(); got != "4.4" {
+		t.Errorf("Score(44) = %q", got)
 	}
 }
 

@@ -802,8 +802,6 @@ func duplicateDishView(lang domain.Lang, d domain.Dish) view {
 func validationReason(lang domain.Lang, err error) string {
 	t := tr(lang)
 	switch {
-	case errors.Is(err, domain.ErrScoreStep):
-		return t.errScoreStep
 	case errors.Is(err, domain.ErrScoreRange):
 		return t.errScoreRange
 	case errors.Is(err, domain.ErrPriceFormat):

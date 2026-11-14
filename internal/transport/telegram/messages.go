@@ -224,7 +224,6 @@ type texts struct {
 	notFoundText           string
 	internalErrorText      string
 	errScoreRange          string
-	errScoreStep           string
 	errPriceFormat         string
 	errNameEmpty           string
 	errNameTooLong         string
@@ -388,7 +387,7 @@ var locales = map[domain.Lang]texts{
 		askDishNameText:        "Какое блюдо добавить в «%s»? Например: <i>Шаурма классическая</i>",
 		askDishPriceText:       "Сколько стоит «%s»? Напиши число, например <i>12.50</i>\nНе знаешь — отправь «-»",
 		askUpdateDishPriceText: "Какая сейчас цена у «%s»? Напиши число, например <i>12.50</i>",
-		askRateText:            "Оцени «%s» от 1 до 5\nМожно точнее — просто напиши, например <b>4.4</b>",
+		askRateText:            "Оцени «%s» от 1 до 5",
 		askReviewText:          "💬 Напиши короткий отзыв (до 300 символов) или пришли фото шаурмы",
 		rateLimitText:          "⏳ Достигнут лимит оценок за 24 часа. Попробуй позже",
 		askMergeTargetText:     "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
@@ -438,7 +437,6 @@ var locales = map[domain.Lang]texts{
 		notFoundText:       "Не нашёл — возможно, запись скрыли",
 		internalErrorText:  "Что-то пошло не так, попробуй ещё раз",
 		errScoreRange:      "оценка должна быть числом от 1 до 5",
-		errScoreStep:       "после запятой нужна одна цифра, например 4.4",
 		errPriceFormat:     "цена должна быть числом, например 14 или 12.50",
 		errNameEmpty:       "напиши название",
 		errNameTooLong:     "название длиннее 100 символов",
@@ -614,7 +612,7 @@ var locales = map[domain.Lang]texts{
 		askDishNameText:        "Which dish to add to \"%s\"? For example: <i>Classic shawarma</i>",
 		askDishPriceText:       "How much does \"%s\" cost? Enter a number, e.g. <i>12.50</i>\nIf unknown, send \"-\"",
 		askUpdateDishPriceText: "What is the current price of \"%s\"? Enter a number, e.g. <i>12.50</i>",
-		askRateText:            "Rate \"%s\" from 1 to 5\nFor a precise score, just type it, e.g. <b>4.4</b>",
+		askRateText:            "Rate \"%s\" from 1 to 5",
 		askReviewText:          "💬 Write a short review (up to 300 characters) or send a photo of the shawarma",
 		rateLimitText:          "⏳ 24-hour rating limit reached. Please try again later",
 		askMergeTargetText:     "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
@@ -664,7 +662,6 @@ var locales = map[domain.Lang]texts{
 		notFoundText:       "Not found — it may have been hidden",
 		internalErrorText:  "Something went wrong, please try again",
 		errScoreRange:      "Score must be a number from 1 to 5",
-		errScoreStep:       "Use one decimal digit, e.g. 4.4",
 		errPriceFormat:     "Price must be a number, e.g. 14 or 12.50",
 		errNameEmpty:       "Please enter a name",
 		errNameTooLong:     "Name must be up to 100 characters",
@@ -840,7 +837,7 @@ var locales = map[domain.Lang]texts{
 		askDishNameText:        "რომელი კერძი დავამატოთ «%s»-ში? მაგალითად: <i>კლასიკური შაურმა</i>",
 		askDishPriceText:       "რა ღირს «%s»? დაწერეთ რიცხვი, მაგალითად <i>12.50</i>\nთუ არ იცით — გაგზავნეთ «-»",
 		askUpdateDishPriceText: "რა ღირს ახლა «%s»? დაწერეთ რიცხვი, მაგალითად <i>12.50</i>",
-		askRateText:            "შეაფასეთ «%s» 1-დან 5-მდე\nუფრო ზუსტად — უბრალოდ მოგვწერეთ, მაგალითად <b>4.4</b>",
+		askRateText:            "შეაფასეთ «%s» 1-დან 5-მდე",
 		askReviewText:          "💬 დაწერეთ მოკლე მიმოხილვა (300 სიმბოლომდე) ან გამოგზავნეთ შაურმის ფოტო",
 		rateLimitText:          "⏳ 24 საათის შეფასებების ლიმიტი ამოიწურა. სცადეთ მოგვიანებით",
 		askMergeTargetText:     "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
@@ -890,7 +887,6 @@ var locales = map[domain.Lang]texts{
 		notFoundText:       "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
 		internalErrorText:  "დაფიქსირდა შეცდომა, სცადეთ თავიდან",
 		errScoreRange:      "შეფასება უნდა იყოს რიცხვი 1-დან 5-მდე",
-		errScoreStep:       "მძიმის შემდეგ ერთი ციფრი დაწერეთ, მაგ. 4.4",
 		errPriceFormat:     "ფასი უნდა იყოს რიცხვი, მაგალითად 14 ან 12.50",
 		errNameEmpty:       "შეიყვანეთ დასახელება",
 		errNameTooLong:     "დასახელება 100 სიმბოლომდე უნდა იყოს",

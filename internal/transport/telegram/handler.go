@@ -357,13 +357,6 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.dishPriceUpdatedText, markup: mainMenu(lang)})
 		h.showDish(ctx, b, userID, lang, d.TargetID)
-	case domain.StepPlaceScore, domain.StepDishScore:
-		score, err := domain.ParseScore(text)
-		if err != nil {
-			h.fail(ctx, b, userID, lang, err)
-			return
-		}
-		h.saveScore(ctx, b, userID, lang, d.Step == domain.StepPlaceScore, d.TargetID, score, "text")
 	case domain.StepPlaceReview, domain.StepDishReview:
 		if msg.MediaGroupID != "" && h.isHandledReviewAlbum(userID, msg.MediaGroupID) {
 			return
@@ -764,11 +757,11 @@ func (h *Handler) startRate(ctx context.Context, b *bot.Bot, userID int64, lang 
 }
 
 func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, name string) {
-	s, kind := domain.StepDishScore, "d"
+	kind := "d"
 	if place {
-		s, kind = domain.StepPlaceScore, "p"
+		kind = "p"
 	}
-	h.setDialog(ctx, userID, domain.Dialog{Step: s, TargetID: id})
+	h.reset(ctx, userID)
 	myScore := h.userTargetScore(ctx, userID, place, id)
 	v := rateView(lang, name, kind, id, myScore)
 	if place {

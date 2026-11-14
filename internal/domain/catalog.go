@@ -11,7 +11,6 @@ var (
 	ErrGeoUnavailable     = errors.New("геокодер недоступен")
 	ErrRateLimit          = errors.New("превышен дневной лимит оценок")
 	ErrScoreRange         = errors.New("оценка должна быть числом от 1 до 5")
-	ErrScoreStep          = errors.New("после запятой нужна одна цифра")
 	ErrPriceFormat        = errors.New("цена должна быть числом, например 290 или 12.50")
 	ErrNameEmpty          = errors.New("пустое название")
 	ErrNameTooLong        = errors.New("название длиннее 100 символов")

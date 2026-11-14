@@ -72,8 +72,6 @@ const (
 	StepDishPriceUpdate Step = "dish_price_update"
 	StepPlaceCity       Step = "place_city"
 	StepNearby          Step = "nearby"
-	StepPlaceScore      Step = "place_score"
-	StepDishScore       Step = "dish_score"
 	StepPlaceReview     Step = "place_review"
 	StepDishReview      Step = "dish_review"
 )
