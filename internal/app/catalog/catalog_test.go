@@ -25,6 +25,7 @@ type fakeRepo struct {
 	reminderErr   error
 	dueNow        time.Time
 	dueLimit      int
+	redirectedID  int64
 	authorsLimit  int
 	unhidden      []int64
 	merged        [2]int64
@@ -79,6 +80,9 @@ func (f *fakeRepo) PlaceCountry(context.Context, int64) (domain.Country, error) 
 }
 
 func (f *fakeRepo) Place(_ context.Context, id int64) (domain.Place, error) {
+	if f.redirectedID > 0 {
+		id = f.redirectedID
+	}
 	return domain.Place{ID: id, CityID: 7, Name: "Шаурма"}, nil
 }
 
@@ -122,8 +126,8 @@ func (f *fakeRepo) SetRatingReminder(_ context.Context, _, _ int64, dueAt time.T
 	return f.reminderErr
 }
 
-func (f *fakeRepo) CancelRatingReminder(_ context.Context, placeID, userID int64) error {
-	f.deleted = append(f.deleted, [2]int64{placeID, userID})
+func (f *fakeRepo) CancelRatingReminder(_ context.Context, userID, placeID int64) error {
+	f.deleted = append(f.deleted, [2]int64{userID, placeID})
 	return f.reminderErr
 }
 
@@ -992,8 +996,11 @@ func TestRatingReminders(t *testing.T) {
 			}
 		})
 	}
-	repo := &fakeRepo{}
+	repo := &fakeRepo{redirectedID: 9}
 	svc := New(repo)
+	if err := svc.CancelRatingReminder(t.Context(), 7, 3); err != nil || len(repo.deleted) != 2 || repo.deleted[0] != [2]int64{7, 3} || repo.deleted[1] != [2]int64{7, 9} {
+		t.Fatalf("отмена после слияния дублей: %v, обращения: %+v", err, repo.deleted)
+	}
 	svc.now = func() time.Time { return at(15, 16, 30) }
 	due, err := svc.DueRatingReminders(t.Context())
 	if err != nil || len(due) != 1 || due[0].Lang != domain.LangKA || !repo.dueNow.Equal(at(15, 16, 30)) || repo.dueLimit != reminderBatchLimit {

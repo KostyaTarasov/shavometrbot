@@ -391,7 +391,9 @@ func (s *Store) RatePlace(ctx context.Context, placeID, userID int64, score doma
 				(SELECT count(*) FROM dish_ratings WHERE user_id = $2 AND created_at >= $5)
 			) < $6::int
 		ON CONFLICT (place_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
-		RETURNING 1
+		RETURNING place_id
+	), cleared AS (
+		DELETE FROM rating_reminders WHERE user_id = $2 AND place_id IN (SELECT place_id FROM saved)
 	)
 	SELECT EXISTS (SELECT 1 FROM target), EXISTS (SELECT 1 FROM saved)`,
 		placeID, userID, score, now, since, dailyLimit)
@@ -544,6 +546,18 @@ func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now
 		},
 		{
 			`DELETE FROM saved_places WHERE place_id = $1`,
+			[]any{duplicateID},
+		},
+		{
+			`INSERT INTO rating_reminders (user_id, place_id, due_at)
+			SELECT rr.user_id, $1, rr.due_at FROM rating_reminders rr
+			WHERE rr.place_id = $2
+				AND NOT EXISTS (SELECT 1 FROM place_ratings r WHERE r.place_id = $1 AND r.user_id = rr.user_id)
+			ON CONFLICT (user_id, place_id) DO UPDATE SET due_at = LEAST(rating_reminders.due_at, EXCLUDED.due_at)`,
+			[]any{targetID, duplicateID},
+		},
+		{
+			`DELETE FROM rating_reminders WHERE place_id = $1`,
 			[]any{duplicateID},
 		},
 		{

@@ -676,6 +676,11 @@ func (s *Service) CancelRatingReminder(ctx context.Context, userID, placeID int6
 	if err := s.repo.CancelRatingReminder(ctx, userID, placeID); err != nil {
 		return fmt.Errorf("отмена напоминания об оценке: %w", err)
 	}
+	if p, err := s.repo.Place(ctx, placeID); err == nil && p.ID > 0 && p.ID != placeID {
+		if err := s.repo.CancelRatingReminder(ctx, userID, p.ID); err != nil {
+			return fmt.Errorf("отмена напоминания об оценке: %w", err)
+		}
+	}
 	return nil
 }
 

@@ -265,6 +265,12 @@ func TestCatalogQueries(t *testing.T) {
 	if saved, err := s.ToggleSavedPlace(ctx, 2, dupPlace, now); err != nil || !saved {
 		t.Fatalf("сохранение заведения: %v, %v", saved, err)
 	}
+	if _, _, err := s.UpsertUser(ctx, domain.User{ID: 3, FirstName: "Гость"}, domain.LangEN, "", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRatingReminder(ctx, 3, dupPlace, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 	dupDishSame, err := s.AddDish(ctx, domain.Dish{PlaceID: dupPlace, Name: "классика"}, 1, now)
 	if err != nil {
 		t.Fatal(err)
@@ -278,6 +284,9 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if err := s.MergePlace(ctx, near, dupPlace, now); err != nil {
 		t.Fatal(err)
+	}
+	if dueMerged, err := s.TakeDueRatingReminders(ctx, now.Add(2*time.Hour), 10); err != nil || len(dueMerged) != 1 || dueMerged[0] != (domain.RatingReminder{UserID: 3, Lang: domain.LangEN, PlaceID: near, PlaceName: "Рядом"}) {
+		t.Fatalf("напоминание не перенесено при объединении: %+v, %v", dueMerged, err)
 	}
 	if isSaved, err := s.IsPlaceSaved(ctx, 2, near); err != nil || !isSaved {
 		t.Fatalf("закладка не перенесена при объединении: %v, %v", isSaved, err)
