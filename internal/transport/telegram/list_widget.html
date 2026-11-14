@@ -276,17 +276,21 @@ body {
     state.e = "";
     reqTimes.push(Date.now());
     render();
-    try {
-      w.request(payload, function (res) {
-        busy = false;
-        statusMsg = "";
-        onDone(res);
-        render();
-      });
-    } catch (e) {
+    function failed() {
       busy = false;
       statusMsg = "";
+      state.e = state.u[9] || state.u[8];
       render();
+    }
+    try {
+      w.request(payload).then(function (answer) {
+        busy = false;
+        statusMsg = "";
+        onDone(answer.result);
+        render();
+      }).catch(failed);
+    } catch (e) {
+      failed();
     }
     return true;
   }
@@ -420,12 +424,10 @@ body {
   if (state.p === 1 && !probed && w.request) {
     probed = true;
     reqTimes.push(Date.now());
-    try { w.request("seen"); } catch (e) {}
+    try { w.request("seen").catch(function () {}); } catch (e) {}
   }
   if (w.onEvent) {
     w.onEvent("chatDataChanged", function () {
-      busy = false;
-      statusMsg = "";
       applyData(w.chatData);
       render();
     });

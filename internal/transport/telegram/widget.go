@@ -56,7 +56,7 @@ type widgetData struct {
 	MyScore int       `json:"m,omitempty"`
 	Probe   int       `json:"p,omitempty"`
 	Err     string    `json:"e,omitempty"`
-	Labels  [8]string `json:"l"`
+	Labels  [9]string `json:"l"`
 }
 
 func placeWidget(lang domain.Lang, p domain.Place, myScore domain.Score) *widgetSpec {
@@ -119,7 +119,7 @@ func buildChatData(spec widgetSpec, probe bool) string {
 		MyScore: spec.myScore,
 		Probe:   p,
 		Err:     truncateUTF8Bytes(spec.errText, maxErrBytes),
-		Labels: [8]string{
+		Labels: [9]string{
 			t.wPresetGreat,
 			t.wPresetOkay,
 			t.wPresetMeh,
@@ -128,6 +128,7 @@ func buildChatData(spec widgetSpec, probe bool) string {
 			t.wSaving,
 			t.wSavedPrefix,
 			t.wDragHint,
+			t.internalErrorText,
 		},
 	}
 	raw, err := json.Marshal(payload)

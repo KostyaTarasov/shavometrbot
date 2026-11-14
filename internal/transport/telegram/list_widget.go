@@ -52,7 +52,7 @@ type listWidgetData struct {
 	Total int             `json:"n"`
 	Probe int             `json:"p,omitempty"`
 	Err   string          `json:"e,omitempty"`
-	UI    *[9]string      `json:"u,omitempty"`
+	UI    *[10]string     `json:"u,omitempty"`
 	Items []listWidgetRow `json:"x"`
 }
 
@@ -166,7 +166,7 @@ func buildListChatData(spec listWidgetSpec, probe bool) string {
 	if spec.mode == "n" || spec.mode == "nx" {
 		sort0, sort1 = t.wSortNear, t.wSortRating
 	}
-	ui := [9]string{
+	ui := [10]string{
 		t.wTabPlaces,
 		t.wTabDishes,
 		sort0,
@@ -176,6 +176,7 @@ func buildListChatData(spec listWidgetSpec, probe bool) string {
 		t.wOpening,
 		t.fewRatings,
 		t.wWaitHint,
+		t.internalErrorText,
 	}
 	p := 0
 	if probe {

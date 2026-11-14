@@ -341,11 +341,10 @@ body {
   applyData(w.chatData);
   if (state.p === 1 && !probed && w.request) {
     probed = true;
-    try { w.request("seen"); } catch (e) {}
+    try { w.request("seen").catch(function () {}); } catch (e) {}
   }
   if (w.onEvent) {
     w.onEvent("chatDataChanged", function () {
-      busy = false;
       state.e = "";
       applyData(w.chatData);
     });
@@ -404,22 +403,24 @@ body {
     state.e = "";
     render();
     var req = (state.k === "d" ? "r:d:" : "r:") + state.i + ":" + score;
-    try {
-      w.request(req, function (res) {
-        busy = false;
-        if (res && typeof res === "string") {
-          applyData(res);
-          if (!state.e) clearDraft();
-        } else if (res && typeof res === "object") {
-          if (res.data) applyData(res.data);
-          if (res.error) state.e = String(res.error);
-          if (!state.e) clearDraft();
-        }
-        render();
-      });
-    } catch (e) {
+    function failed() {
       busy = false;
+      state.e = state.l[8] || "⚠";
       render();
+    }
+    try {
+      w.request(req).then(function (answer) {
+        var data = JSON.parse(answer.result);
+        if (!data || (!data.e && !data.m)) {
+          failed();
+          return;
+        }
+        busy = false;
+        if (!data.e && loadDraft() === data.m) clearDraft();
+        applyData(data);
+      }).catch(failed);
+    } catch (e) {
+      failed();
     }
   });
 })();
