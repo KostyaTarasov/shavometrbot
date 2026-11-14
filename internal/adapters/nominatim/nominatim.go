@@ -16,18 +16,29 @@ import (
 )
 
 const (
-	DefaultBaseURL = "https://nominatim.openstreetmap.org"
-	userAgent      = "shavometrbot/1.0 (+https://t.me/shavometrbot)"
-	minInterval    = 1100 * time.Millisecond
+	DefaultBaseURL  = "https://nominatim.openstreetmap.org"
+	userAgent       = "shavometrbot/1.0 (+https://t.me/shavometrbot)"
+	minInterval     = 1100 * time.Millisecond
+	cacheTTL        = 24 * time.Hour
+	maxCacheEntries = 512
 )
+
+type cachedCity struct {
+	city      domain.GeoCity
+	expiresAt time.Time
+}
 
 type Client struct {
 	base     string
 	http     *http.Client
 	interval time.Duration
+	now      func() time.Time
 
 	mu   sync.Mutex
 	last time.Time
+
+	cacheMu sync.Mutex
+	cache   map[string]cachedCity
 }
 
 func New(base string) *Client {
@@ -35,6 +46,8 @@ func New(base string) *Client {
 		base:     strings.TrimRight(base, "/"),
 		http:     &http.Client{Timeout: 10 * time.Second},
 		interval: minInterval,
+		now:      time.Now,
+		cache:    make(map[string]cachedCity),
 	}
 }
 
@@ -53,9 +66,14 @@ type place struct {
 }
 
 func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, error) {
+	lat, lon := roundCoord(p.Lat), roundCoord(p.Lon)
+	key := lat + "," + lon
+	if cached, ok := c.loadCached(key); ok {
+		return cached, nil
+	}
 	q := url.Values{
 		"format": {"jsonv2"}, "zoom": {"10"}, "addressdetails": {"1"},
-		"lat": {roundCoord(p.Lat)}, "lon": {roundCoord(p.Lon)},
+		"lat": {lat}, "lon": {lon},
 	}
 	var r place
 	if err := c.get(ctx, "/reverse", q, &r); err != nil {
@@ -66,7 +84,46 @@ func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, e
 	if name == "" || osmType == "" || r.OSMID <= 0 || len(r.Address.CountryCode) != 2 {
 		return domain.GeoCity{}, fmt.Errorf("%w: город по точке", domain.ErrNotFound)
 	}
-	return domain.GeoCity{OSMType: osmType, OSMID: r.OSMID, CountryCode: strings.ToUpper(r.Address.CountryCode), Name: name}, nil
+	city := domain.GeoCity{OSMType: osmType, OSMID: r.OSMID, CountryCode: strings.ToUpper(r.Address.CountryCode), Name: name}
+	c.storeCached(key, city)
+	return city, nil
+}
+
+func (c *Client) loadCached(key string) (domain.GeoCity, bool) {
+	c.cacheMu.Lock()
+	defer c.cacheMu.Unlock()
+	entry, ok := c.cache[key]
+	if !ok {
+		return domain.GeoCity{}, false
+	}
+	if !c.now().Before(entry.expiresAt) {
+		delete(c.cache, key)
+		return domain.GeoCity{}, false
+	}
+	return entry.city, true
+}
+
+func (c *Client) storeCached(key string, city domain.GeoCity) {
+	now := c.now()
+	c.cacheMu.Lock()
+	defer c.cacheMu.Unlock()
+	if _, exists := c.cache[key]; !exists && len(c.cache) >= maxCacheEntries {
+		var oldestKey string
+		var oldestExp time.Time
+		for k, v := range c.cache {
+			if !now.Before(v.expiresAt) {
+				delete(c.cache, k)
+				continue
+			}
+			if oldestKey == "" || v.expiresAt.Before(oldestExp) {
+				oldestKey, oldestExp = k, v.expiresAt
+			}
+		}
+		if len(c.cache) >= maxCacheEntries && oldestKey != "" {
+			delete(c.cache, oldestKey)
+		}
+	}
+	c.cache[key] = cachedCity{city: city, expiresAt: now.Add(cacheTTL)}
 }
 
 func roundCoord(v float64) string {
