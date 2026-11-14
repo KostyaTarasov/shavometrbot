@@ -529,11 +529,15 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		if action == "xp" {
 			target, remove, show = "place", h.catalog.DeletePlaceRating, h.showPlace
 		}
-		if err := remove(ctx, userID, id); err != nil {
+		err := remove(ctx, userID, id)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.logger.InfoContext(ctx, "оценка удалена автором", "event", "rating_deleted", "user_id", userID, "target", target, "target_id", id)
+		if err == nil {
+			h.logger.InfoContext(ctx, "оценка удалена автором", "event", "rating_deleted", "user_id", userID, "target", target, "target_id", id)
+		}
+		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.ratingDeletedText, markup: mainMenu(lang)})
 		show(ctx, b, userID, lang, id)
 	case "loc":

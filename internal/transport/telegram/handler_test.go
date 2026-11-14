@@ -1430,7 +1430,8 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 				placeScores: map[int64]domain.Score{5: 40},
 				dishScores:  map[int64]domain.Score{7: 45},
 			}
-			h := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			users := &stubUsers{lang: domain.LangRU}
+			h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
 			press := func(data string) string {
 				before := len(fb.listCalls())
 				h.Handle(t.Context(), fb.bot, &models.Update{
@@ -1441,6 +1442,9 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 			if card := press(tt.card); !strings.Contains(card, tt.ask) || !strings.Contains(card, tt.review) {
 				t.Fatalf("в карточке со своей оценкой нет кнопок отзыва и удаления: %s", card)
 			}
+			if press(tt.review); users.dialog.Step == "" {
+				t.Fatal("кнопка отзыва не открыла шаг отзыва")
+			}
 			if confirm := press(tt.ask); !strings.Contains(confirm, `"`+tt.ok+`"`) {
 				t.Fatalf("ожидалось подтверждение удаления: %s", confirm)
 			}
@@ -1448,11 +1452,15 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 				t.Fatalf("оценка удалена до подтверждения: %+v, %+v", cat.placeScores, cat.dishScores)
 			}
 			after := press(tt.ok)
-			if len(cat.placeScores)+len(cat.dishScores) != 1 || strings.Contains(after, tt.ask) {
-				t.Fatalf("оценка не удалена или кнопка осталась в карточке: %s", after)
+			deleted := tr(domain.LangRU).ratingDeletedText
+			if len(cat.placeScores)+len(cat.dishScores) != 1 || !strings.Contains(after, deleted) || !strings.Contains(after, "Шаурма №1") || strings.Contains(after, tt.ask) {
+				t.Fatalf("оценка не удалена, нет подтверждения с карточкой или кнопка осталась: %s", after)
 			}
-			if again := press(tt.ok); strings.Contains(again, tr(domain.LangRU).ratingDeletedText) {
-				t.Fatalf("повторное удаление не должно подтверждаться: %s", again)
+			if users.dialog.Step != "" {
+				t.Fatalf("шаг отзыва не сброшен после удаления оценки: %+v", users.dialog)
+			}
+			if again := press(tt.ok); !strings.Contains(again, deleted) || strings.Contains(again, tr(domain.LangRU).notFoundText) {
+				t.Fatalf("повторное подтверждение должно отвечать как удаление: %s", again)
 			}
 		})
 	}
