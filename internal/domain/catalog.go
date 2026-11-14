@@ -129,6 +129,13 @@ type CityStat struct {
 	Rating Rating
 }
 
+type RatingReminder struct {
+	UserID    int64
+	Lang      Lang
+	PlaceID   int64
+	PlaceName string
+}
+
 type TopAuthor struct {
 	Name    string
 	Ratings int

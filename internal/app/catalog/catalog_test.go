@@ -21,6 +21,10 @@ type fakeRepo struct {
 	hidden        []int64
 	deleted       [][2]int64
 	authorsCityID int64
+	reminderDue   time.Time
+	reminderErr   error
+	dueNow        time.Time
+	dueLimit      int
 	authorsLimit  int
 	unhidden      []int64
 	merged        [2]int64
@@ -111,6 +115,21 @@ func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
 
 func (f *fakeRepo) PreferredCityID(context.Context, int64) (int64, error) {
 	return f.lastCityID, nil
+}
+
+func (f *fakeRepo) SetRatingReminder(_ context.Context, _, _ int64, dueAt time.Time) error {
+	f.reminderDue = dueAt
+	return f.reminderErr
+}
+
+func (f *fakeRepo) CancelRatingReminder(_ context.Context, placeID, userID int64) error {
+	f.deleted = append(f.deleted, [2]int64{placeID, userID})
+	return f.reminderErr
+}
+
+func (f *fakeRepo) TakeDueRatingReminders(_ context.Context, now time.Time, limit int) ([]domain.RatingReminder, error) {
+	f.dueNow, f.dueLimit = now, limit
+	return []domain.RatingReminder{{UserID: 7, Lang: domain.LangKA, PlaceID: 3, PlaceName: "Шаурма №1"}}, f.reminderErr
 }
 
 func (f *fakeRepo) CityTopAuthors(_ context.Context, cityID int64, limit int) ([]domain.TopAuthor, error) {
@@ -928,5 +947,56 @@ func TestCityTopAuthors(t *testing.T) {
 				t.Fatalf("топ авторов: %+v, %+v, %v, repo=%d/%d", c, authors, err, repo.authorsCityID, repo.authorsLimit)
 			}
 		})
+	}
+}
+
+func TestRatingReminders(t *testing.T) {
+	tbilisi := time.FixedZone("Asia/Tbilisi", 4*60*60)
+	at := func(day, hour, minute int) time.Time { return time.Date(2026, 11, day, hour, minute, 0, 0, tbilisi) }
+	tests := []struct {
+		name        string
+		now, due    time.Time
+		morning     bool
+		userID, id  int64
+		repoErr     error
+		wantErr     error
+		wantNoWrite bool
+	}{
+		{name: "днём через два часа", now: at(15, 14, 30), due: at(15, 16, 30), userID: 7, id: 3},
+		{name: "последняя минута до тихих часов", now: at(15, 19, 59), due: at(15, 21, 59), userID: 7, id: 3},
+		{name: "вечером переносится на утро", now: at(15, 20, 0), due: at(16, 10, 0), morning: true, userID: 7, id: 3},
+		{name: "ночью переносится на то же утро", now: at(15, 1, 15), due: at(15, 10, 0), morning: true, userID: 7, id: 3},
+		{name: "ранним утром ждёт конца тихих часов", now: at(15, 7, 59), due: at(15, 10, 0), morning: true, userID: 7, id: 3},
+		{name: "утром после тихих часов", now: at(15, 8, 0), due: at(15, 10, 0), userID: 7, id: 3},
+		{name: "пустой пользователь", now: at(15, 14, 0), userID: 0, id: 3, wantErr: domain.ErrValidation, wantNoWrite: true},
+		{name: "пустое заведение", now: at(15, 14, 0), userID: 7, id: 0, wantErr: domain.ErrValidation, wantNoWrite: true},
+		{name: "заведение скрыто", now: at(15, 14, 0), due: at(15, 16, 0), userID: 7, id: 3, repoErr: domain.ErrNotFound, wantErr: domain.ErrNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{reminderErr: tt.repoErr}
+			svc := New(repo)
+			svc.now = func() time.Time { return tt.now }
+			morning, err := svc.SetRatingReminder(t.Context(), tt.userID, tt.id)
+			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil && err != nil) {
+				t.Fatalf("ошибка: %v, ожидалась %v", err, tt.wantErr)
+			}
+			if tt.wantNoWrite != repo.reminderDue.IsZero() || (!tt.wantNoWrite && !repo.reminderDue.Equal(tt.due)) {
+				t.Fatalf("время напоминания: %v, ожидалось %v", repo.reminderDue, tt.due)
+			}
+			if morning != tt.morning {
+				t.Fatalf("перенос на утро: %v, ожидалось %v", morning, tt.morning)
+			}
+			if err := svc.CancelRatingReminder(t.Context(), tt.userID, tt.id); tt.wantNoWrite != errors.Is(err, domain.ErrValidation) || tt.wantNoWrite != (len(repo.deleted) == 0) {
+				t.Fatalf("отмена напоминания: %v, обращения к хранилищу: %v", err, repo.deleted)
+			}
+		})
+	}
+	repo := &fakeRepo{}
+	svc := New(repo)
+	svc.now = func() time.Time { return at(15, 16, 30) }
+	due, err := svc.DueRatingReminders(t.Context())
+	if err != nil || len(due) != 1 || due[0].Lang != domain.LangKA || !repo.dueNow.Equal(at(15, 16, 30)) || repo.dueLimit != reminderBatchLimit {
+		t.Fatalf("выборка напоминаний: %+v, %v, now=%v, limit=%d", due, err, repo.dueNow, repo.dueLimit)
 	}
 }

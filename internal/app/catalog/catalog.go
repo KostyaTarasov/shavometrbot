@@ -28,6 +28,10 @@ const (
 	similarLimit                       = 5
 	reviewLimit                        = 3
 	topAuthorsLimit                    = 10
+	reminderDelay                      = 2 * time.Hour
+	reminderQuietFromHour              = 22
+	reminderQuietToHour                = 10
+	reminderBatchLimit                 = 30
 	dailyRatingLimit                   = 20
 	ratingLimitWindow                  = 24 * time.Hour
 )
@@ -78,6 +82,9 @@ type Repository interface {
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64, now time.Time) (bool, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error)
+	SetRatingReminder(ctx context.Context, userID, placeID int64, dueAt time.Time) error
+	CancelRatingReminder(ctx context.Context, userID, placeID int64) error
+	TakeDueRatingReminders(ctx context.Context, now time.Time, limit int) ([]domain.RatingReminder, error)
 	PlacePioneer(ctx context.Context, placeID int64) (string, error)
 	UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error)
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
@@ -637,6 +644,47 @@ func (s *Service) ToggleSavedPlace(ctx context.Context, userID, placeID int64) (
 		return false, fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
 	}
 	return s.repo.ToggleSavedPlace(ctx, userID, placeID, s.now())
+}
+
+func (s *Service) SetRatingReminder(ctx context.Context, userID, placeID int64) (bool, error) {
+	if userID <= 0 || placeID <= 0 {
+		return false, fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	dueAt, morning := reminderTime(s.now())
+	if err := s.repo.SetRatingReminder(ctx, userID, placeID, dueAt); err != nil {
+		return false, fmt.Errorf("сохранение напоминания об оценке: %w", err)
+	}
+	return morning, nil
+}
+
+func reminderTime(now time.Time) (time.Time, bool) {
+	dueAt := now.Add(reminderDelay)
+	hour := dueAt.Hour()
+	if hour >= reminderQuietToHour && hour < reminderQuietFromHour {
+		return dueAt, false
+	}
+	if hour >= reminderQuietFromHour {
+		dueAt = dueAt.AddDate(0, 0, 1)
+	}
+	return time.Date(dueAt.Year(), dueAt.Month(), dueAt.Day(), reminderQuietToHour, 0, 0, 0, dueAt.Location()), true
+}
+
+func (s *Service) CancelRatingReminder(ctx context.Context, userID, placeID int64) error {
+	if userID <= 0 || placeID <= 0 {
+		return fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	if err := s.repo.CancelRatingReminder(ctx, userID, placeID); err != nil {
+		return fmt.Errorf("отмена напоминания об оценке: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) DueRatingReminders(ctx context.Context) ([]domain.RatingReminder, error) {
+	due, err := s.repo.TakeDueRatingReminders(ctx, s.now(), reminderBatchLimit)
+	if err != nil {
+		return nil, fmt.Errorf("выборка напоминаний об оценке: %w", err)
+	}
+	return due, nil
 }
 
 func (s *Service) IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error) {

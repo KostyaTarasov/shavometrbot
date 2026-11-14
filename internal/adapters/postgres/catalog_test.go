@@ -71,7 +71,8 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Далеко", Point: &domain.Point{Lat: 55.9, Lon: 37.9}}, 1, now); err != nil {
+	far, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Далеко", Point: &domain.Point{Lat: 55.9, Lon: 37.9}}, 1, now)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Без точки", Address: "Тверская, 1"}, 1, now); err != nil {
@@ -221,6 +222,30 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if authors, err := s.CityTopAuthors(ctx, city.ID, 10); err != nil || len(authors) != 1 || authors[0].Name != "Автор" || authors[0].Ratings != 1 {
 		t.Fatalf("топ авторов города (только с согласием на имя): %+v, %v", authors, err)
+	}
+	for _, place := range []int64{near, far} {
+		if err := s.SetRatingReminder(ctx, 1, place, now.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetRatingReminder(ctx, 2, far, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CancelRatingReminder(ctx, 2, far); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRatingReminder(ctx, 1, 999, now); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("напоминание для несуществующего заведения: %v", err)
+	}
+	if due, err := s.TakeDueRatingReminders(ctx, now, 10); err != nil || len(due) != 0 {
+		t.Fatalf("напоминания до срока и отменённые не должны выдаваться: %+v, %v", due, err)
+	}
+	due, err := s.TakeDueRatingReminders(ctx, now.Add(2*time.Hour), 10)
+	if err != nil || len(due) != 1 || due[0] != (domain.RatingReminder{UserID: 1, Lang: domain.LangKA, PlaceID: far, PlaceName: "Далеко"}) {
+		t.Fatalf("ожидалось одно напоминание для места без своей оценки: %+v, %v", due, err)
+	}
+	if due, err := s.TakeDueRatingReminders(ctx, now.Add(2*time.Hour), 10); err != nil || len(due) != 0 {
+		t.Fatalf("напоминание выдано повторно: %+v, %v", due, err)
 	}
 	cities, err := s.Cities(ctx, "", 20)
 	if err != nil || len(cities) != 1 || cities[0].Places != 3 || cities[0].Rating != (domain.Rating{Score: 43, Count: 2}) {

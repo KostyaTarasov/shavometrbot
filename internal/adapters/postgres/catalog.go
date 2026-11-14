@@ -781,6 +781,59 @@ func (s *Store) ToggleSavedPlace(ctx context.Context, userID, placeID int64, now
 	return true, nil
 }
 
+func (s *Store) SetRatingReminder(ctx context.Context, userID, placeID int64, dueAt time.Time) error {
+	tag, err := s.pool.Exec(ctx, `INSERT INTO rating_reminders (user_id, place_id, due_at)
+		SELECT $1, id, $3 FROM places WHERE id = $2 AND hidden_at IS NULL
+		ON CONFLICT (user_id, place_id) DO UPDATE SET due_at = EXCLUDED.due_at`, userID, placeID, dueAt)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) CancelRatingReminder(ctx context.Context, userID, placeID int64) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM rating_reminders WHERE user_id = $1 AND place_id = $2`, userID, placeID)
+	return err
+}
+
+func (s *Store) TakeDueRatingReminders(ctx context.Context, now time.Time, limit int) ([]domain.RatingReminder, error) {
+	rows, err := s.pool.Query(ctx, `WITH due AS (
+			DELETE FROM rating_reminders
+			WHERE (user_id, place_id) IN (
+				SELECT user_id, place_id FROM rating_reminders
+				WHERE due_at <= $1
+				ORDER BY due_at
+				LIMIT $2
+				FOR UPDATE SKIP LOCKED
+			)
+			RETURNING user_id, place_id
+		)
+		SELECT d.user_id, u.lang, p.id, p.name
+		FROM due d
+		JOIN users u ON u.telegram_id = d.user_id
+		JOIN places p ON p.id = d.place_id AND p.hidden_at IS NULL
+		WHERE NOT EXISTS (SELECT 1 FROM place_ratings r WHERE r.place_id = d.place_id AND r.user_id = d.user_id)
+		ORDER BY d.user_id, p.id`, now, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.RatingReminder
+	for rows.Next() {
+		var r domain.RatingReminder
+		var lang string
+		if err := rows.Scan(&r.UserID, &lang, &r.PlaceID, &r.PlaceName); err != nil {
+			return nil, err
+		}
+		r.Lang = domain.Lang(lang)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error) {
 	var saved bool
 	err := s.pool.QueryRow(ctx, `SELECT EXISTS (
