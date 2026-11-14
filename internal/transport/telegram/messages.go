@@ -309,7 +309,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
-			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\n/delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, оценки, отзывы и жалобы. Технические логи с ID удаляются при ротации. Опубликованные карточки остаются в каталоге без связи с профилем.",
+			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, оценки, отзывы и жалобы. Технические логи с ID удаляются при ротации. Опубликованные карточки остаются в каталоге без связи с профилем.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
 		cmdPrivacyDesc:     "Политика данных и удаление аккаунта",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
@@ -539,7 +539,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
-			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\n/delete_me removes your data from the live database. The database also stores Telegram profile data, ratings, reviews and reports. Technical logs with your ID are cleared on rotation. Published cards stay in the catalog without a link to your profile.",
+			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, ratings, reviews and reports. Technical logs with your ID are cleared on rotation. Published cards stay in the catalog without a link to your profile.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
 		cmdPrivacyDesc:     "Privacy policy and account deletion",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
@@ -769,7 +769,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
-			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\n/delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასებები, მიმოხილვები და საჩივრები. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
+			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასებები, მიმოხილვები და საჩივრები. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
 		cmdPrivacyDesc:     "მონაცემთა პოლიტიკა და ანგარიშის წაშლა",
 		deletedMeText:      "✅ შენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",

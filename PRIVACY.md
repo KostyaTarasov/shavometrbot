@@ -8,7 +8,7 @@
 
 **Другие данные.** Для работы каталога, профиля, модерации и статистики бот хранит Telegram ID, имя и username, язык, настройки показа имени, источник первого перехода, сохранённые места, оценки, отзывы, идентификаторы фото и жалобы. Имя в отзывах и у первооткрывателя показывается по твоему выбору. Бот хранит дни активности и отдельные события с временем. Технические логи с Telegram ID сохраняются до ротации, максимум три файла по 5 МБ. Telegram обрабатывает сообщения и вложения по своей [политике](https://telegram.org/privacy).
 
-**Удаление.** Команда `/delete_me` удаляет профиль и связанные записи из рабочей базы. Опубликованные карточки заведений и блюд остаются в каталоге без связи с твоим профилем. Технические логи очищаются по ротации. Сообщениями в чате можно управлять в Telegram.
+**Удаление.** Кнопка «🗑 Удалить оценку» в карточке удаляет твою оценку вместе с отзывом и фото. Команда `/delete_me` удаляет профиль и связанные записи из рабочей базы. Опубликованные карточки заведений и блюд остаются в каталоге без связи с твоим профилем. Технические логи очищаются по ротации. Сообщениями в чате можно управлять в Telegram.
 
 **Отзывы и фото.** Отправляя отзыв или фото, ты даёшь неисключительное право показывать их в карточках бота до удаления тобой или модератором. Через «🚩 Пожаловаться» можно сообщить модераторам о проблеме с карточкой, отзывом или фото.
 
@@ -20,7 +20,7 @@
 
 **Other data.** To run the catalog, profiles, moderation and statistics, the bot stores Telegram ID, name and username, language, name visibility settings, initial referral source, saved places, ratings, reviews, photo identifiers and reports. You can choose whether to show your name in reviews and pioneer badges. The bot stores active dates and timestamps for individual events. Technical logs with Telegram IDs are retained until rotation, up to three files of 5 MB each. Telegram handles messages and attachments under its own [policy](https://telegram.org/privacy).
 
-**Deletion.** The `/delete_me` command removes your profile and related records from the live database. Published place and dish cards stay in the catalog without a link to your profile. Technical logs are removed on rotation. You can manage chat messages in Telegram.
+**Deletion.** The “🗑 Delete rating” button on a card deletes your rating together with its review and photo. The `/delete_me` command removes your profile and related records from the live database. Published place and dish cards stay in the catalog without a link to your profile. Technical logs are removed on rotation. You can manage chat messages in Telegram.
 
 **Reviews and photos.** By submitting a review or photo, you grant a non-exclusive right to display it on the bot’s cards until you delete it or a moderator removes it. Use “🚩 Report” to flag an issue with a card, review or photo to the moderators.
 
@@ -32,6 +32,6 @@
 
 **სხვა მონაცემები.** კატალოგის, პროფილის, მოდერაციისა და სტატისტიკისთვის ბოტი ინახავს Telegram ID-ს, სახელსა და მომხმარებლის სახელს, ენას, სახელის ჩვენების პარამეტრებს, პირველი ვიზიტის წყაროს, შენახულ ობიექტებს, შეფასებებს, მიმოხილვებს, ფოტოს იდენტიფიკატორებსა და საჩივრებს. შეგიძლიათ აირჩიოთ, გამოჩნდეს თუ არა თქვენი სახელი მიმოხილვებსა და პირველაღმომჩენის ნიშნულზე. ბოტი ინახავს აქტივობის თარიღებსა და ცალკეული მოვლენების დროს. Telegram ID-ის შემცველი ტექნიკური ლოგები როტაციამდე ინახება, მაქსიმუმ სამი 5 მბ-იანი ფაილი. Telegram შეტყობინებებსა და დანართებს საკუთარი [პოლიტიკის](https://telegram.org/privacy) მიხედვით ამუშავებს.
 
-**წაშლა.** ბრძანება `/delete_me` პროფილსა და მასთან დაკავშირებულ ჩანაწერებს სამუშაო ბაზიდან შლის. გამოქვეყნებული ობიექტებისა და კერძების ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება. ტექნიკური ლოგები როტაციისას იშლება. ჩატის შეტყობინებების მართვა Telegram-ში შეგიძლიათ.
+**წაშლა.** ბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის თქვენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. ბრძანება `/delete_me` პროფილსა და მასთან დაკავშირებულ ჩანაწერებს სამუშაო ბაზიდან შლის. გამოქვეყნებული ობიექტებისა და კერძების ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება. ტექნიკური ლოგები როტაციისას იშლება. ჩატის შეტყობინებების მართვა Telegram-ში შეგიძლიათ.
 
 **მიმოხილვები და ფოტოები.** მიმოხილვის ან ფოტოს გაგზავნით ბოტს მის ბარათებზე ჩვენების არაექსკლუზიურ უფლებას აძლევთ, სანამ თქვენ ან მოდერატორი მას არ წაშლით. ბარათის, მიმოხილვის ან ფოტოს შესახებ მოდერატორს შეგიძლიათ შეატყობინოთ ღილაკით «🚩 გასაჩივრება».
