@@ -49,7 +49,7 @@ services:
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-shavometrbot}
       ADMIN_TELEGRAM_IDS: ${ADMIN_TELEGRAM_IDS:-}
       GOMEMLIMIT: 50MiB
-      TZ: ${TZ:-Europe/Moscow}
+      TZ: ${TZ:-Asia/Tbilisi}
     depends_on:
       migrate:
         condition: service_completed_successfully

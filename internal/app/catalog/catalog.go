@@ -28,6 +28,7 @@ const (
 	similarLimit                       = 5
 	reviewLimit                        = 3
 	dailyRatingLimit                   = 20
+	ratingLimitWindow                  = 24 * time.Hour
 )
 
 func defaultPrior() domain.RankPrior {
@@ -354,12 +355,8 @@ func (s *Service) UpdateDishPrice(ctx context.Context, userID, dishID int64, pri
 	return s.repo.UpdateDishPrice(ctx, d.ID, m, userID, s.now())
 }
 
-func startOfDay(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
-}
-
 func (s *Service) CanRate(ctx context.Context, userID int64) error {
-	count, err := s.repo.DailyRatings(ctx, userID, startOfDay(s.now()))
+	count, err := s.repo.DailyRatings(ctx, userID, s.now().Add(-ratingLimitWindow))
 	if err != nil {
 		return err
 	}
@@ -374,7 +371,7 @@ func (s *Service) RatePlace(ctx context.Context, userID, placeID int64, score do
 		return domain.ValidationError(domain.ErrScoreRange)
 	}
 	now := s.now()
-	return s.repo.RatePlace(ctx, placeID, userID, score, startOfDay(now), dailyRatingLimit, now)
+	return s.repo.RatePlace(ctx, placeID, userID, score, now.Add(-ratingLimitWindow), dailyRatingLimit, now)
 }
 
 func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score domain.Score) error {
@@ -382,7 +379,7 @@ func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score doma
 		return domain.ValidationError(domain.ErrScoreRange)
 	}
 	now := s.now()
-	return s.repo.RateDish(ctx, dishID, userID, score, startOfDay(now), dailyRatingLimit, now)
+	return s.repo.RateDish(ctx, dishID, userID, score, now.Add(-ratingLimitWindow), dailyRatingLimit, now)
 }
 
 func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason) (domain.Place, error) {

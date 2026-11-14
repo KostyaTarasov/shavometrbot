@@ -36,6 +36,7 @@ type fakeRepo struct {
 	userRatings  []domain.UserRating
 	updatedPrice *domain.Money
 	updatedBy    int64
+	lastSince    time.Time
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -143,7 +144,8 @@ func (f *fakeRepo) TopRatedPlaces(_ context.Context, preferredCityID int64, prio
 	return f.places, nil
 }
 
-func (f *fakeRepo) DailyRatings(context.Context, int64, time.Time) (int, error) {
+func (f *fakeRepo) DailyRatings(_ context.Context, _ int64, since time.Time) (int, error) {
+	f.lastSince = since
 	return f.dailyRatings, nil
 }
 
@@ -172,7 +174,8 @@ func (f *fakeRepo) HidePlaceReview(_ context.Context, placeID, _ int64, _ time.T
 	return nil
 }
 
-func (f *fakeRepo) RatePlace(_ context.Context, placeID, _ int64, s domain.Score, _ time.Time, dailyLimit int, _ time.Time) error {
+func (f *fakeRepo) RatePlace(_ context.Context, placeID, _ int64, s domain.Score, since time.Time, dailyLimit int, _ time.Time) error {
+	f.lastSince = since
 	if f.ratedPlaces == nil {
 		f.ratedPlaces = map[int64]bool{}
 	}
@@ -187,7 +190,8 @@ func (f *fakeRepo) RatePlace(_ context.Context, placeID, _ int64, s domain.Score
 	return nil
 }
 
-func (f *fakeRepo) RateDish(_ context.Context, dishID, _ int64, s domain.Score, _ time.Time, dailyLimit int, _ time.Time) error {
+func (f *fakeRepo) RateDish(_ context.Context, dishID, _ int64, s domain.Score, since time.Time, dailyLimit int, _ time.Time) error {
+	f.lastSince = since
 	if f.ratedDishes == nil {
 		f.ratedDishes = map[int64]bool{}
 	}
@@ -333,6 +337,34 @@ func TestRatePlaceRejectsOutOfScale(t *testing.T) {
 	}
 	if err := svc.RatePlace(context.Background(), 1, 1, 44); err != nil || len(repo.ratings) != 1 {
 		t.Errorf("оценка 4.4 не сохранена: %v", err)
+	}
+}
+
+func TestRollingRatingLimitWindow(t *testing.T) {
+	tbilisi := time.FixedZone("Asia/Tbilisi", 4*3600)
+	fixedNow := time.Date(2026, time.November, 14, 1, 30, 0, 0, tbilisi)
+	wantSince := fixedNow.Add(-24 * time.Hour)
+
+	tests := []struct {
+		name string
+		call func(*Service) error
+	}{
+		{"CanRate", func(s *Service) error { return s.CanRate(t.Context(), 1) }},
+		{"RatePlace", func(s *Service) error { return s.RatePlace(t.Context(), 1, 1, 45) }},
+		{"RateDish", func(s *Service) error { return s.RateDish(t.Context(), 1, 2, 45) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			svc := New(repo)
+			svc.now = func() time.Time { return fixedNow }
+			if err := tt.call(svc); err != nil {
+				t.Fatalf("вызов %s: %v", tt.name, err)
+			}
+			if !repo.lastSince.Equal(wantSince) {
+				t.Fatalf("%s: получено since=%s, ожидалось %s", tt.name, repo.lastSince, wantSince)
+			}
+		})
 	}
 }
 
