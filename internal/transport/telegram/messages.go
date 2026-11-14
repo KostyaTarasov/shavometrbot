@@ -130,6 +130,10 @@ type texts struct {
 	btnCities              string
 	btnAdd                 string
 	btnLang                string
+	btnDeleteRating        string
+	btnConfirmDeleteRating string
+	askDeleteRatingText    string
+	ratingDeletedText      string
 	btnRate                string
 	btnAddDish             string
 	btnUpdatePrice         string
@@ -337,6 +341,10 @@ var locales = map[domain.Lang]texts{
 		btnCities:              "🏙 Города",
 		btnAdd:                 "➕ Добавить заведение",
 		btnLang:                "🌐 Язык",
+		btnDeleteRating:        "🗑 Удалить оценку",
+		btnConfirmDeleteRating: "🗑 Да, удалить",
+		askDeleteRatingText:    "🗑 Удалить твою оценку «%s» вместе с отзывом и фото?",
+		ratingDeletedText:      "🗑 Оценка удалена",
 		btnRate:                "⭐ Оценить",
 		btnAddDish:             "➕ Блюдо",
 		btnUpdatePrice:         "💰 Обновить цену",
@@ -562,6 +570,10 @@ var locales = map[domain.Lang]texts{
 		btnCities:              "🏙 Cities",
 		btnAdd:                 "➕ Add place",
 		btnLang:                "🌐 Language",
+		btnDeleteRating:        "🗑 Delete rating",
+		btnConfirmDeleteRating: "🗑 Yes, delete",
+		askDeleteRatingText:    "🗑 Delete your rating for \"%s\" along with its review and photo?",
+		ratingDeletedText:      "🗑 Rating deleted",
 		btnRate:                "⭐ Rate",
 		btnAddDish:             "➕ Dish",
 		btnUpdatePrice:         "💰 Update price",
@@ -787,6 +799,10 @@ var locales = map[domain.Lang]texts{
 		btnCities:              "🏙 ქალაქები",
 		btnAdd:                 "➕ ობიექტის დამატება",
 		btnLang:                "🌐 ენა",
+		btnDeleteRating:        "🗑 შეფასების წაშლა",
+		btnConfirmDeleteRating: "🗑 დიახ, წაშალე",
+		askDeleteRatingText:    "🗑 წავშალო შენი შეფასება «%s» მიმოხილვასა და ფოტოსთან ერთად?",
+		ratingDeletedText:      "🗑 შეფასება წაშლილია",
 		btnRate:                "⭐ შეფასება",
 		btnAddDish:             "➕ კერძი",
 		btnUpdatePrice:         "💰 ფასის განახლება",

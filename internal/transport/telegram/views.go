@@ -381,6 +381,9 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		},
 		button(saveLabel, "sv:"+id),
 	}
+	if myScore > 0 {
+		rows = append(rows, myRatingButtons(lang, "rvp:"+id, "xpask:"+id))
+	}
 	if len(dishes) == 0 {
 		lines = append(lines, t.dishesEmpty)
 	} else {
@@ -468,6 +471,9 @@ func dishView(lang domain.Lang, botUsername string, d domain.Dish, myScore domai
 			{Text: priceLabel, CallbackData: "up:" + id},
 		},
 		{share},
+	}
+	if myScore > 0 {
+		rows = append(rows, myRatingButtons(lang, "rvd:"+id, "xdask:"+id))
 	}
 	if showPhotoBtn {
 		rows = append(rows, button(t.btnPhoto, "phd:"+id))
@@ -569,6 +575,30 @@ func hideConfirmView(lang domain.Lang, place bool, id int64, name string) view {
 		text: fmt.Sprintf(prompt, html.EscapeString(name)),
 		markup: inline(
 			[]models.InlineKeyboardButton{{Text: t.btnConfirmHide, CallbackData: confirmPrefix + idStr, Style: btnStyleDanger}},
+			button(t.btnCancel, backPrefix+idStr),
+		),
+	}
+}
+
+func myRatingButtons(lang domain.Lang, reviewData, deleteData string) []models.InlineKeyboardButton {
+	t := tr(lang)
+	return []models.InlineKeyboardButton{
+		{Text: t.btnReview, CallbackData: reviewData},
+		{Text: t.btnDeleteRating, CallbackData: deleteData},
+	}
+}
+
+func deleteRatingConfirmView(lang domain.Lang, place bool, id int64, name string) view {
+	t := tr(lang)
+	idStr := strconv.FormatInt(id, 10)
+	confirmPrefix, backPrefix := "xd:", "d:"
+	if place {
+		confirmPrefix, backPrefix = "xp:", "p:"
+	}
+	return view{
+		text: fmt.Sprintf(t.askDeleteRatingText, html.EscapeString(name)),
+		markup: inline(
+			[]models.InlineKeyboardButton{{Text: t.btnConfirmDeleteRating, CallbackData: confirmPrefix + idStr, Style: btnStyleDanger}},
 			button(t.btnCancel, backPrefix+idStr),
 		),
 	}

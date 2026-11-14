@@ -19,6 +19,7 @@ type fakeRepo struct {
 	osmAliases   []string
 	city         domain.GeoCity
 	hidden       []int64
+	deleted      [][2]int64
 	unhidden     []int64
 	merged       [2]int64
 	upsertCityID int64
@@ -174,6 +175,16 @@ func (f *fakeRepo) SaveDishReview(_ context.Context, _, _ int64, review, photo s
 
 func (f *fakeRepo) HidePlaceReview(_ context.Context, placeID, _ int64, _ time.Time) error {
 	f.hidden = append(f.hidden, placeID)
+	return nil
+}
+
+func (f *fakeRepo) DeletePlaceRating(_ context.Context, placeID, userID int64) error {
+	f.deleted = append(f.deleted, [2]int64{placeID, userID})
+	return nil
+}
+
+func (f *fakeRepo) DeleteDishRating(_ context.Context, dishID, userID int64) error {
+	f.deleted = append(f.deleted, [2]int64{dishID, userID})
 	return nil
 }
 
@@ -851,6 +862,37 @@ func TestUpdateDishPrice(t *testing.T) {
 			}
 			if err != nil || repo.updatedPrice == nil || repo.updatedPrice.Minor != tt.wantMinor || repo.updatedBy != tt.userID {
 				t.Fatalf("UpdateDishPrice: price=%+v by=%d err=%v", repo.updatedPrice, repo.updatedBy, err)
+			}
+		})
+	}
+}
+
+func TestDeleteOwnRating(t *testing.T) {
+	tests := []struct {
+		name       string
+		userID, id int64
+		wantErr    bool
+	}{
+		{name: "своя оценка", userID: 7, id: 3},
+		{name: "пустой пользователь", userID: 0, id: 3, wantErr: true},
+		{name: "пустая цель", userID: 7, id: 0, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			svc := New(repo)
+			for _, remove := range []func(context.Context, int64, int64) error{svc.DeletePlaceRating, svc.DeleteDishRating} {
+				err := remove(t.Context(), tt.userID, tt.id)
+				if tt.wantErr != errors.Is(err, domain.ErrValidation) || (!tt.wantErr && err != nil) {
+					t.Fatalf("ошибка: %v", err)
+				}
+			}
+			want := [][2]int64{{tt.id, tt.userID}, {tt.id, tt.userID}}
+			if tt.wantErr {
+				want = nil
+			}
+			if !slices.Equal(repo.deleted, want) {
+				t.Fatalf("удалено в хранилище: %v, ожидалось %v", repo.deleted, want)
 			}
 		})
 	}

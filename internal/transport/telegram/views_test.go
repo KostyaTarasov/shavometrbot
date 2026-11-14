@@ -66,8 +66,8 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 	if adminRows[0][0].Text != tr(domain.LangRU).wBtnChange {
 		t.Fatalf("ожидалась кнопка изменения оценки: %+v", adminRows[0])
 	}
-	if adminView.photo != "ph1" || len(adminRows) != 6 || adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace || adminRows[2][0].CallbackData != "loc:1" || adminRows[4][0].Style != "danger" || adminRows[5][0].Style != "danger" {
-		t.Fatalf("нет обложки фото, закладки, карты и модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
+	if adminView.photo != "ph1" || len(adminRows) != 7 || adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace || adminRows[2][0].CallbackData != "rvp:1" || adminRows[2][1].CallbackData != "xpask:1" || adminRows[3][0].CallbackData != "loc:1" || adminRows[5][0].Style != "danger" || adminRows[6][0].Style != "danger" {
+		t.Fatalf("нет обложки фото, закладки, своих кнопок оценки, карты и модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
 	}
 }
 

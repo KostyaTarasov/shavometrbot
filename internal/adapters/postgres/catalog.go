@@ -742,6 +742,25 @@ func (s *Store) HideDishReview(ctx context.Context, dishID, userID int64, now ti
 	return nil
 }
 
+func (s *Store) DeletePlaceRating(ctx context.Context, placeID, userID int64) error {
+	return s.deleteRating(ctx, `DELETE FROM place_ratings WHERE place_id = $1 AND user_id = $2`, placeID, userID)
+}
+
+func (s *Store) DeleteDishRating(ctx context.Context, dishID, userID int64) error {
+	return s.deleteRating(ctx, `DELETE FROM dish_ratings WHERE dish_id = $1 AND user_id = $2`, dishID, userID)
+}
+
+func (s *Store) deleteRating(ctx context.Context, sql string, id, userID int64) error {
+	tag, err := s.pool.Exec(ctx, sql, id, userID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) ToggleSavedPlace(ctx context.Context, userID, placeID int64, now time.Time) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `DELETE FROM saved_places WHERE user_id = $1 AND place_id = $2`, userID, placeID)
 	if err != nil {

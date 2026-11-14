@@ -69,6 +69,8 @@ type Catalog interface {
 	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) error
 	HidePlaceReview(ctx context.Context, placeID, userID int64) error
 	HideDishReview(ctx context.Context, dishID, userID int64) error
+	DeletePlaceRating(ctx context.Context, userID, placeID int64) error
+	DeleteDishRating(ctx context.Context, userID, dishID int64) error
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason) (domain.Place, error)
 	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason) (domain.Dish, error)
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
@@ -499,6 +501,32 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: step, TargetID: id})
 		h.send(ctx, b, userID, view{text: t.askReviewText, markup: stepKeyboard(lang, t.phReview)})
+	case "xpask":
+		place, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, deleteRatingConfirmView(lang, true, place.ID, place.Name))
+	case "xdask":
+		dish, err := h.catalog.Dish(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, deleteRatingConfirmView(lang, false, dish.ID, dish.Name))
+	case "xp", "xd":
+		target, remove, show := "dish", h.catalog.DeleteDishRating, h.showDish
+		if action == "xp" {
+			target, remove, show = "place", h.catalog.DeletePlaceRating, h.showPlace
+		}
+		if err := remove(ctx, userID, id); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "оценка удалена автором", "event", "rating_deleted", "user_id", userID, "target", target, "target_id", id)
+		h.send(ctx, b, userID, view{text: t.ratingDeletedText, markup: mainMenu(lang)})
+		show(ctx, b, userID, lang, id)
 	case "loc":
 		h.showLocation(ctx, b, userID, lang, id)
 	case "php", "phd":

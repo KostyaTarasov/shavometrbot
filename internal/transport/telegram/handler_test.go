@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -313,6 +314,22 @@ func (c *stubCatalog) RateDish(_ context.Context, _, dishID int64, score domain.
 		c.dishScores = map[int64]domain.Score{}
 	}
 	c.dishScores[dishID] = score
+	return nil
+}
+
+func (c *stubCatalog) DeletePlaceRating(_ context.Context, _, placeID int64) error {
+	if _, ok := c.placeScores[placeID]; !ok {
+		return domain.ErrNotFound
+	}
+	delete(c.placeScores, placeID)
+	return nil
+}
+
+func (c *stubCatalog) DeleteDishRating(_ context.Context, _, dishID int64) error {
+	if _, ok := c.dishScores[dishID]; !ok {
+		return domain.ErrNotFound
+	}
+	delete(c.dishScores, dishID)
 	return nil
 }
 
@@ -1388,4 +1405,50 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 		t.Fatalf("город из каталога не подставился при добавлении: %+v", users.dialog)
 	}
 
+}
+
+func TestHandlerDeleteOwnRating(t *testing.T) {
+	tests := []struct {
+		name          string
+		card, ask, ok string
+		review        string
+	}{
+		{name: "заведение", card: "p:5", ask: "xpask:5", ok: "xp:5", review: "rvp:5"},
+		{name: "блюдо", card: "d:7", ask: "xdask:7", ok: "xd:7", review: "rvd:7"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fb := newFakeBotServer(t)
+			cat := &stubCatalog{
+				places:      []domain.Place{{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"}},
+				dishes:      []domain.Dish{{ID: 7, PlaceID: 5, Name: "Классика", PlaceName: "Шаурма №1"}},
+				placeScores: map[int64]domain.Score{5: 40},
+				dishScores:  map[int64]domain.Score{7: 45},
+			}
+			h := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			press := func(data string) string {
+				before := len(fb.listCalls())
+				h.Handle(t.Context(), fb.bot, &models.Update{
+					CallbackQuery: &models.CallbackQuery{ID: "cb_" + data, From: models.User{ID: 10}, Data: data},
+				})
+				return fmt.Sprintf("%+v", fb.listCalls()[before:])
+			}
+			if card := press(tt.card); !strings.Contains(card, tt.ask) || !strings.Contains(card, tt.review) {
+				t.Fatalf("в карточке со своей оценкой нет кнопок отзыва и удаления: %s", card)
+			}
+			if confirm := press(tt.ask); !strings.Contains(confirm, `"`+tt.ok+`"`) {
+				t.Fatalf("ожидалось подтверждение удаления: %s", confirm)
+			}
+			if len(cat.placeScores)+len(cat.dishScores) != 2 {
+				t.Fatalf("оценка удалена до подтверждения: %+v, %+v", cat.placeScores, cat.dishScores)
+			}
+			after := press(tt.ok)
+			if len(cat.placeScores)+len(cat.dishScores) != 1 || strings.Contains(after, tt.ask) {
+				t.Fatalf("оценка не удалена или кнопка осталась в карточке: %s", after)
+			}
+			if again := press(tt.ok); strings.Contains(again, tr(domain.LangRU).ratingDeletedText) {
+				t.Fatalf("повторное удаление не должно подтверждаться: %s", again)
+			}
+		})
+	}
 }
