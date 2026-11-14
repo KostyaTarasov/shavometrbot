@@ -186,19 +186,19 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 		t.Fatalf("неожиданная локализация мало оценок или подсказки ожидания в UI виджета: ui=%+v item0=%+v", parsedCity.UI, parsedCity.Items[0])
 	}
 
-	nearSpec := nearbyListWidget(domain.LangKA, domain.Point{Lat: 41.71513, Lon: 44.8271}, places, 18, true)
+	nearSpec := nearbyListWidget(domain.LangKA, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", places, 18, true)
 	_, _, _, nearData := nearSpec.params(false)
 	if len(nearData) > 1024 || !utf8.ValidString(nearData) {
 		t.Fatalf("chat_data рядом %d байт или некорректный UTF-8", len(nearData))
 	}
 	var parsedNear listWidgetData
-	if err := json.Unmarshal([]byte(nearData), &parsedNear); err != nil || parsedNear.Ref != "41715:44827" {
-		t.Fatalf("ожидалась округлённая до 1e3 ссылка координат 41715:44827, получено: %+v err=%v", parsedNear, err)
+	if err := json.Unmarshal([]byte(nearData), &parsedNear); err != nil || parsedNear.Ref != "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
+		t.Fatalf("ожидалась идентификатор без координат ABCDEFGHIJKLMNOPQRSTUVWXYZ, получено: %+v err=%v", parsedNear, err)
 	}
 
 	dishPage := marshalListWidgetData(listWidgetData{
 		Mode:  "n",
-		Ref:   "41715:44827",
+		Ref:   "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
 		Tab:   "d",
 		Sort:  1,
 		Page:  2,
@@ -214,10 +214,10 @@ func TestParseListAndOpenWidgetQuery(t *testing.T) {
 	if lq, ok := parseListWidgetQuery("l:c:7:d:1:2"); !ok || lq.mode != "c" || lq.city != 7 || lq.tab != "d" || lq.sort != 1 || lq.page != 2 {
 		t.Fatalf("разбор запроса города: %+v, %v", lq, ok)
 	}
-	if lq, ok := parseListWidgetQuery("l:n:-34604:-58382:p:0:1"); !ok || lq.mode != "n" || lq.tab != "p" || lq.page != 1 {
+	if lq, ok := parseListWidgetQuery("l:n:ABCDEFGHIJKLMNOPQRSTUVWXYZ:p:0:1"); !ok || lq.mode != "n" || lq.tab != "p" || lq.page != 1 {
 		t.Fatalf("разбор запроса рядом: %+v, %v", lq, ok)
 	}
-	if lq, ok := parseListWidgetQuery("l:nx:41715:44827:d:1:0"); !ok || lq.mode != "nx" || lq.tab != "d" || lq.sort != 1 {
+	if lq, ok := parseListWidgetQuery("l:nx:ABCDEFGHIJKLMNOPQRSTUVWXYZ:d:1:0"); !ok || lq.mode != "nx" || lq.tab != "d" || lq.sort != 1 {
 		t.Fatalf("разбор расширенного запроса рядом: %+v, %v", lq, ok)
 	}
 	for _, bad := range []string{"", "l:c:0:p:0:0", "l:c:7:x:0:0", "l:c:7:p:2:0", "l:n:999999:0:p:0:0", strings.Repeat("a", 65)} {

@@ -65,7 +65,7 @@ func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
 	return &models.ReplyKeyboardMarkup{
 		Keyboard: [][]models.KeyboardButton{
-			{{Text: t.btnNearby, RequestLocation: true}},
+			{{Text: t.btnNearby}},
 			{{Text: t.btnCities}, {Text: t.btnAdd}},
 			{{Text: t.btnLang}},
 		},
@@ -117,33 +117,25 @@ func button(text, data string) []models.InlineKeyboardButton {
 	return []models.InlineKeyboardButton{{Text: text, CallbackData: data}}
 }
 
-func cancelKeyboard(lang domain.Lang) *models.InlineKeyboardMarkup {
-	return inline(button(tr(lang).btnCancel, "x"))
-}
-
-func stepKeyboard(lang domain.Lang, placeholder string, withLocation bool) *models.ReplyKeyboardMarkup {
-	t := tr(lang)
-	var rows [][]models.KeyboardButton
-	if withLocation {
-		rows = append(rows, []models.KeyboardButton{{Text: t.btnNearby, RequestLocation: true}})
-	}
-	rows = append(rows, []models.KeyboardButton{{Text: t.btnCancel}})
+func stepKeyboard(lang domain.Lang, placeholder string) *models.ReplyKeyboardMarkup {
 	return &models.ReplyKeyboardMarkup{
-		Keyboard:              rows,
+		Keyboard:              [][]models.KeyboardButton{{{Text: tr(lang).btnCancel}}},
 		ResizeKeyboard:        true,
 		InputFieldPlaceholder: placeholder,
 	}
 }
 
-func retryLocationKeyboard(lang domain.Lang) *models.ReplyKeyboardMarkup {
+func locationKeyboard(lang domain.Lang) *models.ReplyKeyboardMarkup {
+	k := mainMenu(lang)
+	k.Keyboard = append([][]models.KeyboardButton{{{Text: tr(lang).btnShareLocation, RequestLocation: true}, {Text: tr(lang).btnCancel}}}, k.Keyboard...)
+	return k
+}
+
+func placeLocationKeyboard(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
-	return &models.ReplyKeyboardMarkup{
-		Keyboard: [][]models.KeyboardButton{
-			{{Text: t.btnSendLocationAgain, RequestLocation: true}},
-			{{Text: t.btnCancel}},
-		},
-		ResizeKeyboard: true,
-	}
+	k := stepKeyboard(lang, t.phPlaceWhere)
+	k.Keyboard = append([][]models.KeyboardButton{{{Text: t.btnChangeCity}, {Text: t.btnSkipAddress}}}, k.Keyboard...)
+	return k
 }
 
 func placeList(lang domain.Lang, title string, places []domain.Place, withDistance bool) (string, [][]models.InlineKeyboardButton) {
@@ -166,14 +158,10 @@ func placeList(lang domain.Lang, title string, places []domain.Place, withDistan
 	return strings.Join(lines, "\n"), rows
 }
 
-func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total int, extended bool, city string) view {
+func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, extended bool) view {
 	t := tr(lang)
 	if len(places) == 0 {
-		text := t.nearbyEmpty
-		if city != "" {
-			text = fmt.Sprintf(t.nearbyEmptyCity, html.EscapeString(city))
-		}
-		return view{text: text, markup: inline(button(t.btnAddHere, "ah"))}
+		return view{text: t.nearbyEmpty, markup: inline(button(t.btnAdd, "ap"))}
 	}
 	title := t.nearbyTitle
 	if extended {
@@ -183,12 +171,12 @@ func nearbyView(lang domain.Lang, pt domain.Point, places []domain.Place, total 
 	if unrated := countUnrated(places); unrated > 0 {
 		text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 	}
-	addRow := button(t.btnAddHere, "ah")
+	addRow := button(t.btnAdd, "ap")
 	return view{
 		text:         text,
 		markup:       inline(append(rows, addRow)...),
 		widgetMarkup: inline(addRow),
-		widget:       nearbyListWidget(lang, pt, places, total, extended),
+		widget:       nearbyListWidget(lang, ref, places, total, extended),
 	}
 }
 
@@ -221,32 +209,35 @@ func citiesView(lang domain.Lang, cities []domain.CityStat) view {
 	return view{text: t.citiesTitle, markup: inline(rows...)}
 }
 
-const maxAddressFallbackCities = 8
-
-func addressNotFoundCitiesView(lang domain.Lang, cities []domain.CityStat) view {
+func placeCitiesView(lang domain.Lang, cities []domain.CityStat, searched bool) view {
 	t := tr(lang)
-	limit := len(cities)
-	if limit > maxAddressFallbackCities {
-		limit = maxAddressFallbackCities
-	}
-	rows := make([][]models.InlineKeyboardButton, 0, limit+1)
-	for _, c := range cities[:limit] {
-		rows = append(rows, button(btnCityPrefix+c.Name, "addc:"+strconv.FormatInt(c.ID, 10)))
+	rows := make([][]models.InlineKeyboardButton, 0, len(cities)+1)
+	for _, c := range cities {
+		label := fmt.Sprintf("%s · %s", c.Name, c.CountryCode)
+		rows = append(rows, button(label, "addc:"+strconv.FormatInt(c.ID, 10)))
 	}
 	rows = append(rows, button(t.btnCancel, "x"))
-	return view{text: t.addressNotFoundPickCity, markup: inline(rows...)}
+	text := t.pickPlaceCityText
+	if len(cities) == 0 {
+		text = t.noPlaceCitiesText
+		if searched {
+			text = t.noPlaceCityMatchesText
+		}
+	}
+	return view{text: text, markup: inline(rows...)}
 }
 
 func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place, total int) view {
 	t := tr(lang)
 	if len(places) == 0 {
-		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnAllCities, "cities"))}
+		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnUseCity, "usec:"+strconv.FormatInt(c.ID, 10)), button(t.btnAllCities, "cities"))}
 	}
 	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places, false)
 	share := shareButton(lang, botUsername, string(domain.DeepLinkCity), c.ID, fmt.Sprintf(shareCityText, c.Name))
 	footer := []models.InlineKeyboardButton{
-		share,
+		{Text: t.btnUseCity, CallbackData: "usec:" + strconv.FormatInt(c.ID, 10)},
 		{Text: t.btnAllCities, CallbackData: "cities"},
+		share,
 	}
 	return view{
 		text:         text,
@@ -321,7 +312,7 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 		pubState = t.pubNameOn
 		pubBtn = t.btnPublicNameOff
 	}
-	text := fmt.Sprintf(t.profileText, prof.RatingsCount, prof.PlacesAdded, prof.CitiesVisited, prof.PioneeredCount, prof.SavedCount, pubState)
+	text := fmt.Sprintf(t.profileText, prof.RatingsCount, prof.PlacesAdded, prof.PioneeredCount, prof.SavedCount, pubState)
 	return view{
 		text: text,
 		markup: inline(
@@ -762,9 +753,15 @@ func mergeView(lang domain.Lang, source domain.Place, places []domain.Place) vie
 	return view{text: fmt.Sprintf(t.askMergeTargetText, html.EscapeString(source.Name)), markup: inline(rows...)}
 }
 
-func duplicatePlacesView(lang domain.Lang, name string, candidates []domain.Place) view {
+func duplicatePlacesView(lang domain.Lang, name string, city domain.City, address string, candidates []domain.Place, draftID string) view {
 	t := tr(lang)
-	lines := []string{fmt.Sprintf(t.duplicatePlacesText, html.EscapeString(name)), ""}
+	lines := []string{fmt.Sprintf(t.publishPlaceText, html.EscapeString(name), html.EscapeString(city.Name))}
+	if address != "" {
+		lines = append(lines, html.EscapeString(address))
+	}
+	if len(candidates) > 0 {
+		lines = append(lines, "", fmt.Sprintf(t.duplicatePlacesText, html.EscapeString(name)), "")
+	}
 	var rows [][]models.InlineKeyboardButton
 	for i, p := range candidates {
 		line := fmt.Sprintf(t.placeLineUnrated, i+1, html.EscapeString(p.Name))
@@ -784,7 +781,7 @@ func duplicatePlacesView(lang domain.Lang, name string, candidates []domain.Plac
 		}
 		rows = append(rows, []models.InlineKeyboardButton{btn})
 	}
-	rows = append(rows, button(t.btnDupCreateNew, "apf"))
+	rows = append(rows, button(t.btnPublishPlace, "apf:"+draftID))
 	rows = append(rows, button(t.btnCancel, "x"))
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }

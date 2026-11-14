@@ -195,26 +195,36 @@ func TestLanguageDetectionAndSwitch(t *testing.T) {
 	}
 }
 
-func TestDialogPreservesLastPoint(t *testing.T) {
+func TestLocationSessions(t *testing.T) {
 	repo := &fakeRepo{}
 	svc := New(repo, nil)
 	pt := domain.Point{Lat: 41.7, Lon: 44.8}
-	if err := svc.SaveDialog(t.Context(), 1, domain.Dialog{LastPoint: &pt}); err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.SaveDialog(t.Context(), 1, domain.Dialog{Step: domain.StepPlaceName, TargetID: 5}); err != nil {
+	if err := svc.SaveDialog(t.Context(), 1, domain.Dialog{Step: domain.StepPlaceName, Point: &pt}); err != nil {
 		t.Fatal(err)
 	}
 	d, err := svc.Dialog(t.Context(), 1)
-	if err != nil || d.Step != domain.StepPlaceName || d.LastPoint == nil || *d.LastPoint != pt {
-		t.Fatalf("состояние диалога: %+v, %v", d, err)
+	if err != nil || d.Step != domain.StepPlaceName || d.Point == nil || *d.Point != pt {
+		t.Fatalf("черновик: %+v, %v", d, err)
+	}
+	if d, err := New(repo, nil).Dialog(t.Context(), 1); err != nil || d.Step != domain.StepNone || d.Point != nil {
+		t.Fatalf("черновик попал в хранилище: %+v, %v", d, err)
+	}
+	ref := svc.SaveNearby(1, pt)
+	if p, ok := svc.NearbyPoint(1, ref); !ok || p != pt {
+		t.Fatalf("сессия поиска недоступна владельцу: %v, %v", p, ok)
+	}
+	if _, ok := svc.NearbyPoint(2, ref); ok {
+		t.Fatal("сессия доступна чужому пользователю")
 	}
 	if err := svc.ResetDialog(t.Context(), 1); err != nil {
 		t.Fatal(err)
 	}
-	d, err = svc.Dialog(t.Context(), 1)
-	if err != nil || d.Step != domain.StepNone || d.LastPoint == nil || *d.LastPoint != pt {
-		t.Fatalf("сброс диалога: %+v, %v", d, err)
+	if d, err := svc.Dialog(t.Context(), 1); err != nil || d.Step != domain.StepNone || d.Point != nil {
+		t.Fatalf("сброс черновика: %+v, %v", d, err)
+	}
+	svc.ClearNearby(1)
+	if _, ok := svc.NearbyPoint(1, ref); ok {
+		t.Fatal("точка осталась после очистки")
 	}
 	if err := svc.Delete(t.Context(), 0); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("ожидалась валидация при удалении: %v", err)

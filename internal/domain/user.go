@@ -70,7 +70,8 @@ const (
 	StepDishName        Step = "dish_name"
 	StepDishPrice       Step = "dish_price"
 	StepDishPriceUpdate Step = "dish_price_update"
-	StepConfirmCity     Step = "confirm_city"
+	StepPlaceCity       Step = "place_city"
+	StepNearby          Step = "nearby"
 	StepPlaceScore      Step = "place_score"
 	StepDishScore       Step = "dish_score"
 	StepPlaceReview     Step = "place_review"
@@ -85,8 +86,7 @@ type Dialog struct {
 	PlaceName string
 	TargetID  int64
 	DishName  string
-	RatePlace bool
-	LastPoint *Point
+	DraftID   string
 }
 
 const (
@@ -139,7 +139,6 @@ type DeepLink struct {
 type AuthorProfile struct {
 	RatingsCount   int
 	PlacesAdded    int
-	CitiesVisited  int
 	PioneeredCount int
 	SavedCount     int
 	PublicName     bool

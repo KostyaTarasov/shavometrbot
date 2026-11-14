@@ -177,8 +177,12 @@ func (s *stubUsers) SaveDialog(_ context.Context, _ int64, d domain.Dialog) erro
 	return nil
 }
 
+func (s *stubUsers) SaveNearby(int64, domain.Point) string          { return "ABCDEFGHIJKLMNOPQRSTUVWXYZ" }
+func (s *stubUsers) NearbyPoint(int64, string) (domain.Point, bool) { return domain.Point{}, false }
+func (s *stubUsers) ClearNearby(int64)                              {}
+
 func (s *stubUsers) ResetDialog(context.Context, int64) error {
-	s.dialog = domain.Dialog{LastPoint: s.dialog.LastPoint}
+	s.dialog = domain.Dialog{}
 	return nil
 }
 
@@ -230,38 +234,33 @@ func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
 }
 
 type stubCatalog struct {
+	preferred int64
 	Catalog
-	places          []domain.Place
-	similar         []domain.Place
-	dishes          []domain.Dish
-	locatedCity     domain.City
-	addressUserID   int64
-	addressErr      error
-	nearbyCity      string
-	nearbyErr       error
-	locateUserCalls int
-	query           string
-	inlineLoc       *domain.Point
-	saved           map[int64]bool
-	placeScores     map[int64]domain.Score
-	dishScores      map[int64]domain.Score
-	hiddenPlaces    []int64
-	unhiddenPlaces  []int64
-	reportedIDs     []int64
-	reportReasons   []domain.ReportReason
-	autoHideReport  bool
-	userRatings     []domain.UserRating
+	places         []domain.Place
+	similar        []domain.Place
+	dishes         []domain.Dish
+	nearbyErr      error
+	query          string
+	inlineLoc      *domain.Point
+	saved          map[int64]bool
+	placeScores    map[int64]domain.Score
+	dishScores     map[int64]domain.Score
+	hiddenPlaces   []int64
+	unhiddenPlaces []int64
+	reportedIDs    []int64
+	reportReasons  []domain.ReportReason
+	userRatings    []domain.UserRating
 }
 
-func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64, reason domain.ReportReason) (domain.Place, bool, error) {
+func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64, reason domain.ReportReason) (domain.Place, error) {
 	c.reportedIDs = append(c.reportedIDs, placeID)
 	c.reportReasons = append(c.reportReasons, reason)
 	for _, p := range c.places {
 		if p.ID == placeID {
-			return p, c.autoHideReport && reason == domain.ReportClosed, nil
+			return p, nil
 		}
 	}
-	return domain.Place{}, false, domain.ErrNotFound
+	return domain.Place{}, domain.ErrNotFound
 }
 
 func (c *stubCatalog) ReportDish(_ context.Context, _, dishID int64, reason domain.ReportReason) (domain.Dish, error) {
@@ -297,7 +296,7 @@ func (c *stubCatalog) UserDishScore(_ context.Context, _, dishID int64) (domain.
 	return c.dishScores[dishID], nil
 }
 
-func (c *stubCatalog) CanRate(context.Context, int64, int64) error {
+func (c *stubCatalog) CanRate(context.Context, int64) error {
 	return nil
 }
 
@@ -417,27 +416,30 @@ func (c *stubCatalog) City(_ context.Context, id int64) (domain.City, error) {
 	if id == 1 {
 		return domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, nil
 	}
+	if id == 2 {
+		return domain.City{ID: 2, Name: "Батуми", CountryCode: "GE"}, nil
+	}
 	return domain.City{}, domain.ErrNotFound
 }
 
-func (c *stubCatalog) FindAddress(_ context.Context, userID int64, _ string) (domain.Point, domain.City, error) {
-	c.addressUserID = userID
-	if c.addressErr != nil {
-		return domain.Point{}, domain.City{}, c.addressErr
+func (c *stubCatalog) PreferredCity(context.Context, int64) (domain.City, error) {
+	if c.preferred == 0 {
+		return domain.City{}, nil
 	}
-	return domain.Point{Lat: 41.7, Lon: 44.8}, domain.City{ID: 1, Name: "Тбилиси"}, nil
+	return c.City(context.Background(), c.preferred)
 }
 
-func (c *stubCatalog) Nearby(context.Context, int64, domain.Point) ([]domain.Place, bool, string, error) {
-	return c.places, false, c.nearbyCity, c.nearbyErr
+func (c *stubCatalog) SetPreferredCity(_ context.Context, _, id int64) error {
+	c.preferred = id
+	return nil
 }
 
-func (c *stubCatalog) LocateUser(context.Context, int64, domain.Point) (domain.City, error) {
-	c.locateUserCalls++
-	if c.locatedCity.ID != 0 {
-		return c.locatedCity, nil
-	}
-	return domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, nil
+func (c *stubCatalog) FindCities(context.Context, string) ([]domain.CityStat, error) {
+	return []domain.CityStat{{City: domain.City{ID: 2, Name: "Батуми", CountryCode: "GE"}}}, nil
+}
+
+func (c *stubCatalog) Nearby(context.Context, domain.Point) ([]domain.Place, bool, error) {
+	return c.places, false, c.nearbyErr
 }
 
 func (c *stubCatalog) SimilarPlaces(_ context.Context, _ int64, name, _ string, _ *domain.Point) ([]domain.Place, error) {
@@ -536,16 +538,16 @@ func TestSetupProfileAndCommands(t *testing.T) {
 		})
 	}
 	allCalls := fb.listCalls()
-	if len(allCalls) != 20 || users.dialog.Step != domain.StepPlaceWhere {
+	if len(allCalls) != 20 || users.dialog.Step != domain.StepPlaceCity {
 		t.Fatalf("неожиданная обработка команд: calls=%d step=%q", len(allCalls), users.dialog.Step)
 	}
 }
 
-func TestChatActionVenueAndPlaceholders(t *testing.T) {
+func TestPlaceAddressAndMap(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{
 		lang:   domain.LangRU,
-		dialog: domain.Dialog{Step: domain.StepPlaceWhere},
+		dialog: domain.Dialog{Step: domain.StepPlaceWhere, City: domain.City{ID: 1, Name: "Тбилиси"}},
 	}
 	pt := domain.Point{Lat: 41.7, Lon: 44.8}
 	cat := &stubCatalog{
@@ -564,10 +566,7 @@ func TestChatActionVenueAndPlaceholders(t *testing.T) {
 		},
 	})
 	calls := fb.listCalls()
-	if cat.addressUserID != 10 || len(calls) != 2 || calls[0].method != "sendChatAction" || calls[0].body["action"] != "find_location" || calls[1].method != "sendMessage" {
-		t.Fatalf("ожидался sendChatAction и передача userID перед поиском адреса: userID=%d calls=%+v", cat.addressUserID, calls)
-	}
-	markupRaw, _ := json.Marshal(calls[1].body["reply_markup"])
+	markupRaw, _ := json.Marshal(calls[0].body["reply_markup"])
 	if !strings.Contains(string(markupRaw), tr(domain.LangRU).phPlaceName) {
 		t.Fatalf("нет input_field_placeholder в клавиатуре шага: %s", string(markupRaw))
 	}
@@ -644,7 +643,7 @@ func TestHandlerDuplicateCheckWhenAddingPlace(t *testing.T) {
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "q_new", From: models.User{ID: 10}, Data: "apf"},
+		CallbackQuery: &models.CallbackQuery{ID: "q_new", From: models.User{ID: 10}, Data: "apf:" + users.dialog.DraftID},
 	})
 	if len(cat.places) != 2 || cat.places[1].Name != "Шаурма" || users.dialog.Step != domain.StepNone {
 		t.Fatalf("ожидалось создание нового заведения после подтверждения: places=%+v step=%q", cat.places, users.dialog.Step)
@@ -1123,25 +1122,6 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 		t.Fatalf("ожидалось уведомление администратору 900 о жалобе с причиной: %+v", calls)
 	}
 
-	cat.autoHideReport = true
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{
-			ID:   "cb_rep_closed",
-			From: models.User{ID: 10},
-			Data: "fgp:5:closed",
-		},
-	})
-	calls = fb.listCalls()
-	userAutoHide := calls[len(calls)-2]
-	adminAutoHide := calls[len(calls)-1]
-	if userAutoHide.body["text"] != tr(domain.LangRU).reportAutoHiddenText {
-		t.Fatalf("ожидалось сообщение об автоскрытии пользователю: %+v", userAutoHide)
-	}
-	autoHideMarkup, _ := json.Marshal(adminAutoHide.body["reply_markup"])
-	if adminAutoHide.body["chat_id"] != "900" || !strings.Contains(string(autoHideMarkup), "unhp:5") {
-		t.Fatalf("ожидалось уведомление админу об автоскрытии с кнопкой unhp:5: %+v (%s)", adminAutoHide, string(autoHideMarkup))
-	}
-
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		CallbackQuery: &models.CallbackQuery{
 			ID:   "cb_unhp",
@@ -1161,6 +1141,7 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 			Text: "Новое место",
 		},
 	})
+	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "apf:"+users.dialog.DraftID)
 	calls = fb.listCalls()
 	last := calls[len(calls)-1]
 	if last.body["chat_id"] != "900" || !strings.Contains(last.body["text"].(string), "Новое место") {
@@ -1262,7 +1243,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	}
 }
 
-func TestHandlerMergeSimilarDishesCapConfirmCityAndAlbumReview(t *testing.T) {
+func TestHandlerMergeSimilarDishesCapAndAlbumReview(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU, admin: true}
 	var manyDishes []domain.Dish
@@ -1310,37 +1291,6 @@ func TestHandlerMergeSimilarDishesCapConfirmCityAndAlbumReview(t *testing.T) {
 		t.Fatalf("похожее место из SimilarPlaces должно идти первым в списке объединения: %s", string(mergeMarkup))
 	}
 
-	users.dialog = domain.Dialog{
-		Step:      domain.StepConfirmCity,
-		City:      domain.City{ID: 1, Name: "Тбилиси"},
-		TargetID:  5,
-		DishName:  "Шаурма №1",
-		RatePlace: true,
-	}
-	cat.locatedCity = domain.City{ID: 2, Name: "Мцхета", CountryCode: "GE"}
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
-			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From:     &models.User{ID: 10},
-			Location: &models.Location{Latitude: 41.84, Longitude: 44.72},
-		},
-	})
-	if users.dialog.Step != domain.StepConfirmCity || users.dialog.TargetID != 5 {
-		t.Fatalf("при несовпадении города шаг подтверждения оценки должен сохраняться: %+v", users.dialog)
-	}
-
-	cat.locatedCity = domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
-			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From:     &models.User{ID: 10},
-			Location: &models.Location{Latitude: 41.71, Longitude: 44.82},
-		},
-	})
-	if users.dialog.Step != domain.StepPlaceScore || users.dialog.TargetID != 5 {
-		t.Fatalf("после повторной отправки нужного города должен открыться шаг оценки: %+v", users.dialog)
-	}
-
 	users.dialog = domain.Dialog{Step: domain.StepPlaceReview, TargetID: 5}
 	beforeAlbum := len(fb.listCalls())
 	for i, fileID := range []string{"alb_1", "alb_2", "alb_3"} {
@@ -1385,148 +1335,57 @@ func TestHandlerMergeSimilarDishesCapConfirmCityAndAlbumReview(t *testing.T) {
 	}
 }
 
-func TestHandlerNearbyEmptyUsesNearbyCityAndAddressCityFallback(t *testing.T) {
+func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
-	cat := &stubCatalog{nearbyCity: "Батуми", addressErr: domain.ErrNotFound}
+	cat := &stubCatalog{}
 	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
-			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From:     &models.User{ID: 10},
-			Location: &models.Location{Latitude: 41.64, Longitude: 41.63},
-		},
-	})
-	calls := fb.listCalls()
-	if cat.locateUserCalls != 0 {
-		t.Fatalf("повторного вызова LocateUser быть не должно, получено %d", cat.locateUserCalls)
-	}
-	if len(calls) != 2 || calls[0].method != "sendChatAction" || calls[1].method != "sendMessage" || !strings.Contains(calls[1].body["text"].(string), "Батуми") {
-		t.Fatalf("ожидалось сообщение пустого поиска рядом с городом Батуми: %+v", calls)
-	}
-
-	users.dialog = domain.Dialog{Step: domain.StepPlaceWhere}
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
+	send := func(text string, loc *models.Location) {
+		h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
 			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From: &models.User{ID: 10},
-			Text: "  Руставели   999 ",
-		},
-	})
-	calls = fb.listCalls()
-	fallbackCall := calls[len(calls)-1]
-	fallbackMarkup, _ := json.Marshal(fallbackCall.body["reply_markup"])
-	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.Address != "Руставели 999" || !strings.Contains(string(fallbackMarkup), "addc:1") {
-		t.Fatalf("при неудаче адреса должны предлагаться известные города с сохранением адреса: dialog=%+v markup=%s", users.dialog, string(fallbackMarkup))
+			From: &models.User{ID: 10}, Text: text, Location: loc,
+		}})
+	}
+	tap := func(data string) {
+		h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "tap", From: models.User{ID: 10}, Data: data}})
+	}
+	loc := &models.Location{Latitude: 41.64, Longitude: 41.63}
+	send("", loc)
+	if users.dialog.Step != domain.StepNearby || users.dialog.Point != nil || len(fb.listCalls()) != 1 {
+		t.Fatalf("первая точка должна открыть запрос согласия: %+v", users.dialog)
+	}
+	send("", loc)
+	if users.dialog.Step != domain.StepNone || users.dialog.Point != nil {
+		t.Fatalf("поиск не должен сохранять точку в диалоге: %+v", users.dialog)
+	}
+	send("/add", nil)
+	if users.dialog.Step != domain.StepPlaceCity {
+		t.Fatalf("для нового пользователя нужен выбор города: %+v", users.dialog)
+	}
+	tap("addc:1")
+	send("", loc)
+	send("Новое заведение", nil)
+	if len(cat.places) != 0 || users.dialog.Step != domain.StepConfirmPlace {
+		t.Fatalf("точка не должна публиковаться без подтверждения: %+v", users.dialog)
+	}
+	tap("apf:" + users.dialog.DraftID)
+	if len(cat.places) != 1 || cat.places[0].Point == nil || cat.places[0].Point.Lat != loc.Latitude {
+		t.Fatalf("точка не сохранена после подтверждения: %+v", cat.places)
+	}
+	send("/add", nil)
+	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 1 {
+		t.Fatalf("бот не подставил сохранённый город: %+v", users.dialog)
+	}
+	send(tr(domain.LangRU).btnChangeCity, nil)
+	send("Батуми", nil)
+	tap("addc:2")
+	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 2 {
+		t.Fatalf("город не сменился: %+v", users.dialog)
+	}
+	tap("usec:1")
+	send("/add", nil)
+	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 1 {
+		t.Fatalf("город из каталога не подставился при добавлении: %+v", users.dialog)
 	}
 
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_addc", From: models.User{ID: 10}, Data: "addc:1"},
-	})
-	if users.dialog.Step != domain.StepPlaceName || users.dialog.City.ID != 1 || users.dialog.Address != "Руставели 999" {
-		t.Fatalf("выбор города кнопкой должен переводить к названию заведения с сохранённым адресом: %+v", users.dialog)
-	}
-	calls = fb.listCalls()
-	askNameText, _ := calls[len(calls)-1].body["text"].(string)
-	if !strings.Contains(askNameText, "Тбилиси, Руставели 999") {
-		t.Fatalf("вопрос названия должен показывать выбранный город и адрес: %s", askNameText)
-	}
-}
-
-func TestHandlerAnalyticsEventsAndStats(t *testing.T) {
-	fb := newFakeBotServer(t)
-	users := &stubUsers{
-		lang:  domain.LangRU,
-		admin: true,
-		stats: domain.UserStats{
-			Total:          12,
-			Retained7:      3,
-			PreviousNew7:   5,
-			InlineChosen7:  4,
-			DeepLinks7:     6,
-			DeepLinksNew7:  2,
-			RatingsWidget7: 7,
-		},
-	}
-	cat := &stubCatalog{
-		places: []domain.Place{{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Глдани"}},
-	}
-	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
-			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From: &models.User{ID: 10},
-			Text: "/start p_5",
-		},
-	})
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		ChosenInlineResult: &models.ChosenInlineResult{
-			ResultID: "d_42",
-			From:     models.User{ID: 999},
-		},
-	})
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
-			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From: &models.User{ID: 10},
-			Text: "Глдани",
-		},
-	})
-	cat.places = nil
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
-			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From: &models.User{ID: 10},
-			Text: "Несуществующая",
-		},
-	})
-	cat.places = []domain.Place{{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Глдани"}}
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rp_fb", From: models.User{ID: 10}, Data: "rp:5"},
-	})
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rate", From: models.User{ID: 10}, Data: "sp:5:5"},
-	})
-	users.useWidget = true
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rp_w", From: models.User{ID: 10}, Data: "rp:5"},
-	})
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		WidgetQuery: &models.WidgetQuery{ID: "wq_seen", From: models.User{ID: 10}, Data: "seen"},
-	})
-
-	wantEvents := []recordedEvent{
-		{userID: 10, event: domain.EventDeepLinkOpened, detail: "p", flag: true},
-		{userID: 10, event: domain.EventCardOpened, detail: "place", flag: false},
-		{userID: 0, event: domain.EventInlineChosen, detail: "dish", flag: false},
-		{userID: 10, event: domain.EventCatalogSearch, detail: "", flag: false},
-		{userID: 10, event: domain.EventCatalogSearch, detail: "", flag: true},
-		{userID: 10, event: domain.EventWidgetFallback, detail: "unsupported", flag: false},
-		{userID: 10, event: domain.EventRatingSaved, detail: "button", flag: false},
-		{userID: 10, event: domain.EventWidgetSent, detail: "", flag: false},
-		{userID: 10, event: domain.EventWidgetSeen, detail: "", flag: false},
-	}
-	if len(users.events) != len(wantEvents) {
-		t.Fatalf("записано событий %d (%+v), ожидалось %d (%+v)", len(users.events), users.events, len(wantEvents), wantEvents)
-	}
-	for i, w := range wantEvents {
-		if users.events[i] != w {
-			t.Errorf("событие [%d] = %+v, ожидалось %+v", i, users.events[i], w)
-		}
-	}
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
-			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From: &models.User{ID: 10},
-			Text: "/stats",
-		},
-	})
-	calls := fb.listCalls()
-	statsReply, _ := calls[len(calls)-1].body["text"].(string)
-	if !strings.Contains(statsReply, "3/5 (60%)") || !strings.Contains(statsReply, "инлайн: 4") {
-		t.Fatalf("ответ /stats не содержит расширенную аналитику: %s", statsReply)
-	}
 }

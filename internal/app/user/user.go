@@ -2,10 +2,12 @@ package user
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -19,6 +21,7 @@ const (
 	qrSourcePrefix        = "qr_"
 	widgetProbeTimeout    = 10 * time.Second
 	widgetRecheckInterval = 30 * 24 * time.Hour
+	locationSessionTTL    = 10 * time.Minute
 )
 
 var sourcePattern = regexp.MustCompile(`^src_[a-z0-9][a-z0-9_-]{0,31}$`)
@@ -65,13 +68,21 @@ type Repository interface {
 }
 
 type Service struct {
-	repo     Repository
-	adminIDs []int64
-	now      func() time.Time
+	repo      Repository
+	adminIDs  []int64
+	now       func() time.Time
+	sessionMu sync.Mutex
+	drafts    map[int64]*locationSession
+	nearby    map[int64]*locationSession
+}
+
+type locationSession struct {
+	dialog domain.Dialog
+	timer  *time.Timer
 }
 
 func New(repo Repository, adminIDs []int64) *Service {
-	return &Service{repo: repo, adminIDs: adminIDs, now: time.Now}
+	return &Service{repo: repo, adminIDs: adminIDs, now: time.Now, drafts: make(map[int64]*locationSession), nearby: make(map[int64]*locationSession)}
 }
 
 func (s *Service) Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error) {
@@ -124,6 +135,12 @@ func (s *Service) Dialog(ctx context.Context, userID int64) (domain.Dialog, erro
 	if userID <= 0 {
 		return domain.Dialog{}, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
+	s.sessionMu.Lock()
+	draft := s.drafts[userID]
+	s.sessionMu.Unlock()
+	if draft != nil {
+		return draft.dialog, nil
+	}
 	return s.repo.Dialog(ctx, userID)
 }
 
@@ -131,25 +148,67 @@ func (s *Service) SaveDialog(ctx context.Context, userID int64, d domain.Dialog)
 	if userID <= 0 {
 		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
-	if d.LastPoint == nil {
-		prev, err := s.repo.Dialog(ctx, userID)
-		if err != nil {
+	s.clearLocationSession(s.drafts, userID)
+	switch d.Step {
+	case domain.StepPlaceCity, domain.StepPlaceWhere, domain.StepPlaceName, domain.StepConfirmPlace, domain.StepNearby:
+		if err := s.repo.SaveDialog(ctx, userID, domain.Dialog{}, s.now()); err != nil {
 			return err
 		}
-		d.LastPoint = prev.LastPoint
+		s.saveLocationSession(s.drafts, userID, d)
+		return nil
+	default:
+		return s.repo.SaveDialog(ctx, userID, d, s.now())
 	}
-	return s.repo.SaveDialog(ctx, userID, d, s.now())
 }
 
 func (s *Service) ResetDialog(ctx context.Context, userID int64) error {
-	if userID <= 0 {
-		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	return s.SaveDialog(ctx, userID, domain.Dialog{})
+}
+
+func (s *Service) SaveNearby(userID int64, p domain.Point) string {
+	ref := rand.Text()
+	s.saveLocationSession(s.nearby, userID, domain.Dialog{DraftID: ref, Point: &p})
+	return ref
+}
+
+func (s *Service) NearbyPoint(userID int64, ref string) (domain.Point, bool) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	session := s.nearby[userID]
+	if session == nil || session.dialog.DraftID != ref {
+		return domain.Point{}, false
 	}
-	prev, err := s.repo.Dialog(ctx, userID)
-	if err != nil {
-		return err
+	return *session.dialog.Point, true
+}
+
+func (s *Service) ClearNearby(userID int64) {
+	s.clearLocationSession(s.nearby, userID)
+}
+
+func (s *Service) saveLocationSession(sessions map[int64]*locationSession, userID int64, d domain.Dialog) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	if prev := sessions[userID]; prev != nil {
+		prev.timer.Stop()
 	}
-	return s.repo.SaveDialog(ctx, userID, domain.Dialog{LastPoint: prev.LastPoint}, s.now())
+	session := &locationSession{dialog: d}
+	session.timer = time.AfterFunc(locationSessionTTL, func() {
+		s.sessionMu.Lock()
+		defer s.sessionMu.Unlock()
+		if sessions[userID] == session {
+			delete(sessions, userID)
+		}
+	})
+	sessions[userID] = session
+}
+
+func (s *Service) clearLocationSession(sessions map[int64]*locationSession, userID int64) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	if session := sessions[userID]; session != nil {
+		session.timer.Stop()
+		delete(sessions, userID)
+	}
 }
 
 func (s *Service) Delete(ctx context.Context, userID int64) error {
@@ -159,6 +218,8 @@ func (s *Service) Delete(ctx context.Context, userID int64) error {
 	if err := s.repo.DeleteUser(ctx, userID); err != nil {
 		return fmt.Errorf("удаление данных пользователя: %w", err)
 	}
+	s.clearLocationSession(s.drafts, userID)
+	s.ClearNearby(userID)
 	return nil
 }
 

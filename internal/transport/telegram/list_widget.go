@@ -5,7 +5,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -24,7 +23,6 @@ const (
 	listWidgetHeight   = 370
 	maxWidgetDataBytes = 1024
 	maxListTitleBytes  = 90
-	coordScale         = 1e3
 )
 
 type listWidgetSpec struct {
@@ -59,16 +57,15 @@ type listWidgetData struct {
 }
 
 type listQuery struct {
-	mode  string
-	ref   string
-	city  int64
-	point domain.Point
-	tab   string
-	sort  int
-	page  int
+	mode string
+	ref  string
+	city int64
+	tab  string
+	sort int
+	page int
 }
 
-func nearbyListWidget(lang domain.Lang, pt domain.Point, places []domain.Place, total int, extended bool) *widgetSpec {
+func nearbyListWidget(lang domain.Lang, ref string, places []domain.Place, total int, extended bool) *widgetSpec {
 	if len(places) == 0 {
 		return nil
 	}
@@ -83,7 +80,6 @@ func nearbyListWidget(lang domain.Lang, pt domain.Point, places []domain.Place, 
 	if extended {
 		mode, title = "nx", tr(lang).wNearbyExtHdr
 	}
-	ref := fmt.Sprintf("%d:%d", int64(math.Round(pt.Lat*coordScale)), int64(math.Round(pt.Lon*coordScale)))
 	return &widgetSpec{
 		list: &listWidgetSpec{
 			mode:  mode,
@@ -279,30 +275,16 @@ func parseListWidgetQuery(data string) (listQuery, bool) {
 			page: page,
 		}, true
 	case "n", "nx":
-		if len(parts) != 7 {
+		if len(parts) != 6 || len(parts[2]) != 26 || strings.IndexFunc(parts[2], func(r rune) bool {
+			return (r < 'A' || r > 'Z') && (r < '2' || r > '7')
+		}) >= 0 {
 			return listQuery{}, false
 		}
-		latScaled, err1 := strconv.ParseInt(parts[2], 10, 64)
-		lonScaled, err2 := strconv.ParseInt(parts[3], 10, 64)
-		if err1 != nil || err2 != nil {
-			return listQuery{}, false
-		}
-		pt := domain.Point{Lat: float64(latScaled) / coordScale, Lon: float64(lonScaled) / coordScale}
-		if pt.Lat < -90 || pt.Lat > 90 || pt.Lon < -180 || pt.Lon > 180 {
-			return listQuery{}, false
-		}
-		tab, sort, page, ok := parseListControls(parts[4], parts[5], parts[6])
+		tab, sort, page, ok := parseListControls(parts[3], parts[4], parts[5])
 		if !ok {
 			return listQuery{}, false
 		}
-		return listQuery{
-			mode:  parts[1],
-			ref:   fmt.Sprintf("%d:%d", latScaled, lonScaled),
-			point: pt,
-			tab:   tab,
-			sort:  sort,
-			page:  page,
-		}, true
+		return listQuery{mode: parts[1], ref: parts[2], tab: tab, sort: sort, page: page}, true
 	default:
 		return listQuery{}, false
 	}
@@ -345,6 +327,15 @@ func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.Wi
 	var err error
 	secondary := lq.sort == 1
 	extended := lq.mode == "nx"
+	var point domain.Point
+	if lq.mode != "c" {
+		var ok bool
+		point, ok = h.users.NearbyPoint(q.From.ID, lq.ref)
+		if !ok {
+			h.answerWidget(ctx, b, q.ID, buildListErrorData(tr(lang).nearbyExpiredText))
+			return
+		}
+	}
 	switch {
 	case lq.mode == "c" && lq.tab == "p":
 		var places []domain.Place
@@ -356,11 +347,11 @@ func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.Wi
 		rows = dishListRows(lang, dishes, false)
 	case (lq.mode == "n" || lq.mode == "nx") && lq.tab == "p":
 		var places []domain.Place
-		places, safePage, total, err = h.catalog.NearbyPlacesPage(ctx, lq.point, extended, secondary, lq.page)
+		places, safePage, total, err = h.catalog.NearbyPlacesPage(ctx, point, extended, secondary, lq.page)
 		rows = placeListRows(lang, places, true)
 	default:
 		var dishes []domain.Dish
-		dishes, safePage, total, err = h.catalog.NearbyDishesPage(ctx, lq.point, extended, secondary, lq.page)
+		dishes, safePage, total, err = h.catalog.NearbyDishesPage(ctx, point, extended, secondary, lq.page)
 		rows = dishListRows(lang, dishes, true)
 	}
 	if err != nil {

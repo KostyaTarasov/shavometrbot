@@ -116,60 +116,27 @@ func (s *Store) SetWidgetState(ctx context.Context, userID int64, status domain.
 
 func (s *Store) Dialog(ctx context.Context, userID int64) (domain.Dialog, error) {
 	var d domain.Dialog
-	var step string
-	var lat, lon, lastLat, lastLon *float64
-	err := s.pool.QueryRow(ctx, `SELECT step, city_id, city_name, country_code, lat, lon,
-			address, place_name, target_id, dish_name, rate_place, last_lat, last_lon
-		FROM user_dialogs WHERE user_id = $1`, userID).Scan(
-		&step, &d.City.ID, &d.City.Name, &d.City.CountryCode, &lat, &lon,
-		&d.Address, &d.PlaceName, &d.TargetID, &d.DishName, &d.RatePlace, &lastLat, &lastLon,
-	)
+	err := s.pool.QueryRow(ctx, `SELECT step, target_id, dish_name FROM user_dialogs WHERE user_id = $1`, userID).
+		Scan(&d.Step, &d.TargetID, &d.DishName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Dialog{}, nil
 	}
 	if err != nil {
-		return domain.Dialog{}, err
-	}
-	d.Step = domain.Step(step)
-	if lat != nil && lon != nil {
-		d.Point = &domain.Point{Lat: *lat, Lon: *lon}
-	}
-	if lastLat != nil && lastLon != nil {
-		d.LastPoint = &domain.Point{Lat: *lastLat, Lon: *lastLon}
+		return domain.Dialog{}, fmt.Errorf("загрузка диалога: %w", err)
 	}
 	return d, nil
 }
 
 func (s *Store) SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error {
-	var lat, lon, lastLat, lastLon *float64
-	if d.Point != nil {
-		lat, lon = &d.Point.Lat, &d.Point.Lon
+	_, err := s.pool.Exec(ctx, `INSERT INTO user_dialogs (user_id, step, target_id, dish_name, updated_at)
+  VALUES ($1, $2, $3, $4, $5)
+  ON CONFLICT (user_id) DO UPDATE SET step = EXCLUDED.step, target_id = EXCLUDED.target_id,
+   dish_name = EXCLUDED.dish_name, updated_at = EXCLUDED.updated_at`,
+		userID, string(d.Step), d.TargetID, d.DishName, now)
+	if err != nil {
+		return fmt.Errorf("сохранение диалога: %w", err)
 	}
-	if d.LastPoint != nil {
-		lastLat, lastLon = &d.LastPoint.Lat, &d.LastPoint.Lon
-	}
-	_, err := s.pool.Exec(ctx, `INSERT INTO user_dialogs (
-			user_id, step, city_id, city_name, country_code, lat, lon,
-			address, place_name, target_id, dish_name, rate_place, last_lat, last_lon, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-		ON CONFLICT (user_id) DO UPDATE SET
-			step = EXCLUDED.step,
-			city_id = EXCLUDED.city_id,
-			city_name = EXCLUDED.city_name,
-			country_code = EXCLUDED.country_code,
-			lat = EXCLUDED.lat,
-			lon = EXCLUDED.lon,
-			address = EXCLUDED.address,
-			place_name = EXCLUDED.place_name,
-			target_id = EXCLUDED.target_id,
-			dish_name = EXCLUDED.dish_name,
-			rate_place = EXCLUDED.rate_place,
-			last_lat = EXCLUDED.last_lat,
-			last_lon = EXCLUDED.last_lon,
-			updated_at = EXCLUDED.updated_at`,
-		userID, string(d.Step), d.City.ID, d.City.Name, d.City.CountryCode, lat, lon,
-		d.Address, d.PlaceName, d.TargetID, d.DishName, d.RatePlace, lastLat, lastLon, now)
-	return err
+	return nil
 }
 
 func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
@@ -207,7 +174,6 @@ func (s *Store) AuthorProfile(ctx context.Context, userID int64) (domain.AuthorP
 			(SELECT count(*) FROM place_ratings pr JOIN places p ON p.id = pr.place_id WHERE pr.user_id = $1 AND p.hidden_at IS NULL) +
 			(SELECT count(*) FROM dish_ratings dr JOIN dishes d ON d.id = dr.dish_id JOIN places p ON p.id = d.place_id WHERE dr.user_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL),
 			(SELECT count(*) FROM places WHERE created_by = $1 AND hidden_at IS NULL),
-			(SELECT count(*) FROM user_cities WHERE user_id = $1),
 			(SELECT count(*) FROM (
 				SELECT DISTINCT ON (pr.place_id) pr.user_id
 				FROM place_ratings pr
@@ -219,7 +185,7 @@ func (s *Store) AuthorProfile(ctx context.Context, userID int64) (domain.AuthorP
 		FROM users u
 		WHERE u.telegram_id = $1`, userID).Scan(
 		&prof.PublicName, &prof.RatingsCount, &prof.PlacesAdded,
-		&prof.CitiesVisited, &prof.PioneeredCount, &prof.SavedCount,
+		&prof.PioneeredCount, &prof.SavedCount,
 	)
 	return prof, notFound(err)
 }

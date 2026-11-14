@@ -157,27 +157,27 @@ func TestSearchView(t *testing.T) {
 }
 
 func TestNearbyViewExtendedAndUnratedHint(t *testing.T) {
-	pt := domain.Point{Lat: 41.7, Lon: 44.8}
-	v := nearbyView(domain.LangRU, pt, []domain.Place{
+	ref := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	v := nearbyView(domain.LangRU, ref, []domain.Place{
 		{ID: 1, Name: "OSM Шаурма", Distance: 4200},
-	}, 1, true, "")
+	}, 1, true)
 	if !strings.Contains(v.text, "ближайшие в 10 км") || !strings.Contains(v.text, "Рядом 1 место без оценок") || !strings.Contains(v.text, "Поставь первую оценку") {
 		t.Fatalf("нет заголовка 10 км, числа мест без оценок или призыва к первой оценке: %s", v.text)
 	}
 	if v.widget == nil || v.widget.list == nil || v.widget.list.mode != "nx" {
 		t.Fatalf("ожидался виджет расширенного списка рядом: %+v", v.widget)
 	}
-	mixed := nearbyView(domain.LangRU, pt, []domain.Place{
+	mixed := nearbyView(domain.LangRU, ref, []domain.Place{
 		{ID: 1, Name: "Оценённая", Distance: 300, Rating: domain.Rating{Score: 47, Count: 5}},
 		{ID: 2, Name: "OSM 1", Distance: 400},
 		{ID: 3, Name: "OSM 2", Distance: 500},
-	}, 3, false, "")
+	}, 3, false)
 	if !strings.Contains(mixed.text, "Рядом 2 места без оценок") {
 		t.Fatalf("ожидался счётчик 2 мест без оценок рядом: %s", mixed.text)
 	}
-	rated := nearbyView(domain.LangRU, pt, []domain.Place{
+	rated := nearbyView(domain.LangRU, ref, []domain.Place{
 		{ID: 1, Name: "Оценённая", Distance: 400, Rating: domain.Rating{Score: 47, Count: 3}},
-	}, 1, false, "")
+	}, 1, false)
 	if strings.Contains(rated.text, "Поставь первую оценку") || strings.Contains(rated.text, "мало оценок") {
 		t.Fatalf("призыв к первой оценке или пометка мало оценок не должны показываться при 3 оценках: %s", rated.text)
 	}

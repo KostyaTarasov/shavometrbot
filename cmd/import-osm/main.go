@@ -59,7 +59,7 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
-	svc := catalog.New(store, geo)
+	svc := catalog.New(store)
 	count, err := svc.ImportOSM(ctx, city, items)
 	if err != nil {
 		logger.Error("не удалось сохранить заведения из Overpass", "event", "osm_import_failed")

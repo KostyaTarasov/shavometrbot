@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"math"
 	"os"
 	"testing"
 	"time"
@@ -187,7 +186,7 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || c.Currency != "RUB" || c.Digits != 2 {
 		t.Fatalf("страна заведения: %+v, %v", c, err)
 	}
-	cities, err := s.Cities(ctx, 20)
+	cities, err := s.Cities(ctx, "", 20)
 	if err != nil || len(cities) != 1 || cities[0].Places != 3 || cities[0].Rating != (domain.Rating{Score: 43, Count: 2}) {
 		t.Fatalf("города: %+v, %v", cities, err)
 	}
@@ -254,22 +253,10 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("дубль скрытого целевого заведения доступен: %v", err)
 	}
 
-	if visited, err := s.HasVisitedCity(ctx, 1, city.ID); err != nil || visited {
-		t.Fatalf("город не должен быть отмечен: %v, %v", visited, err)
-	}
-	if err := s.VisitCity(ctx, 1, city.ID, now); err != nil {
-		t.Fatal(err)
-	}
-	if visited, err := s.HasVisitedCity(ctx, 1, city.ID); err != nil || !visited {
-		t.Fatalf("город должен быть отмечен: %v, %v", visited, err)
-	}
 	if count, err := s.DailyRatings(ctx, 2, now.Add(-time.Hour)); err != nil || count != 2 {
 		t.Fatalf("число оценок за день: %d, %v", count, err)
 	}
 	if _, _, err := s.UpsertUser(ctx, domain.User{ID: 3, FirstName: "Нино"}, domain.LangRU, "", now); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.VisitCity(ctx, 3, city.ID, now); err != nil {
 		t.Fatal(err)
 	}
 	closingPlace, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Под закрытие", Address: "Тверская, 5"}, 1, now)
@@ -286,35 +273,13 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.ReportDish(ctx, 1, closingDish, domain.ReportDuplicate, now.Add(time.Minute)); err != nil {
 		t.Fatalf("повторная жалоба на блюдо: %v", err)
 	}
-	if autoHidden, err := s.ReportPlace(ctx, 1, closingPlace, domain.ReportClosed, 2, now); err != nil || autoHidden {
-		t.Fatalf("одна подтверждённая жалоба не должна скрывать: hidden=%v, err=%v", autoHidden, err)
-	}
-	if autoHidden, err := s.ReportPlace(ctx, 1, closingPlace, domain.ReportClosed, 2, now.Add(time.Minute)); err != nil || autoHidden {
-		t.Fatalf("повтор от того же пользователя не должен скрывать: hidden=%v, err=%v", autoHidden, err)
-	}
-	if autoHidden, err := s.ReportPlace(ctx, 2, closingPlace, domain.ReportClosed, 2, now); err != nil || autoHidden {
-		t.Fatalf("жалоба без подтверждённого города не должна скрывать: hidden=%v, err=%v", autoHidden, err)
-	}
-	if autoHidden, err := s.ReportPlace(ctx, 3, closingPlace, domain.ReportDuplicate, 2, now); err != nil || autoHidden {
-		t.Fatalf("другая причина жалобы не должна скрывать: hidden=%v, err=%v", autoHidden, err)
+	for _, id := range []int64{1, 2, 3} {
+		if err := s.ReportPlace(ctx, id, closingPlace, domain.ReportClosed, now); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := s.Place(ctx, closingPlace); err != nil {
-		t.Fatalf("заведение должно оставаться видимым до второй жалобы о закрытии: %v", err)
-	}
-	if autoHidden, err := s.ReportPlace(ctx, 3, closingPlace, domain.ReportClosed, 2, now.Add(time.Minute)); err != nil || !autoHidden {
-		t.Fatalf("вторая подтверждённая жалоба о закрытии должна скрывать: hidden=%v, err=%v", autoHidden, err)
-	}
-	if _, err := s.Place(ctx, closingPlace); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("автоскрытое заведение доступно: %v", err)
-	}
-	if err := s.UnhidePlace(ctx, closingPlace); err != nil {
-		t.Fatalf("восстановление автоскрытого заведения: %v", err)
-	}
-	if restored, err := s.Place(ctx, closingPlace); err != nil || restored.ID != closingPlace {
-		t.Fatalf("восстановленное заведение недоступно: %+v, %v", restored, err)
-	}
-	if autoHidden, err := s.ReportPlace(ctx, 1, closingPlace, domain.ReportClosed, 2, now.Add(2*time.Minute)); err != nil || autoHidden {
-		t.Fatalf("после восстановления модератором одна жалоба снова не должна скрывать: hidden=%v, err=%v", autoHidden, err)
+		t.Fatalf("жалобы не должны скрывать заведение без модератора: %v", err)
 	}
 	if err := s.UnhidePlace(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("объединённый дубль не должен восстанавливаться UnhidePlace: %v", err)
@@ -322,11 +287,10 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.HidePlace(ctx, closingPlace, now); err != nil {
 		t.Fatal(err)
 	}
-	pt := domain.Point{Lat: 41.7, Lon: 44.8}
-	if err := s.SaveDialog(ctx, 1, domain.Dialog{Step: domain.StepDishPrice, TargetID: 3, DishName: "Сырная", LastPoint: &pt}, now); err != nil {
+	if err := s.SaveDialog(ctx, 1, domain.Dialog{Step: domain.StepDishPrice, TargetID: 3, DishName: "Сырная"}, now); err != nil {
 		t.Fatal(err)
 	}
-	if dlg, err := s.Dialog(ctx, 1); err != nil || dlg.Step != domain.StepDishPrice || dlg.DishName != "Сырная" || dlg.LastPoint == nil || *dlg.LastPoint != pt {
+	if dlg, err := s.Dialog(ctx, 1); err != nil || dlg.Step != domain.StepDishPrice || dlg.DishName != "Сырная" {
 		t.Fatalf("диалог: %+v, %v", dlg, err)
 	}
 	ok, err := s.UpsertOSMPlace(ctx, city.ID, domain.OSMPlace{
@@ -335,7 +299,7 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("импорт OSM: %v, %v", ok, err)
 	}
-	lastCity, err := s.LastVisitedCity(ctx, 1)
+	lastCity, err := s.PreferredCityID(ctx, 1)
 	if err != nil || lastCity != city.ID {
 		t.Fatalf("последний город: %d, %v", lastCity, err)
 	}
@@ -370,19 +334,14 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if missingBias, err := s.CitySearchBias(ctx, 999999); err != nil || missingBias != (domain.GeoBias{}) {
-		t.Fatalf("CitySearchBias несуществующего города: %+v, %v", missingBias, err)
+	if err := s.SetPreferredCity(ctx, 1, tbilisi.ID); err != nil {
+		t.Fatal(err)
 	}
-	if emptyCityBias, err := s.CitySearchBias(ctx, tbilisi.ID); err != nil || emptyCityBias.CountryCode != "GE" || emptyCityBias.Bounds != nil {
-		t.Fatalf("CitySearchBias города без заведений: %+v, %v", emptyCityBias, err)
+	if preferred, err := s.PreferredCityID(ctx, 1); err != nil || preferred != tbilisi.ID {
+		t.Fatalf("город по умолчанию: %d, %v", preferred, err)
 	}
-	moscowBias, err := s.CitySearchBias(ctx, city.ID)
-	if err != nil || moscowBias.CountryCode != "RU" || moscowBias.Bounds == nil ||
-		math.Abs(moscowBias.Bounds.MinLat-55.65) > 1e-6 ||
-		math.Abs(moscowBias.Bounds.MinLon-37.5) > 1e-6 ||
-		math.Abs(moscowBias.Bounds.MaxLat-56.0) > 1e-6 ||
-		math.Abs(moscowBias.Bounds.MaxLon-38.0) > 1e-6 {
-		t.Fatalf("CitySearchBias города с заведениями: %+v, bounds=%+v, err=%v", moscowBias, moscowBias.Bounds, err)
+	if cities, err := s.Cities(ctx, "били", 20); err != nil || len(cities) != 1 || cities[0].ID != tbilisi.ID {
+		t.Fatalf("поиск города: %+v, %v", cities, err)
 	}
 	for id := int64(10); id < 15; id++ {
 		if _, _, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Гость"}, domain.LangRU, "", now); err != nil {

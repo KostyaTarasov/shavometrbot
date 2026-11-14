@@ -5,8 +5,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"html"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -219,7 +217,6 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 		return
 	}
 	isPlace := kind == "p"
-	var city domain.City
 	var name string
 	if isPlace {
 		p, _, err := h.catalog.Place(ctx, id)
@@ -227,7 +224,6 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 			h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, errText: h.widgetErrorText(lang, err), lang: lang}, false))
 			return
 		}
-		city = domain.City{ID: p.CityID, Name: p.CityName}
 		name = p.Name
 	} else {
 		d, err := h.catalog.Dish(ctx, id)
@@ -235,16 +231,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 			h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, errText: h.widgetErrorText(lang, err), lang: lang}, false))
 			return
 		}
-		city = domain.City{ID: d.CityID, Name: d.CityName}
 		name = d.Name
-	}
-	if err := h.catalog.CanRate(ctx, userID, city.ID); err != nil {
-		h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, title: name, errText: h.widgetErrorText(lang, err), lang: lang}, false))
-		if errors.Is(err, domain.ErrCityNotVisited) {
-			h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepConfirmCity, City: city, TargetID: id, DishName: name, RatePlace: isPlace})
-			h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).askConfirmCityText, html.EscapeString(city.Name)), markup: cancelKeyboard(lang)})
-		}
-		return
 	}
 	rate := h.catalog.RateDish
 	target := "dish"
@@ -292,8 +279,6 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 func (h *Handler) widgetErrorText(lang domain.Lang, err error) string {
 	t := tr(lang)
 	switch {
-	case errors.Is(err, domain.ErrCityNotVisited):
-		return t.btnNearby
 	case errors.Is(err, domain.ErrRateLimit):
 		return t.rateLimitText
 	case errors.Is(err, domain.ErrNotFound):

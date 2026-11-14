@@ -49,31 +49,6 @@ func (s *Store) City(ctx context.Context, id int64) (domain.City, error) {
 	return c, notFound(err)
 }
 
-func (s *Store) CitySearchBias(ctx context.Context, cityID int64) (domain.GeoBias, error) {
-	var bias domain.GeoBias
-	var minLat, minLon, maxLat, maxLon *float64
-	err := s.pool.QueryRow(ctx, `SELECT c.country_code, min(p.lat), min(p.lon), max(p.lat), max(p.lon)
-		FROM cities c
-		LEFT JOIN places p ON p.city_id = c.id AND p.hidden_at IS NULL AND p.lat IS NOT NULL AND p.lon IS NOT NULL
-		WHERE c.id = $1
-		GROUP BY c.id, c.country_code`, cityID).Scan(&bias.CountryCode, &minLat, &minLon, &maxLat, &maxLon)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.GeoBias{}, nil
-	}
-	if err != nil {
-		return domain.GeoBias{}, err
-	}
-	if minLat != nil && minLon != nil && maxLat != nil && maxLon != nil {
-		bias.Bounds = &domain.GeoBounds{
-			MinLat: math.Max(-90, *minLat-0.1),
-			MinLon: math.Max(-180, *minLon-0.1),
-			MaxLat: math.Min(90, *maxLat+0.1),
-			MaxLon: math.Min(180, *maxLon+0.1),
-		}
-	}
-	return bias, nil
-}
-
 func (s *Store) PlaceCountry(ctx context.Context, placeID int64) (domain.Country, error) {
 	var c domain.Country
 	err := s.pool.QueryRow(ctx, `SELECT co.code, co.name, co.currency, co.currency_minor
@@ -282,15 +257,16 @@ func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, 
 	return scanDishesPage(rows, true)
 }
 
-func (s *Store) Cities(ctx context.Context, limit int) ([]domain.CityStat, error) {
+func (s *Store) Cities(ctx context.Context, query string, limit int) ([]domain.CityStat, error) {
 	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.country_code,
 			count(DISTINCT p.id), coalesce(round(avg(r.score))::int, 0), count(r.score)
 		FROM cities c
 		LEFT JOIN places p ON p.city_id = c.id AND p.hidden_at IS NULL
 		LEFT JOIN place_ratings r ON r.place_id = p.id
-		GROUP BY c.id
-		ORDER BY count(r.score) DESC, count(DISTINCT p.id) DESC, c.name
-		LIMIT $1`, limit)
+		WHERE c.name ILIKE $1
+  GROUP BY c.id
+  ORDER BY count(r.score) DESC, count(DISTINCT p.id) DESC, c.name, c.id
+  LIMIT $2`, ilikePattern(query), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -580,28 +556,27 @@ func (s *Store) MergePlace(ctx context.Context, targetID, duplicateID int64, now
 	return tx.Commit(ctx)
 }
 
-func (s *Store) VisitCity(ctx context.Context, userID, cityID int64, now time.Time) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO user_cities (user_id, city_id, visited_at)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (user_id, city_id) DO UPDATE SET visited_at = EXCLUDED.visited_at`, userID, cityID, now)
-	return err
-}
-
-func (s *Store) HasVisitedCity(ctx context.Context, userID, cityID int64) (bool, error) {
-	var visited bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS (
-		SELECT 1 FROM user_cities WHERE user_id = $1 AND city_id = $2
-	)`, userID, cityID).Scan(&visited)
-	return visited, err
-}
-
-func (s *Store) LastVisitedCity(ctx context.Context, userID int64) (int64, error) {
-	var cityID int64
-	err := s.pool.QueryRow(ctx, `SELECT city_id FROM user_cities WHERE user_id = $1 ORDER BY visited_at DESC LIMIT 1`, userID).Scan(&cityID)
+func (s *Store) PreferredCityID(ctx context.Context, userID int64) (int64, error) {
+	var id int64
+	err := s.pool.QueryRow(ctx, `SELECT coalesce(u.preferred_city_id,
+  (SELECT city_id FROM places WHERE created_by = $1 ORDER BY id DESC LIMIT 1), 0)
+  FROM users u WHERE u.telegram_id = $1`, userID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil
 	}
-	return cityID, err
+	return id, err
+}
+
+func (s *Store) SetPreferredCity(ctx context.Context, userID, cityID int64) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET preferred_city_id = $2 WHERE telegram_id = $1
+  AND EXISTS (SELECT 1 FROM cities WHERE id = $2)`, userID, cityID)
+	if err != nil {
+		return fmt.Errorf("сохранение выбранного города: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 func (s *Store) SearchPlaces(ctx context.Context, query string, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error) {
@@ -656,53 +631,18 @@ func (s *Store) DailyRatings(ctx context.Context, userID int64, since time.Time)
 	return count, err
 }
 
-func (s *Store) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, autoHideThreshold int, now time.Time) (bool, error) {
-	tx, err := s.pool.Begin(ctx)
+func (s *Store) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
+  SELECT $1, 'place', id, $3, $4 FROM places WHERE id = $2 AND hidden_at IS NULL
+  ON CONFLICT (user_id, target_kind, target_id) DO UPDATE SET reason = EXCLUDED.reason, created_at = EXCLUDED.created_at`,
+		userID, placeID, string(reason), now)
 	if err != nil {
-		return false, err
+		return fmt.Errorf("сохранение жалобы на заведение: %w", err)
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	var cityID int64
-	var active bool
-	err = tx.QueryRow(ctx, `SELECT city_id, hidden_at IS NULL FROM places WHERE id = $1 FOR UPDATE`, placeID).Scan(&cityID, &active)
-	if errors.Is(err, pgx.ErrNoRows) || !active {
-		return false, domain.ErrNotFound
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
 	}
-	if err != nil {
-		return false, err
-	}
-
-	if _, err := tx.Exec(ctx, `INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
-		VALUES ($1, 'place', $2, $3, $4)
-		ON CONFLICT (user_id, target_kind, target_id) DO UPDATE SET reason = EXCLUDED.reason, created_at = EXCLUDED.created_at`,
-		userID, placeID, string(reason), now); err != nil {
-		return false, err
-	}
-
-	autoHidden := false
-	if reason == domain.ReportClosed && autoHideThreshold > 0 {
-		var verifiedCount int
-		if err := tx.QueryRow(ctx, `SELECT count(*)
-			FROM reports r
-			JOIN user_cities uc ON uc.user_id = r.user_id AND uc.city_id = $2
-			WHERE r.target_kind = 'place' AND r.target_id = $1 AND r.reason = 'closed'`,
-			placeID, cityID).Scan(&verifiedCount); err != nil {
-			return false, err
-		}
-		if verifiedCount >= autoHideThreshold {
-			tag, err := tx.Exec(ctx, `UPDATE places SET hidden_at = $2 WHERE id = $1 AND hidden_at IS NULL`, placeID, now)
-			if err != nil {
-				return false, err
-			}
-			autoHidden = tag.RowsAffected() > 0
-		}
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return false, err
-	}
-	return autoHidden, nil
+	return nil
 }
 
 func (s *Store) ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) error {

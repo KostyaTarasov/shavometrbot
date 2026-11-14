@@ -1,0 +1,24 @@
+BEGIN;
+
+CREATE TABLE user_cities (
+    user_id    BIGINT NOT NULL REFERENCES users (telegram_id) ON DELETE CASCADE,
+    city_id    BIGINT NOT NULL REFERENCES cities (id) ON DELETE CASCADE,
+    visited_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (user_id, city_id)
+);
+
+ALTER TABLE user_dialogs
+    ADD COLUMN city_id BIGINT NOT NULL DEFAULT 0,
+    ADD COLUMN city_name TEXT NOT NULL DEFAULT '',
+    ADD COLUMN country_code TEXT NOT NULL DEFAULT '',
+    ADD COLUMN lat DOUBLE PRECISION,
+    ADD COLUMN lon DOUBLE PRECISION,
+    ADD COLUMN address TEXT NOT NULL DEFAULT '',
+    ADD COLUMN place_name TEXT NOT NULL DEFAULT '',
+    ADD COLUMN rate_place BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN last_lat DOUBLE PRECISION,
+    ADD COLUMN last_lon DOUBLE PRECISION;
+
+ALTER TABLE users DROP COLUMN preferred_city_id;
+
+COMMIT;

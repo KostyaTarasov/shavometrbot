@@ -9,7 +9,6 @@ var (
 	ErrNotFound           = errors.New("не найдено")
 	ErrUnsupportedCountry = errors.New("страна пока не поддерживается")
 	ErrGeoUnavailable     = errors.New("геокодер недоступен")
-	ErrCityNotVisited     = errors.New("город не подтверждён геопозицией")
 	ErrRateLimit          = errors.New("превышен дневной лимит оценок")
 	ErrScoreRange         = errors.New("оценка должна быть числом от 1 до 5")
 	ErrScoreStep          = errors.New("после запятой нужна одна цифра")
