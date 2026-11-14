@@ -332,7 +332,12 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 		pubState = t.pubNameOn
 		pubBtn = t.btnPublicNameOff
 	}
-	text := fmt.Sprintf(t.profileText, prof.RatingsCount, prof.PlacesAdded, prof.PioneeredCount, prof.SavedCount, pubState)
+	level, nextMin := prof.Rank()
+	nextRank := ""
+	if nextMin > 0 {
+		nextRank = fmt.Sprintf(t.nextRankFmt, t.rankNames[level+1], nextMin)
+	}
+	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, prof.RatingsCount, prof.PlacesAdded, prof.PioneeredCount, prof.SavedCount, pubState)
 	return view{
 		text: text,
 		markup: inline(

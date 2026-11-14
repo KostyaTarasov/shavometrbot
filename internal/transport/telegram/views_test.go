@@ -344,3 +344,19 @@ func TestReportReasonsView(t *testing.T) {
 		}
 	}
 }
+
+func TestProfileViewRank(t *testing.T) {
+	tests := []struct {
+		ratings int
+		want    string
+	}{
+		{ratings: 3, want: "🎖 Звание: <b>Новичок</b> · дальше «Дегустатор» с 5 оценок\n"},
+		{ratings: 20, want: "🎖 Звание: <b>Знаток</b> · дальше «Гуру шаурмы» с 50 оценок\n"},
+		{ratings: 70, want: "🎖 Звание: <b>Гуру шаурмы</b>\n"},
+	}
+	for _, tt := range tests {
+		if v := profileView(domain.LangRU, domain.AuthorProfile{RatingsCount: tt.ratings}); !strings.Contains(v.text, tt.want) {
+			t.Errorf("%d оценок: нет строки %q в профиле: %s", tt.ratings, tt.want, v.text)
+		}
+	}
+}

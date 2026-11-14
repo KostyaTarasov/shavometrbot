@@ -134,6 +134,18 @@ type DeepLink struct {
 	ID   int64
 }
 
+var authorRankMinRatings = [...]int{0, 5, 20, 50}
+
+func (p AuthorProfile) Rank() (level, nextMinRatings int) {
+	for i, minRatings := range authorRankMinRatings {
+		if p.RatingsCount < minRatings {
+			return level, minRatings
+		}
+		level = i
+	}
+	return level, 0
+}
+
 type AuthorProfile struct {
 	RatingsCount   int
 	PlacesAdded    int

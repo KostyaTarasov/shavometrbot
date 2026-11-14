@@ -46,3 +46,23 @@ func TestParseMoney(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthorProfileRank(t *testing.T) {
+	tests := []struct {
+		ratings, level, next int
+	}{
+		{ratings: 0, level: 0, next: 5},
+		{ratings: 4, level: 0, next: 5},
+		{ratings: 5, level: 1, next: 20},
+		{ratings: 19, level: 1, next: 20},
+		{ratings: 20, level: 2, next: 50},
+		{ratings: 50, level: 3, next: 0},
+		{ratings: 500, level: 3, next: 0},
+	}
+	for _, tt := range tests {
+		level, next := AuthorProfile{RatingsCount: tt.ratings}.Rank()
+		if level != tt.level || next != tt.next {
+			t.Errorf("%d оценок: звание %d, следующее с %d; ожидалось %d и %d", tt.ratings, level, next, tt.level, tt.next)
+		}
+	}
+}

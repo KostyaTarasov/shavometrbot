@@ -209,6 +209,8 @@ type texts struct {
 	savedPlacesEmpty       string
 	pioneerLine            string
 	profileText            string
+	rankNames              [4]string
+	nextRankFmt            string
 	pubNameOn              string
 	pubNameOff             string
 	toastPubNameOn         string
@@ -426,11 +428,14 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «🔖 Хочу попробовать».",
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>",
 		profileText: "👤 <b>Твой профиль в Шавометре</b>\n\n" +
+			"🎖 Звание: <b>%s</b>%s\n" +
 			"⭐ Поставлено оценок: <b>%d</b>\n" +
 			"➕ Добавлено заведений: <b>%d</b>\n" +
 			"🧭 Открыто мест первым: <b>%d</b>\n" +
 			"🔖 Хочу попробовать: <b>%d</b>\n\n" +
 			"Показ твоего имени в отзывах, у первооткрывателя и в авторах города: <b>%s</b>",
+		rankNames:          [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
+		nextRankFmt:        " · дальше «%s» с %d оценок",
 		pubNameOn:          "включено",
 		pubNameOff:         "выключено",
 		toastPubNameOn:     "🧭 Показ имени включён",
@@ -660,11 +665,14 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 Your \"Want to try\" list is empty.\nOpen any place card and tap \"🔖 Want to try\".",
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>",
 		profileText: "👤 <b>Your Shavometr Profile</b>\n\n" +
+			"🎖 Rank: <b>%s</b>%s\n" +
 			"⭐ Ratings given: <b>%d</b>\n" +
 			"➕ Places added: <b>%d</b>\n" +
 			"🧭 Pioneered places: <b>%d</b>\n" +
 			"🔖 Want to try: <b>%d</b>\n\n" +
 			"Show your name in reviews, as a pioneer and in city authors: <b>%s</b>",
+		rankNames:          [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
+		nextRankFmt:        " · next: %s at %d ratings",
 		pubNameOn:          "on",
 		pubNameOff:         "off",
 		toastPubNameOn:     "🧭 Name display on",
@@ -894,11 +902,14 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «🔖 მინდა გავსინჯო».",
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>",
 		profileText: "👤 <b>შენი პროფილი შავომეტრში</b>\n\n" +
+			"🎖 წოდება: <b>%s</b>%s\n" +
 			"⭐ შეფასებები: <b>%d</b>\n" +
 			"➕ დამატებული ობიექტები: <b>%d</b>\n" +
 			"🧭 პირველი შეფასება: <b>%d</b>\n" +
 			"🔖 შენახული: <b>%d</b>\n\n" +
 			"სახელის ჩვენება მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში: <b>%s</b>",
+		rankNames:          [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
+		nextRankFmt:        " · შემდეგი: «%s» %d შეფასებიდან",
 		pubNameOn:          "ჩართულია",
 		pubNameOff:         "გამორთულია",
 		toastPubNameOn:     "🧭 სახელის ჩვენება ჩართულია",
