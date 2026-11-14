@@ -153,6 +153,12 @@ func TestCatalogQueries(t *testing.T) {
 	if revs, err := s.DishReviews(ctx, dish, 3); err != nil || len(revs) != 0 {
 		t.Fatalf("отзыв блюда не скрыт: %+v, %v", revs, err)
 	}
+	if err := s.DeleteDishRating(ctx, dish, 1); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("удаление чужой оценки блюда: %v", err)
+	}
+	if sc, err := s.UserDishScore(ctx, dish, 2); err != nil || sc != 50 {
+		t.Fatalf("чужая оценка блюда не должна пропасть: %d, %v", sc, err)
+	}
 	if err := s.DeleteDishRating(ctx, dish, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -163,6 +169,21 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("повторное удаление оценки: %v", err)
 	}
 	if err := s.RateDish(ctx, dish, 2, 50, since, 20, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeletePlaceRating(ctx, near, 1); err != nil {
+		t.Fatal(err)
+	}
+	if sc, err := s.UserPlaceScore(ctx, near, 1); err != nil || sc != 0 {
+		t.Fatalf("оценка заведения не удалена: %d, %v", sc, err)
+	}
+	if pRevs, err := s.PlaceReviews(ctx, near, 3); err != nil || len(pRevs) != 0 {
+		t.Fatalf("отзыв не удалён вместе с оценкой: %+v, %v", pRevs, err)
+	}
+	if err := s.RatePlace(ctx, near, 1, 45, since, 20, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SavePlaceReview(ctx, near, 1, "Сочная", "", now); err != nil {
 		t.Fatal(err)
 	}
 	d, err := s.Dish(ctx, dish)
@@ -198,7 +219,7 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || c.Currency != "RUB" || c.Digits != 2 {
 		t.Fatalf("страна заведения: %+v, %v", c, err)
 	}
-	if authors, err := s.CityTopAuthors(ctx, city.ID, 10); err != nil || len(authors) != 1 || authors[0].Name != "Автор" || authors[0].Ratings < 1 {
+	if authors, err := s.CityTopAuthors(ctx, city.ID, 10); err != nil || len(authors) != 1 || authors[0].Name != "Автор" || authors[0].Ratings != 1 {
 		t.Fatalf("топ авторов города (только с согласием на имя): %+v, %v", authors, err)
 	}
 	cities, err := s.Cities(ctx, "", 20)
