@@ -48,7 +48,6 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-shavometrbot}
       ADMIN_TELEGRAM_IDS: ${ADMIN_TELEGRAM_IDS:-}
-      GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
       GOMEMLIMIT: 50MiB
       TZ: ${TZ:-Europe/Moscow}
     depends_on:

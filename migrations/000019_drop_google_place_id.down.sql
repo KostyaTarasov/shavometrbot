@@ -1,0 +1,2 @@
+ALTER TABLE places
+    ADD COLUMN IF NOT EXISTS google_place_id TEXT NOT NULL DEFAULT '';

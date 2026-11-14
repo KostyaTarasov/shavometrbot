@@ -29,17 +29,16 @@ const (
 )
 
 type widgetSpec struct {
-	kind      string
-	id        int64
-	title     string
-	sub       string
-	avg       int
-	count     int
-	googleAvg int
-	myScore   int
-	errText   string
-	lang      domain.Lang
-	list      *listWidgetSpec
+	kind    string
+	id      int64
+	title   string
+	sub     string
+	avg     int
+	count   int
+	myScore int
+	errText string
+	lang    domain.Lang
+	list    *listWidgetSpec
 }
 
 func (w *widgetSpec) params(probe bool) (string, int, int, string) {
@@ -50,17 +49,16 @@ func (w *widgetSpec) params(probe bool) (string, int, int, string) {
 }
 
 type widgetData struct {
-	Kind      string    `json:"k"`
-	ID        int64     `json:"i"`
-	Title     string    `json:"t"`
-	Sub       string    `json:"s,omitempty"`
-	Avg       int       `json:"a,omitempty"`
-	Count     int       `json:"c,omitempty"`
-	GoogleAvg int       `json:"g,omitempty"`
-	MyScore   int       `json:"m,omitempty"`
-	Probe     int       `json:"p,omitempty"`
-	Err       string    `json:"e,omitempty"`
-	Labels    [7]string `json:"l"`
+	Kind    string    `json:"k"`
+	ID      int64     `json:"i"`
+	Title   string    `json:"t"`
+	Sub     string    `json:"s,omitempty"`
+	Avg     int       `json:"a,omitempty"`
+	Count   int       `json:"c,omitempty"`
+	MyScore int       `json:"m,omitempty"`
+	Probe   int       `json:"p,omitempty"`
+	Err     string    `json:"e,omitempty"`
+	Labels  [7]string `json:"l"`
 }
 
 func placeWidget(lang domain.Lang, p domain.Place, myScore domain.Score) *widgetSpec {
@@ -68,20 +66,15 @@ func placeWidget(lang domain.Lang, p domain.Place, myScore domain.Score) *widget
 	if p.Address != "" {
 		where += ", " + p.Address
 	}
-	gAvg := 0
-	if p.Google != nil {
-		gAvg = int(p.Google.Rating.Score)
-	}
 	return &widgetSpec{
-		kind:      "p",
-		id:        p.ID,
-		title:     p.Name,
-		sub:       where,
-		avg:       int(p.Rating.Score),
-		count:     p.Rating.Count,
-		googleAvg: gAvg,
-		myScore:   int(myScore),
-		lang:      lang,
+		kind:    "p",
+		id:      p.ID,
+		title:   p.Name,
+		sub:     where,
+		avg:     int(p.Rating.Score),
+		count:   p.Rating.Count,
+		myScore: int(myScore),
+		lang:    lang,
 	}
 }
 
@@ -119,16 +112,15 @@ func buildChatData(spec widgetSpec, probe bool) string {
 		p = 1
 	}
 	payload := widgetData{
-		Kind:      spec.kind,
-		ID:        spec.id,
-		Title:     truncateUTF8Bytes(spec.title, maxTitleBytes),
-		Sub:       truncateUTF8Bytes(spec.sub, maxSubBytes),
-		Avg:       spec.avg,
-		Count:     spec.count,
-		GoogleAvg: spec.googleAvg,
-		MyScore:   spec.myScore,
-		Probe:     p,
-		Err:       truncateUTF8Bytes(spec.errText, maxErrBytes),
+		Kind:    spec.kind,
+		ID:      spec.id,
+		Title:   truncateUTF8Bytes(spec.title, maxTitleBytes),
+		Sub:     truncateUTF8Bytes(spec.sub, maxSubBytes),
+		Avg:     spec.avg,
+		Count:   spec.count,
+		MyScore: spec.myScore,
+		Probe:   p,
+		Err:     truncateUTF8Bytes(spec.errText, maxErrBytes),
 		Labels: [7]string{
 			t.wPresetGreat,
 			t.wPresetOkay,

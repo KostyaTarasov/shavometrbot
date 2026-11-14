@@ -39,7 +39,6 @@ type Repository interface {
 	PlaceCountry(ctx context.Context, placeID int64) (domain.Country, error)
 	AddPlace(ctx context.Context, p domain.Place, userID int64, now time.Time) (int64, error)
 	UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OSMPlace, now time.Time) (bool, error)
-	SetGooglePlaceID(ctx context.Context, placeID int64, googlePlaceID string) error
 	Place(ctx context.Context, id int64) (domain.Place, error)
 	Dishes(ctx context.Context, placeID int64, prior domain.RankPrior) ([]domain.Dish, error)
 	FindDishByName(ctx context.Context, placeID int64, name string) (*domain.Dish, error)
@@ -89,24 +88,14 @@ type Geocoder interface {
 	Search(ctx context.Context, query string, bias domain.GeoBias) (domain.Point, error)
 }
 
-type PlaceEnricher interface {
-	Lookup(ctx context.Context, p domain.Place) (domain.GoogleInfo, error)
-}
-
 type Service struct {
-	repo     Repository
-	geo      Geocoder
-	enricher PlaceEnricher
-	now      func() time.Time
+	repo Repository
+	geo  Geocoder
+	now  func() time.Time
 }
 
 func New(repo Repository, geo Geocoder) *Service {
 	return &Service{repo: repo, geo: geo, now: time.Now}
-}
-
-func (s *Service) WithEnricher(e PlaceEnricher) *Service {
-	s.enricher = e
-	return s
 }
 
 func (s *Service) Locate(ctx context.Context, p domain.Point) (domain.City, error) {
@@ -529,17 +518,6 @@ func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.D
 	p.PioneerName, err = s.repo.PlacePioneer(ctx, p.ID)
 	if err != nil {
 		return domain.Place{}, nil, err
-	}
-	if s.enricher != nil {
-		if info, gErr := s.enricher.Lookup(ctx, p); gErr == nil {
-			if p.GooglePlaceID == "" && info.PlaceID != "" {
-				_ = s.repo.SetGooglePlaceID(ctx, p.ID, info.PlaceID)
-				p.GooglePlaceID = info.PlaceID
-			}
-			if info.Rating.Count > 0 || info.PriceRange != "" {
-				p.Google = &info
-			}
-		}
 	}
 	return p, dishes, nil
 }

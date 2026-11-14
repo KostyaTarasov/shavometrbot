@@ -68,12 +68,6 @@ body {
   border-radius: 0.6em;
   text-align: right;
 }
-.bdg-g {
-  display: block;
-  font-size: 0.78em;
-  font-weight: 600;
-  color: var(--hint);
-}
 .pre {
   display: flex;
   gap: 0.4em;
@@ -235,7 +229,7 @@ body {
   var nf = typeof Intl !== "undefined" && Intl.NumberFormat
     ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : { format: function (x) { return x.toFixed(1); } };
-  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, g: 0, m: 0, p: 0, l: ["😍 4.7", "🙂 3.7", "😕 2.5", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Твоя оценка"] };
+  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, m: 0, p: 0, l: ["😍 4.7", "🙂 3.7", "😕 2.5", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Твоя оценка"] };
   var score = 45, prevScore = 45, rect = null, busy = false, probed = false;
 
   function fmt(v) { return nf.format(v / 10); }
@@ -279,14 +273,7 @@ body {
     document.getElementById("ttl").textContent = state.t || "Шавометр";
     document.getElementById("sub").textContent = state.s || "";
     var bdg = document.getElementById("bdg");
-    var mainBdg = state.a > 0 ? ("★ " + fmt(state.a) + " (" + state.c + ")") : "☆ —";
-    bdg.textContent = mainBdg;
-    if (state.g > 0) {
-      var gEl = document.createElement("span");
-      gEl.className = "bdg-g";
-      gEl.textContent = "G ★" + fmt(state.g);
-      bdg.appendChild(gEl);
-    }
+    bdg.textContent = state.a > 0 ? ("★ " + fmt(state.a) + " (" + state.c + ")") : "☆ —";
     var l = state.l || [];
     if (l[0]) document.getElementById("c0").textContent = l[0];
     if (l[1]) document.getElementById("c1").textContent = l[1];

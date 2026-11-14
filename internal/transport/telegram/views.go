@@ -374,14 +374,6 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 	if p.PioneerName != "" {
 		lines = append(lines, fmt.Sprintf(t.pioneerLine, html.EscapeString(p.PioneerName)))
 	}
-	if p.Google != nil {
-		if p.Google.Rating.Count > 0 {
-			lines = append(lines, fmt.Sprintf(googleRateLine, p.Google.Rating.Score, p.Google.Rating.Count))
-		}
-		if p.Google.PriceRange != "" {
-			lines = append(lines, fmt.Sprintf(t.googleAvgCheck, html.EscapeString(p.Google.PriceRange)))
-		}
-	}
 	id := strconv.FormatInt(p.ID, 10)
 	rateLabel := t.btnRate
 	if myScore > 0 {

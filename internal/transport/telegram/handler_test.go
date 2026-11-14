@@ -525,7 +525,7 @@ func TestChatActionVenueAndPlaceholders(t *testing.T) {
 	pt := domain.Point{Lat: 41.7, Lon: 44.8}
 	cat := &stubCatalog{
 		places: []domain.Place{
-			{ID: 1, Name: "С адресом", CityName: "Тбилиси", Address: "Руставели, 1", Point: &pt, GooglePlaceID: "g123"},
+			{ID: 1, Name: "С адресом", CityName: "Тбилиси", Address: "Руставели, 1", Point: &pt},
 			{ID: 2, Name: "Только точка", CityName: "Тбилиси", Point: &pt},
 		},
 	}

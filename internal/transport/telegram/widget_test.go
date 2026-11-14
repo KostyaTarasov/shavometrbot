@@ -53,7 +53,6 @@ func TestChatDataGeorgianByteLimitGuard(t *testing.T) {
 		CityName: "თბილისი",
 		Address:  longGeorgianAddr,
 		Rating:   domain.Rating{Score: 48, Count: 1234},
-		Google:   &domain.GoogleInfo{Rating: domain.Rating{Score: 46, Count: 500}},
 	}
 	spec := placeWidget(domain.LangKA, p, 47)
 	spec.errText = tr(domain.LangKA).rateLimitText
@@ -68,7 +67,7 @@ func TestChatDataGeorgianByteLimitGuard(t *testing.T) {
 	if err := json.Unmarshal([]byte(chatData), &parsed); err != nil {
 		t.Fatalf("некорректный JSON chat_data: %v", err)
 	}
-	if parsed.Kind != "p" || parsed.ID != 987654 || parsed.Avg != 48 || parsed.GoogleAvg != 46 || parsed.MyScore != 47 || parsed.Probe != 1 {
+	if parsed.Kind != "p" || parsed.ID != 987654 || parsed.Avg != 48 || parsed.MyScore != 47 || parsed.Probe != 1 {
 		t.Fatalf("неожиданное содержимое chat_data: %+v", parsed)
 	}
 }

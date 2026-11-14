@@ -15,8 +15,7 @@
 - Отправляя отзыв или фото, ты даёшь неисключительное право показывать их в карточках бота до удаления тобой или модератором. Пожаловаться на некорректный отзыв, фото или карточку можно кнопкой «🚩 Пожаловаться» — модераторы получают уведомление и рассматривают жалобу.
 
 **Передача внешним сервисам (без твоего Telegram ID и имени):**
-- Для определения города координаты округляются до ~1 км (`0.01°`) и передаются в OpenStreetMap Nominatim; введённый текстом адрес также ищется через Nominatim.
-- При включённой интеграции Google Places API туда передаются только название и координаты заведения (не пользователя).
+- Когда ты сам отправляешь геопозицию, для определения города координаты округляются до ~1 км (`0.01°`) и передаются в OpenStreetMap Nominatim; введённый текстом адрес также ищется через Nominatim.
 
 **Удаление данных:**
 - Отправь команду `/delete_me` (или нажми кнопку удаления в `/privacy`) и подтверди действие. Профиль, активность, города, сохранённые места, последняя точка, жалобы, оценки, отзывы и привязки к фото удаляются сразу. Добавленные в общий каталог карточки заведений и блюд остаются обезличенными.
@@ -38,8 +37,7 @@
 - By submitting a review or photo, you grant a non-exclusive right to display it on place and dish cards inside the bot until you delete your data or a moderator hides it. Use the "🚩 Report" button on any card to notify moderators of inappropriate content.
 
 **Third-party services (without your Telegram ID or name):**
-- For city detection, coordinates are rounded to ~1 km (`0.01°`) before calling OpenStreetMap Nominatim; typed addresses are also resolved via Nominatim.
-- When Google Places API integration is enabled, only the place's name and coordinates (never user data) are sent to Google.
+- When you explicitly share a location, coordinates are rounded to ~1 km (`0.01°`) before calling OpenStreetMap Nominatim for city detection; typed addresses are also resolved via Nominatim.
 
 **Deleting your data:**
 - Send `/delete_me` (or use the delete button in `/privacy`) and confirm. Your profile, activity, confirmed cities, saved places, last point, reports, ratings, reviews, and photo references are deleted immediately. Public places and dishes added to the catalog remain anonymized.
@@ -62,7 +60,6 @@
 
 **გარე სერვისები (თქვენი Telegram ID-ისა და სახელის გარეშე):**
 - ქალაქის განსაზღვრისას კოორდინატები მრგვალდება ~1 კმ-მდე (`0.01°`) და იგზავნება OpenStreetMap Nominatim-ში; მისამართის ძიებაც სრულდება Nominatim-ით.
-- Google Places API-ის ჩართვის შემთხვევაში იგზავნება მხოლოდ ობიექტის სახელი და კოორდინატები.
 
 **მონაცემების წაშლა:**
 - გაგზავნეთ `/delete_me` (ან გამოიყენეთ წაშლის ღილაკი `/privacy`-ში) და დაადასტურეთ. პროფილი, აქტივობა, ქალაქები, შენახული ობიექტები, ბოლო წერტილი, საჩივრები, შეფასებები, მიმოხილვები და ფოტოს ბმულები მაშინვე წაიშლება. კატალოგში დამატებული ობიექტები და კერძები რჩება ანონიმურად.

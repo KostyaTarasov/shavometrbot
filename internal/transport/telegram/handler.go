@@ -950,12 +950,11 @@ func (h *Handler) showLocation(ctx context.Context, b *bot.Bot, userID int64, la
 	}
 	if place.Address != "" {
 		if _, err := b.SendVenue(ctx, &bot.SendVenueParams{
-			ChatID:        userID,
-			Latitude:      place.Point.Lat,
-			Longitude:     place.Point.Lon,
-			Title:         place.Name,
-			Address:       place.Address,
-			GooglePlaceID: place.GooglePlaceID,
+			ChatID:    userID,
+			Latitude:  place.Point.Lat,
+			Longitude: place.Point.Lon,
+			Title:     place.Name,
+			Address:   place.Address,
 		}); err != nil {
 			h.logger.ErrorContext(ctx, "не удалось отправить точку заведения", "event", "send_venue_failed", "user_id", userID, "error_kind", ErrorKind(err))
 		}

@@ -25,7 +25,6 @@ type fakeRepo struct {
 	reports       []string
 	review        string
 	photo         string
-	googleID      string
 	lastCityID    int64
 	bias          domain.GeoBias
 	biasErr       error
@@ -101,21 +100,6 @@ func (f *fakeRepo) PlacePioneer(context.Context, int64) (string, error) {
 
 func (f *fakeRepo) UserRatings(context.Context, int64, int) ([]domain.UserRating, error) {
 	return f.userRatings, nil
-}
-
-func (f *fakeRepo) SetGooglePlaceID(_ context.Context, _ int64, googlePlaceID string) error {
-	f.googleID = googlePlaceID
-	return nil
-}
-
-type fakeEnricher struct{}
-
-func (fakeEnricher) Lookup(context.Context, domain.Place) (domain.GoogleInfo, error) {
-	return domain.GoogleInfo{
-		PlaceID:    "ChIJ999",
-		Rating:     domain.Rating{Score: 47, Count: 85},
-		PriceRange: "10–20 ₾",
-	}, nil
 }
 
 func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
@@ -445,11 +429,10 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 	if err != nil || n != 1 || len(repo.places) != 1 || repo.places[0].Name != "Шаурма №1" {
 		t.Fatalf("импорт OSM: %d, %+v, %v", n, repo.places, err)
 	}
-	svc.WithEnricher(fakeEnricher{})
 	repo.pioneer = "Костя"
 	p, _, err := svc.Place(t.Context(), 1)
-	if err != nil || p.Google == nil || p.Google.Rating.Score != 47 || repo.googleID != "ChIJ999" || p.PioneerName != "Костя" {
-		t.Fatalf("обогащение из Google Places и первооткрыватель: %+v, %q, %q, %v", p.Google, repo.googleID, p.PioneerName, err)
+	if err != nil || p.PioneerName != "Костя" {
+		t.Fatalf("первооткрыватель: %q, %v", p.PioneerName, err)
 	}
 }
 

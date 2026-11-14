@@ -15,7 +15,7 @@ import (
 
 const metersPerDegree = 111320.0
 
-const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0), p.google_place_id,
+const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
 	coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
 
 const dishColumns = `d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
@@ -722,11 +722,6 @@ func (s *Store) HideDishReview(ctx context.Context, dishID, userID int64, now ti
 	return nil
 }
 
-func (s *Store) SetGooglePlaceID(ctx context.Context, placeID int64, googlePlaceID string) error {
-	_, err := s.pool.Exec(ctx, `UPDATE places SET google_place_id = $2 WHERE id = $1`, placeID, googlePlaceID)
-	return err
-}
-
 func (s *Store) ToggleSavedPlace(ctx context.Context, userID, placeID int64, now time.Time) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `DELETE FROM saved_places WHERE user_id = $1 AND place_id = $2`, userID, placeID)
 	if err != nil {
@@ -887,10 +882,10 @@ func scanPlacesPage(rows pgx.Rows, withTotal bool) ([]domain.Place, int, error) 
 		var lat, lon *float64
 		var err error
 		if withTotal {
-			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID, &p.GooglePlaceID,
+			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
 				&p.Rating.Score, &p.Rating.Count, &p.LastRatedAt, &p.Distance, &total)
 		} else {
-			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID, &p.GooglePlaceID,
+			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
 				&p.Rating.Score, &p.Rating.Count, &p.LastRatedAt, &p.Distance)
 		}
 		if err != nil {
