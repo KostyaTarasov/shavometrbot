@@ -80,10 +80,16 @@ func inlinePlaceResult(lang domain.Lang, botUsername string, p domain.Place) *mo
 	} else {
 		descParts = append(descParts, t.noRatings)
 	}
+	if p.NeedsShawarmaConfirmation() {
+		descParts = append(descParts, t.osmShawarmaUncertain)
+	}
 	lines := []string{
 		fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
 		ratingText(lang, p.Rating, p.LastRatedAt),
+	}
+	if status := osmPlaceStatus(lang, p); status != "" {
+		lines = append(lines, status)
 	}
 	deepURL := fmt.Sprintf(deepLinkFormat, botUsername, string(domain.DeepLinkPlace), p.ID)
 	row := []models.InlineKeyboardButton{

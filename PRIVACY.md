@@ -2,6 +2,8 @@
 
 ## Русский
 
+В карточке из OpenStreetMap видна дата самой ранней из оставшихся оценок заведения. Эта дата показывается отдельно от имени автора.
+
 **Поиск рядом.** Бот использует геопозицию, чтобы найти заведения в своей базе. Для переключения страниц результатов точка хранится только в памяти сервера до 10 минут. Команда `/cancel` очищает её сразу. Если Telegram присылает точку с инлайн-запросом, бот использует её только для ответа. Для поиска без геопозиции можно выбрать город или ввести название заведения.
 
 **Каталог.** Бот запоминает выбранный город для следующих поисков и добавлений. Черновик добавления хранится в памяти до 10 минут после последнего шага. После подтверждения адрес и точка заведения становятся публичными. Добавляй только публичные адреса и точки заведений. Бот не отправляет пользовательские координаты или адреса в Nominatim. Nominatim используется при отдельном импорте каталога для определения города по публичной точке. Ссылки на карты открывают внешний сервис по нажатию.
@@ -14,6 +16,8 @@
 
 ## English
 
+An OpenStreetMap place card shows the date of the earliest remaining rating of the place. The date is shown separately from the author’s name.
+
 **Nearby search.** The bot uses your location to find places in its database. To let you browse result pages, it keeps the point in server memory for up to 10 minutes. The `/cancel` command clears it immediately. If Telegram sends a location with an inline query, the bot uses it for that response only. You can also choose a city or search by name.
 
 **Catalog.** The bot remembers your chosen city for future searches and submissions. A draft stays in memory for up to 10 minutes after the last step. When you confirm publication, the place’s address and pin become public. Submit only public addresses and business locations. The bot does not send user coordinates or addresses to Nominatim. A separate catalog import uses Nominatim to identify a city from a public point. Map links open an external service when tapped.
@@ -25,6 +29,8 @@
 **Reviews and photos.** By submitting a review or photo, you grant a non-exclusive right to display it on the bot’s cards until you delete it or a moderator removes it. Use “🚩 Report” to flag an issue with a card, review or photo to the moderators.
 
 ## ქართული
+
+OpenStreetMap-იდან დამატებული ობიექტის ბარათზე ჩანს დარჩენილი შეფასებებიდან ყველაზე ადრეულის თარიღი. თარიღი ავტორის სახელისგან ცალკე ჩანს.
 
 **ახლომდებარე ობიექტების ძიება.** ბოტი თქვენს მდებარეობას საკუთარ ბაზაში ობიექტების მოსაძებნად იყენებს. შედეგების გვერდებზე გადასასვლელად წერტილი სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება. ბრძანება `/cancel` მას მაშინვე შლის. თუ Telegram მდებარეობას ინლაინ მოთხოვნასთან ერთად აგზავნის, ბოტი მას მხოლოდ ამ პასუხისთვის იყენებს. შეგიძლიათ აირჩიოთ ქალაქი ან მოძებნოთ ობიექტი სახელით.
 

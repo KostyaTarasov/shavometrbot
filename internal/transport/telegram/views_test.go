@@ -32,6 +32,34 @@ func TestDistance(t *testing.T) {
 	}
 }
 
+func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
+	lang := domain.LangRU
+	p := domain.Place{ID: 1, OSMID: 9, Name: "Kebab", CityName: "Тбилиси"}
+	items := []domain.Place{p}
+	warning := "Шаурма под вопросом"
+	list, _ := placeList(lang, "", items, true)
+	for _, got := range []string{
+		list,
+		savedPlacesView(lang, items).text,
+		searchViews(lang, p.Name, items, nil)[0].text,
+		inlinePlaceResult(lang, "shavometrbot", p).Description,
+		placeView(lang, "", p, nil, 0, false, false).text,
+		placeListRows(lang, items, false)[0].Sub,
+	} {
+		if !strings.Contains(got, warning) {
+			t.Errorf("нет пометки в %q", got)
+		}
+	}
+
+	ratedAt := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
+	p.FirstRatedAt = &ratedAt
+	p.Rating = domain.Rating{Score: 40, Count: 1}
+	card := placeView(lang, "", p, nil, 0, false, false).text
+	if !strings.Contains(card, "Первая оценка: 14.11.2026") || strings.Contains(card, warning) {
+		t.Errorf("карточка после первой оценки: %q", card)
+	}
+}
+
 func TestPlaceViewEscapesUserText(t *testing.T) {
 	ratedAt := time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
 	v := placeView(domain.LangRU, "shavometrbot", domain.Place{

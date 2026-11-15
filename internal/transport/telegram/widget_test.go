@@ -221,6 +221,7 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 			Rating:    domain.Rating{Score: 49, Count: cnt},
 		})
 	}
+	places[1].OSMID, places[1].Rating = 777, domain.Rating{}
 
 	citySpec := cityListWidget(domain.LangKA, domain.City{ID: 77, Name: strings.Repeat("თბილისი ", 10)}, places, 42)
 	_, _, _, cityData := citySpec.params(true)
@@ -234,6 +235,9 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 	if parsedCity.UI == nil || parsedCity.UI[7] != tr(domain.LangKA).fewRatings || parsedCity.UI[8] != tr(domain.LangKA).wWaitHint || parsedCity.Items[0].Count != 1 {
 		t.Fatalf("неожиданная локализация мало оценок или подсказки ожидания в UI виджета: ui=%+v item0=%+v", parsedCity.UI, parsedCity.Items[0])
 	}
+	if !strings.HasPrefix(parsedCity.Items[1].Name, osmUncertainIcon) {
+		t.Fatalf("пометка обрезалась в списке города: %+v", parsedCity.Items[1])
+	}
 
 	nearSpec := nearbyListWidget(domain.LangKA, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", places, 18, true)
 	_, _, _, nearData := nearSpec.params(false)
@@ -241,8 +245,11 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 		t.Fatalf("chat_data рядом %d байт или некорректный UTF-8", len(nearData))
 	}
 	var parsedNear listWidgetData
-	if err := json.Unmarshal([]byte(nearData), &parsedNear); err != nil || parsedNear.Ref != "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
+	if err := json.Unmarshal([]byte(nearData), &parsedNear); err != nil || parsedNear.Ref != "ABCDEFGHIJKLMNOPQRSTUVWXYZ" || len(parsedNear.Items) != 5 {
 		t.Fatalf("ожидалась идентификатор без координат ABCDEFGHIJKLMNOPQRSTUVWXYZ, получено: %+v err=%v", parsedNear, err)
+	}
+	if item := parsedNear.Items[1]; !strings.HasPrefix(item.Name, osmUncertainIcon) || !strings.HasPrefix(item.Sub, "1.2 ") {
+		t.Fatalf("пометка или число перед единицей расстояния обрезались в списке рядом: %+v", item)
 	}
 
 	dishPage := marshalListWidgetData(listWidgetData{

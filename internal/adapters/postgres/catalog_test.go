@@ -481,6 +481,37 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(foundPlaces) != 1 || foundPlaces[0].Name != "OSM Шаурма" {
 		t.Fatalf("поиск заведений: %+v, %v", foundPlaces, err)
 	}
+	osm := foundPlaces[0]
+	if !osm.NeedsShawarmaConfirmation() {
+		t.Fatalf("сомнительное заведение должно быть в поиске с пометкой: %+v", osm)
+	}
+	osmNearby, _, err := s.NearbyPlacesPage(ctx, item.Point, false, 500, prior, 0, 10)
+	if err != nil || !slices.ContainsFunc(osmNearby, func(p domain.Place) bool {
+		return p.ID == osm.ID && p.NeedsShawarmaConfirmation()
+	}) {
+		t.Fatalf("сомнительное заведение должно быть в списке рядом: %+v, %v", osmNearby, err)
+	}
+	osmCity, _, err := s.CityPlacesPage(ctx, city.ID, false, prior, 0, 20)
+	if err != nil || !slices.ContainsFunc(osmCity, func(p domain.Place) bool {
+		return p.ID == osm.ID && p.NeedsShawarmaConfirmation()
+	}) {
+		t.Fatalf("сомнительное заведение должно быть в списке города: %+v, %v", osmCity, err)
+	}
+	if err := s.RatePlace(ctx, osm.ID, 1, 40, now.Add(-24*time.Hour), 100, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RatePlace(ctx, osm.ID, 1, 45, now.Add(-24*time.Hour), 100, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := s.Place(ctx, osm.ID); err != nil || p.NeedsShawarmaConfirmation() || p.FirstRatedAt == nil || !p.FirstRatedAt.Equal(now) {
+		t.Fatalf("после правки должна сохраниться дата первой оценки: %+v, %v", p, err)
+	}
+	if err := s.DeletePlaceRating(ctx, osm.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := s.Place(ctx, osm.ID); err != nil || !p.NeedsShawarmaConfirmation() {
+		t.Fatalf("после удаления единственной оценки пометка должна вернуться: %+v, %v", p, err)
+	}
 	for _, query := range []string{city.Name, "MOSCOW"} {
 		byCityPlaces, err := s.SearchPlaces(ctx, query, 0, prior, 10)
 		if err != nil || len(byCityPlaces) == 0 {
@@ -496,11 +527,12 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("поиск заведения по варианту названия: %+v, %v", byPlaceAlias, err)
 	}
 	item.Aliases = []string{"Bosphorus Grill"}
+	item.ShawarmaTagged = true
 	if ok, err := s.UpsertOSMPlace(ctx, city.ID, item, now); err != nil || !ok {
 		t.Fatalf("повторный импорт OSM: %v, %v", ok, err)
 	}
 	updatedAlias, err := s.SearchPlaces(ctx, item.Aliases[0], 0, prior, 10)
-	if err != nil || len(updatedAlias) != 1 || updatedAlias[0].ID != foundPlaces[0].ID {
+	if err != nil || len(updatedAlias) != 1 || updatedAlias[0].ID != osm.ID || updatedAlias[0].NeedsShawarmaConfirmation() {
 		t.Fatalf("поиск по обновлённому названию: %+v, %v", updatedAlias, err)
 	}
 	if outdated, err := s.SearchPlaces(ctx, "wrap spot", 0, prior, 10); err != nil || len(outdated) != 0 {

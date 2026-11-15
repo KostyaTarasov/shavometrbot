@@ -65,6 +65,7 @@ const (
 	googleMapsSearchURL = "https://www.google.com/maps/search/?api=1&query="
 	wCityHdrFmt         = "🏆 %s"
 	listSubSep          = " · "
+	osmUncertainIcon    = "❔ "
 	dishPriceSep        = " — "
 	inlineAddrSep       = ", "
 	inlinePlaceIDPrefix = "p_"
@@ -296,6 +297,8 @@ type texts struct {
 	noRatings               string
 	fewRatings              string
 	placeLineUnrated        string
+	osmShawarmaUncertain    string
+	osmFirstRatingFmt       string
 	unratedLine             string
 	lastRatedSuffix         string
 	dishesTitle             string
@@ -351,6 +354,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
+			"В карточке из OpenStreetMap видна дата самой ранней из оставшихся оценок заведения. Эта дата показывается отдельно от имени автора.\n\n" +
 			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, разовые напоминания об оценке (до отправки, отмены или оценки заведения), оценки, отзывы и жалобы. Имя в отзывах, у первооткрывателя и в авторах города показывается, только если включить это в профиле; тогда рядом с именем отображаются полученные в боте значки достижений, а в авторах города — число оценок. Технические логи с ID удаляются при ротации. Для суточного лимита бот записывает Telegram ID и время новых оценок, правок цен и добавления или замены фото в отзывах. Запись о времени удалённой оценки учитывается в лимите 24 часа с момента оценки. Дни активности, события и жалобы удаляются через 30 дней. Чтобы поздравление с бейджем не повторялось, бот хранит отметку об уведомлении до удаления аккаунта. Опубликованные карточки остаются в каталоге без связи с профилем.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
 		cmdPrivacyDesc:     "Политика данных и удаление аккаунта",
@@ -549,6 +553,8 @@ var locales = map[domain.Lang]texts{
 		noRatings:              "пока без оценок",
 		fewRatings:             "мало оценок",
 		placeLineUnrated:       "%d. %s — пока без оценок",
+		osmShawarmaUncertain:   "Шаурма под вопросом",
+		osmFirstRatingFmt:      "Первая оценка: %s",
 		unratedLine:            "☆ пока без оценок",
 		lastRatedSuffix:        " · последняя <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:            "\n<b>Блюда:</b>",
@@ -615,6 +621,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
+			"An OpenStreetMap place card shows the date of the earliest remaining rating of the place. The date is shown separately from the author’s name.\n\n" +
 			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, one-off rating reminders (until sent, cancelled, or you rate the place), ratings, reviews and reports. Your name in reviews, pioneer badges and city authors is shown only if you turn it on in your profile; when enabled, achievement badges earned in the bot appear next to your name, and city authors also shows your rating count. Technical logs with your ID are cleared on rotation. For the daily limit, the bot records the Telegram ID and time of new ratings, price edits, and review photo additions or replacements. A deleted rating still counts toward the limit for 24 hours from when you rated. Active dates, events and reports are deleted after 30 days. The bot keeps a record of badge notifications until you delete your account to prevent repeat messages. Published cards stay in the catalog without a link to your profile.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
 		cmdPrivacyDesc:     "Privacy policy and account deletion",
@@ -813,6 +820,8 @@ var locales = map[domain.Lang]texts{
 		noRatings:              "no ratings yet",
 		fewRatings:             "few ratings",
 		placeLineUnrated:       "%d. %s — no ratings yet",
+		osmShawarmaUncertain:   "Shawarma uncertain",
+		osmFirstRatingFmt:      "First rating: %s",
 		unratedLine:            "☆ no ratings yet",
 		lastRatedSuffix:        " · last <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:            "\n<b>Dishes:</b>",
@@ -879,6 +888,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
+			"OpenStreetMap-იდან დამატებული ობიექტის ბარათზე ჩანს დარჩენილი შეფასებებიდან ყველაზე ადრეულის თარიღი. თარიღი ავტორის სახელისგან ცალკე ჩანს.\n\n" +
 			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასების ერთჯერადი შეხსენებები (გაგზავნამდე, გაუქმებამდე ან ობიექტის შეფასებამდე), შეფასებები, მიმოხილვები და საჩივრები. შენი სახელი მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში ჩანს მხოლოდ მაშინ, თუ ამას პროფილში ჩართავ; ჩართვისას სახელთან ერთად ჩანს ბოტში მიღებული მიღწევების ნიშნები, ხოლო ქალაქის ავტორებში — შეფასებების რაოდენობა. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. დღიური ლიმიტისთვის ბოტი ინახავს Telegram ID-სა და დროს ახალი შეფასების, ფასის ცვლილებისა და მიმოხილვაში ფოტოს დამატების ან შეცვლისას. წაშლილი შეფასება შეფასებიდან 24 საათის განმავლობაში ლიმიტში ითვლება. აქტივობის თარიღები, მოვლენები და საჩივრები 30 დღის შემდეგ იშლება. ბოტი მიღწევის შეტყობინების ჩანაწერს ანგარიშის წაშლამდე ინახავს, რათა შეტყობინება არ განმეორდეს. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
 		cmdPrivacyDesc:     "მონაცემთა პოლიტიკა და ანგარიშის წაშლა",
@@ -1077,6 +1087,8 @@ var locales = map[domain.Lang]texts{
 		noRatings:              "ჯერ შეფასების გარეშე",
 		fewRatings:             "ცოტა შეფასება",
 		placeLineUnrated:       "%d. %s — ჯერ შეფასების გარეშე",
+		osmShawarmaUncertain:   "შაურმა დასაზუსტებელია",
+		osmFirstRatingFmt:      "პირველი შეფასება: %s",
 		unratedLine:            "☆ ჯერ შეფასების გარეშე",
 		lastRatedSuffix:        " · ბოლო <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
 		dishesTitle:            "\n<b>კერძები:</b>",

@@ -21,6 +21,8 @@ import (
 
 var tbilisiCenter = domain.Point{Lat: 41.7151, Lon: 44.8271}
 
+const shawarmaInOSM = "Шаурма указана в OSM"
+
 type preview struct {
 	City   domain.GeoCity `json:"city"`
 	Places []previewPlace `json:"places"`
@@ -28,12 +30,11 @@ type preview struct {
 
 type previewPlace struct {
 	domain.OSMPlace
-	Status   string `json:"status"`
-	Approved bool   `json:"approved"`
+	Status string `json:"status"`
 }
 
 func main() {
-	publish := flag.String("publish", "", "файл предпросмотра с approved: true у проверенных позиций")
+	publish := flag.String("publish", "", "опубликовать все заведения из файла предпросмотра")
 	flag.Parse()
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	if err := run(logger, *publish); err != nil {
@@ -60,9 +61,9 @@ func run(logger *slog.Logger, publish string) error {
 		logger.Error("не удалось прочитать файл предпросмотра")
 		return fmt.Errorf("чтение файла предпросмотра: %w", err)
 	}
-	reviewed, items, err := readApprovedPreview(data)
+	city, items, err := readPreview(data)
 	if err != nil {
-		logger.Error("не удалось выбрать одобренные места", "error", err.Error())
+		logger.Error("не удалось загрузить предпросмотр", "error", err.Error())
 		return err
 	}
 
@@ -80,9 +81,9 @@ func run(logger *slog.Logger, publish string) error {
 	}
 	defer store.Close()
 
-	count, err := catalog.New(store).ImportOSM(ctx, reviewed, items)
+	count, err := catalog.New(store).ImportOSM(ctx, city, items)
 	if err != nil {
-		logger.Error("не удалось сохранить одобренные заведения", "event", "osm_import_failed", "count", count)
+		logger.Error("не удалось сохранить заведения", "event", "osm_import_failed", "count", count)
 		return err
 	}
 	logger.Info("импорт из OpenStreetMap завершён", "event", "osm_imported", "count", count)
@@ -102,9 +103,9 @@ func writePreview(ctx context.Context) error {
 	for _, item := range items {
 		status := "Проверить меню"
 		if item.ShawarmaTagged {
-			status = "Шаурма указана в OSM"
+			status = shawarmaInOSM
 		}
-		review.Places = append(review.Places, previewPlace{OSMPlace: item.OSMPlace, Status: status})
+		review.Places = append(review.Places, previewPlace{OSMPlace: item, Status: status})
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
@@ -114,19 +115,18 @@ func writePreview(ctx context.Context) error {
 	return nil
 }
 
-func readApprovedPreview(data []byte) (domain.GeoCity, []domain.OSMPlace, error) {
+func readPreview(data []byte) (domain.GeoCity, []domain.OSMPlace, error) {
 	var review preview
 	if err := json.Unmarshal(data, &review); err != nil {
 		return domain.GeoCity{}, nil, fmt.Errorf("разбор предпросмотра: %w", err)
 	}
-	var approved []domain.OSMPlace
+	if len(review.Places) == 0 {
+		return domain.GeoCity{}, nil, errors.New("в файле предпросмотра нет заведений")
+	}
+	items := make([]domain.OSMPlace, 0, len(review.Places))
 	for _, item := range review.Places {
-		if item.Approved {
-			approved = append(approved, item.OSMPlace)
-		}
+		item.ShawarmaTagged = item.ShawarmaTagged || item.Status == shawarmaInOSM
+		items = append(items, item.OSMPlace)
 	}
-	if len(approved) == 0 {
-		return domain.GeoCity{}, nil, errors.New("в файле предпросмотра нет позиций с approved: true")
-	}
-	return review.City, approved, nil
+	return review.City, items, nil
 }

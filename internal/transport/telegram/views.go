@@ -153,6 +153,9 @@ func placeList(lang domain.Lang, title string, places []domain.Place, withDistan
 		if withDistance {
 			line += fmt.Sprintf(distanceSuffix, distance(lang, p.Distance))
 		}
+		if p.NeedsShawarmaConfirmation() {
+			line += listSubSep + t.osmShawarmaUncertain
+		}
 		lines = append(lines, line)
 		rows = append(rows, button(label, "p:"+strconv.FormatInt(p.ID, 10)))
 	}
@@ -310,6 +313,9 @@ func searchViews(lang domain.Lang, query string, places []domain.Place, dishes [
 				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), city, ratingBadge(lang, p.Rating))
 				label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
 			}
+			if p.NeedsShawarmaConfirmation() {
+				line += listSubSep + t.osmShawarmaUncertain
+			}
 			add(t.searchPlacesTitle, line, label, "p:"+strconv.FormatInt(p.ID, 10))
 		}
 	}
@@ -348,6 +354,9 @@ func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 		if p.Rating.Count > 0 {
 			line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), ratingBadge(lang, p.Rating))
 			label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
+		}
+		if p.NeedsShawarmaConfirmation() {
+			line += listSubSep + t.osmShawarmaUncertain
 		}
 		lines = append(lines, line)
 		rows = append(rows, button(label, "p:"+strconv.FormatInt(p.ID, 10)))
@@ -500,6 +509,9 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
 		ratingText(lang, p.Rating, p.LastRatedAt),
+	}
+	if status := osmPlaceStatus(lang, p); status != "" {
+		lines = append(lines, status)
 	}
 	if myScore > 0 {
 		lines = append(lines, fmt.Sprintf(t.myScoreLine, myScore))
@@ -972,6 +984,9 @@ func duplicatePlacesView(lang domain.Lang, name string, city domain.City, addres
 		if p.Distance > 0 {
 			line += fmt.Sprintf(distanceSuffix, distance(lang, p.Distance))
 		}
+		if p.NeedsShawarmaConfirmation() {
+			line += listSubSep + t.osmShawarmaUncertain
+		}
 		lines = append(lines, line)
 		btn := models.InlineKeyboardButton{
 			Text:         fmt.Sprintf(t.btnDupMatchPrefix, p.Name),
@@ -1143,6 +1158,17 @@ func dishLineSummary(lang domain.Lang, d domain.Dish) string {
 		s += listSubSep + ratingBadge(lang, d.Rating)
 	}
 	return s
+}
+
+func osmPlaceStatus(lang domain.Lang, p domain.Place) string {
+	t := tr(lang)
+	if p.NeedsShawarmaConfirmation() {
+		return t.osmShawarmaUncertain
+	}
+	if p.OSMID > 0 && p.FirstRatedAt != nil {
+		return fmt.Sprintf(t.osmFirstRatingFmt, p.FirstRatedAt.UTC().Format(fallbackDateLayout))
+	}
+	return ""
 }
 
 func ratingText(lang domain.Lang, r domain.Rating, lastAt *time.Time) string {

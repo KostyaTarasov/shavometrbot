@@ -4,18 +4,24 @@ import (
 	"testing"
 )
 
-func TestReadApprovedPreview(t *testing.T) {
-	city, places, err := readApprovedPreview([]byte(`{
+func TestReadPreview(t *testing.T) {
+	city, places, err := readPreview([]byte(`{
 		"city": {"Name":"Тбилиси"},
 		"places": [
 			{"OSMID":1,"status":"Шаурма указана в OSM","approved":false},
-			{"OSMID":2,"status":"Проверить меню","approved":true}
+			{"OSMID":2,"status":"Проверить меню"},
+			{"OSMID":3,"shawarma_tagged":true}
 		]
 	}`))
-	if err != nil || city.Name != "Тбилиси" || len(places) != 1 || places[0].OSMID != 2 {
-		t.Fatalf("должна пройти только явно одобренная позиция: %+v, %+v, %v", city, places, err)
+	if err != nil || city.Name != "Тбилиси" || len(places) != 3 {
+		t.Fatalf("должны пройти все позиции: %+v, %+v, %v", city, places, err)
 	}
-	if _, _, err := readApprovedPreview([]byte(`{"places":[{"OSMID":1}]}`)); err == nil {
-		t.Fatal("файл без одобренных позиций должен отклоняться")
+	for i, want := range []bool{true, false, true} {
+		if places[i].OSMID != int64(i+1) || places[i].ShawarmaTagged != want {
+			t.Errorf("позиция %d: %+v, ожидался признак шаурмы %v", i, places[i], want)
+		}
+	}
+	if _, _, err := readPreview([]byte(`{"places":[]}`)); err == nil {
+		t.Fatal("пустой предпросмотр должен отклоняться")
 	}
 }

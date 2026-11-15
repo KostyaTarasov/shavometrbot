@@ -17,11 +17,6 @@ const shawarmaPattern = "шаурм|шаверм|shaurm|shawarm|შაურმ"
 
 var shawarmaTag = regexp.MustCompile("(?i)" + shawarmaPattern)
 
-type Candidate struct {
-	domain.OSMPlace
-	ShawarmaTagged bool
-}
-
 const (
 	DefaultURL = "https://overpass-api.de/api/interpreter"
 	userAgent  = "shavometrbot/1.0 (+https://t.me/shavometrbot)"
@@ -40,11 +35,11 @@ func New(endpoint string) *Client {
 	}
 }
 
-func (c *Client) Tbilisi(ctx context.Context) ([]Candidate, error) {
+func (c *Client) Tbilisi(ctx context.Context) ([]domain.OSMPlace, error) {
 	return c.PlacesInBox(ctx, 41.62, 44.68, 41.85, 44.95)
 }
 
-func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon float64) ([]Candidate, error) {
+func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon float64) ([]domain.OSMPlace, error) {
 	box := fmt.Sprintf("%.4f,%.4f,%.4f,%.4f", minLat, minLon, maxLat, maxLon)
 	query := fmt.Sprintf(`[out:json][timeout:25];(`+
 		`nwr["cuisine"~"shawarma|shaurma|doner|kebab",i](%s);`+
@@ -86,7 +81,7 @@ func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon
 		return nil, fmt.Errorf("ответ overpass: %w", err)
 	}
 
-	var out []Candidate
+	var out []domain.OSMPlace
 	for _, el := range data.Elements {
 		osmType := shortOSMType(el.Type)
 		if osmType == "" || el.ID <= 0 {
@@ -105,15 +100,13 @@ func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon
 		default:
 			continue
 		}
-		out = append(out, Candidate{
-			OSMPlace: domain.OSMPlace{
-				OSMType: osmType,
-				OSMID:   el.ID,
-				Name:    names[0],
-				Aliases: names[1:],
-				Address: pickAddress(el.Tags),
-				Point:   pt,
-			},
+		out = append(out, domain.OSMPlace{
+			OSMType:        osmType,
+			OSMID:          el.ID,
+			Name:           names[0],
+			Aliases:        names[1:],
+			Address:        pickAddress(el.Tags),
+			Point:          pt,
 			ShawarmaTagged: hasShawarmaTag(el.Tags),
 		})
 	}

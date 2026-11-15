@@ -55,12 +55,13 @@ type GeoCity struct {
 }
 
 type OSMPlace struct {
-	OSMType string
-	OSMID   int64
-	Name    string
-	Aliases []string
-	Address string
-	Point   Point
+	OSMType        string
+	OSMID          int64
+	Name           string
+	Aliases        []string
+	Address        string
+	Point          Point
+	ShawarmaTagged bool `json:"shawarma_tagged,omitempty"`
 }
 
 type City struct {
@@ -89,19 +90,25 @@ type Review struct {
 }
 
 type Place struct {
-	ID            int64
-	CityID        int64
-	CityName      string
-	Name          string
-	Address       string
-	Point         *Point
-	Rating        Rating
-	LastRatedAt   *time.Time
-	PioneerName   string
-	PioneerBadges []Badge
-	Distance      int
-	OSMID         int64
-	Reviews       []Review
+	ID                int64
+	CityID            int64
+	CityName          string
+	Name              string
+	Address           string
+	Point             *Point
+	Rating            Rating
+	FirstRatedAt      *time.Time
+	LastRatedAt       *time.Time
+	PioneerName       string
+	PioneerBadges     []Badge
+	Distance          int
+	OSMID             int64
+	OSMShawarmaTagged bool
+	Reviews           []Review
+}
+
+func (p Place) NeedsShawarmaConfirmation() bool {
+	return p.OSMID > 0 && !p.OSMShawarmaTagged && p.FirstRatedAt == nil
 }
 
 type Dish struct {

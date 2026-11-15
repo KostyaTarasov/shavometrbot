@@ -19,7 +19,7 @@ const nearbyPointFilter = `p.lat BETWEEN $1 - $3 AND $1 + $3
 		OR ($2 + $4 >= 180 AND p.lon BETWEEN -180 AND $2 + $4 - 360))`
 
 const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
-	coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
+	p.osm_shawarma_tagged, coalesce(round(avg(r.score))::int, 0), count(r.score), min(r.created_at), max(r.updated_at)`
 
 const dishColumns = `d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
 	coalesce(co.currency_minor, 2), d.price_updated_at, coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
@@ -83,15 +83,16 @@ func (s *Store) UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OS
 		ON CONFLICT (telegram_id) DO NOTHING`, epoch); err != nil {
 		return false, fmt.Errorf("сохранение системного автора OSM: %w", err)
 	}
-	tag, err := s.pool.Exec(ctx, `INSERT INTO places (city_id, name, address, lat, lon, osm_type, osm_id, created_by, created_at, osm_aliases)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, coalesce($9::text[], '{}'))
+	tag, err := s.pool.Exec(ctx, `INSERT INTO places (city_id, name, address, lat, lon, osm_type, osm_id, created_by, created_at, osm_aliases, osm_shawarma_tagged)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, coalesce($9::text[], '{}'), $10)
 		ON CONFLICT (osm_type, osm_id) WHERE osm_id IS NOT NULL DO UPDATE SET
 			name = EXCLUDED.name,
 			osm_aliases = EXCLUDED.osm_aliases,
+			osm_shawarma_tagged = EXCLUDED.osm_shawarma_tagged,
 			address = CASE WHEN places.address = '' THEN EXCLUDED.address ELSE places.address END,
 			lat = EXCLUDED.lat,
 			lon = EXCLUDED.lon`,
-		cityID, item.Name, item.Address, item.Point.Lat, item.Point.Lon, item.OSMType, item.OSMID, now, item.Aliases)
+		cityID, item.Name, item.Address, item.Point.Lat, item.Point.Lon, item.OSMType, item.OSMID, now, item.Aliases, item.ShawarmaTagged)
 	if err != nil {
 		return false, fmt.Errorf("сохранение заведения OSM: %w", err)
 	}
@@ -1136,10 +1137,10 @@ func scanPlacesPage(rows pgx.Rows, withTotal bool) ([]domain.Place, int, error) 
 		var err error
 		if withTotal {
 			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
-				&p.Rating.Score, &p.Rating.Count, &p.LastRatedAt, &p.Distance, &total)
+				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.Distance, &total)
 		} else {
 			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
-				&p.Rating.Score, &p.Rating.Count, &p.LastRatedAt, &p.Distance)
+				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.Distance)
 		}
 		if err != nil {
 			return nil, 0, err

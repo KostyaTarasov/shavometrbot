@@ -115,19 +115,25 @@ func cityListWidget(lang domain.Lang, c domain.City, places []domain.Place, tota
 }
 
 func placeListRows(lang domain.Lang, places []domain.Place, withDistance bool) []listWidgetRow {
+	t := tr(lang)
 	out := make([]listWidgetRow, 0, len(places))
 	for _, p := range places {
-		sub := p.Address
+		name := p.Name
+		var parts []string
 		if withDistance {
-			sub = distance(lang, p.Distance)
-			if p.Address != "" {
-				sub += listSubSep + p.Address
-			}
+			parts = append(parts, distance(lang, p.Distance))
+		}
+		if p.NeedsShawarmaConfirmation() {
+			name = osmUncertainIcon + name
+			parts = append(parts, t.osmShawarmaUncertain)
+		}
+		if p.Address != "" {
+			parts = append(parts, p.Address)
 		}
 		out = append(out, listWidgetRow{
 			ID:    p.ID,
-			Name:  p.Name,
-			Sub:   sub,
+			Name:  name,
+			Sub:   strings.Join(parts, listSubSep),
 			Avg:   int(p.Rating.Score),
 			Count: p.Rating.Count,
 		})
