@@ -53,7 +53,7 @@ func run(logger *slog.Logger) error {
 
 	cat := catalog.New(store)
 	handler := telegram.New(user.New(store, adminIDs), cat, logger).WithUsername(botUsername)
-	dispatcher := telegram.NewDispatcher(handler.Handle)
+	dispatcher := telegram.NewDispatcher(handler.Handle, logger)
 	defer dispatcher.Stop()
 	b, err := bot.New(
 		token,

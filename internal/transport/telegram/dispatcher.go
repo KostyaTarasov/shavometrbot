@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 
 	"github.com/go-telegram/bot"
@@ -21,20 +22,20 @@ type queuedUpdate struct {
 
 type Dispatcher struct {
 	next     bot.HandlerFunc
+	logger   *slog.Logger
 	lanes    [userLaneCount]chan queuedUpdate
 	inline   chan queuedUpdate
-	done     chan struct{}
 	mu       sync.RWMutex
 	closed   bool
 	stopOnce sync.Once
 	wg       sync.WaitGroup
 }
 
-func NewDispatcher(next bot.HandlerFunc) *Dispatcher {
+func NewDispatcher(next bot.HandlerFunc, logger *slog.Logger) *Dispatcher {
 	d := &Dispatcher{
 		next:   next,
+		logger: logger,
 		inline: make(chan queuedUpdate, laneQueueSize),
-		done:   make(chan struct{}),
 	}
 	for i := range d.lanes {
 		d.lanes[i] = make(chan queuedUpdate, laneQueueSize)
@@ -61,31 +62,23 @@ func (d *Dispatcher) Handle(ctx context.Context, b *bot.Bot, update *models.Upda
 		return
 	}
 	d.mu.RLock()
+	defer d.mu.RUnlock()
 	if d.closed {
-		d.mu.RUnlock()
 		return
 	}
-	ch := d.laneFor(update)
-	item := queuedUpdate{
-		ctx:    context.WithoutCancel(ctx),
-		bot:    b,
-		update: update,
-	}
 	select {
-	case ch <- item:
+	case d.laneFor(update) <- queuedUpdate{ctx: context.WithoutCancel(ctx), bot: b, update: update}:
 	default:
-		select {
-		case ch <- item:
-		case <-d.done:
-		case <-ctx.Done():
+		attrs := []any{"event", "update_dropped", "update_id", update.ID}
+		if u := update.EffectiveUser(); u != nil {
+			attrs = append(attrs, "user_id", u.ID)
 		}
+		d.logger.WarnContext(ctx, "очередь обновлений переполнена, обновление пропущено", attrs...)
 	}
-	d.mu.RUnlock()
 }
 
 func (d *Dispatcher) Stop() {
 	d.stopOnce.Do(func() {
-		close(d.done)
 		d.mu.Lock()
 		d.closed = true
 		for i := range d.lanes {

@@ -1,11 +1,16 @@
 package telegram
 
 import (
+	"bytes"
 	"context"
+	"io"
+	"log/slog"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -44,7 +49,7 @@ func TestDispatcherSameUserSequential(t *testing.T) {
 		mu.Lock()
 		events = append(events, "end:"+text)
 		mu.Unlock()
-	})
+	}, discardLogger())
 	defer d.Stop()
 
 	d.Handle(t.Context(), nil, &models.Update{
@@ -101,7 +106,7 @@ func TestDispatcherDifferentUsersConcurrent(t *testing.T) {
 				t.Errorf("пользователь 2 не дождался параллельного запуска пользователя 1")
 			}
 		}
-	})
+	}, discardLogger())
 	defer d.Stop()
 
 	d.Handle(t.Context(), nil, &models.Update{
@@ -144,7 +149,7 @@ func TestDispatcherInlineQueryDoesNotWaitOnUserLane(t *testing.T) {
 		case <-releaseChat:
 		case <-t.Context().Done():
 		}
-	})
+	}, discardLogger())
 	defer d.Stop()
 
 	d.Handle(t.Context(), nil, &models.Update{
@@ -236,7 +241,7 @@ func TestDispatcherLaneRoutingAndGracefulStop(t *testing.T) {
 			t.Errorf("контекст обновления отменён при дренировании: %v", ctx.Err())
 		}
 		processed.Add(1)
-	})
+	}, discardLogger())
 
 	ctx, cancel := context.WithCancel(t.Context())
 	var senders sync.WaitGroup
@@ -267,12 +272,15 @@ func TestDispatcherLaneRoutingAndGracefulStop(t *testing.T) {
 	}
 }
 
-func TestDispatcherStopUnblocksFullLane(t *testing.T) {
+func TestDispatcherDropsUpdateWhenLaneFull(t *testing.T) {
 	workerStarted := make(chan struct{})
 	releaseWorker := make(chan struct{})
 	var once sync.Once
+	var handled atomic.Int32
+	var logs bytes.Buffer
 
 	d := NewDispatcher(func(_ context.Context, _ *bot.Bot, _ *models.Update) {
+		handled.Add(1)
 		once.Do(func() {
 			close(workerStarted)
 			select {
@@ -280,7 +288,7 @@ func TestDispatcherStopUnblocksFullLane(t *testing.T) {
 			case <-t.Context().Done():
 			}
 		})
-	})
+	}, slog.New(slog.NewJSONHandler(&logs, nil)))
 
 	upd := &models.Update{
 		ID:      1,
@@ -293,31 +301,27 @@ func TestDispatcherStopUnblocksFullLane(t *testing.T) {
 		d.Handle(t.Context(), nil, upd)
 	}
 
-	overflowEntered := make(chan struct{})
 	overflowDone := make(chan struct{})
 	go func() {
-		close(overflowEntered)
 		d.Handle(t.Context(), nil, upd)
 		close(overflowDone)
 	}()
-	<-overflowEntered
-
-	stopped := make(chan struct{})
-	go func() {
-		d.Stop()
-		close(stopped)
-	}()
-
 	select {
 	case <-overflowDone:
-	case <-t.Context().Done():
-		t.Fatal("переполненная очередь заблокировала отправку при остановке")
+	case <-time.After(time.Second):
+		t.Fatal("переполненная очередь пользователя не должна останавливать приём обновлений")
+	}
+	if !strings.Contains(logs.String(), `"event":"update_dropped"`) || !strings.Contains(logs.String(), `"user_id":3`) {
+		t.Fatalf("пропуск обновления должен попадать в лог с Telegram ID: %s", logs.String())
 	}
 
 	close(releaseWorker)
-	select {
-	case <-stopped:
-	case <-t.Context().Done():
-		t.Fatal("остановка диспетчера не завершилась")
+	d.Stop()
+	if got := handled.Load(); got != laneQueueSize+1 {
+		t.Fatalf("обработано %d обновлений, ожидалось %d без пропущенного", got, laneQueueSize+1)
 	}
+}
+
+func discardLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
