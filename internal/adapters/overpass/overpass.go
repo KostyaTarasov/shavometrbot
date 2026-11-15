@@ -6,11 +6,21 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
+
+const shawarmaPattern = "шаурм|шаверм|shaurm|shawarm|შაურმ"
+
+var shawarmaTag = regexp.MustCompile("(?i)" + shawarmaPattern)
+
+type Candidate struct {
+	domain.OSMPlace
+	ShawarmaTagged bool
+}
 
 const (
 	DefaultURL = "https://overpass-api.de/api/interpreter"
@@ -30,16 +40,17 @@ func New(endpoint string) *Client {
 	}
 }
 
-func (c *Client) Tbilisi(ctx context.Context) ([]domain.OSMPlace, error) {
+func (c *Client) Tbilisi(ctx context.Context) ([]Candidate, error) {
 	return c.PlacesInBox(ctx, 41.62, 44.68, 41.85, 44.95)
 }
 
-func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon float64) ([]domain.OSMPlace, error) {
+func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon float64) ([]Candidate, error) {
 	box := fmt.Sprintf("%.4f,%.4f,%.4f,%.4f", minLat, minLon, maxLat, maxLon)
 	query := fmt.Sprintf(`[out:json][timeout:25];(`+
 		`nwr["cuisine"~"shawarma|shaurma|doner|kebab",i](%s);`+
-		`nwr["amenity"="fast_food"]["name"~"шаурм|шаверм|shaurm|shawarm|შაურმ",i](%s);`+
-		`);out center tags;`, box, box)
+		`nwr["amenity"="fast_food"]["name"~"%s",i](%s);`+
+		`nwr["amenity"="fast_food"]["brand"~"%s",i](%s);`+
+		`);out center tags;`, box, shawarmaPattern, box, shawarmaPattern, box)
 
 	form := url.Values{"data": {query}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, strings.NewReader(form.Encode()))
@@ -75,7 +86,7 @@ func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon
 		return nil, fmt.Errorf("ответ overpass: %w", err)
 	}
 
-	var out []domain.OSMPlace
+	var out []Candidate
 	for _, el := range data.Elements {
 		osmType := shortOSMType(el.Type)
 		if osmType == "" || el.ID <= 0 {
@@ -94,16 +105,31 @@ func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon
 		default:
 			continue
 		}
-		out = append(out, domain.OSMPlace{
-			OSMType: osmType,
-			OSMID:   el.ID,
-			Name:    names[0],
-			Aliases: names[1:],
-			Address: pickAddress(el.Tags),
-			Point:   pt,
+		out = append(out, Candidate{
+			OSMPlace: domain.OSMPlace{
+				OSMType: osmType,
+				OSMID:   el.ID,
+				Name:    names[0],
+				Aliases: names[1:],
+				Address: pickAddress(el.Tags),
+				Point:   pt,
+			},
+			ShawarmaTagged: hasShawarmaTag(el.Tags),
 		})
 	}
 	return out, nil
+}
+
+func hasShawarmaTag(tags map[string]string) bool {
+	for key, value := range tags {
+		if key == "cuisine" || key == "name" || key == "brand" ||
+			strings.HasPrefix(key, "name:") || strings.HasPrefix(key, "brand:") {
+			if shawarmaTag.MatchString(value) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func shortOSMType(t string) string {

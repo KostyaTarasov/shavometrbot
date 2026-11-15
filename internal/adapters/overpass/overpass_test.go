@@ -41,3 +41,19 @@ func TestTbilisiParsesNodesAndWays(t *testing.T) {
 		t.Fatalf("второе заведение: %+v", places[1])
 	}
 }
+
+func TestHasShawarmaTag(t *testing.T) {
+	for _, tc := range []struct {
+		tags map[string]string
+		want bool
+	}{
+		{map[string]string{"cuisine": "kebab;doner", "name": "Kebab House"}, false},
+		{map[string]string{"cuisine": "kebab;shawarma"}, true},
+		{map[string]string{"name:ka": "გლდანის შაურმა"}, true},
+		{map[string]string{"brand": "Шаверма №1"}, true},
+	} {
+		if got := hasShawarmaTag(tc.tags); got != tc.want {
+			t.Errorf("признак шаурмы для %v: %v, ожидалось %v", tc.tags, got, tc.want)
+		}
+	}
+}

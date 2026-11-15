@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -19,18 +21,50 @@ import (
 
 var tbilisiCenter = domain.Point{Lat: 41.7151, Lon: 44.8271}
 
+type preview struct {
+	City   domain.GeoCity `json:"city"`
+	Places []previewPlace `json:"places"`
+}
+
+type previewPlace struct {
+	domain.OSMPlace
+	Status   string `json:"status"`
+	Approved bool   `json:"approved"`
+}
+
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	if err := run(logger); err != nil {
+	publish := flag.String("publish", "", "файл предпросмотра с approved: true у проверенных позиций")
+	flag.Parse()
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	if err := run(logger, *publish); err != nil {
 		os.Exit(1)
 	}
 }
 
-func run(logger *slog.Logger) error {
+func run(logger *slog.Logger, publish string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
+
+	if publish == "" {
+		if err := writePreview(ctx); err != nil {
+			logger.Error("не удалось подготовить предпросмотр OSM", "error", err.Error())
+			return err
+		}
+		return nil
+	}
+
+	data, err := os.ReadFile(publish)
+	if err != nil {
+		logger.Error("не удалось прочитать файл предпросмотра")
+		return fmt.Errorf("чтение файла предпросмотра: %w", err)
+	}
+	reviewed, items, err := readApprovedPreview(data)
+	if err != nil {
+		logger.Error("не удалось выбрать одобренные места", "error", err.Error())
+		return err
+	}
 
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
@@ -46,25 +80,53 @@ func run(logger *slog.Logger) error {
 	}
 	defer store.Close()
 
-	geo := nominatim.New(nominatim.DefaultBaseURL)
-	city, err := geo.Reverse(ctx, tbilisiCenter)
+	count, err := catalog.New(store).ImportOSM(ctx, reviewed, items)
 	if err != nil {
-		logger.Error("не удалось определить город Тбилиси в Nominatim", "event", "nominatim_failed")
-		return fmt.Errorf("определение города Тбилиси: %w", err)
-	}
-
-	items, err := overpass.New(overpass.DefaultURL).Tbilisi(ctx)
-	if err != nil {
-		logger.Error("не удалось загрузить заведения из Overpass", "event", "overpass_failed")
-		return err
-	}
-
-	svc := catalog.New(store)
-	count, err := svc.ImportOSM(ctx, city, items)
-	if err != nil {
-		logger.Error("не удалось сохранить заведения из Overpass", "event", "osm_import_failed")
+		logger.Error("не удалось сохранить одобренные заведения", "event", "osm_import_failed", "count", count)
 		return err
 	}
 	logger.Info("импорт из OpenStreetMap завершён", "event", "osm_imported", "count", count)
 	return nil
+}
+
+func writePreview(ctx context.Context) error {
+	city, err := nominatim.New(nominatim.DefaultBaseURL).Reverse(ctx, tbilisiCenter)
+	if err != nil {
+		return fmt.Errorf("определение города Тбилиси: %w", err)
+	}
+	items, err := overpass.New(overpass.DefaultURL).Tbilisi(ctx)
+	if err != nil {
+		return fmt.Errorf("загрузка заведений из Overpass: %w", err)
+	}
+	review := preview{City: city, Places: make([]previewPlace, 0, len(items))}
+	for _, item := range items {
+		status := "Проверить меню"
+		if item.ShawarmaTagged {
+			status = "Шаурма указана в OSM"
+		}
+		review.Places = append(review.Places, previewPlace{OSMPlace: item.OSMPlace, Status: status})
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(review); err != nil {
+		return fmt.Errorf("вывод предпросмотра: %w", err)
+	}
+	return nil
+}
+
+func readApprovedPreview(data []byte) (domain.GeoCity, []domain.OSMPlace, error) {
+	var review preview
+	if err := json.Unmarshal(data, &review); err != nil {
+		return domain.GeoCity{}, nil, fmt.Errorf("разбор предпросмотра: %w", err)
+	}
+	var approved []domain.OSMPlace
+	for _, item := range review.Places {
+		if item.Approved {
+			approved = append(approved, item.OSMPlace)
+		}
+	}
+	if len(approved) == 0 {
+		return domain.GeoCity{}, nil, errors.New("в файле предпросмотра нет позиций с approved: true")
+	}
+	return review.City, approved, nil
 }
