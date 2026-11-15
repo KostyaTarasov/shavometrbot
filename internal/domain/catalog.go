@@ -14,7 +14,6 @@ var (
 	ErrPriceFormat        = errors.New("цена должна быть числом, например 290 или 12.50")
 	ErrNameEmpty          = errors.New("пустое название")
 	ErrNameTooLong        = errors.New("название длиннее 100 символов")
-	ErrAddressEmpty       = errors.New("пустой адрес")
 	ErrAddressTooLong     = errors.New("адрес длиннее 200 символов")
 	ErrQueryTooLong       = errors.New("запрос длиннее 100 символов")
 	ErrDuplicateDish      = errors.New("такое блюдо уже есть")

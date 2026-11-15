@@ -35,7 +35,6 @@ func (s *Store) Stats(ctx context.Context, today, weekStart, previousWeekStart t
 			count(*) FILTER (WHERE event = 'catalog_search' AND flag) AS empty_searches7,
 			count(*) FILTER (WHERE event = 'rating_saved' AND detail = 'widget') AS ratings_widget7,
 			count(*) FILTER (WHERE event = 'rating_saved' AND detail = 'button') AS ratings_button7,
-			count(*) FILTER (WHERE event = 'rating_saved' AND detail = 'text') AS ratings_text7,
 			count(*) FILTER (WHERE event = 'widget_sent') AS widgets_sent7,
 			count(*) FILTER (WHERE event = 'widget_seen') AS widgets_seen7,
 			count(*) FILTER (WHERE event = 'widget_fallback') AS widgets_fallback7,
@@ -83,7 +82,7 @@ func (s *Store) Stats(ctx context.Context, today, weekStart, previousWeekStart t
 			SELECT user_id FROM analytics_events WHERE created_at >= $4 AND event = 'rating_saved' AND user_id > 0
 		) card_raters),
 		searches7, empty_searches7,
-		ratings_widget7, ratings_button7, ratings_text7,
+		ratings_widget7, ratings_button7,
 		widgets_sent7, widgets_seen7, widgets_fallback7,
 		deep_links7, deep_links_new7, inline_chosen7,
 		ARRAY(SELECT acquisition_source FROM sources ORDER BY n DESC, acquisition_source),
@@ -96,7 +95,7 @@ func (s *Store) Stats(ctx context.Context, today, weekStart, previousWeekStart t
 		&stats.RatersTotal, &stats.TrustedPlaces,
 		&stats.CardUsers7, &stats.CardRaters7,
 		&stats.Searches7, &stats.EmptySearches7,
-		&stats.RatingsWidget7, &stats.RatingsButton7, &stats.RatingsText7,
+		&stats.RatingsWidget7, &stats.RatingsButton7,
 		&stats.WidgetsSent7, &stats.WidgetsSeen7, &stats.WidgetsFallback7,
 		&stats.DeepLinks7, &stats.DeepLinksNew7, &stats.InlineChosen7,
 		&sources, &counts)

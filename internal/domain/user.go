@@ -107,7 +107,7 @@ type UserStats struct {
 	TrustedPlaces                                int64
 	CardUsers7, CardRaters7                      int64
 	Searches7, EmptySearches7                    int64
-	RatingsWidget7, RatingsButton7, RatingsText7 int64
+	RatingsWidget7, RatingsButton7               int64
 	WidgetsSent7, WidgetsSeen7, WidgetsFallback7 int64
 	DeepLinks7, DeepLinksNew7                    int64
 	InlineChosen7                                int64

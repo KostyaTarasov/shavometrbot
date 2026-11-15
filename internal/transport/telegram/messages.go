@@ -19,7 +19,7 @@ const (
 		"Пустые поиски (7 дн.): <b>%s</b>\n\n" +
 		"<b>За 7 дней</b>\n" +
 		"Добавлено: заведения %d · блюда %d · оценки %d\n" +
-		"Оценки: виджет %d · кнопки %d · текст %d\n" +
+		"Оценки: виджет %d · кнопки %d\n" +
 		"Виджеты: отпр. %d · seen %d · текст %d\n" +
 		"Ссылки: %d (новых: %d) · инлайн: %d"
 	statsSourcesText = "\n\n<b>Топ источников новых пользователей за 7 дней</b>"
@@ -50,7 +50,6 @@ const (
 	invalidText         = "⚠️ %s"
 	btnPlacePrefix      = "🌯 "
 	btnDishPrefix       = "🍽 "
-	btnCityPrefix       = "🏙 "
 	defaultBotUsername  = "shavometrbot"
 	deepLinkFormat      = "https://t.me/%s?start=%s_%d"
 	shareLinkPrefix     = "https://t.me/share/url?url="
@@ -246,7 +245,6 @@ type texts struct {
 	errPriceFormat         string
 	errNameEmpty           string
 	errNameTooLong         string
-	errAddressEmpty        string
 	errAddressTooLong      string
 	errQueryTooLong        string
 	errDuplicateDish       string
@@ -478,7 +476,6 @@ var locales = map[domain.Lang]texts{
 		errPriceFormat:     "цена должна быть числом, например 14 или 12.50",
 		errNameEmpty:       "напиши название",
 		errNameTooLong:     "название длиннее 100 символов",
-		errAddressEmpty:    "напиши адрес",
 		errAddressTooLong:  "адрес длиннее 200 символов",
 		errQueryTooLong:    "запрос длиннее 100 символов",
 		errDuplicateDish:   "такое блюдо уже есть в этом заведении",
@@ -722,7 +719,6 @@ var locales = map[domain.Lang]texts{
 		errPriceFormat:     "Price must be a number, e.g. 14 or 12.50",
 		errNameEmpty:       "Please enter a name",
 		errNameTooLong:     "Name must be up to 100 characters",
-		errAddressEmpty:    "Please enter an address",
 		errAddressTooLong:  "Address must be up to 200 characters",
 		errQueryTooLong:    "Search query must be up to 100 characters",
 		errDuplicateDish:   "This dish already exists at this place",
@@ -966,7 +962,6 @@ var locales = map[domain.Lang]texts{
 		errPriceFormat:     "ფასი უნდა იყოს რიცხვი, მაგალითად 14 ან 12.50",
 		errNameEmpty:       "შეიყვანე დასახელება",
 		errNameTooLong:     "დასახელება 100 სიმბოლომდე უნდა იყოს",
-		errAddressEmpty:    "შეიყვანე მისამართი",
 		errAddressTooLong:  "მისამართი 200 სიმბოლომდე უნდა იყოს",
 		errQueryTooLong:    "საძიებო მოთხოვნა 100 სიმბოლომდე უნდა იყოს",
 		errDuplicateDish:   "ასეთი კერძი აქ უკვე დამატებულია",

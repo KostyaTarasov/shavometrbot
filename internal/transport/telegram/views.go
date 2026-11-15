@@ -36,7 +36,7 @@ func statsView(stats domain.UserStats) view {
 		formatRatioPercent(stats.CardRaters7, stats.CardUsers7),
 		formatRatioPercent(stats.EmptySearches7, stats.Searches7),
 		stats.Places7, stats.Dishes7, stats.Ratings7,
-		stats.RatingsWidget7, stats.RatingsButton7, stats.RatingsText7,
+		stats.RatingsWidget7, stats.RatingsButton7,
 		stats.WidgetsSent7, stats.WidgetsSeen7, stats.WidgetsFallback7,
 		stats.DeepLinks7, stats.DeepLinksNew7, stats.InlineChosen7,
 	)
@@ -891,8 +891,6 @@ func validationReason(lang domain.Lang, err error) string {
 		return t.errNameEmpty
 	case errors.Is(err, domain.ErrNameTooLong):
 		return t.errNameTooLong
-	case errors.Is(err, domain.ErrAddressEmpty):
-		return t.errAddressEmpty
 	case errors.Is(err, domain.ErrAddressTooLong):
 		return t.errAddressTooLong
 	case errors.Is(err, domain.ErrQueryTooLong):
