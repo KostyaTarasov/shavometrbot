@@ -65,7 +65,7 @@ const (
 	googleMapsSearchURL = "https://www.google.com/maps/search/?api=1&query="
 	wCityHdrFmt         = "🏆 %s"
 	listSubSep          = " · "
-	osmUncertainIcon    = "❔ "
+	osmUncertainIcon    = "📋 "
 	dishPriceSep        = " — "
 	inlineAddrSep       = ", "
 	inlinePlaceIDPrefix = "p_"
@@ -553,7 +553,7 @@ var locales = map[domain.Lang]texts{
 		noRatings:              "пока без оценок",
 		fewRatings:             "мало оценок",
 		placeLineUnrated:       "%d. %s — пока без оценок",
-		osmShawarmaUncertain:   "Шаурма под вопросом",
+		osmShawarmaUncertain:   "Нет данных о шаурме в меню",
 		osmFirstRatingFmt:      "Первая оценка: %s",
 		unratedLine:            "☆ пока без оценок",
 		lastRatedSuffix:        " · последняя <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
@@ -820,7 +820,7 @@ var locales = map[domain.Lang]texts{
 		noRatings:              "no ratings yet",
 		fewRatings:             "few ratings",
 		placeLineUnrated:       "%d. %s — no ratings yet",
-		osmShawarmaUncertain:   "Shawarma uncertain",
+		osmShawarmaUncertain:   "Unknown whether shawarma is on the menu",
 		osmFirstRatingFmt:      "First rating: %s",
 		unratedLine:            "☆ no ratings yet",
 		lastRatedSuffix:        " · last <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
@@ -1087,7 +1087,7 @@ var locales = map[domain.Lang]texts{
 		noRatings:              "ჯერ შეფასების გარეშე",
 		fewRatings:             "ცოტა შეფასება",
 		placeLineUnrated:       "%d. %s — ჯერ შეფასების გარეშე",
-		osmShawarmaUncertain:   "შაურმა დასაზუსტებელია",
+		osmShawarmaUncertain:   "უცნობია, არის თუ არა შაურმა მენიუში",
 		osmFirstRatingFmt:      "პირველი შეფასება: %s",
 		unratedLine:            "☆ ჯერ შეფასების გარეშე",
 		lastRatedSuffix:        " · ბოლო <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",

@@ -1560,13 +1560,17 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 			if !probe && v.widgetMarkup != nil {
 				replyMarkup = v.widgetMarkup
 			}
+			caption := v.text
+			if v.widget.list != nil {
+				caption = v.widget.list.caption(caption)
+			}
 			wParams := &bot.SendWidgetParams{
 				ChatID:       chatID,
 				HTML:         htmlDoc,
 				Width:        width,
 				Height:       height,
 				ChatData:     chatData,
-				Caption:      widgetCaption(v.text),
+				Caption:      widgetCaption(caption),
 				ParseMode:    models.ParseModeHTML,
 				AllowQueries: true,
 				ReplyMarkup:  replyMarkup,

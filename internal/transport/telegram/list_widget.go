@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -34,11 +35,12 @@ type listWidgetSpec struct {
 }
 
 type listWidgetRow struct {
-	ID    int64  `json:"i"`
-	Name  string `json:"n"`
-	Sub   string `json:"s,omitempty"`
-	Avg   int    `json:"a,omitempty"`
-	Count int    `json:"c,omitempty"`
+	ID             int64  `json:"i"`
+	Name           string `json:"n"`
+	Sub            string `json:"s,omitempty"`
+	Avg            int    `json:"a,omitempty"`
+	Count          int    `json:"c,omitempty"`
+	osmMenuUnknown bool
 }
 
 type listWidgetData struct {
@@ -115,30 +117,39 @@ func cityListWidget(lang domain.Lang, c domain.City, places []domain.Place, tota
 }
 
 func placeListRows(lang domain.Lang, places []domain.Place, withDistance bool) []listWidgetRow {
-	t := tr(lang)
 	out := make([]listWidgetRow, 0, len(places))
 	for _, p := range places {
 		name := p.Name
+		menuUnknown := p.NeedsShawarmaConfirmation()
 		var parts []string
 		if withDistance {
 			parts = append(parts, distance(lang, p.Distance))
 		}
-		if p.NeedsShawarmaConfirmation() {
+		if menuUnknown {
 			name = osmUncertainIcon + name
-			parts = append(parts, t.osmShawarmaUncertain)
 		}
 		if p.Address != "" {
 			parts = append(parts, p.Address)
 		}
 		out = append(out, listWidgetRow{
-			ID:    p.ID,
-			Name:  name,
-			Sub:   strings.Join(parts, listSubSep),
-			Avg:   int(p.Rating.Score),
-			Count: p.Rating.Count,
+			ID:             p.ID,
+			Name:           name,
+			Sub:            strings.Join(parts, listSubSep),
+			Avg:            int(p.Rating.Score),
+			Count:          p.Rating.Count,
+			osmMenuUnknown: menuUnknown,
 		})
 	}
 	return out
+}
+
+func (s *listWidgetSpec) caption(text string) string {
+	if s.total > len(s.items) || slices.ContainsFunc(s.items, func(row listWidgetRow) bool {
+		return row.osmMenuUnknown
+	}) {
+		text = osmUncertainIcon + tr(s.lang).osmShawarmaUncertain + "\n\n" + text
+	}
+	return text
 }
 
 func dishListRows(lang domain.Lang, dishes []domain.Dish, withDistance bool) []listWidgetRow {

@@ -36,7 +36,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 	lang := domain.LangRU
 	p := domain.Place{ID: 1, OSMID: 9, Name: "Kebab", CityName: "Тбилиси"}
 	items := []domain.Place{p}
-	warning := "Шаурма под вопросом"
+	warning := "Нет данных о шаурме в меню"
 	list, _ := placeList(lang, "", items, true)
 	for _, got := range []string{
 		list,
@@ -44,7 +44,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 		searchViews(lang, p.Name, items, nil)[0].text,
 		inlinePlaceResult(lang, "shavometrbot", p).Description,
 		placeView(lang, "", p, nil, 0, false, false).text,
-		placeListRows(lang, items, false)[0].Sub,
+		cityListWidget(lang, domain.City{ID: 1}, items, 1).list.caption(list),
 	} {
 		if !strings.Contains(got, warning) {
 			t.Errorf("нет пометки в %q", got)
