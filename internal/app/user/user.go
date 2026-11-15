@@ -22,6 +22,7 @@ const (
 	widgetProbeTimeout    = 10 * time.Second
 	widgetRecheckInterval = 30 * 24 * time.Hour
 	locationSessionTTL    = 10 * time.Minute
+	eventRetention        = 30 * 24 * time.Hour
 )
 
 var sourcePattern = regexp.MustCompile(`^src_[a-z0-9][a-z0-9_-]{0,31}$`)
@@ -64,6 +65,7 @@ type Repository interface {
 	AuthorProfile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
 	TogglePublicName(ctx context.Context, userID int64) (bool, error)
 	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool, now time.Time) error
+	DeleteEventsBefore(ctx context.Context, before time.Time) error
 	Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error)
 }
 

@@ -46,6 +46,7 @@ type Users interface {
 	Profile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
 	TogglePublicName(ctx context.Context, userID int64) (bool, error)
 	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool) error
+	PurgeEvents(ctx context.Context) error
 	Stats(ctx context.Context, userID int64) (domain.UserStats, error)
 	IsAdmin(userID int64) bool
 	AdminIDs() []int64
@@ -1134,7 +1135,7 @@ func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, la
 	h.send(ctx, b, userID, view{text: tr(lang).deepLinkMenuHint, markup: mainMenu(lang)})
 }
 
-func (h *Handler) RunReminders(ctx context.Context, b *bot.Bot) {
+func (h *Handler) RunBackground(ctx context.Context, b *bot.Bot) {
 	ticker := time.NewTicker(reminderPollInterval)
 	defer ticker.Stop()
 	for {
@@ -1143,7 +1144,16 @@ func (h *Handler) RunReminders(ctx context.Context, b *bot.Bot) {
 			return
 		case <-ticker.C:
 			h.sendDueReminders(ctx, b)
+			h.purgeEvents(ctx)
 		}
+	}
+}
+
+func (h *Handler) purgeEvents(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
+	defer cancel()
+	if err := h.users.PurgeEvents(ctx); err != nil {
+		h.logger.WarnContext(ctx, "не удалось очистить старые события аналитики", "event", "analytics_purge_failed", "error_kind", ErrorKind(err))
 	}
 }
 

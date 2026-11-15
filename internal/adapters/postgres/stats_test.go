@@ -182,4 +182,15 @@ func TestUserStats(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("отчёт: %+v, ожидался %+v", got, want)
 	}
+
+	if err := s.DeleteEventsBefore(ctx, weekStart); err != nil {
+		t.Fatal(err)
+	}
+	afterPurge, err := s.Stats(ctx, today, weekStart.AddDate(0, 0, -1), previousStart)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterPurge.Searches7 != want.Searches7 || afterPurge.WidgetsSent7 != want.WidgetsSent7 || afterPurge.DeepLinks7 != want.DeepLinks7 {
+		t.Fatalf("очистка должна удалить только события раньше границы: %+v", afterPurge)
+	}
 }

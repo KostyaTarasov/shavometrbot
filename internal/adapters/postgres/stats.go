@@ -13,6 +13,11 @@ func (s *Store) RecordEvent(ctx context.Context, userID int64, event, detail str
 	return err
 }
 
+func (s *Store) DeleteEventsBefore(ctx context.Context, before time.Time) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM analytics_events WHERE created_at < $1`, before)
+	return err
+}
+
 func (s *Store) Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error) {
 	var stats domain.UserStats
 	var sources []string

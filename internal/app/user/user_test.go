@@ -32,6 +32,7 @@ type fakeRepo struct {
 	publicName   bool
 	events       []recordedEvent
 	eventErr     error
+	purgedBefore time.Time
 }
 
 func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *time.Time, error) {
@@ -50,6 +51,11 @@ func (f *fakeRepo) RecordEvent(_ context.Context, userID int64, event, detail st
 	}
 	f.events = append(f.events, recordedEvent{userID: userID, event: event, detail: detail, flag: flag, at: now})
 	return nil
+}
+
+func (f *fakeRepo) DeleteEventsBefore(_ context.Context, before time.Time) error {
+	f.purgedBefore = before
+	return f.eventErr
 }
 
 func (f *fakeRepo) Stats(_ context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error) {
@@ -352,6 +358,30 @@ func TestRecordEvent(t *testing.T) {
 			}
 			if len(repo.events) != 1 || repo.events[0] != *tc.want {
 				t.Fatalf("записано %+v, ожидалось %+v", repo.events, *tc.want)
+			}
+		})
+	}
+}
+
+func TestPurgeEvents(t *testing.T) {
+	now := time.Date(2026, 11, 15, 13, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name    string
+		repoErr error
+	}{
+		{name: "удаляет события старше 30 дней"},
+		{name: "возвращает ошибку хранилища", repoErr: errors.New("db down")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &fakeRepo{eventErr: tc.repoErr}
+			svc := New(repo, nil)
+			svc.now = func() time.Time { return now }
+			err := svc.PurgeEvents(t.Context())
+			if !errors.Is(err, tc.repoErr) {
+				t.Fatalf("ошибка очистки: %v", err)
+			}
+			if want := now.AddDate(0, 0, -30); !repo.purgedBefore.Equal(want) {
+				t.Fatalf("граница очистки: %s, ожидалась %s", repo.purgedBefore, want)
 			}
 		})
 	}

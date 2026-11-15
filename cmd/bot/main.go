@@ -70,12 +70,12 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("бот запущен", "event", "service_started")
 	handler.SetupProfile(ctx, b)
-	remindersDone := make(chan struct{})
+	backgroundDone := make(chan struct{})
 	go func() {
-		defer close(remindersDone)
-		handler.RunReminders(ctx, b)
+		defer close(backgroundDone)
+		handler.RunBackground(ctx, b)
 	}()
-	defer func() { <-remindersDone }()
+	defer func() { <-backgroundDone }()
 	b.Start(ctx)
 	return nil
 }

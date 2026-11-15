@@ -69,6 +69,13 @@ func (s *Service) RecordEvent(ctx context.Context, userID int64, event, detail s
 	return nil
 }
 
+func (s *Service) PurgeEvents(ctx context.Context) error {
+	if err := s.repo.DeleteEventsBefore(ctx, s.now().Add(-eventRetention)); err != nil {
+		return fmt.Errorf("очистка старых событий аналитики: %w", err)
+	}
+	return nil
+}
+
 func (s *Service) Stats(ctx context.Context, userID int64) (domain.UserStats, error) {
 	if !s.IsAdmin(userID) {
 		return domain.UserStats{}, ErrForbidden
