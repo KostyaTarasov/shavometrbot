@@ -15,183 +15,33 @@
   --badge-fg: light-dark(#6B3E19, #FFD29B);
   --err: light-dark(#B42318, #FDA29B);
 }
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-}
-body {
-  font-family: system-ui, sans-serif;
-  font-size: var(--tg-text-font-size, 15px);
-  color: var(--fg);
-  padding: 0.75em 0.85em;
-}
-.hdr {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  margin-bottom: 0.65em;
-}
-.logo {
-  width: 2.4em;
-  height: 2.4em;
-  flex-shrink: 0;
-}
-.meta {
-  flex: 1;
-  min-width: 0;
-}
-.ttl {
-  font-weight: 700;
-  font-size: 1.05em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sub {
-  font-size: 0.82em;
-  color: var(--hint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 0.1em;
-}
-.bdg {
-  flex-shrink: 0;
-  background: var(--badge-bg);
-  color: var(--badge-fg);
-  font-weight: 700;
-  font-size: 0.85em;
-  padding: 0.3em 0.55em;
-  border-radius: 0.6em;
-  text-align: right;
-}
-.pre {
-  display: flex;
-  gap: 0.4em;
-  margin-bottom: 0.55em;
-}
-.chip {
-  flex: 1;
-  min-height: 44px;
-  border: 1px solid var(--sec);
-  background: var(--sec);
-  color: var(--fg);
-  border-radius: 0.6em;
-  padding: 0.42em 0.25em;
-  font-family: inherit;
-  font-size: 0.8em;
-  font-weight: 600;
-  cursor: pointer;
-}
-.chip.on, .chip:active, .step:active {
-  border-color: var(--acc);
-  background: var(--badge-bg);
-  color: var(--badge-fg);
-}
-.val-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.4em;
-  margin-bottom: 0.25em;
-}
-.val {
-  font-size: 1.65em;
-  font-weight: 800;
-  color: var(--acc);
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.val.idle {
-  color: var(--hint);
-}
-.st {
-  font-size: 0.8em;
-  color: var(--hint);
-  max-width: 65%;
-  text-align: right;
-}
-.st.err {
-  color: var(--err);
-}
-.sld {
-  display: flex;
-  align-items: center;
-  gap: 0.45em;
-  margin-bottom: 0.65em;
-}
-.step {
-  min-width: 44px;
-  min-height: 44px;
-  border: none;
-  border-radius: 0.65em;
-  background: var(--sec);
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 0.9em;
-  font-weight: 700;
-  cursor: pointer;
-}
-.trk {
-  flex: 1;
-  position: relative;
-  height: 44px;
-  touch-action: pan-y;
-  cursor: pointer;
-}
-.bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 17px;
-  height: 10px;
-  border-radius: 5px;
-  background: var(--sec);
-}
-.fill {
-  position: absolute;
-  left: 0;
-  top: 17px;
-  height: 10px;
-  border-radius: 5px;
-  background: var(--acc);
-}
-.thb {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 22px;
-  background: var(--acc);
-  color: var(--acc-fg);
-  border: 3px solid var(--sec);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.82em;
-  font-weight: 700;
-}
-.act {
-  width: 100%;
-  min-height: max(44px, 2.6em);
-  border: none;
-  border-radius: 0.7em;
-  background: var(--acc);
-  color: var(--acc-fg);
-  font-family: inherit;
-  font-size: 0.95em;
-  font-weight: 700;
-  cursor: pointer;
-}
-.act.idle {
-  background: var(--sec);
-  color: var(--hint);
-  cursor: default;
-}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+body { font-family: system-ui, sans-serif; font-size: var(--tg-text-font-size, 15px); color: var(--fg); padding: 0.75em 0.85em; }
+button { font-family: inherit; cursor: pointer; }
+.hdr { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.65em; }
+.logo { width: 2.4em; height: 2.4em; flex-shrink: 0; }
+.meta { flex: 1; min-width: 0; }
+.ttl, .sub, .chip { overflow: hidden; text-overflow: ellipsis; }
+.ttl, .sub { white-space: nowrap; }
+.ttl { font-weight: 700; font-size: 1.05em; }
+.sub { font-size: 0.82em; color: var(--hint); margin-top: 0.1em; }
+.bdg { flex-shrink: 0; background: var(--badge-bg); color: var(--badge-fg); font-weight: 700; font-size: 0.85em; padding: 0.3em 0.55em; border-radius: 0.6em; text-align: right; }
+.pre { display: flex; gap: 0.4em; margin-bottom: 0.55em; }
+.chip { flex: 1 1 0; min-width: 0; min-height: 48px; white-space: pre; line-height: 1.3; border: 1px solid var(--sec); background: var(--sec); color: var(--fg); border-radius: 0.65em; padding: 0.35em 0.25em; font-size: 0.78em; font-weight: 600; }
+.chip.on, .chip:active { border-color: var(--acc); background: var(--badge-bg); color: var(--badge-fg); }
+.val-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.4em; margin-bottom: 0.25em; }
+.val { font-size: 1.65em; font-weight: 800; color: var(--acc); line-height: 1.1; white-space: nowrap; }
+.val.idle { color: var(--hint); }
+.st { font-size: 0.8em; color: var(--hint); max-width: 65%; text-align: right; }
+.st.err { color: var(--err); }
+.sld { padding: 0 9px; margin-bottom: 0.65em; }
+.trk { position: relative; height: 44px; touch-action: pan-y; cursor: pointer; }
+.bar, .fill { position: absolute; left: 0; top: 17px; height: 10px; border-radius: 5px; }
+.bar { right: 0; background: var(--sec); }
+.fill { background: var(--acc); }
+.thb { position: absolute; top: 0; left: 0; width: 44px; height: 44px; border-radius: 22px; background: var(--acc); color: var(--acc-fg); border: 3px solid var(--sec); display: flex; align-items: center; justify-content: center; font-size: 0.82em; font-weight: 700; }
+.act { width: 100%; min-height: max(44px, 2.6em); border: none; border-radius: 0.7em; background: var(--acc); color: var(--acc-fg); font-size: 0.95em; font-weight: 700; }
+.act.idle { background: var(--sec); color: var(--hint); cursor: default; }
 </style>
 </head>
 <body>
@@ -213,22 +63,20 @@ body {
   <div class="bdg" id="bdg">★ —</div>
 </div>
 <div class="pre">
-  <button type="button" class="chip" id="c0" data-v="47">😍 4.7</button>
+  <button type="button" class="chip" id="c0" data-v="25">😕 2.5</button>
   <button type="button" class="chip" id="c1" data-v="37">🙂 3.7</button>
-  <button type="button" class="chip" id="c2" data-v="25">😕 2.5</button>
+  <button type="button" class="chip" id="c2" data-v="47">😍 4.7</button>
 </div>
 <div class="val-row">
   <div class="val idle" id="val">★ —</div>
   <div class="st" id="st"></div>
 </div>
 <div class="sld">
-  <button type="button" class="step" id="dec">−0.1</button>
   <div class="trk" id="trk">
     <div class="bar"></div>
     <div class="fill" id="fill"></div>
     <div class="thb" id="thb">↔</div>
   </div>
-  <button type="button" class="step" id="inc">+0.1</button>
 </div>
 <button type="button" class="act idle" id="act">⭐ Оценить</button>
 <script>
@@ -237,9 +85,10 @@ body {
   var nf = typeof Intl !== "undefined" && Intl.NumberFormat
     ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : { format: function (x) { return x.toFixed(1); } };
-  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, m: 0, p: 0, l: ["😍 4.7", "🙂 3.7", "😕 2.5", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Твоя оценка", "Потяни ползунок →"] };
+  var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, m: 0, p: 0, l: ["😕 2.5", "🙂 3.7", "😍 4.7", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Твоя оценка", "Потяни ползунок →"] };
   var score = 0, prevScore = 0, rect = null, busy = false, probed = false;
 
+  function $(id) { return document.getElementById(id); }
   function fmt(v) { return nf.format(v / 10); }
   function sKey() { return "shv_" + state.k + "_" + state.i; }
   function loadDraft() {
@@ -261,10 +110,7 @@ body {
     }
   }
   function setScore(v, withHaptic) {
-    var fill = document.getElementById("fill");
-    var thb = document.getElementById("thb");
-    var val = document.getElementById("val");
-    var chips = [47, 37, 25];
+    var fill = $("fill"), thb = $("thb"), val = $("val");
     if (v < 10) {
       score = 0;
       fill.style.width = "0px";
@@ -272,9 +118,7 @@ body {
       thb.textContent = "↔";
       val.className = "val idle";
       val.textContent = "★ —";
-      for (var n = 0; n < 3; n++) {
-        document.getElementById("c" + n).className = "chip";
-      }
+      for (var n = 0; n < 3; n++) $("c" + n).className = "chip";
       return;
     }
     var clamped = Math.max(10, Math.min(50, Math.round(v)));
@@ -289,21 +133,18 @@ body {
     thb.textContent = txt;
     val.className = "val";
     val.textContent = "★ " + txt;
-    for (var idx = 0; idx < 3; idx++) {
-      var el = document.getElementById("c" + idx);
-      el.className = score === chips[idx] ? "chip on" : "chip";
-    }
+    var active = score <= 31 ? 0 : (score <= 42 ? 1 : 2);
+    for (var idx = 0; idx < 3; idx++) $("c" + idx).className = idx === active ? "chip on" : "chip";
   }
   function render() {
-    document.getElementById("ttl").textContent = state.t || "Шавометр";
-    document.getElementById("sub").textContent = state.s || "";
-    var bdg = document.getElementById("bdg");
-    bdg.textContent = state.a > 0 ? ("★ " + fmt(state.a) + " (" + state.c + ")") : "☆ —";
+    $("ttl").textContent = state.t || "Шавометр";
+    $("sub").textContent = state.s || "";
+    $("bdg").textContent = state.a > 0 ? ("★ " + fmt(state.a) + " (" + state.c + ")") : "☆ —";
     var l = state.l || [];
-    if (l[0]) document.getElementById("c0").textContent = l[0];
-    if (l[1]) document.getElementById("c1").textContent = l[1];
-    if (l[2]) document.getElementById("c2").textContent = l[2];
-    var act = document.getElementById("act");
+    for (var j = 0; j < 3; j++) {
+      if (l[j]) $("c" + j).textContent = l[j].replace(" ", "\n");
+    }
+    var act = $("act");
     if (score < 10) {
       act.className = "act idle";
       act.textContent = busy ? (l[5] || "…") : (l[3] || "⭐");
@@ -311,20 +152,9 @@ body {
       act.className = "act";
       act.textContent = busy ? (l[5] || "…") : (state.m > 0 ? (l[4] || "✏️") : (l[3] || "⭐")) + " " + fmt(score);
     }
-    var st = document.getElementById("st");
-    if (state.e) {
-      st.className = "st err";
-      st.textContent = state.e;
-    } else if (state.m > 0) {
-      st.className = "st";
-      st.textContent = (l[6] || "") + " " + fmt(state.m);
-    } else if (score < 10) {
-      st.className = "st";
-      st.textContent = l[7] || "";
-    } else {
-      st.className = "st";
-      st.textContent = "";
-    }
+    var st = $("st");
+    st.className = state.e ? "st err" : "st";
+    st.textContent = state.e || (state.m > 0 ? (l[6] || "") + " " + fmt(state.m) : (score < 10 ? (l[7] || "") : ""));
   }
   function applyData(raw) {
     if (raw) {
@@ -350,7 +180,7 @@ body {
       applyData(w.chatData);
     });
   }
-  var trk = document.getElementById("trk");
+  var trk = $("trk");
   var grabOffset = 0;
   function scoreFromX(clientX) {
     if (!rect || rect.width <= 0) return score || 10;
@@ -384,25 +214,15 @@ body {
     setScore(prevScore, false);
     render();
   });
-  document.getElementById("dec").addEventListener("click", function () {
-    setScore(score < 10 ? 10 : score - 1, true);
-    saveDraft(score);
-    render();
-  });
-  document.getElementById("inc").addEventListener("click", function () {
-    setScore(score < 10 ? 11 : score + 1, true);
-    saveDraft(score);
-    render();
-  });
   for (var i = 0; i < 3; i++) {
-    document.getElementById("c" + i).addEventListener("click", function (e) {
-      var v = parseInt(e.currentTarget.getAttribute("data-v") || "45", 10);
+    $("c" + i).addEventListener("click", function (e) {
+      var v = parseInt(e.currentTarget.getAttribute("data-v") || "37", 10);
       setScore(v, true);
       saveDraft(score);
       render();
     });
   }
-  document.getElementById("act").addEventListener("click", function () {
+  $("act").addEventListener("click", function () {
     if (busy || score < 10 || !w.request || !state.i) return;
     busy = true;
     state.e = "";

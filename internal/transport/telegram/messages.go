@@ -1123,7 +1123,7 @@ var locales = map[domain.Lang]texts{
 		anonymousAuthor:        "სტუმარი",
 		metersText:             "%d მ",
 		kilometersText:         "%d.%d კმ",
-		wPresetGreat:           "😍 შესანიშნავი",
+		wPresetGreat:           "😍 მაგარი",
 		wPresetOkay:            "🙂 ნორმალური",
 		wPresetMeh:             "😕 ისე რა",
 		wBtnRate:               "⭐ შეფასება",

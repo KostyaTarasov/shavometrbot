@@ -40,6 +40,13 @@ func TestWidgetHTMLSizeGuard(t *testing.T) {
 		`id="thb">↔<`,
 		`id="val">★ —<`,
 		"score < 10",
+		`data-v="25"`,
+		`data-v="37"`,
+		`data-v="47"`,
+		"score <= 31",
+		"score <= 42",
+		"padding: 0 9px",
+		"white-space: pre",
 	} {
 		if !strings.Contains(widgetHTML, needle) {
 			t.Errorf("в HTML виджета отсутствует %q", needle)
@@ -57,6 +64,8 @@ func TestWidgetHTMLSizeGuard(t *testing.T) {
 		"innerHTML",
 		`id="val">★ 4.5<`,
 		`id="thb">4.5<`,
+		`id="dec"`,
+		`id="inc"`,
 	} {
 		if strings.Contains(widgetHTML, forbidden) {
 			t.Errorf("в HTML виджета найдено запрещённое свойство или старое значение %q", forbidden)
@@ -87,7 +96,9 @@ func TestChatDataGeorgianByteLimitGuard(t *testing.T) {
 	if err := json.Unmarshal([]byte(chatData), &parsed); err != nil {
 		t.Fatalf("некорректный JSON chat_data: %v", err)
 	}
-	if parsed.Kind != "p" || parsed.ID != 987654 || parsed.Avg != 48 || parsed.MyScore != 47 || parsed.Probe != 1 || parsed.Labels[7] != tr(domain.LangKA).wDragHint {
+	if parsed.Kind != "p" || parsed.ID != 987654 || parsed.Avg != 48 || parsed.MyScore != 47 || parsed.Probe != 1 ||
+		parsed.Labels[0] != tr(domain.LangKA).wPresetMeh || parsed.Labels[1] != tr(domain.LangKA).wPresetOkay || parsed.Labels[2] != tr(domain.LangKA).wPresetGreat ||
+		parsed.Labels[7] != tr(domain.LangKA).wDragHint {
 		t.Fatalf("неожиданное содержимое chat_data: %+v", parsed)
 	}
 }

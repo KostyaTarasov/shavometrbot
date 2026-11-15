@@ -121,9 +121,9 @@ func buildChatData(spec widgetSpec, probe bool) string {
 		Probe:   p,
 		Err:     truncateUTF8Bytes(spec.errText, maxErrBytes),
 		Labels: [9]string{
-			t.wPresetGreat,
-			t.wPresetOkay,
 			t.wPresetMeh,
+			t.wPresetOkay,
+			t.wPresetGreat,
 			t.wBtnRate,
 			t.wBtnChange,
 			t.wSaving,
