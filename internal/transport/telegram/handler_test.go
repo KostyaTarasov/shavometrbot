@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -258,26 +259,28 @@ type stubCatalog struct {
 	dueReminders   []domain.RatingReminder
 }
 
-func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64, reason domain.ReportReason) (domain.Place, error) {
+func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64, reason domain.ReportReason) (domain.Place, bool, error) {
+	created := !slices.Contains(c.reportedIDs, placeID)
 	c.reportedIDs = append(c.reportedIDs, placeID)
 	c.reportReasons = append(c.reportReasons, reason)
 	for _, p := range c.places {
 		if p.ID == placeID {
-			return p, nil
+			return p, created, nil
 		}
 	}
-	return domain.Place{}, domain.ErrNotFound
+	return domain.Place{}, false, domain.ErrNotFound
 }
 
-func (c *stubCatalog) ReportDish(_ context.Context, _, dishID int64, reason domain.ReportReason) (domain.Dish, error) {
+func (c *stubCatalog) ReportDish(_ context.Context, _, dishID int64, reason domain.ReportReason) (domain.Dish, bool, error) {
+	created := !slices.Contains(c.reportedIDs, dishID)
 	c.reportedIDs = append(c.reportedIDs, dishID)
 	c.reportReasons = append(c.reportReasons, reason)
 	for _, d := range c.dishes {
 		if d.ID == dishID {
-			return d, nil
+			return d, created, nil
 		}
 	}
-	return domain.Dish{}, domain.ErrNotFound
+	return domain.Dish{}, false, domain.ErrNotFound
 }
 
 func (c *stubCatalog) SavePlaceReview(context.Context, int64, int64, string, string) error {
@@ -1194,6 +1197,12 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 	calls = fb.listCalls()
 	if len(calls) != 5 || calls[4].method != "sendMessage" || calls[4].body["chat_id"] != "900" || !strings.Contains(calls[4].body["text"].(string), tr(domain.LangRU).btnReportDuplicate) {
 		t.Fatalf("ожидалось уведомление администратору 900 о жалобе с причиной: %+v", calls)
+	}
+
+	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "fgp:5:closed")
+	calls = fb.listCalls()
+	if len(calls) != 6 || calls[5].body["chat_id"] != "10" {
+		t.Fatalf("повторная жалоба на ту же карточку не должна снова уведомлять администратора: %+v", calls)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{

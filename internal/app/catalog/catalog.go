@@ -93,8 +93,8 @@ type Repository interface {
 	CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
-	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, now time.Time) error
-	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) error
+	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, now time.Time) (bool, error)
+	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) (bool, error)
 }
 
 type Service struct {
@@ -431,44 +431,46 @@ func (s *Service) RateDish(ctx context.Context, userID, dishID int64, score doma
 	return s.repo.RateDish(ctx, dishID, userID, score, now.Add(-ratingLimitWindow), dailyRatingLimit, now)
 }
 
-func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason) (domain.Place, error) {
+func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason) (domain.Place, bool, error) {
 	if userID <= 0 || placeID <= 0 {
-		return domain.Place{}, fmt.Errorf("%w: некорректная жалоба", domain.ErrValidation)
+		return domain.Place{}, false, fmt.Errorf("%w: некорректная жалоба", domain.ErrValidation)
 	}
 	if err := validateReportReason(reason, true); err != nil {
-		return domain.Place{}, err
+		return domain.Place{}, false, err
 	}
 	p, err := s.repo.Place(ctx, placeID)
 	if err != nil {
-		return domain.Place{}, err
+		return domain.Place{}, false, err
 	}
 	if err := s.canContribute(ctx, userID); err != nil {
-		return domain.Place{}, err
+		return domain.Place{}, false, err
 	}
-	if err := s.repo.ReportPlace(ctx, userID, p.ID, reason, s.now()); err != nil {
-		return domain.Place{}, err
+	created, err := s.repo.ReportPlace(ctx, userID, p.ID, reason, s.now())
+	if err != nil {
+		return domain.Place{}, false, err
 	}
-	return p, nil
+	return p, created, nil
 }
 
-func (s *Service) ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason) (domain.Dish, error) {
+func (s *Service) ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason) (domain.Dish, bool, error) {
 	if userID <= 0 || dishID <= 0 {
-		return domain.Dish{}, fmt.Errorf("%w: некорректная жалоба", domain.ErrValidation)
+		return domain.Dish{}, false, fmt.Errorf("%w: некорректная жалоба", domain.ErrValidation)
 	}
 	if err := validateReportReason(reason, false); err != nil {
-		return domain.Dish{}, err
+		return domain.Dish{}, false, err
 	}
 	d, err := s.repo.Dish(ctx, dishID)
 	if err != nil {
-		return domain.Dish{}, err
+		return domain.Dish{}, false, err
 	}
 	if err := s.canContribute(ctx, userID); err != nil {
-		return domain.Dish{}, err
+		return domain.Dish{}, false, err
 	}
-	if err := s.repo.ReportDish(ctx, userID, d.ID, reason, s.now()); err != nil {
-		return domain.Dish{}, err
+	created, err := s.repo.ReportDish(ctx, userID, d.ID, reason, s.now())
+	if err != nil {
+		return domain.Dish{}, false, err
 	}
-	return d, nil
+	return d, created, nil
 }
 
 func validateReportReason(reason domain.ReportReason, place bool) error {

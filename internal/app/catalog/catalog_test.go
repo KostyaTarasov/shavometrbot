@@ -32,6 +32,7 @@ type fakeRepo struct {
 	upsertCityID  int64
 	dailyRatings  int
 	contributions int
+	reportExists  bool
 	reports       []string
 	review        string
 	photo         string
@@ -189,14 +190,14 @@ func (f *fakeRepo) DailyContributions(_ context.Context, _ int64, since time.Tim
 	return f.contributions, nil
 }
 
-func (f *fakeRepo) ReportPlace(_ context.Context, _, _ int64, reason domain.ReportReason, _ time.Time) error {
+func (f *fakeRepo) ReportPlace(_ context.Context, _, _ int64, reason domain.ReportReason, _ time.Time) (bool, error) {
 	f.reports = append(f.reports, "place:"+string(reason))
-	return nil
+	return !f.reportExists, nil
 }
 
-func (f *fakeRepo) ReportDish(_ context.Context, _, _ int64, reason domain.ReportReason, _ time.Time) error {
+func (f *fakeRepo) ReportDish(_ context.Context, _, _ int64, reason domain.ReportReason, _ time.Time) (bool, error) {
 	f.reports = append(f.reports, "dish:"+string(reason))
-	return nil
+	return !f.reportExists, nil
 }
 
 func (f *fakeRepo) SavePlaceReview(_ context.Context, _, _ int64, review, photo string, _ time.Time) error {
@@ -427,11 +428,11 @@ func TestContributionLimit(t *testing.T) {
 		{"AddPlace", func(s *Service) error { _, err := s.AddPlace(t.Context(), 1, 7, "Шаурма", "", nil); return err }},
 		{"AddDish", func(s *Service) error { _, err := s.AddDish(t.Context(), 1, 1, "Классика", "12"); return err }},
 		{"ReportPlace", func(s *Service) error {
-			_, err := s.ReportPlace(t.Context(), 1, 1, domain.ReportDuplicate)
+			_, _, err := s.ReportPlace(t.Context(), 1, 1, domain.ReportDuplicate)
 			return err
 		}},
 		{"ReportDish", func(s *Service) error {
-			_, err := s.ReportDish(t.Context(), 1, 2, domain.ReportWrongInfo)
+			_, _, err := s.ReportDish(t.Context(), 1, 2, domain.ReportWrongInfo)
 			return err
 		}},
 	}
@@ -477,15 +478,23 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 	if err := svc.RatePlace(t.Context(), 1, 1, 50); err != nil {
 		t.Fatalf("обновление существующей оценки не должно блокироваться лимитом: %v", err)
 	}
-	if _, err := svc.ReportPlace(t.Context(), 1, 1, domain.ReportDuplicate); err != nil {
-		t.Fatal(err)
+	if _, created, err := svc.ReportPlace(t.Context(), 1, 1, domain.ReportDuplicate); err != nil || !created {
+		t.Fatalf("первая жалоба на заведение: created=%v, %v", created, err)
 	}
-	if _, err := svc.ReportDish(t.Context(), 1, 1, domain.ReportWrongInfo); err != nil {
-		t.Fatal(err)
+	if _, created, err := svc.ReportDish(t.Context(), 1, 1, domain.ReportWrongInfo); err != nil || !created {
+		t.Fatalf("первая жалоба на блюдо: created=%v, %v", created, err)
 	}
 	if len(repo.reports) != 2 || repo.reports[0] != "place:duplicate" || repo.reports[1] != "dish:wrong_info" {
 		t.Fatalf("жалобы: %v", repo.reports)
 	}
+	repo.reportExists = true
+	if _, created, err := svc.ReportPlace(t.Context(), 1, 1, domain.ReportClosed); err != nil || created {
+		t.Fatalf("повторная жалоба на заведение не должна считаться новой: created=%v, %v", created, err)
+	}
+	if _, created, err := svc.ReportDish(t.Context(), 1, 1, domain.ReportDuplicate); err != nil || created {
+		t.Fatalf("повторная жалоба на блюдо не должна считаться новой: created=%v, %v", created, err)
+	}
+	repo.reportExists = false
 	if err := svc.SavePlaceReview(t.Context(), 1, 1, "", ""); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("пустой отзыв: %v", err)
 	}
@@ -571,7 +580,7 @@ func TestReportReasons(t *testing.T) {
 	for _, tt := range placeTests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &fakeRepo{}
-			p, err := New(repo).ReportPlace(t.Context(), tt.userID, tt.placeID, tt.reason)
+			p, _, err := New(repo).ReportPlace(t.Context(), tt.userID, tt.placeID, tt.reason)
 			if tt.ok {
 				if err != nil || p.ID != tt.placeID || len(repo.reports) != 1 || repo.reports[0] != "place:"+string(tt.reason) {
 					t.Fatalf("жалоба: place=%+v err=%v", p, err)
@@ -596,7 +605,7 @@ func TestReportReasons(t *testing.T) {
 	for _, tt := range dishTests {
 		t.Run("dish_"+tt.name, func(t *testing.T) {
 			repo := &fakeRepo{}
-			_, err := New(repo).ReportDish(t.Context(), 1, 7, tt.reason)
+			_, _, err := New(repo).ReportDish(t.Context(), 1, 7, tt.reason)
 			if tt.ok != (err == nil) {
 				t.Fatalf("ошибка %v", err)
 			}
