@@ -34,7 +34,9 @@ const (
 	searchPlaceRated    = "• %s (%s) — %s"
 	searchDishLine      = "• %s — %s (%s)"
 	userRatingLine      = "• %s%s (%s) — ★%s"
-	topAuthorLine       = "%d. <b>%s</b> · ⭐ %d"
+	topAuthorLine       = "%d. <b>%s</b>%s · ⭐ %d"
+	badgeLabelFmt       = "%s %s"
+	badgeIconsSuffixFmt = " %s"
 	distanceSuffix      = " · %s"
 	placeCardTitle      = "🌯 <b>%s</b>"
 	placeCardWhere      = "📍 %s"
@@ -43,7 +45,7 @@ const (
 	dishLine            = "• %s"
 	dishCardTitle       = "🍽 <b>%s</b>"
 	dishCardPlace       = "🌯 %s"
-	reviewLine          = "💬 <b>%s</b> ★%s%s"
+	reviewLine          = "💬 <b>%s</b>%s ★%s%s"
 	reviewTextPart      = " — %s"
 	reviewPhotoTag      = " 📷"
 	osmAttribution      = "\n<i>© OpenStreetMap</i>"
@@ -78,6 +80,8 @@ const (
 	btnPagePrev         = "‹"
 	btnPageNext         = "›"
 )
+
+var badgeIcons = [domain.BadgeCount]string{"🧭", "📸", "✍️", "🍽", "🗺", "📍"}
 
 type texts struct {
 	btnUseCity             string
@@ -218,6 +222,10 @@ type texts struct {
 	profileText            string
 	rankNames              [4]string
 	nextRankFmt            string
+	badgeNames             [domain.BadgeCount]string
+	profileBadgesEmpty     string
+	badgeUnlockedOneFmt    string
+	badgeUnlockedManyFmt   string
 	pubNameOn              string
 	pubNameOff             string
 	toastPubNameOn         string
@@ -322,7 +330,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
-			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, разовые напоминания об оценке (до отправки, отмены или оценки заведения), оценки, отзывы и жалобы. Имя в отзывах, у первооткрывателя и в авторах города с числом оценок показывается, только если включить это в профиле. Технические логи с ID удаляются при ротации. Для суточного лимита бот записывает Telegram ID и время новых оценок, правок цен и добавления или замены фото в отзывах. Запись о времени удалённой оценки учитывается в лимите 24 часа с момента оценки. Дни активности, события и жалобы удаляются через 30 дней. Опубликованные карточки остаются в каталоге без связи с профилем.",
+			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, разовые напоминания об оценке (до отправки, отмены или оценки заведения), оценки, отзывы и жалобы. Имя в отзывах, у первооткрывателя и в авторах города показывается, только если включить это в профиле; тогда рядом с именем отображаются полученные в боте значки достижений, а в авторах города — число оценок. Технические логи с ID удаляются при ротации. Для суточного лимита бот записывает Telegram ID и время новых оценок, правок цен и добавления или замены фото в отзывах. Запись о времени удалённой оценки учитывается в лимите 24 часа с момента оценки. Дни активности, события и жалобы удаляются через 30 дней. Опубликованные карточки остаются в каталоге без связи с профилем.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
 		cmdPrivacyDesc:     "Политика данных и удаление аккаунта",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
@@ -440,53 +448,58 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:      "Убрано из сохранённых",
 		savedPlacesTitle:       "🔖 <b>Хочу попробовать</b>",
 		savedPlacesEmpty:       "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «🔖 Хочу попробовать».",
-		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>",
+		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
 		profileText: "👤 <b>Твой профиль в Шавометре</b>\n\n" +
 			"🎖 Звание: <b>%s</b>%s\n" +
+			"🏅 Бейджи: %s\n" +
 			"⭐ Поставлено оценок: <b>%d</b>\n" +
 			"➕ Добавлено заведений: <b>%d</b>\n" +
 			"🧭 Открыто мест первым: <b>%d</b>\n" +
 			"🔖 Хочу попробовать: <b>%d</b>\n\n" +
-			"Показ твоего имени в отзывах, у первооткрывателя и в авторах города: <b>%s</b>",
-		rankNames:          [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
-		nextRankFmt:        " · дальше «%s» с %d оценок",
-		pubNameOn:          "включено",
-		pubNameOff:         "выключено",
-		toastPubNameOn:     "🧭 Показ имени включён",
-		toastPubNameOff:    "🙈 Показ имени выключен",
-		myRatingsTitle:     "📋 <b>Твои оценки</b>",
-		myRatingsEmpty:     "📋 У тебя пока нет оценок.\nОткрой заведение рядом или в городе и поставь первую оценку!",
-		askReportPlaceText: "🚩 <b>Что не так с «%s»?</b>",
-		askReportDishText:  "🚩 <b>Что не так с блюдом «%s»?</b>",
-		reportSavedText:    "🚩 Жалоба отправлена модераторам",
-		askHidePlaceText:   "🙈 Скрыть заведение «%s» из каталога?",
-		askHideDishText:    "🙈 Скрыть блюдо «%s» из карточки заведения?",
-		placeHiddenText:    "🙈 Заведение скрыто",
-		placeUnhiddenText:  "↩️ Заведение возвращено в каталог",
-		dishHiddenText:     "🙈 Блюдо скрыто",
-		reviewHiddenText:   "🧹 Отзыв скрыт",
-		placeMergedText:    "🔀 Заведения объединены",
-		modReportPlaceText: "🚩 Жалоба на заведение «%s» (%s) — %s",
-		modReportDishText:  "🚩 Жалоба на блюдо «%s» (%s) — %s",
-		modNewPlaceText:    "🆕 Новое заведение «%s» (%s)",
-		modPhotoPlaceText:  "📷 Новое фото в отзыве к «%s» (%s)",
-		modPhotoDishText:   "📷 Новое фото к блюду «%s» (%s)",
-		unsupportedText:    "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
-		notFoundText:       "Не нашёл — возможно, запись скрыли",
-		internalErrorText:  "Что-то пошло не так, попробуй ещё раз",
-		errScoreRange:      "оценка должна быть числом от 1 до 5",
-		errPriceFormat:     "цена должна быть числом, например 14 или 12.50",
-		errNameEmpty:       "напиши название",
-		errNameTooLong:     "название длиннее 100 символов",
-		errAddressTooLong:  "адрес длиннее 200 символов",
-		errQueryTooLong:    "запрос длиннее 100 символов",
-		errDuplicateDish:   "такое блюдо уже есть в этом заведении",
-		errReviewEmpty:     "напиши отзыв или отправь фото",
-		errReviewTooLong:   "отзыв длиннее 300 символов",
-		errInvalidPhoto:    "не удалось принять это фото",
-		errMergeSamePlace:  "выбери другое заведение для объединения",
-		errInvalidReport:   "выбери причину жалобы кнопкой",
-		invalidInputText:   "проверь введённые данные",
+			"Показ твоего имени и бейджей в отзывах, у первооткрывателя и в авторах города: <b>%s</b>",
+		rankNames:            [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
+		nextRankFmt:          " · дальше «%s» с %d оценок",
+		badgeNames:           [domain.BadgeCount]string{"Первооткрыватель", "Фотоохотник", "Автор отзывов", "Знаток меню", "Путешественник", "Картограф"},
+		profileBadgesEmpty:   "пока нет — оцени место первым или добавь фото к отзыву",
+		badgeUnlockedOneFmt:  "🎉 <b>Новый бейдж:</b> %s",
+		badgeUnlockedManyFmt: "🎉 <b>Новые бейджи:</b> %s",
+		pubNameOn:            "включено",
+		pubNameOff:           "выключено",
+		toastPubNameOn:       "🧭 Показ имени включён",
+		toastPubNameOff:      "🙈 Показ имени выключен",
+		myRatingsTitle:       "📋 <b>Твои оценки</b>",
+		myRatingsEmpty:       "📋 У тебя пока нет оценок.\nОткрой заведение рядом или в городе и поставь первую оценку!",
+		askReportPlaceText:   "🚩 <b>Что не так с «%s»?</b>",
+		askReportDishText:    "🚩 <b>Что не так с блюдом «%s»?</b>",
+		reportSavedText:      "🚩 Жалоба отправлена модераторам",
+		askHidePlaceText:     "🙈 Скрыть заведение «%s» из каталога?",
+		askHideDishText:      "🙈 Скрыть блюдо «%s» из карточки заведения?",
+		placeHiddenText:      "🙈 Заведение скрыто",
+		placeUnhiddenText:    "↩️ Заведение возвращено в каталог",
+		dishHiddenText:       "🙈 Блюдо скрыто",
+		reviewHiddenText:     "🧹 Отзыв скрыт",
+		placeMergedText:      "🔀 Заведения объединены",
+		modReportPlaceText:   "🚩 Жалоба на заведение «%s» (%s) — %s",
+		modReportDishText:    "🚩 Жалоба на блюдо «%s» (%s) — %s",
+		modNewPlaceText:      "🆕 Новое заведение «%s» (%s)",
+		modPhotoPlaceText:    "📷 Новое фото в отзыве к «%s» (%s)",
+		modPhotoDishText:     "📷 Новое фото к блюду «%s» (%s)",
+		unsupportedText:      "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
+		notFoundText:         "Не нашёл — возможно, запись скрыли",
+		internalErrorText:    "Что-то пошло не так, попробуй ещё раз",
+		errScoreRange:        "оценка должна быть числом от 1 до 5",
+		errPriceFormat:       "цена должна быть числом, например 14 или 12.50",
+		errNameEmpty:         "напиши название",
+		errNameTooLong:       "название длиннее 100 символов",
+		errAddressTooLong:    "адрес длиннее 200 символов",
+		errQueryTooLong:      "запрос длиннее 100 символов",
+		errDuplicateDish:     "такое блюдо уже есть в этом заведении",
+		errReviewEmpty:       "напиши отзыв или отправь фото",
+		errReviewTooLong:     "отзыв длиннее 300 символов",
+		errInvalidPhoto:      "не удалось принять это фото",
+		errMergeSamePlace:    "выбери другое заведение для объединения",
+		errInvalidReport:     "выбери причину жалобы кнопкой",
+		invalidInputText:     "проверь введённые данные",
 
 		nearbyTitle:            "📍 <b>Рядом с тобой</b>",
 		nearbyExtTitle:         "📍 <b>В 3 км пусто — ближайшие в 10 км</b>",
@@ -566,7 +579,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
-			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, one-off rating reminders (until sent, cancelled, or you rate the place), ratings, reviews and reports. Your name in reviews, pioneer badges and city authors (with your rating count) is shown only if you turn it on in your profile. Technical logs with your ID are cleared on rotation. For the daily limit, the bot records the Telegram ID and time of new ratings, price edits, and review photo additions or replacements. A deleted rating still counts toward the limit for 24 hours from when you rated. Active dates, events and reports are deleted after 30 days. Published cards stay in the catalog without a link to your profile.",
+			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, one-off rating reminders (until sent, cancelled, or you rate the place), ratings, reviews and reports. Your name in reviews, pioneer badges and city authors is shown only if you turn it on in your profile; when enabled, achievement badges earned in the bot appear next to your name, and city authors also shows your rating count. Technical logs with your ID are cleared on rotation. For the daily limit, the bot records the Telegram ID and time of new ratings, price edits, and review photo additions or replacements. A deleted rating still counts toward the limit for 24 hours from when you rated. Active dates, events and reports are deleted after 30 days. Published cards stay in the catalog without a link to your profile.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
 		cmdPrivacyDesc:     "Privacy policy and account deletion",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
@@ -684,53 +697,58 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:      "Removed from Want to try",
 		savedPlacesTitle:       "🔖 <b>Want to try</b>",
 		savedPlacesEmpty:       "🔖 Your \"Want to try\" list is empty.\nOpen any place card and tap \"🔖 Want to try\".",
-		pioneerLine:            "🧭 Pioneer: <b>%s</b>",
+		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
 		profileText: "👤 <b>Your Shavometr Profile</b>\n\n" +
 			"🎖 Rank: <b>%s</b>%s\n" +
+			"🏅 Badges: %s\n" +
 			"⭐ Ratings given: <b>%d</b>\n" +
 			"➕ Places added: <b>%d</b>\n" +
 			"🧭 Pioneered places: <b>%d</b>\n" +
 			"🔖 Want to try: <b>%d</b>\n\n" +
-			"Show your name in reviews, as a pioneer and in city authors: <b>%s</b>",
-		rankNames:          [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
-		nextRankFmt:        " · next: %s at %d ratings",
-		pubNameOn:          "on",
-		pubNameOff:         "off",
-		toastPubNameOn:     "🧭 Name display on",
-		toastPubNameOff:    "🙈 Name display off",
-		myRatingsTitle:     "📋 <b>Your ratings</b>",
-		myRatingsEmpty:     "📋 You haven't rated anything yet.\nOpen a spot nearby or in your city to leave your first score!",
-		askReportPlaceText: "🚩 <b>What's wrong with \"%s\"?</b>",
-		askReportDishText:  "🚩 <b>What's wrong with dish \"%s\"?</b>",
-		reportSavedText:    "🚩 Report sent to moderators",
-		askHidePlaceText:   "🙈 Hide place \"%s\" from the catalog?",
-		askHideDishText:    "🙈 Hide dish \"%s\" from this place?",
-		placeHiddenText:    "🙈 Place hidden",
-		placeUnhiddenText:  "↩️ Place restored to catalog",
-		dishHiddenText:     "🙈 Dish hidden",
-		reviewHiddenText:   "🧹 Review hidden",
-		placeMergedText:    "🔀 Places merged",
-		modReportPlaceText: "🚩 Report on place \"%s\" (%s) — %s",
-		modReportDishText:  "🚩 Report on dish \"%s\" (%s) — %s",
-		modNewPlaceText:    "🆕 New place \"%s\" (%s)",
-		modPhotoPlaceText:  "📷 New review photo on \"%s\" (%s)",
-		modPhotoDishText:   "📷 New review photo on dish \"%s\" (%s)",
-		unsupportedText:    "This country is not supported yet 🙏 We're already aware of it",
-		notFoundText:       "Not found — it may have been hidden",
-		internalErrorText:  "Something went wrong, please try again",
-		errScoreRange:      "Score must be a number from 1 to 5",
-		errPriceFormat:     "Price must be a number, e.g. 14 or 12.50",
-		errNameEmpty:       "Please enter a name",
-		errNameTooLong:     "Name must be up to 100 characters",
-		errAddressTooLong:  "Address must be up to 200 characters",
-		errQueryTooLong:    "Search query must be up to 100 characters",
-		errDuplicateDish:   "This dish already exists at this place",
-		errReviewEmpty:     "Write a review or send a photo",
-		errReviewTooLong:   "Review must be up to 300 characters",
-		errInvalidPhoto:    "Invalid photo",
-		errMergeSamePlace:  "Choose a different place to merge with",
-		errInvalidReport:   "Please select a report reason",
-		invalidInputText:   "Please check your input",
+			"Show your name and badges in reviews, as a pioneer and in city authors: <b>%s</b>",
+		rankNames:            [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
+		nextRankFmt:          " · next: %s at %d ratings",
+		badgeNames:           [domain.BadgeCount]string{"Pioneer", "Photo hunter", "Reviewer", "Menu critic", "Traveler", "Mapper"},
+		profileBadgesEmpty:   "none yet — rate an unrated place first or attach a photo to a review",
+		badgeUnlockedOneFmt:  "🎉 <b>New badge:</b> %s",
+		badgeUnlockedManyFmt: "🎉 <b>New badges:</b> %s",
+		pubNameOn:            "on",
+		pubNameOff:           "off",
+		toastPubNameOn:       "🧭 Name display on",
+		toastPubNameOff:      "🙈 Name display off",
+		myRatingsTitle:       "📋 <b>Your ratings</b>",
+		myRatingsEmpty:       "📋 You haven't rated anything yet.\nOpen a spot nearby or in your city to leave your first score!",
+		askReportPlaceText:   "🚩 <b>What's wrong with \"%s\"?</b>",
+		askReportDishText:    "🚩 <b>What's wrong with dish \"%s\"?</b>",
+		reportSavedText:      "🚩 Report sent to moderators",
+		askHidePlaceText:     "🙈 Hide place \"%s\" from the catalog?",
+		askHideDishText:      "🙈 Hide dish \"%s\" from this place?",
+		placeHiddenText:      "🙈 Place hidden",
+		placeUnhiddenText:    "↩️ Place restored to catalog",
+		dishHiddenText:       "🙈 Dish hidden",
+		reviewHiddenText:     "🧹 Review hidden",
+		placeMergedText:      "🔀 Places merged",
+		modReportPlaceText:   "🚩 Report on place \"%s\" (%s) — %s",
+		modReportDishText:    "🚩 Report on dish \"%s\" (%s) — %s",
+		modNewPlaceText:      "🆕 New place \"%s\" (%s)",
+		modPhotoPlaceText:    "📷 New review photo on \"%s\" (%s)",
+		modPhotoDishText:     "📷 New review photo on dish \"%s\" (%s)",
+		unsupportedText:      "This country is not supported yet 🙏 We're already aware of it",
+		notFoundText:         "Not found — it may have been hidden",
+		internalErrorText:    "Something went wrong, please try again",
+		errScoreRange:        "Score must be a number from 1 to 5",
+		errPriceFormat:       "Price must be a number, e.g. 14 or 12.50",
+		errNameEmpty:         "Please enter a name",
+		errNameTooLong:       "Name must be up to 100 characters",
+		errAddressTooLong:    "Address must be up to 200 characters",
+		errQueryTooLong:      "Search query must be up to 100 characters",
+		errDuplicateDish:     "This dish already exists at this place",
+		errReviewEmpty:       "Write a review or send a photo",
+		errReviewTooLong:     "Review must be up to 300 characters",
+		errInvalidPhoto:      "Invalid photo",
+		errMergeSamePlace:    "Choose a different place to merge with",
+		errInvalidReport:     "Please select a report reason",
+		invalidInputText:     "Please check your input",
 
 		nearbyTitle:            "📍 <b>Near you</b>",
 		nearbyExtTitle:         "📍 <b>Nothing within 3 km — nearest within 10 km</b>",
@@ -810,7 +828,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
-			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასების ერთჯერადი შეხსენებები (გაგზავნამდე, გაუქმებამდე ან ობიექტის შეფასებამდე), შეფასებები, მიმოხილვები და საჩივრები. შენი სახელი მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში (შეფასებების რაოდენობით) ჩანს მხოლოდ მაშინ, თუ ამას პროფილში ჩართავ. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. დღიური ლიმიტისთვის ბოტი ინახავს Telegram ID-სა და დროს ახალი შეფასების, ფასის ცვლილებისა და მიმოხილვაში ფოტოს დამატების ან შეცვლისას. წაშლილი შეფასება შეფასებიდან 24 საათის განმავლობაში ლიმიტში ითვლება. აქტივობის თარიღები, მოვლენები და საჩივრები 30 დღის შემდეგ იშლება. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
+			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასების ერთჯერადი შეხსენებები (გაგზავნამდე, გაუქმებამდე ან ობიექტის შეფასებამდე), შეფასებები, მიმოხილვები და საჩივრები. შენი სახელი მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში ჩანს მხოლოდ მაშინ, თუ ამას პროფილში ჩართავ; ჩართვისას სახელთან ერთად ჩანს ბოტში მიღებული მიღწევების ნიშნები, ხოლო ქალაქის ავტორებში — შეფასებების რაოდენობა. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. დღიური ლიმიტისთვის ბოტი ინახავს Telegram ID-სა და დროს ახალი შეფასების, ფასის ცვლილებისა და მიმოხილვაში ფოტოს დამატების ან შეცვლისას. წაშლილი შეფასება შეფასებიდან 24 საათის განმავლობაში ლიმიტში ითვლება. აქტივობის თარიღები, მოვლენები და საჩივრები 30 დღის შემდეგ იშლება. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
 		cmdPrivacyDesc:     "მონაცემთა პოლიტიკა და ანგარიშის წაშლა",
 		deletedMeText:      "✅ შენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
@@ -928,53 +946,58 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:      "წაიშალა შენახულებიდან",
 		savedPlacesTitle:       "🔖 <b>მინდა გავსინჯო</b>",
 		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «🔖 მინდა გავსინჯო».",
-		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>",
+		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",
 		profileText: "👤 <b>შენი პროფილი შავომეტრში</b>\n\n" +
 			"🎖 წოდება: <b>%s</b>%s\n" +
+			"🏅 ნიშნები: %s\n" +
 			"⭐ შეფასებები: <b>%d</b>\n" +
 			"➕ დამატებული ობიექტები: <b>%d</b>\n" +
 			"🧭 პირველი შეფასება: <b>%d</b>\n" +
 			"🔖 შენახული: <b>%d</b>\n\n" +
-			"სახელის ჩვენება მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში: <b>%s</b>",
-		rankNames:          [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
-		nextRankFmt:        " · შემდეგი: «%s» %d შეფასებიდან",
-		pubNameOn:          "ჩართულია",
-		pubNameOff:         "გამორთულია",
-		toastPubNameOn:     "🧭 სახელის ჩვენება ჩართულია",
-		toastPubNameOff:    "🙈 სახელის ჩვენება გამორთულია",
-		myRatingsTitle:     "📋 <b>შენი შეფასებები</b>",
-		myRatingsEmpty:     "📋 ჯერ შეფასებები არ გაქვს.\nგახსენი ობიექტი და დაწერე პირველი შეფასება!",
-		askReportPlaceText: "🚩 <b>რა პრობლემაა «%s»-ზე?</b>",
-		askReportDishText:  "🚩 <b>რა პრობლემაა კერძზე «%s»?</b>",
-		reportSavedText:    "🚩 საჩივარი გაეგზავნა მოდერატორებს",
-		askHidePlaceText:   "🙈 დავმალოთ ობიექტი «%s» კატალოგიდან?",
-		askHideDishText:    "🙈 დავმალოთ კერძი «%s» ობიექტის ბარათიდან?",
-		placeHiddenText:    "🙈 ობიექტი დამალულია",
-		placeUnhiddenText:  "↩️ ობიექტი დაბრუნდა კატალოგში",
-		dishHiddenText:     "🙈 კერძი დამალულია",
-		reviewHiddenText:   "🧹 მიმოხილვა დამალულია",
-		placeMergedText:    "🔀 ობიექტები გაერთიანდა",
-		modReportPlaceText: "🚩 საჩივარი ობიექტზე «%s» (%s) — %s",
-		modReportDishText:  "🚩 საჩივარი კერძზე «%s» (%s) — %s",
-		modNewPlaceText:    "🆕 ახალი ობიექტი «%s» (%s)",
-		modPhotoPlaceText:  "📷 ახალი ფოტო ობიექტზე «%s» (%s)",
-		modPhotoDishText:   "📷 ახალი ფოტო კერძზე «%s» (%s)",
-		unsupportedText:    "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏 უკვე ვიცით მის შესახებ",
-		notFoundText:       "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
-		internalErrorText:  "დაფიქსირდა შეცდომა, სცადე თავიდან",
-		errScoreRange:      "შეფასება უნდა იყოს რიცხვი 1-დან 5-მდე",
-		errPriceFormat:     "ფასი უნდა იყოს რიცხვი, მაგალითად 14 ან 12.50",
-		errNameEmpty:       "შეიყვანე დასახელება",
-		errNameTooLong:     "დასახელება 100 სიმბოლომდე უნდა იყოს",
-		errAddressTooLong:  "მისამართი 200 სიმბოლომდე უნდა იყოს",
-		errQueryTooLong:    "საძიებო მოთხოვნა 100 სიმბოლომდე უნდა იყოს",
-		errDuplicateDish:   "ასეთი კერძი აქ უკვე დამატებულია",
-		errReviewEmpty:     "დაწერე მიმოხილვა ან გამოაგზავნე ფოტო",
-		errReviewTooLong:   "მიმოხილვა 300 სიმბოლომდე უნდა იყოს",
-		errInvalidPhoto:    "ფოტოს მიღება ვერ მოხერხდა",
-		errMergeSamePlace:  "აირჩიე სხვა ობიექტი გასაერთიანებლად",
-		errInvalidReport:   "აირჩიე საჩივრის მიზეზი ღილაკით",
-		invalidInputText:   "შეამოწმე შეყვანილი მონაცემები",
+			"სახელისა და ნიშნების ჩვენება მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში: <b>%s</b>",
+		rankNames:            [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
+		nextRankFmt:          " · შემდეგი: «%s» %d შეფასებიდან",
+		badgeNames:           [domain.BadgeCount]string{"პირველაღმომჩენი", "ფოტომონადირე", "მიმომხილველი", "მენიუს მცოდნე", "მოგზაური", "კარტოგრაფი"},
+		profileBadgesEmpty:   "ჯერ არ გაქვს — პირველმა შეაფასე ობიექტი ან დაურთე ფოტო მიმოხილვას",
+		badgeUnlockedOneFmt:  "🎉 <b>ახალი ნიშანი:</b> %s",
+		badgeUnlockedManyFmt: "🎉 <b>ახალი ნიშნები:</b> %s",
+		pubNameOn:            "ჩართულია",
+		pubNameOff:           "გამორთულია",
+		toastPubNameOn:       "🧭 სახელის ჩვენება ჩართულია",
+		toastPubNameOff:      "🙈 სახელის ჩვენება გამორთულია",
+		myRatingsTitle:       "📋 <b>შენი შეფასებები</b>",
+		myRatingsEmpty:       "📋 ჯერ შეფასებები არ გაქვს.\nგახსენი ობიექტი და დაწერე პირველი შეფასება!",
+		askReportPlaceText:   "🚩 <b>რა პრობლემაა «%s»-ზე?</b>",
+		askReportDishText:    "🚩 <b>რა პრობლემაა კერძზე «%s»?</b>",
+		reportSavedText:      "🚩 საჩივარი გაეგზავნა მოდერატორებს",
+		askHidePlaceText:     "🙈 დავმალოთ ობიექტი «%s» კატალოგიდან?",
+		askHideDishText:      "🙈 დავმალოთ კერძი «%s» ობიექტის ბარათიდან?",
+		placeHiddenText:      "🙈 ობიექტი დამალულია",
+		placeUnhiddenText:    "↩️ ობიექტი დაბრუნდა კატალოგში",
+		dishHiddenText:       "🙈 კერძი დამალულია",
+		reviewHiddenText:     "🧹 მიმოხილვა დამალულია",
+		placeMergedText:      "🔀 ობიექტები გაერთიანდა",
+		modReportPlaceText:   "🚩 საჩივარი ობიექტზე «%s» (%s) — %s",
+		modReportDishText:    "🚩 საჩივარი კერძზე «%s» (%s) — %s",
+		modNewPlaceText:      "🆕 ახალი ობიექტი «%s» (%s)",
+		modPhotoPlaceText:    "📷 ახალი ფოტო ობიექტზე «%s» (%s)",
+		modPhotoDishText:     "📷 ახალი ფოტო კერძზე «%s» (%s)",
+		unsupportedText:      "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏 უკვე ვიცით მის შესახებ",
+		notFoundText:         "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
+		internalErrorText:    "დაფიქსირდა შეცდომა, სცადე თავიდან",
+		errScoreRange:        "შეფასება უნდა იყოს რიცხვი 1-დან 5-მდე",
+		errPriceFormat:       "ფასი უნდა იყოს რიცხვი, მაგალითად 14 ან 12.50",
+		errNameEmpty:         "შეიყვანე დასახელება",
+		errNameTooLong:       "დასახელება 100 სიმბოლომდე უნდა იყოს",
+		errAddressTooLong:    "მისამართი 200 სიმბოლომდე უნდა იყოს",
+		errQueryTooLong:      "საძიებო მოთხოვნა 100 სიმბოლომდე უნდა იყოს",
+		errDuplicateDish:     "ასეთი კერძი აქ უკვე დამატებულია",
+		errReviewEmpty:       "დაწერე მიმოხილვა ან გამოაგზავნე ფოტო",
+		errReviewTooLong:     "მიმოხილვა 300 სიმბოლომდე უნდა იყოს",
+		errInvalidPhoto:      "ფოტოს მიღება ვერ მოხერხდა",
+		errMergeSamePlace:    "აირჩიე სხვა ობიექტი გასაერთიანებლად",
+		errInvalidReport:     "აირჩიე საჩივრის მიზეზი ღილაკით",
+		invalidInputText:     "შეამოწმე შეყვანილი მონაცემები",
 
 		nearbyTitle:            "📍 <b>შენთან ახლოს</b>",
 		nearbyExtTitle:         "📍 <b>3 კმ-ში ცარიელია — უახლოესი 10 კმ-ში</b>",

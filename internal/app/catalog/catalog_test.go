@@ -48,6 +48,7 @@ type fakeRepo struct {
 	ratedPlaces   map[int64]bool
 	ratedDishes   map[int64]bool
 	pioneer       string
+	pioneerBadges []domain.Badge
 	userRatings   []domain.UserRating
 	updatedPrice  *domain.Money
 	updatedBy     int64
@@ -111,8 +112,8 @@ func (f *fakeRepo) PlaceReviews(context.Context, int64, int) ([]domain.Review, e
 	return nil, nil
 }
 
-func (f *fakeRepo) PlacePioneer(context.Context, int64) (string, error) {
-	return f.pioneer, nil
+func (f *fakeRepo) PlacePioneer(context.Context, int64) (string, []domain.Badge, error) {
+	return f.pioneer, f.pioneerBadges, nil
 }
 
 func (f *fakeRepo) UserRatings(context.Context, int64, int) ([]domain.UserRating, error) {

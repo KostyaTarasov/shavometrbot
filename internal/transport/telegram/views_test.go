@@ -425,3 +425,62 @@ func TestSearchViewsKeepsRowsAndButtons(t *testing.T) {
 		t.Fatalf("ожидалось два сообщения со всеми двадцатью результатами: %d, %d", len(messages), buttons)
 	}
 }
+
+func TestProfileAndPublicBadgesViews(t *testing.T) {
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		empty := profileView(lang, domain.AuthorProfile{})
+		if !strings.Contains(empty.text, tr(lang).profileBadgesEmpty) {
+			t.Fatalf("%s: ожидалась подсказка о первом бейдже в пустом профиле: %s", lang, empty.text)
+		}
+	}
+
+	full := profileView(domain.LangRU, domain.AuthorProfile{
+		PioneeredCount:    1,
+		PhotoReviewsCount: 1,
+		TextReviewsCount:  3,
+		DishRatingsCount:  5,
+		CitiesRatedCount:  2,
+		PlacesAdded:       3,
+	})
+	wantProfile := "🏅 Бейджи: 🧭 Первооткрыватель · 📸 Фотоохотник · ✍️ Автор отзывов · 🍽 Знаток меню · 🗺 Путешественник · 📍 Картограф\n"
+	if !strings.Contains(full.text, wantProfile) {
+		t.Fatalf("неожиданная строка бейджей профиля: %s", full.text)
+	}
+
+	card := placeView(domain.LangRU, "shavometrbot", domain.Place{
+		ID:            1,
+		CityName:      "Тбилиси",
+		Name:          "Шаурма №1",
+		PioneerName:   "Костя",
+		PioneerBadges: []domain.Badge{domain.BadgePioneer, domain.BadgeMapper},
+		Reviews: []domain.Review{
+			{UserID: 1, Author: "Костя", Badges: []domain.Badge{domain.BadgePioneer, domain.BadgePhoto}, Score: 48, Text: "Супер"},
+			{UserID: 2, Author: "", Badges: []domain.Badge{domain.BadgePioneer, domain.BadgeReviewer}, Score: 45, Text: "Анонимно"},
+		},
+	}, nil, 0, false, false)
+	if !strings.Contains(card.text, "🧭 Первооткрыватель: <b>Костя</b> 🧭📍") {
+		t.Fatalf("ожидались иконки бейджей у первооткрывателя с открытым именем: %s", card.text)
+	}
+	if !strings.Contains(card.text, "💬 <b>Костя</b> 🧭📸 ★4.8 — Супер") {
+		t.Fatalf("ожидались иконки бейджей у отзыва с открытым именем: %s", card.text)
+	}
+	if !strings.Contains(card.text, "💬 <b>Гость</b> ★4.5 — Анонимно") || strings.Contains(card.text, "<b>Гость</b> ") && !strings.Contains(card.text, "<b>Гость</b> ★4.5") {
+		t.Fatalf("у анонимного автора Гость не должно быть иконок бейджей: %s", card.text)
+	}
+
+	authors := topAuthorsView(domain.LangEN, domain.City{ID: 1, Name: "Tbilisi"}, []domain.TopAuthor{
+		{Name: "Kostya", Ratings: 12, Badges: []domain.Badge{domain.BadgeTraveler, domain.BadgeDishCritic}},
+	})
+	if !strings.Contains(authors.text, "1. <b>Kostya</b> 🗺🍽 · ⭐ 12") {
+		t.Fatalf("ожидались компактные иконки бейджей в авторах города: %s", authors.text)
+	}
+
+	one := badgeUnlockedView(domain.LangKA, []domain.Badge{domain.BadgePioneer})
+	if one.text != "🎉 <b>ახალი ნიშანი:</b> 🧭 პირველაღმომჩენი" {
+		t.Fatalf("неожиданное поздравление с одним бейджем: %s", one.text)
+	}
+	many := badgeUnlockedView(domain.LangEN, []domain.Badge{domain.BadgePhoto, domain.BadgeReviewer})
+	if many.text != "🎉 <b>New badges:</b> 📸 Photo hunter · ✍️ Reviewer" {
+		t.Fatalf("неожиданное поздравление с несколькими бейджами: %s", many.text)
+	}
+}

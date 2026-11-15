@@ -925,7 +925,33 @@ func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, lang 
 	h.send(ctx, b, userID, duplicatePlacesView(lang, name, d.City, d.Address, similar, d.DraftID))
 }
 
+func (h *Handler) userBadges(ctx context.Context, userID int64) ([]domain.Badge, bool) {
+	prof, err := h.users.Profile(ctx, userID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "не удалось загрузить бейджи профиля", "event", "profile_badges_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		return nil, false
+	}
+	return prof.Badges(), true
+}
+
+func (h *Handler) notifyNewBadges(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, before []domain.Badge, ok bool) {
+	if !ok {
+		return
+	}
+	after, afterOK := h.userBadges(ctx, userID)
+	if !afterOK {
+		return
+	}
+	unlocked := domain.NewBadges(before, after)
+	if len(unlocked) == 0 {
+		return
+	}
+	h.logger.InfoContext(ctx, "открыт новый бейдж", "event", "badge_unlocked", "user_id", userID, "count", len(unlocked))
+	h.send(ctx, b, userID, badgeUnlockedView(lang, unlocked))
+}
+
 func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, name string) {
+	beforeBadges, badgesOK := h.userBadges(ctx, userID)
 	id, err := h.catalog.AddPlace(ctx, userID, d.City.ID, name, d.Address, d.Point)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
@@ -935,6 +961,7 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: mainMenu(lang)})
 	h.showPlace(ctx, b, userID, lang, id)
+	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 	cleanName := strings.Join(strings.Fields(name), " ")
 	h.notifyAdmins(ctx, b, true, id, func(t texts) string {
 		return fmt.Sprintf(t.modNewPlaceText, html.EscapeString(cleanName), html.EscapeString(d.City.Name))
@@ -942,6 +969,7 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 }
 
 func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, score domain.Score, source string) {
+	beforeBadges, badgesOK := h.userBadges(ctx, userID)
 	rate := h.catalog.RateDish
 	target := "dish"
 	var dishes []domain.Dish
@@ -963,9 +991,11 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 	h.recordEvent(ctx, userID, domain.EventRatingSaved, source, false)
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, rateSavedView(lang, place, id, score, dishes))
+	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 }
 
 func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reviewText, photoID string) bool {
+	beforeBadges, badgesOK := h.userBadges(ctx, userID)
 	save, show := h.catalog.SaveDishReview, h.showDish
 	target := "dish"
 	if place {
@@ -982,6 +1012,7 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, view{text: tr(lang).reviewSavedText, markup: mainMenu(lang)})
 	show(ctx, b, userID, lang, id)
+	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 	if freshPhoto {
 		if place {
 			if p, _, err := h.catalog.Place(ctx, id); err == nil {

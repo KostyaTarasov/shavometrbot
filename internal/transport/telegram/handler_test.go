@@ -142,6 +142,7 @@ type stubUsers struct {
 	adminIDs          []int64
 	deletedID         int64
 	publicName        bool
+	profileFn         func() domain.AuthorProfile
 	events            []recordedEvent
 	stats             domain.UserStats
 }
@@ -240,6 +241,9 @@ func (s *stubUsers) AdminIDs() []int64 {
 }
 
 func (s *stubUsers) Profile(context.Context, int64) (domain.AuthorProfile, error) {
+	if s.profileFn != nil {
+		return s.profileFn(), nil
+	}
 	return domain.AuthorProfile{RatingsCount: 3, PioneeredCount: 1, SavedCount: 1, PublicName: s.publicName}, nil
 }
 
@@ -306,6 +310,10 @@ func (c *stubCatalog) SavePlaceReview(_ context.Context, _, placeID int64, _, ph
 		c.photos[placeID] = photo
 	}
 	return fresh, nil
+}
+
+func (c *stubCatalog) SaveDishReview(_ context.Context, _, _ int64, _, photo string) (bool, error) {
+	return photo != "", nil
 }
 
 func (c *stubCatalog) HidePlace(_ context.Context, placeID int64) error {
@@ -1681,7 +1689,7 @@ func TestHandlerCityTopAuthors(t *testing.T) {
 		authors []domain.TopAuthor
 		want    string
 	}{
-		{name: "есть авторы", authors: []domain.TopAuthor{{Name: "<Костя>", Ratings: 12}, {Name: "Нино", Ratings: 3}}, want: "1. <b>&lt;Костя&gt;</b> · ⭐ 12\n2. <b>Нино</b> · ⭐ 3"},
+		{name: "есть авторы", authors: []domain.TopAuthor{{Name: "<Костя>", Ratings: 12, Badges: []domain.Badge{domain.BadgePioneer}}, {Name: "Нино", Ratings: 3}}, want: "1. <b>&lt;Костя&gt;</b> 🧭 · ⭐ 12\n2. <b>Нино</b> · ⭐ 3"},
 		{name: "пусто", want: tr(domain.LangRU).topAuthorsEmpty},
 	}
 	for _, tt := range tests {
@@ -1746,4 +1754,142 @@ func TestHandlerRatingReminders(t *testing.T) {
 	if len(dueCalls) != 1 || fmt.Sprint(dueCalls[0].body["chat_id"]) != "77" || !strings.Contains(dueCalls[0].body["text"].(string), "გლდანის შაურმა") || !strings.Contains(fmt.Sprintf("%+v", dueCalls[0]), `"rp:5"`) {
 		t.Fatalf("неожиданная отправка отложенного напоминания: %+v", dueCalls)
 	}
+}
+
+func TestHandlerBadgeUnlockNotifications(t *testing.T) {
+	t.Run("button_rate_once", func(t *testing.T) {
+		fb := newFakeBotServer(t)
+		prof := domain.AuthorProfile{}
+		users := &stubUsers{
+			lang:      domain.LangRU,
+			profileFn: func() domain.AuthorProfile { return prof },
+		}
+		cat := &stubCatalog{
+			places: []domain.Place{{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"}},
+		}
+		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		cat.placeScores = map[int64]domain.Score{}
+		prof = domain.AuthorProfile{}
+
+		step := 0
+		users.profileFn = func() domain.AuthorProfile {
+			step++
+			if step == 1 {
+				return domain.AuthorProfile{}
+			}
+			return domain.AuthorProfile{RatingsCount: 1, PioneeredCount: 1}
+		}
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "cb_sp1", From: models.User{ID: 10}, Data: "sp:5:5"},
+		})
+		calls := fb.listCalls()
+		lastText, _ := calls[len(calls)-1].body["text"].(string)
+		if lastText != "🎉 <b>Новый бейдж:</b> 🧭 Первооткрыватель" {
+			t.Fatalf("ожидалось поздравление с открытием бейджа первооткрывателя: %+v", calls)
+		}
+
+		beforeRepeat := len(calls)
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "cb_sp2", From: models.User{ID: 10}, Data: "sp:5:4"},
+		})
+		repeatCalls := fb.listCalls()[beforeRepeat:]
+		for _, c := range repeatCalls {
+			if txt, _ := c.body["text"].(string); strings.Contains(txt, "🎉") {
+				t.Fatalf("повторное сохранение без нового бейджа не должно отправлять поздравление: %+v", repeatCalls)
+			}
+		}
+	})
+
+	t.Run("widget_dish_rate", func(t *testing.T) {
+		fb := newFakeBotServer(t)
+		step := 0
+		users := &stubUsers{
+			lang:      domain.LangEN,
+			useWidget: true,
+			profileFn: func() domain.AuthorProfile {
+				step++
+				if step == 1 {
+					return domain.AuthorProfile{DishRatingsCount: 4, CitiesRatedCount: 1}
+				}
+				return domain.AuthorProfile{DishRatingsCount: 5, CitiesRatedCount: 2}
+			},
+		}
+		cat := &stubCatalog{
+			dishes: []domain.Dish{{ID: 17, PlaceID: 5, PlaceName: "Shawarma #1", Name: "Classic"}},
+		}
+		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			WidgetQuery: &models.WidgetQuery{
+				ID:        "wq_d",
+				From:      models.User{ID: 10},
+				Chat:      &models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				MessageID: 1,
+				Data:      "r:d:17:48",
+			},
+		})
+		calls := fb.listCalls()
+		lastText, _ := calls[len(calls)-1].body["text"].(string)
+		if lastText != "🎉 <b>New badges:</b> 🍽 Menu critic · 🗺 Traveler" {
+			t.Fatalf("ожидалось поздравление EN после оценки блюда через виджет: %+v", calls)
+		}
+	})
+
+	t.Run("review_with_photo", func(t *testing.T) {
+		fb := newFakeBotServer(t)
+		step := 0
+		users := &stubUsers{
+			lang:   domain.LangKA,
+			dialog: domain.Dialog{Step: domain.StepDishReview, TargetID: 17},
+			profileFn: func() domain.AuthorProfile {
+				step++
+				if step == 1 {
+					return domain.AuthorProfile{TextReviewsCount: 2}
+				}
+				return domain.AuthorProfile{PhotoReviewsCount: 1, TextReviewsCount: 3}
+			},
+		}
+		cat := &stubCatalog{
+			dishes: []domain.Dish{{ID: 17, PlaceID: 5, PlaceName: "შაურმა №1", Name: "კლასიკური"}},
+		}
+		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			Message: &models.Message{
+				Chat:    models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				From:    &models.User{ID: 10},
+				Caption: "გემრიელია",
+				Photo:   []models.PhotoSize{{FileID: "ph_ka"}},
+			},
+		})
+		calls := fb.listCalls()
+		lastText, _ := calls[len(calls)-1].body["text"].(string)
+		if lastText != "🎉 <b>ახალი ნიშნები:</b> 📸 ფოტომონადირე · ✍️ მიმომხილველი" {
+			t.Fatalf("ожидалось поздравление KA после сохранения отзыва с фото: %+v", calls)
+		}
+	})
+
+	t.Run("create_place_mapper", func(t *testing.T) {
+		fb := newFakeBotServer(t)
+		step := 0
+		users := &stubUsers{
+			lang:   domain.LangRU,
+			dialog: domain.Dialog{Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"}, PlaceName: "Новая точка", DraftID: "draft1"},
+			profileFn: func() domain.AuthorProfile {
+				step++
+				if step == 1 {
+					return domain.AuthorProfile{PlacesAdded: 2}
+				}
+				return domain.AuthorProfile{PlacesAdded: 3}
+			},
+		}
+		cat := &stubCatalog{}
+		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "cb_apf", From: models.User{ID: 10}, Data: "apf:draft1"},
+		})
+		calls := fb.listCalls()
+		lastText, _ := calls[len(calls)-1].body["text"].(string)
+		if lastText != "🎉 <b>Новый бейдж:</b> 📍 Картограф" {
+			t.Fatalf("ожидалось поздравление с бейджем Картограф при добавлении 3-го заведения: %+v", calls)
+		}
+	})
 }

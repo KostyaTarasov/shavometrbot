@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -63,6 +64,81 @@ func TestAuthorProfileRank(t *testing.T) {
 		level, next := AuthorProfile{RatingsCount: tt.ratings}.Rank()
 		if level != tt.level || next != tt.next {
 			t.Errorf("%d оценок: звание %d, следующее с %d; ожидалось %d и %d", tt.ratings, level, next, tt.level, tt.next)
+		}
+	}
+}
+
+func TestAuthorProfileBadges(t *testing.T) {
+	tests := []struct {
+		name string
+		prof AuthorProfile
+		want []Badge
+	}{
+		{
+			name: "ниже порогов",
+			prof: AuthorProfile{
+				PioneeredCount:    0,
+				PhotoReviewsCount: 0,
+				TextReviewsCount:  2,
+				DishRatingsCount:  4,
+				CitiesRatedCount:  1,
+				PlacesAdded:       2,
+			},
+			want: nil,
+		},
+		{
+			name: "по одному бейджу на границе порога",
+			prof: AuthorProfile{PioneeredCount: 1, CitiesRatedCount: 2},
+			want: []Badge{BadgePioneer, BadgeTraveler},
+		},
+		{
+			name: "все шесть бейджей",
+			prof: AuthorProfile{
+				PioneeredCount:    1,
+				PhotoReviewsCount: 1,
+				TextReviewsCount:  3,
+				DishRatingsCount:  5,
+				CitiesRatedCount:  2,
+				PlacesAdded:       3,
+			},
+			want: []Badge{BadgePioneer, BadgePhoto, BadgeReviewer, BadgeDishCritic, BadgeTraveler, BadgeMapper},
+		},
+	}
+	for _, tt := range tests {
+		if got := tt.prof.Badges(); !slices.Equal(got, tt.want) {
+			t.Errorf("%s: получено %v, ожидалось %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestNewBadges(t *testing.T) {
+	tests := []struct {
+		name          string
+		before, after []Badge
+		want          []Badge
+	}{
+		{
+			name:   "без изменений",
+			before: []Badge{BadgePioneer, BadgePhoto},
+			after:  []Badge{BadgePioneer, BadgePhoto},
+			want:   nil,
+		},
+		{
+			name:   "открылись новые",
+			before: []Badge{BadgePioneer},
+			after:  []Badge{BadgePioneer, BadgePhoto, BadgeTraveler},
+			want:   []Badge{BadgePhoto, BadgeTraveler},
+		},
+		{
+			name:   "первый бейдж с нуля",
+			before: nil,
+			after:  []Badge{BadgeMapper},
+			want:   []Badge{BadgeMapper},
+		},
+	}
+	for _, tt := range tests {
+		if got := NewBadges(tt.before, tt.after); !slices.Equal(got, tt.want) {
+			t.Errorf("%s: получено %v, ожидалось %v", tt.name, got, tt.want)
 		}
 	}
 }

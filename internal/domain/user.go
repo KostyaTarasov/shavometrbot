@@ -136,6 +136,27 @@ type DeepLink struct {
 	ID   int64
 }
 
+type Badge uint8
+
+const (
+	BadgePioneer Badge = iota
+	BadgePhoto
+	BadgeReviewer
+	BadgeDishCritic
+	BadgeTraveler
+	BadgeMapper
+	BadgeCount = 6
+)
+
+const (
+	minBadgePioneer    = 1
+	minBadgePhoto      = 1
+	minBadgeReviewer   = 3
+	minBadgeDishCritic = 5
+	minBadgeTraveler   = 2
+	minBadgeMapper     = 3
+)
+
 var authorRankMinRatings = [...]int{0, 5, 20, 50}
 
 func (p AuthorProfile) Rank() (level, nextMinRatings int) {
@@ -148,10 +169,54 @@ func (p AuthorProfile) Rank() (level, nextMinRatings int) {
 	return level, 0
 }
 
+func (p AuthorProfile) Badges() []Badge {
+	var out []Badge
+	if p.PioneeredCount >= minBadgePioneer {
+		out = append(out, BadgePioneer)
+	}
+	if p.PhotoReviewsCount >= minBadgePhoto {
+		out = append(out, BadgePhoto)
+	}
+	if p.TextReviewsCount >= minBadgeReviewer {
+		out = append(out, BadgeReviewer)
+	}
+	if p.DishRatingsCount >= minBadgeDishCritic {
+		out = append(out, BadgeDishCritic)
+	}
+	if p.CitiesRatedCount >= minBadgeTraveler {
+		out = append(out, BadgeTraveler)
+	}
+	if p.PlacesAdded >= minBadgeMapper {
+		out = append(out, BadgeMapper)
+	}
+	return out
+}
+
+func NewBadges(before, after []Badge) []Badge {
+	var had [BadgeCount]bool
+	for _, b := range before {
+		if int(b) < len(had) {
+			had[b] = true
+		}
+	}
+	var unlocked []Badge
+	for _, b := range after {
+		if int(b) < len(had) && !had[b] {
+			had[b] = true
+			unlocked = append(unlocked, b)
+		}
+	}
+	return unlocked
+}
+
 type AuthorProfile struct {
-	RatingsCount   int
-	PlacesAdded    int
-	PioneeredCount int
-	SavedCount     int
-	PublicName     bool
+	RatingsCount      int
+	PlacesAdded       int
+	PioneeredCount    int
+	SavedCount        int
+	PhotoReviewsCount int
+	TextReviewsCount  int
+	DishRatingsCount  int
+	CitiesRatedCount  int
+	PublicName        bool
 }

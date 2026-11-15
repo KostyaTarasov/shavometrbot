@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -86,14 +87,14 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RatePlace(ctx, near, 1, 45, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
-	if pioneer, err := s.PlacePioneer(ctx, near); err != nil || pioneer != "" {
-		t.Fatalf("первооткрыватель без согласия не должен показываться: %q, %v", pioneer, err)
+	if pioneer, pBadges, err := s.PlacePioneer(ctx, near); err != nil || pioneer != "" || len(pBadges) != 0 {
+		t.Fatalf("первооткрыватель без согласия не должен показываться: %q, %v, %v", pioneer, pBadges, err)
 	}
 	if enabled, err := s.TogglePublicName(ctx, 1); err != nil || !enabled {
 		t.Fatalf("включение имени первооткрывателя: %v, %v", enabled, err)
 	}
-	if pioneer, err := s.PlacePioneer(ctx, near); err != nil || pioneer != "Автор" {
-		t.Fatalf("первооткрыватель с согласием: %q, %v", pioneer, err)
+	if pioneer, pBadges, err := s.PlacePioneer(ctx, near); err != nil || pioneer != "Автор" || !slices.Contains(pBadges, domain.BadgePioneer) || !slices.Contains(pBadges, domain.BadgeMapper) {
+		t.Fatalf("первооткрыватель с согласием и бейджами: %q, %v, %v", pioneer, pBadges, err)
 	}
 	if err := s.RatePlace(ctx, 999, 1, 45, since, 20, now); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("оценка несуществующего: %v", err)
@@ -158,14 +159,14 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("каждое новое фото должно учитываться в суточном лимите: было %d, стало %d, %v", photoEditorBefore, count, err)
 	}
 	revs, err := s.DishReviews(ctx, dish, 3)
-	if err != nil || len(revs) != 1 || revs[0].Author != "" || revs[0].Text != "Лучшая в центре" || revs[0].PhotoFileID != "photo_1" {
-		t.Fatalf("отзывы блюда (автор без согласия должен быть скрыт): %+v, %v", revs, err)
+	if err != nil || len(revs) != 1 || revs[0].Author != "" || len(revs[0].Badges) != 0 || revs[0].Text != "Лучшая в центре" || revs[0].PhotoFileID != "photo_1" {
+		t.Fatalf("отзывы блюда (автор и бейджи без согласия должны быть скрыты): %+v, %v", revs, err)
 	}
 	if _, err := s.SavePlaceReview(ctx, near, 1, "Сочная", "", now); err != nil {
 		t.Fatal(err)
 	}
-	if pRevs, err := s.PlaceReviews(ctx, near, 3); err != nil || len(pRevs) != 1 || pRevs[0].Author != "Автор" {
-		t.Fatalf("отзыв заведения автора с согласием: %+v, %v", pRevs, err)
+	if pRevs, err := s.PlaceReviews(ctx, near, 3); err != nil || len(pRevs) != 1 || pRevs[0].Author != "Автор" || len(pRevs[0].Badges) == 0 {
+		t.Fatalf("отзыв заведения автора с согласием и бейджами: %+v, %v", pRevs, err)
 	}
 	if err := s.HideDishReview(ctx, dish, 2, now); err != nil {
 		t.Fatal(err)
@@ -276,8 +277,8 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || c.Currency != "RUB" || c.Digits != 2 {
 		t.Fatalf("страна заведения: %+v, %v", c, err)
 	}
-	if authors, err := s.CityTopAuthors(ctx, city.ID, 10); err != nil || len(authors) != 1 || authors[0].Name != "Автор" || authors[0].Ratings != 1 {
-		t.Fatalf("топ авторов города (только с согласием на имя): %+v, %v", authors, err)
+	if authors, err := s.CityTopAuthors(ctx, city.ID, 10); err != nil || len(authors) != 1 || authors[0].Name != "Автор" || authors[0].Ratings != 1 || !slices.Contains(authors[0].Badges, domain.BadgePioneer) {
+		t.Fatalf("топ авторов города (только с согласием на имя и с бейджами): %+v, %v", authors, err)
 	}
 	for _, place := range []int64{near, far} {
 		if err := s.SetRatingReminder(ctx, 1, place, now.Add(time.Hour)); err != nil {
@@ -365,8 +366,8 @@ func TestCatalogQueries(t *testing.T) {
 	if ur, err := s.UserRatings(ctx, 2, 10); err != nil || len(ur) != 2 {
 		t.Fatalf("оценки пользователя: %+v, %v", ur, err)
 	}
-	if prof, err := s.AuthorProfile(ctx, 1); err != nil || !prof.PublicName || prof.PioneeredCount < 1 {
-		t.Fatalf("профиль автора: %+v, %v", prof, err)
+	if prof, err := s.AuthorProfile(ctx, 1); err != nil || !prof.PublicName || prof.PioneeredCount < 1 || prof.PlacesAdded < 3 || prof.TextReviewsCount < 1 || prof.DishRatingsCount < 1 || prof.CitiesRatedCount < 1 || !slices.Contains(prof.Badges(), domain.BadgeMapper) {
+		t.Fatalf("профиль автора и счётчики бейджей: %+v, %v", prof, err)
 	}
 	if redirected, err := s.Place(ctx, dupPlace); err != nil || redirected.ID != near {
 		t.Fatalf("ожидался переход с дубля на целевое заведение %d: %+v, %v", near, redirected, err)

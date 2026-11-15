@@ -723,12 +723,23 @@ func (s *Store) DishReviews(ctx context.Context, dishID int64, limit int) ([]dom
 }
 
 func (s *Store) reviews(ctx context.Context, t ratingTable, id int64, limit int) ([]domain.Review, error) {
-	rows, err := s.pool.Query(ctx, t.sql(`SELECT r.user_id, CASE WHEN u.public_name THEN coalesce(nullif(u.first_name, ''), nullif(u.username, ''), '') ELSE '' END, r.score, r.review, r.photo_file_id
-		FROM %[1]s r
-		JOIN users u ON u.telegram_id = r.user_id
-		WHERE r.%[2]s = $1 AND r.media_hidden_at IS NULL AND (r.review <> '' OR r.photo_file_id <> '')
-		ORDER BY r.updated_at DESC
-		LIMIT $2`), id, limit)
+	query := t.sql(`WITH base AS (
+			SELECT r.user_id,
+				CASE WHEN u.public_name THEN coalesce(nullif(u.first_name, ''), nullif(u.username, ''), '') ELSE '' END AS author,
+				r.score, r.review, r.photo_file_id, r.updated_at
+			FROM %[1]s r
+			JOIN users u ON u.telegram_id = r.user_id
+			WHERE r.%[2]s = $1 AND r.media_hidden_at IS NULL AND (r.review <> '' OR r.photo_file_id <> '')
+			ORDER BY r.updated_at DESC
+			LIMIT $2
+		)`) + `
+		SELECT base.user_id, base.author, base.score, base.review, base.photo_file_id,
+			coalesce(bp.places_added, 0), coalesce(bp.pioneered_count, 0), coalesce(bp.photo_reviews_count, 0),
+			coalesce(bp.text_reviews_count, 0), coalesce(bp.dish_ratings_count, 0), coalesce(bp.cities_rated_count, 0)
+		FROM base
+		LEFT JOIN LATERAL (SELECT * FROM (` + authorBadgeSubquery("base.user_id") + `) q WHERE base.author <> '') bp ON true
+		ORDER BY base.updated_at DESC, base.user_id`
+	rows, err := s.pool.Query(ctx, query, id, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -862,42 +873,64 @@ func (s *Store) SavedPlaces(ctx context.Context, userID int64, limit int) ([]dom
 	return scanPlaces(rows)
 }
 
-func (s *Store) PlacePioneer(ctx context.Context, placeID int64) (string, error) {
+func (s *Store) PlacePioneer(ctx context.Context, placeID int64) (string, []domain.Badge, error) {
 	var name string
-	err := s.pool.QueryRow(ctx, `SELECT CASE WHEN first_r.public_name THEN first_r.display_name ELSE '' END
-		FROM (
-			SELECT u.public_name, coalesce(nullif(u.first_name, ''), nullif(u.username, ''), '') AS display_name
+	var prof domain.AuthorProfile
+	err := s.pool.QueryRow(ctx, `WITH first_r AS (
+			SELECT u.telegram_id AS user_id,
+				CASE WHEN u.public_name THEN coalesce(nullif(u.first_name, ''), nullif(u.username, ''), '') ELSE '' END AS name
 			FROM place_ratings r
 			JOIN users u ON u.telegram_id = r.user_id
 			WHERE r.place_id = $1
 			ORDER BY r.created_at ASC, r.user_id ASC
 			LIMIT 1
-		) first_r`, placeID).Scan(&name)
+		)
+		SELECT first_r.name,
+			coalesce(bp.places_added, 0), coalesce(bp.pioneered_count, 0), coalesce(bp.photo_reviews_count, 0),
+			coalesce(bp.text_reviews_count, 0), coalesce(bp.dish_ratings_count, 0), coalesce(bp.cities_rated_count, 0)
+		FROM first_r
+		LEFT JOIN LATERAL (SELECT * FROM (`+authorBadgeSubquery("first_r.user_id")+`) q WHERE first_r.name <> '') bp ON true`, placeID).Scan(
+		&name, &prof.PlacesAdded, &prof.PioneeredCount, &prof.PhotoReviewsCount,
+		&prof.TextReviewsCount, &prof.DishRatingsCount, &prof.CitiesRatedCount,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+		return "", nil, nil
 	}
-	return name, err
+	if err != nil {
+		return "", nil, err
+	}
+	if name == "" {
+		return "", nil, nil
+	}
+	return name, prof.Badges(), nil
 }
 
 func (s *Store) CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error) {
-	rows, err := s.pool.Query(ctx, `SELECT coalesce(nullif(u.first_name, ''), u.username), count(*)
-		FROM (
-			SELECT pr.user_id
-			FROM place_ratings pr
-			JOIN places p ON p.id = pr.place_id
-			WHERE p.city_id = $1 AND p.hidden_at IS NULL
-			UNION ALL
-			SELECT dr.user_id
-			FROM dish_ratings dr
-			JOIN dishes d ON d.id = dr.dish_id
-			JOIN places p ON p.id = d.place_id
-			WHERE p.city_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-		) r
-		JOIN users u ON u.telegram_id = r.user_id
-		WHERE u.public_name AND (u.first_name <> '' OR u.username <> '')
-		GROUP BY u.telegram_id
-		ORDER BY count(*) DESC, u.telegram_id
-		LIMIT $2`, cityID, limit)
+	rows, err := s.pool.Query(ctx, `WITH top_authors AS (
+			SELECT u.telegram_id AS user_id, coalesce(nullif(u.first_name, ''), u.username) AS name, count(*)::int AS ratings
+			FROM (
+				SELECT pr.user_id
+				FROM place_ratings pr
+				JOIN places p ON p.id = pr.place_id
+				WHERE p.city_id = $1 AND p.hidden_at IS NULL
+				UNION ALL
+				SELECT dr.user_id
+				FROM dish_ratings dr
+				JOIN dishes d ON d.id = dr.dish_id
+				JOIN places p ON p.id = d.place_id
+				WHERE p.city_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
+			) r
+			JOIN users u ON u.telegram_id = r.user_id
+			WHERE u.public_name AND (u.first_name <> '' OR u.username <> '')
+			GROUP BY u.telegram_id
+			ORDER BY count(*) DESC, u.telegram_id
+			LIMIT $2
+		)
+		SELECT ta.name, ta.ratings,
+			bp.places_added, bp.pioneered_count, bp.photo_reviews_count, bp.text_reviews_count, bp.dish_ratings_count, bp.cities_rated_count
+		FROM top_authors ta
+		CROSS JOIN LATERAL (`+authorBadgeSubquery("ta.user_id")+`) bp
+		ORDER BY ta.ratings DESC, ta.user_id`, cityID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -905,9 +938,13 @@ func (s *Store) CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]
 	var out []domain.TopAuthor
 	for rows.Next() {
 		var a domain.TopAuthor
-		if err := rows.Scan(&a.Name, &a.Ratings); err != nil {
+		var prof domain.AuthorProfile
+		if err := rows.Scan(&a.Name, &a.Ratings,
+			&prof.PlacesAdded, &prof.PioneeredCount, &prof.PhotoReviewsCount,
+			&prof.TextReviewsCount, &prof.DishRatingsCount, &prof.CitiesRatedCount); err != nil {
 			return nil, err
 		}
+		a.Badges = prof.Badges()
 		out = append(out, a)
 	}
 	return out, rows.Err()
@@ -967,8 +1004,14 @@ func scanReviews(rows pgx.Rows) ([]domain.Review, error) {
 	var out []domain.Review
 	for rows.Next() {
 		var r domain.Review
-		if err := rows.Scan(&r.UserID, &r.Author, &r.Score, &r.Text, &r.PhotoFileID); err != nil {
+		var prof domain.AuthorProfile
+		if err := rows.Scan(&r.UserID, &r.Author, &r.Score, &r.Text, &r.PhotoFileID,
+			&prof.PlacesAdded, &prof.PioneeredCount, &prof.PhotoReviewsCount,
+			&prof.TextReviewsCount, &prof.DishRatingsCount, &prof.CitiesRatedCount); err != nil {
 			return nil, err
+		}
+		if r.Author != "" {
+			r.Badges = prof.Badges()
 		}
 		out = append(out, r)
 	}

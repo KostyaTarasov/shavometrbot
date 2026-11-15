@@ -86,7 +86,7 @@ type Repository interface {
 	SetRatingReminder(ctx context.Context, userID, placeID int64, dueAt time.Time) error
 	CancelRatingReminder(ctx context.Context, userID, placeID int64) error
 	TakeDueRatingReminders(ctx context.Context, now time.Time, limit int) ([]domain.RatingReminder, error)
-	PlacePioneer(ctx context.Context, placeID int64) (string, error)
+	PlacePioneer(ctx context.Context, placeID int64) (string, []domain.Badge, error)
 	UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error)
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
@@ -560,7 +560,7 @@ func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.D
 	if err != nil {
 		return domain.Place{}, nil, err
 	}
-	p.PioneerName, err = s.repo.PlacePioneer(ctx, p.ID)
+	p.PioneerName, p.PioneerBadges, err = s.repo.PlacePioneer(ctx, p.ID)
 	if err != nil {
 		return domain.Place{}, nil, err
 	}

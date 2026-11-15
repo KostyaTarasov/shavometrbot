@@ -78,24 +78,26 @@ type RankPrior struct {
 type Review struct {
 	UserID      int64
 	Author      string
+	Badges      []Badge
 	Score       Score
 	Text        string
 	PhotoFileID string
 }
 
 type Place struct {
-	ID          int64
-	CityID      int64
-	CityName    string
-	Name        string
-	Address     string
-	Point       *Point
-	Rating      Rating
-	LastRatedAt *time.Time
-	PioneerName string
-	Distance    int
-	OSMID       int64
-	Reviews     []Review
+	ID            int64
+	CityID        int64
+	CityName      string
+	Name          string
+	Address       string
+	Point         *Point
+	Rating        Rating
+	LastRatedAt   *time.Time
+	PioneerName   string
+	PioneerBadges []Badge
+	Distance      int
+	OSMID         int64
+	Reviews       []Review
 }
 
 type Dish struct {
@@ -129,6 +131,7 @@ type RatingReminder struct {
 type TopAuthor struct {
 	Name    string
 	Ratings int
+	Badges  []Badge
 }
 
 type UserRating struct {

@@ -256,7 +256,7 @@ func topAuthorsView(lang domain.Lang, c domain.City, authors []domain.TopAuthor)
 		lines = append(lines, t.topAuthorsEmpty)
 	}
 	for i, a := range authors {
-		lines = append(lines, fmt.Sprintf(topAuthorLine, i+1, html.EscapeString(a.Name), a.Ratings))
+		lines = append(lines, fmt.Sprintf(topAuthorLine, i+1, html.EscapeString(a.Name), formatBadgeIconsSuffix(a.Badges), a.Ratings))
 	}
 	lines = append(lines, "", t.topAuthorsHint)
 	return view{
@@ -368,7 +368,7 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 	if nextMin > 0 {
 		nextRank = fmt.Sprintf(t.nextRankFmt, t.rankNames[level+1], nextMin)
 	}
-	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, prof.RatingsCount, prof.PlacesAdded, prof.PioneeredCount, prof.SavedCount, pubState)
+	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatProfileBadges(lang, prof.Badges()), prof.RatingsCount, prof.PlacesAdded, prof.PioneeredCount, prof.SavedCount, pubState)
 	return view{
 		text: text,
 		markup: inline(
@@ -379,6 +379,42 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 			button(pubBtn, "pubname"),
 		),
 	}
+}
+
+func formatProfileBadges(lang domain.Lang, badges []domain.Badge) string {
+	t := tr(lang)
+	var parts []string
+	for _, b := range badges {
+		if int(b) < len(badgeIcons) {
+			parts = append(parts, fmt.Sprintf(badgeLabelFmt, badgeIcons[b], t.badgeNames[b]))
+		}
+	}
+	if len(parts) == 0 {
+		return t.profileBadgesEmpty
+	}
+	return strings.Join(parts, listSubSep)
+}
+
+func formatBadgeIconsSuffix(badges []domain.Badge) string {
+	var b strings.Builder
+	for _, badge := range badges {
+		if int(badge) < len(badgeIcons) {
+			b.WriteString(badgeIcons[badge])
+		}
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return fmt.Sprintf(badgeIconsSuffixFmt, b.String())
+}
+
+func badgeUnlockedView(lang domain.Lang, badges []domain.Badge) view {
+	t := tr(lang)
+	format := t.badgeUnlockedOneFmt
+	if len(badges) > 1 {
+		format = t.badgeUnlockedManyFmt
+	}
+	return view{text: fmt.Sprintf(format, formatProfileBadges(lang, badges))}
 }
 
 func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
@@ -419,7 +455,7 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 		lines = append(lines, fmt.Sprintf(t.myScoreLine, myScore))
 	}
 	if p.PioneerName != "" {
-		lines = append(lines, fmt.Sprintf(t.pioneerLine, html.EscapeString(p.PioneerName)))
+		lines = append(lines, fmt.Sprintf(t.pioneerLine, html.EscapeString(p.PioneerName), formatBadgeIconsSuffix(p.PioneerBadges)))
 	}
 	id := strconv.FormatInt(p.ID, 10)
 	rateLabel := t.btnRate
@@ -793,8 +829,11 @@ func appendReviews(lang domain.Lang, lines []string, reviews []domain.Review) ([
 	hasPhoto := false
 	for _, r := range reviews {
 		author := r.Author
+		badgeSuffix := ""
 		if author == "" {
 			author = t.anonymousAuthor
+		} else {
+			badgeSuffix = formatBadgeIconsSuffix(r.Badges)
 		}
 		suffix := ""
 		if r.PhotoFileID != "" {
@@ -804,7 +843,7 @@ func appendReviews(lang domain.Lang, lines []string, reviews []domain.Review) ([
 		if r.Text != "" {
 			suffix += fmt.Sprintf(reviewTextPart, html.EscapeString(r.Text))
 		}
-		lines = append(lines, fmt.Sprintf(reviewLine, html.EscapeString(author), r.Score, suffix))
+		lines = append(lines, fmt.Sprintf(reviewLine, html.EscapeString(author), badgeSuffix, r.Score, suffix))
 	}
 	return lines, hasPhoto
 }

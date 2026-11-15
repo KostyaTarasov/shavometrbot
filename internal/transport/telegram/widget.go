@@ -251,6 +251,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 		}
 		name = d.Name
 	}
+	beforeBadges, badgesOK := h.userBadges(ctx, userID)
 	rate := h.catalog.RateDish
 	target := "dish"
 	if isPlace {
@@ -292,6 +293,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 	h.recordEvent(ctx, userID, domain.EventRatingSaved, "widget", false)
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score, dishes))
+	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 }
 
 func (h *Handler) widgetErrorText(lang domain.Lang, err error) string {

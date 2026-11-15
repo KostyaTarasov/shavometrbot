@@ -156,25 +156,49 @@ func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
 	return tx.Commit(ctx)
 }
 
+func authorBadgeSubquery(userExpr string) string {
+	return fmt.Sprintf(`SELECT
+		(SELECT count(*) FROM places p WHERE p.created_by = %[1]s AND p.hidden_at IS NULL) AS places_added,
+		(SELECT count(*) FROM place_ratings pr
+			JOIN places p ON p.id = pr.place_id
+			WHERE pr.user_id = %[1]s AND p.hidden_at IS NULL
+				AND NOT EXISTS (
+					SELECT 1 FROM place_ratings earlier
+					WHERE earlier.place_id = pr.place_id
+						AND (earlier.created_at < pr.created_at OR (earlier.created_at = pr.created_at AND earlier.user_id < pr.user_id))
+				)) AS pioneered_count,
+		(SELECT count(*) FROM place_ratings pr JOIN places p ON p.id = pr.place_id
+			WHERE pr.user_id = %[1]s AND p.hidden_at IS NULL AND pr.photo_file_id <> '' AND pr.media_hidden_at IS NULL) +
+		(SELECT count(*) FROM dish_ratings dr JOIN dishes d ON d.id = dr.dish_id JOIN places p ON p.id = d.place_id
+			WHERE dr.user_id = %[1]s AND d.hidden_at IS NULL AND p.hidden_at IS NULL AND dr.photo_file_id <> '' AND dr.media_hidden_at IS NULL) AS photo_reviews_count,
+		(SELECT count(*) FROM place_ratings pr JOIN places p ON p.id = pr.place_id
+			WHERE pr.user_id = %[1]s AND p.hidden_at IS NULL AND pr.review <> '' AND pr.media_hidden_at IS NULL) +
+		(SELECT count(*) FROM dish_ratings dr JOIN dishes d ON d.id = dr.dish_id JOIN places p ON p.id = d.place_id
+			WHERE dr.user_id = %[1]s AND d.hidden_at IS NULL AND p.hidden_at IS NULL AND dr.review <> '' AND dr.media_hidden_at IS NULL) AS text_reviews_count,
+		(SELECT count(*) FROM dish_ratings dr JOIN dishes d ON d.id = dr.dish_id JOIN places p ON p.id = d.place_id
+			WHERE dr.user_id = %[1]s AND d.hidden_at IS NULL AND p.hidden_at IS NULL) AS dish_ratings_count,
+		(SELECT count(DISTINCT city_id) FROM (
+			SELECT p.city_id FROM place_ratings pr JOIN places p ON p.id = pr.place_id WHERE pr.user_id = %[1]s AND p.hidden_at IS NULL
+			UNION
+			SELECT p.city_id FROM dish_ratings dr JOIN dishes d ON d.id = dr.dish_id JOIN places p ON p.id = d.place_id WHERE dr.user_id = %[1]s AND d.hidden_at IS NULL AND p.hidden_at IS NULL
+		) rated_cities) AS cities_rated_count`, userExpr)
+}
+
 func (s *Store) AuthorProfile(ctx context.Context, userID int64) (domain.AuthorProfile, error) {
 	var prof domain.AuthorProfile
+	var placeRatingsCount int
 	err := s.pool.QueryRow(ctx, `SELECT u.public_name,
-			(SELECT count(*) FROM place_ratings pr JOIN places p ON p.id = pr.place_id WHERE pr.user_id = $1 AND p.hidden_at IS NULL) +
-			(SELECT count(*) FROM dish_ratings dr JOIN dishes d ON d.id = dr.dish_id JOIN places p ON p.id = d.place_id WHERE dr.user_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL),
-			(SELECT count(*) FROM places WHERE created_by = $1 AND hidden_at IS NULL),
-			(SELECT count(*) FROM (
-				SELECT DISTINCT ON (pr.place_id) pr.user_id
-				FROM place_ratings pr
-				JOIN places p ON p.id = pr.place_id
-				WHERE p.hidden_at IS NULL
-				ORDER BY pr.place_id, pr.created_at ASC, pr.user_id ASC
-			) first_raters WHERE first_raters.user_id = $1),
-			(SELECT count(*) FROM saved_places sp JOIN places p ON p.id = sp.place_id WHERE sp.user_id = $1 AND p.hidden_at IS NULL)
+			(SELECT count(*) FROM place_ratings pr JOIN places p ON p.id = pr.place_id WHERE pr.user_id = $1 AND p.hidden_at IS NULL),
+			(SELECT count(*) FROM saved_places sp JOIN places p ON p.id = sp.place_id WHERE sp.user_id = $1 AND p.hidden_at IS NULL),
+			bp.places_added, bp.pioneered_count, bp.photo_reviews_count, bp.text_reviews_count, bp.dish_ratings_count, bp.cities_rated_count
 		FROM users u
+		CROSS JOIN LATERAL (`+authorBadgeSubquery("$1")+`) bp
 		WHERE u.telegram_id = $1`, userID).Scan(
-		&prof.PublicName, &prof.RatingsCount, &prof.PlacesAdded,
-		&prof.PioneeredCount, &prof.SavedCount,
+		&prof.PublicName, &placeRatingsCount, &prof.SavedCount,
+		&prof.PlacesAdded, &prof.PioneeredCount, &prof.PhotoReviewsCount,
+		&prof.TextReviewsCount, &prof.DishRatingsCount, &prof.CitiesRatedCount,
 	)
+	prof.RatingsCount = placeRatingsCount + prof.DishRatingsCount
 	return prof, notFound(err)
 }
 
