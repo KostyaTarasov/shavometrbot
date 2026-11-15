@@ -34,7 +34,7 @@ type fakeRepo struct {
 	contributions int
 	reportExists  bool
 	reportSince   time.Time
-	reviewSince   time.Time
+	reviewSaves   int
 	priceUpdates  int
 	reports       []string
 	review        string
@@ -206,13 +206,15 @@ func (f *fakeRepo) ReportDish(_ context.Context, _, _ int64, reason domain.Repor
 	return !f.reportExists, nil
 }
 
-func (f *fakeRepo) SavePlaceReview(_ context.Context, _, _ int64, review, photo string, since, _ time.Time) (bool, error) {
-	f.review, f.photo, f.reviewSince = review, photo, since
+func (f *fakeRepo) SavePlaceReview(_ context.Context, _, _ int64, review, photo string, _ time.Time) (bool, error) {
+	f.review, f.photo = review, photo
+	f.reviewSaves++
 	return photo != "", nil
 }
 
-func (f *fakeRepo) SaveDishReview(_ context.Context, _, _ int64, review, photo string, since, _ time.Time) (bool, error) {
-	f.review, f.photo, f.reviewSince = review, photo, since
+func (f *fakeRepo) SaveDishReview(_ context.Context, _, _ int64, review, photo string, _ time.Time) (bool, error) {
+	f.review, f.photo = review, photo
+	f.reviewSaves++
 	return photo != "", nil
 }
 
@@ -442,6 +444,8 @@ func TestContributionLimit(t *testing.T) {
 			return err
 		}},
 		{"UpdateDishPrice", func(s *Service) error { return s.UpdateDishPrice(t.Context(), 1, 2, "15") }},
+		{"SavePlaceReview с фото", func(s *Service) error { _, err := s.SavePlaceReview(t.Context(), 1, 1, "", "photo"); return err }},
+		{"SaveDishReview с фото", func(s *Service) error { _, err := s.SaveDishReview(t.Context(), 1, 2, "", "photo"); return err }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -457,15 +461,19 @@ func TestContributionLimit(t *testing.T) {
 			if len(repo.reports) > 0 && !repo.reportSince.Equal(fixedNow.Add(-24*time.Hour)) {
 				t.Fatalf("повторная жалоба должна считаться новой после суток: %s", repo.reportSince)
 			}
-			written := len(repo.places) + len(repo.dishes) + len(repo.reports) + repo.priceUpdates
+			written := len(repo.places) + len(repo.dishes) + len(repo.reports) + repo.priceUpdates + repo.reviewSaves
 			repo.contributions = dailyContributionLimit
 			if err := tt.call(svc); !errors.Is(err, domain.ErrContributionLimit) {
 				t.Fatalf("ожидался суточный лимит добавлений и жалоб: %v", err)
 			}
-			if got := len(repo.places) + len(repo.dishes) + len(repo.reports) + repo.priceUpdates; got != written {
+			if got := len(repo.places) + len(repo.dishes) + len(repo.reports) + repo.priceUpdates + repo.reviewSaves; got != written {
 				t.Fatalf("сверх лимита ничего не должно сохраняться: было %d, стало %d", written, got)
 			}
 		})
+	}
+	repo := &fakeRepo{contributions: dailyContributionLimit}
+	if _, err := New(repo).SavePlaceReview(t.Context(), 1, 1, "Текст без фото", ""); err != nil || repo.reviewSaves != 1 {
+		t.Fatalf("текстовый отзыв не должен упираться в лимит: saves=%d, %v", repo.reviewSaves, err)
 	}
 }
 
@@ -511,13 +519,11 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 	if _, err := svc.SavePlaceReview(t.Context(), 1, 1, strings.Repeat("а", maxReviewLen+1), ""); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("длинный отзыв: %v", err)
 	}
-	fixedNow := time.Date(2026, time.November, 15, 13, 0, 0, 0, time.UTC)
-	svc.now = func() time.Time { return fixedNow }
 	if fresh, err := svc.SavePlaceReview(t.Context(), 1, 1, "  Сочная   шаурма ", "file_123"); err != nil || !fresh {
 		t.Fatalf("новое фото: fresh=%v, %v", fresh, err)
 	}
-	if repo.review != "Сочная шаурма" || repo.photo != "file_123" || !repo.reviewSince.Equal(fixedNow.Add(-24*time.Hour)) {
-		t.Fatalf("отзыв, фото и окно суток: %q, %q, %s", repo.review, repo.photo, repo.reviewSince)
+	if repo.review != "Сочная шаурма" || repo.photo != "file_123" {
+		t.Fatalf("отзыв и фото: %q, %q", repo.review, repo.photo)
 	}
 	if err := svc.HidePlaceReview(t.Context(), 1, 2); err != nil || len(repo.hidden) != 1 {
 		t.Fatalf("скрытие отзыва: %v", err)

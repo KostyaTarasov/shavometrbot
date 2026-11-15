@@ -96,6 +96,7 @@ const (
 	EventInlineChosen   = "inline_chosen"
 	EventCatalogSearch  = "catalog_search"
 	EventCardOpened     = "card_opened"
+	EventReviewPhoto    = "review_photo"
 )
 
 type UserStats struct {

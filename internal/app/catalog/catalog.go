@@ -54,8 +54,8 @@ type Repository interface {
 	UpdateDishPrice(ctx context.Context, dishID int64, price domain.Money, userID int64, now time.Time) error
 	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, since time.Time, dailyLimit int, now time.Time) error
 	RateDish(ctx context.Context, dishID, userID int64, s domain.Score, since time.Time, dailyLimit int, now time.Time) error
-	SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, since, now time.Time) (bool, error)
-	SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, since, now time.Time) (bool, error)
+	SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) (bool, error)
+	SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, now time.Time) (bool, error)
 	PlaceReviews(ctx context.Context, placeID int64, limit int) ([]domain.Review, error)
 	DishReviews(ctx context.Context, dishID int64, limit int) ([]domain.Review, error)
 	HidePlaceReview(ctx context.Context, placeID, userID int64, now time.Time) error
@@ -491,21 +491,32 @@ func validateReportReason(reason domain.ReportReason, place bool) error {
 }
 
 func (s *Service) SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) (bool, error) {
-	review, photoFileID, err := cleanReview(review, photoFileID)
+	review, photoFileID, err := s.prepareReview(ctx, userID, review, photoFileID)
 	if err != nil {
 		return false, err
 	}
-	now := s.now()
-	return s.repo.SavePlaceReview(ctx, placeID, userID, review, photoFileID, now.Add(-ratingLimitWindow), now)
+	return s.repo.SavePlaceReview(ctx, placeID, userID, review, photoFileID, s.now())
 }
 
 func (s *Service) SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) (bool, error) {
-	review, photoFileID, err := cleanReview(review, photoFileID)
+	review, photoFileID, err := s.prepareReview(ctx, userID, review, photoFileID)
 	if err != nil {
 		return false, err
 	}
-	now := s.now()
-	return s.repo.SaveDishReview(ctx, dishID, userID, review, photoFileID, now.Add(-ratingLimitWindow), now)
+	return s.repo.SaveDishReview(ctx, dishID, userID, review, photoFileID, s.now())
+}
+
+func (s *Service) prepareReview(ctx context.Context, userID int64, review, photoFileID string) (string, string, error) {
+	review, photoFileID, err := cleanReview(review, photoFileID)
+	if err != nil {
+		return "", "", err
+	}
+	if photoFileID != "" {
+		if err := s.canContribute(ctx, userID); err != nil {
+			return "", "", err
+		}
+	}
+	return review, photoFileID, nil
 }
 
 func (s *Service) HidePlaceReview(ctx context.Context, placeID, userID int64) error {

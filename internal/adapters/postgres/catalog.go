@@ -640,7 +640,8 @@ func (s *Store) DailyContributions(ctx context.Context, userID int64, since time
 		(SELECT count(*) FROM places WHERE created_by = $1 AND created_at >= $2) +
 		(SELECT count(*) FROM dishes WHERE created_by = $1 AND created_at >= $2) +
 		(SELECT count(*) FROM dishes WHERE price_updated_by = $1 AND price_updated_at >= $2 AND price_updated_at > created_at) +
-		(SELECT count(*) FROM reports WHERE user_id = $1 AND created_at >= $2)`, userID, since).Scan(&count)
+		(SELECT count(*) FROM reports WHERE user_id = $1 AND created_at >= $2) +
+		(SELECT count(*) FROM analytics_events WHERE user_id = $1 AND event = $3 AND created_at >= $2)`, userID, since, domain.EventReviewPhoto).Scan(&count)
 	return count, err
 }
 
@@ -688,28 +689,33 @@ func (t ratingTable) sql(query string) string {
 	return fmt.Sprintf(query, t.name, t.idColumn)
 }
 
-func (s *Store) SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, since, now time.Time) (bool, error) {
-	return s.saveReview(ctx, placeRatings, placeID, userID, review, photoFileID, since, now)
+func (s *Store) SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) (bool, error) {
+	return s.saveReview(ctx, placeRatings, placeID, userID, review, photoFileID, now)
 }
 
-func (s *Store) SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, since, now time.Time) (bool, error) {
-	return s.saveReview(ctx, dishRatings, dishID, userID, review, photoFileID, since, now)
+func (s *Store) SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, now time.Time) (bool, error) {
+	return s.saveReview(ctx, dishRatings, dishID, userID, review, photoFileID, now)
 }
 
-func (s *Store) saveReview(ctx context.Context, t ratingTable, id, userID int64, review, photoFileID string, since, now time.Time) (bool, error) {
-	var freshPhoto bool
+func (s *Store) saveReview(ctx context.Context, t ratingTable, id, userID int64, review, photoFileID string, now time.Time) (bool, error) {
+	var newPhoto bool
 	err := s.pool.QueryRow(ctx, t.sql(`WITH prev AS (
-			SELECT photo_file_id, updated_at FROM %[1]s WHERE %[2]s = $1 AND user_id = $2
+			SELECT photo_file_id FROM %[1]s WHERE %[2]s = $1 AND user_id = $2
+		), saved AS (
+			UPDATE %[1]s
+			SET review = CASE WHEN $3 <> '' THEN $3 ELSE review END,
+				photo_file_id = CASE WHEN $4 <> '' THEN $4 ELSE photo_file_id END,
+				media_hidden_at = NULL,
+				updated_at = $5
+			WHERE %[2]s = $1 AND user_id = $2
+			RETURNING $4 <> '' AND (SELECT photo_file_id FROM prev) IS DISTINCT FROM $4 AS new_photo
+		), logged AS (
+			INSERT INTO analytics_events (user_id, event, created_at)
+			SELECT $2, $6, $5 FROM saved WHERE new_photo
 		)
-		UPDATE %[1]s
-		SET review = CASE WHEN $3 <> '' THEN $3 ELSE review END,
-			photo_file_id = CASE WHEN $4 <> '' THEN $4 ELSE photo_file_id END,
-			media_hidden_at = NULL,
-			updated_at = $6
-		WHERE %[2]s = $1 AND user_id = $2
-		RETURNING $4 <> '' AND EXISTS (SELECT 1 FROM prev WHERE prev.photo_file_id = '' OR prev.updated_at < $5)`),
-		id, userID, review, photoFileID, since, now).Scan(&freshPhoto)
-	return freshPhoto, notFound(err)
+		SELECT new_photo FROM saved`),
+		id, userID, review, photoFileID, now, domain.EventReviewPhoto).Scan(&newPhoto)
+	return newPhoto, notFound(err)
 }
 
 func (s *Store) PlaceReviews(ctx context.Context, placeID int64, limit int) ([]domain.Review, error) {

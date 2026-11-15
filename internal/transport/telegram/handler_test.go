@@ -252,7 +252,7 @@ type stubCatalog struct {
 	hiddenPlaces   []int64
 	unhiddenPlaces []int64
 	reportedIDs    []int64
-	photoPlaces    []int64
+	photos         map[int64]string
 	reportReasons  []domain.ReportReason
 	userRatings    []domain.UserRating
 	reminders      map[int64]bool
@@ -285,9 +285,12 @@ func (c *stubCatalog) ReportDish(_ context.Context, _, dishID int64, reason doma
 }
 
 func (c *stubCatalog) SavePlaceReview(_ context.Context, _, placeID int64, _, photo string) (bool, error) {
-	fresh := photo != "" && !slices.Contains(c.photoPlaces, placeID)
+	if c.photos == nil {
+		c.photos = map[int64]string{}
+	}
+	fresh := photo != "" && c.photos[placeID] != photo
 	if photo != "" {
-		c.photoPlaces = append(c.photoPlaces, placeID)
+		c.photos[placeID] = photo
 	}
 	return fresh, nil
 }
@@ -1251,19 +1254,29 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 		t.Fatalf("ожидалось уведомление администратору 900 о новом фото в отзыве: %+v", last)
 	}
 
-	before := len(calls)
-	users.dialog = domain.Dialog{Step: domain.StepPlaceReview, TargetID: 5}
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		Message: &models.Message{
-			Chat:  models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From:  &models.User{ID: 10},
-			Photo: []models.PhotoSize{{FileID: "ph_again"}},
-		},
-	})
-	for _, c := range fb.listCalls()[before:] {
-		if c.body["chat_id"] == "900" {
-			t.Fatalf("повторное фото к той же оценке в течение суток не должно снова уведомлять администратора: %+v", c)
+	sendReviewPhoto := func(fileID string) []apiCall {
+		before := len(fb.listCalls())
+		users.dialog = domain.Dialog{Step: domain.StepPlaceReview, TargetID: 5}
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			Message: &models.Message{
+				Chat:  models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				From:  &models.User{ID: 10},
+				Photo: []models.PhotoSize{{FileID: fileID}},
+			},
+		})
+		var toAdmin []apiCall
+		for _, c := range fb.listCalls()[before:] {
+			if c.body["chat_id"] == "900" {
+				toAdmin = append(toAdmin, c)
+			}
 		}
+		return toAdmin
+	}
+	if got := sendReviewPhoto("ph_new"); len(got) != 0 {
+		t.Fatalf("то же фото повторно не должно снова уведомлять администратора: %+v", got)
+	}
+	if got := sendReviewPhoto("ph_swap"); len(got) != 1 {
+		t.Fatalf("замена фото должна уведомлять администратора: %+v", got)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
