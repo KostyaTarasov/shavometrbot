@@ -41,7 +41,7 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	now := time.Now()
+	now := time.Now().Truncate(time.Microsecond)
 	since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	for _, id := range []int64{1, 2} {
 		if _, created, err := s.UpsertUser(ctx, domain.User{ID: id, FirstName: "Автор"}, domain.LangRU, "", now); err != nil || !created {
@@ -243,6 +243,18 @@ func TestCatalogQueries(t *testing.T) {
 	d, err = s.Dish(ctx, dish)
 	if err != nil || d.Price == nil || d.Price.String() != "310 ₽" || d.PriceUpdatedAt == nil || !d.PriceUpdatedAt.Equal(later) {
 		t.Fatalf("обновление цены блюда: %+v, %v", d, err)
+	}
+	if err := s.UpdateDishPrice(ctx, dish, domain.Money{Minor: 32000, Currency: "RUB", Digits: 2}, 2, later.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateDishPrice(ctx, dish, newPrice, 1, later.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := s.DailyContributions(ctx, 2, now); err != nil || count != priceEditorBefore+2 {
+		t.Fatalf("обе смены цены должны остаться в счётчике автора после правки другим пользователем: было %d, стало %d, %v", priceEditorBefore, count, err)
+	}
+	if count, err := s.DailyContributions(ctx, 2, later.Add(time.Minute)); err != nil || count != 1 {
+		t.Fatalf("в счётчик должна попасть только смена цены на границе окна: %d, %v", count, err)
 	}
 	nPlaces, nTotal, err := s.NearbyPlacesPage(ctx, domain.Point{Lat: 55.75, Lon: 37.62}, true, 3000, prior, 0, 5)
 	if err != nil || nTotal != 1 || len(nPlaces) != 1 || nPlaces[0].ID != near {

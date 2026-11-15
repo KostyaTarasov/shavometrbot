@@ -399,7 +399,7 @@ func (s *Service) UpdateDishPrice(ctx context.Context, userID, dishID int64, pri
 func (s *Service) canContribute(ctx context.Context, userID int64) error {
 	count, err := s.repo.DailyContributions(ctx, userID, s.now().Add(-ratingLimitWindow))
 	if err != nil {
-		return fmt.Errorf("подсчёт добавлений и жалоб за сутки: %w", err)
+		return fmt.Errorf("подсчёт добавлений, правок и жалоб за сутки: %w", err)
 	}
 	if count >= dailyContributionLimit {
 		return domain.ErrContributionLimit

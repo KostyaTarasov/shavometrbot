@@ -97,6 +97,7 @@ const (
 	EventCatalogSearch  = "catalog_search"
 	EventCardOpened     = "card_opened"
 	EventReviewPhoto    = "review_photo"
+	EventDishPrice      = "dish_price_updated"
 )
 
 type UserStats struct {

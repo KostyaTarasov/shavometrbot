@@ -309,12 +309,20 @@ func (s *Store) AddDish(ctx context.Context, d domain.Dish, userID int64, now ti
 }
 
 func (s *Store) UpdateDishPrice(ctx context.Context, dishID int64, price domain.Money, userID int64, now time.Time) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE dishes d
-		SET price_minor = $2, currency = $3, price_updated_at = $4, price_updated_by = $5
-		FROM places p
-		WHERE d.id = $1 AND d.place_id = p.id AND d.hidden_at IS NULL AND p.hidden_at IS NULL`,
-		dishID, price.Minor, price.Currency, now, userID)
-	return affected(tag, err)
+	tag, err := s.pool.Exec(ctx, `WITH updated AS (
+			UPDATE dishes d
+			SET price_minor = $2, currency = $3, price_updated_at = $4, price_updated_by = $5
+			FROM places p
+			WHERE d.id = $1 AND d.place_id = p.id AND d.hidden_at IS NULL AND p.hidden_at IS NULL
+			RETURNING d.price_updated_by, d.price_updated_at
+		)
+		INSERT INTO analytics_events (user_id, event, created_at)
+		SELECT price_updated_by, $6, price_updated_at FROM updated`,
+		dishID, price.Minor, price.Currency, now, userID, domain.EventDishPrice)
+	if err := affected(tag, err); err != nil {
+		return fmt.Errorf("обновление цены блюда: %w", err)
+	}
+	return nil
 }
 
 const dishSelect = `SELECT ` + dishColumns + `
@@ -639,9 +647,9 @@ func (s *Store) DailyContributions(ctx context.Context, userID int64, since time
 	err := s.pool.QueryRow(ctx, `SELECT
 		(SELECT count(*) FROM places WHERE created_by = $1 AND created_at >= $2) +
 		(SELECT count(*) FROM dishes WHERE created_by = $1 AND created_at >= $2) +
-		(SELECT count(*) FROM dishes WHERE price_updated_by = $1 AND price_updated_at >= $2 AND price_updated_at > created_at) +
 		(SELECT count(*) FROM reports WHERE user_id = $1 AND created_at >= $2) +
-		(SELECT count(*) FROM analytics_events WHERE user_id = $1 AND event = $3 AND created_at >= $2)`, userID, since, domain.EventReviewPhoto).Scan(&count)
+		(SELECT count(*) FROM analytics_events WHERE user_id = $1 AND event IN ($3, $4) AND created_at >= $2)`,
+		userID, since, domain.EventReviewPhoto, domain.EventDishPrice).Scan(&count)
 	return count, err
 }
 
