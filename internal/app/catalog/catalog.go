@@ -659,14 +659,17 @@ func (s *Service) SetRatingReminder(ctx context.Context, userID, placeID int64) 
 
 func reminderTime(now time.Time) (time.Time, bool) {
 	dueAt := now.Add(reminderDelay)
-	hour := dueAt.Hour()
-	if hour >= reminderQuietToHour && hour < reminderQuietFromHour {
+	if !reminderQuietTime(dueAt) {
 		return dueAt, false
 	}
-	if hour >= reminderQuietFromHour {
+	if dueAt.Hour() >= reminderQuietFromHour {
 		dueAt = dueAt.AddDate(0, 0, 1)
 	}
 	return time.Date(dueAt.Year(), dueAt.Month(), dueAt.Day(), reminderQuietToHour, 0, 0, 0, dueAt.Location()), true
+}
+
+func reminderQuietTime(t time.Time) bool {
+	return t.Hour() >= reminderQuietFromHour || t.Hour() < reminderQuietToHour
 }
 
 func (s *Service) CancelRatingReminder(ctx context.Context, userID, placeID int64) error {
@@ -685,7 +688,11 @@ func (s *Service) CancelRatingReminder(ctx context.Context, userID, placeID int6
 }
 
 func (s *Service) DueRatingReminders(ctx context.Context) ([]domain.RatingReminder, error) {
-	due, err := s.repo.TakeDueRatingReminders(ctx, s.now(), reminderBatchLimit)
+	now := s.now()
+	if reminderQuietTime(now) {
+		return nil, nil
+	}
+	due, err := s.repo.TakeDueRatingReminders(ctx, now, reminderBatchLimit)
 	if err != nil {
 		return nil, fmt.Errorf("выборка напоминаний об оценке: %w", err)
 	}

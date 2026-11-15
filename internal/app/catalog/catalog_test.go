@@ -1001,9 +1001,33 @@ func TestRatingReminders(t *testing.T) {
 	if err := svc.CancelRatingReminder(t.Context(), 7, 3); err != nil || len(repo.deleted) != 2 || repo.deleted[0] != [2]int64{7, 3} || repo.deleted[1] != [2]int64{7, 9} {
 		t.Fatalf("отмена после слияния дублей: %v, обращения: %+v", err, repo.deleted)
 	}
-	svc.now = func() time.Time { return at(15, 16, 30) }
-	due, err := svc.DueRatingReminders(t.Context())
-	if err != nil || len(due) != 1 || due[0].Lang != domain.LangKA || !repo.dueNow.Equal(at(15, 16, 30)) || repo.dueLimit != reminderBatchLimit {
-		t.Fatalf("выборка напоминаний: %+v, %v, now=%v, limit=%d", due, err, repo.dueNow, repo.dueLimit)
+	dueTests := []struct {
+		name  string
+		now   time.Time
+		quiet bool
+	}{
+		{name: "днём", now: at(15, 16, 30)},
+		{name: "первая минута после тихих часов", now: at(15, 10, 0)},
+		{name: "последняя минута до тихих часов", now: at(15, 21, 59)},
+		{name: "начало тихих часов", now: at(15, 22, 0), quiet: true},
+		{name: "ночью после простоя", now: at(15, 3, 0), quiet: true},
+		{name: "последняя минута тихих часов", now: at(15, 9, 59), quiet: true},
+	}
+	for _, tt := range dueTests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			svc := New(repo)
+			svc.now = func() time.Time { return tt.now }
+			due, err := svc.DueRatingReminders(t.Context())
+			if tt.quiet {
+				if err != nil || len(due) != 0 || repo.dueLimit != 0 {
+					t.Fatalf("в тихие часы напоминания должны ждать в хранилище: %+v, %v, limit=%d", due, err, repo.dueLimit)
+				}
+				return
+			}
+			if err != nil || len(due) != 1 || due[0].Lang != domain.LangKA || !repo.dueNow.Equal(tt.now) || repo.dueLimit != reminderBatchLimit {
+				t.Fatalf("выборка напоминаний: %+v, %v, now=%v, limit=%d", due, err, repo.dueNow, repo.dueLimit)
+			}
+		})
 	}
 }
