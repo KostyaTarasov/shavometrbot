@@ -800,30 +800,26 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	if textOnly {
 		v.widget = nil
 	}
-	h.addMapButton(&v, lang, places, "nearby", ref)
+	if len(places) > 0 {
+		h.addMapButton(&v, lang, "nearby", ref)
+	}
 	h.send(ctx, b, userID, v)
 }
 
-func (h *Handler) addMapButton(v *view, lang domain.Lang, places []domain.Place, key, value string) {
+func (h *Handler) addMapButton(v *view, lang domain.Lang, key, value string) {
 	if h.mapURL == "" || value == "" {
 		return
 	}
-	for _, place := range places {
-		if place.Point == nil {
-			continue
-		}
-		query := url.Values{key: {value}, "lang": {string(lang)}}
-		row := []models.InlineKeyboardButton{{
-			Text:   tr(lang).btnPlacesMap,
-			WebApp: &models.WebAppInfo{URL: h.mapURL + "?" + query.Encode()},
-		}}
-		if text, ok := v.markup.(*models.InlineKeyboardMarkup); ok {
-			text.InlineKeyboard = append([][]models.InlineKeyboardButton{row}, text.InlineKeyboard...)
-		}
-		if widget, ok := v.widgetMarkup.(*models.InlineKeyboardMarkup); ok {
-			widget.InlineKeyboard = append([][]models.InlineKeyboardButton{row}, widget.InlineKeyboard...)
-		}
-		return
+	query := url.Values{key: {value}, "lang": {string(lang)}}
+	row := []models.InlineKeyboardButton{{
+		Text:   tr(lang).btnPlacesMap,
+		WebApp: &models.WebAppInfo{URL: h.mapURL + "?" + query.Encode()},
+	}}
+	if text, ok := v.markup.(*models.InlineKeyboardMarkup); ok {
+		text.InlineKeyboard = append([][]models.InlineKeyboardButton{row}, text.InlineKeyboard...)
+	}
+	if widget, ok := v.widgetMarkup.(*models.InlineKeyboardMarkup); ok {
+		widget.InlineKeyboard = append([][]models.InlineKeyboardButton{row}, widget.InlineKeyboard...)
 	}
 }
 
@@ -1391,7 +1387,9 @@ func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	}
 	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
 	v := cityView(lang, h.username, c, places, total)
-	h.addMapButton(&v, lang, places, "city", strconv.FormatInt(c.ID, 10))
+	if len(places) > 0 {
+		h.addMapButton(&v, lang, "city", strconv.FormatInt(c.ID, 10))
+	}
 	if textOnly {
 		v.widget = nil
 	}

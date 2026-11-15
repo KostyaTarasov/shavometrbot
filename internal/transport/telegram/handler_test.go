@@ -1483,7 +1483,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	users := &stubUsers{lang: domain.LangRU, useWidget: true, probe: false}
 	cat := &stubCatalog{
 		places: []domain.Place{
-			{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1", Point: &domain.Point{Lat: 41.71, Lon: 44.82}, Rating: domain.Rating{Score: 48, Count: 12}},
+			{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1", Rating: domain.Rating{Score: 48, Count: 12}},
 		},
 	}
 	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")

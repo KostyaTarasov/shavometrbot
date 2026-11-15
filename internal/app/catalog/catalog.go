@@ -71,6 +71,7 @@ type Repository interface {
 	Cities(ctx context.Context, query string, limit int) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
 	TopPlaces(ctx context.Context, cityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
+	CityMapPlaces(ctx context.Context, cityID int64, prior domain.RankPrior) ([]domain.Place, error)
 	TopRatedPlaces(ctx context.Context, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
 	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error)
 	CityDishesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error)
@@ -617,6 +618,15 @@ func (s *Service) CityTop(ctx context.Context, cityID int64) (domain.City, []dom
 		return domain.City{}, nil, err
 	}
 	places, err := s.repo.TopPlaces(ctx, cityID, defaultPrior(), ListLimit)
+	return c, places, err
+}
+
+func (s *Service) CityMap(ctx context.Context, cityID int64) (domain.City, []domain.Place, error) {
+	c, err := s.City(ctx, cityID)
+	if err != nil {
+		return domain.City{}, nil, err
+	}
+	places, err := s.repo.CityMapPlaces(ctx, cityID, defaultPrior())
 	return c, places, err
 }
 

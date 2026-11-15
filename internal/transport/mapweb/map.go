@@ -19,7 +19,7 @@ import (
 )
 
 type catalogSource interface {
-	CityTop(context.Context, int64) (domain.City, []domain.Place, error)
+	CityMap(context.Context, int64) (domain.City, []domain.Place, error)
 	Nearby(context.Context, domain.Point) ([]domain.Place, bool, error)
 }
 
@@ -59,8 +59,8 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
 		result := placesResponse{BotUsername: botUsername, Places: []mapPlace{}}
-		var places []domain.Place
-		nearby := false
+		var cityID int64
+		var distances map[int64]int
 		switch {
 		case len(query["city"]) == 1:
 			id, parseErr := strconv.ParseInt(query.Get("city"), 10, 64)
@@ -68,9 +68,7 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 				http.Error(w, "Invalid city", http.StatusBadRequest)
 				return
 			}
-			var city domain.City
-			city, places, err = catalog.CityTop(ctx, id)
-			result.City = city.Name
+			cityID = id
 		case len(query["nearby"]) == 1:
 			ref := query.Get("nearby")
 			if ref == "" || len(ref) > 128 {
@@ -87,31 +85,36 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 				http.Error(w, "Nearby search expired", http.StatusGone)
 				return
 			}
-			nearby = true
-			places, _, err = catalog.Nearby(ctx, point)
+			nearby, _, nearbyErr := catalog.Nearby(ctx, point)
+			if nearbyErr != nil {
+				http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			if len(nearby) != 0 {
+				cityID = nearby[0].CityID
+				distances = make(map[int64]int, len(nearby))
+				for _, place := range nearby {
+					if place.CityID == cityID {
+						distances[place.ID] = place.Distance
+					}
+				}
+			}
 		default:
 			http.Error(w, "Invalid map request", http.StatusBadRequest)
 			return
 		}
-		if errors.Is(err, domain.ErrNotFound) {
-			http.Error(w, "City not found", http.StatusNotFound)
-			return
-		}
-		if err != nil {
-			http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		for _, place := range places {
-			if place.Point == nil {
-				continue
+		if cityID != 0 {
+			city, places, cityErr := catalog.CityMap(ctx, cityID)
+			if errors.Is(cityErr, domain.ErrNotFound) {
+				http.Error(w, "City not found", http.StatusNotFound)
+				return
 			}
-			item := mapPlace{ID: place.ID, Name: place.Name, Address: place.Address,
-				Lat: place.Point.Lat, Lon: place.Point.Lon, Score: place.Rating.Score,
-				Count: place.Rating.Count, Uncertain: place.NeedsShawarmaConfirmation()}
-			if nearby {
-				item.Distance = &place.Distance
+			if cityErr != nil {
+				http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
+				return
 			}
-			result.Places = append(result.Places, item)
+			result.City = city.Name
+			result.Places = cityMarkers(places, distances)
 		}
 		body, err := json.Marshal(result)
 		if err != nil {
@@ -127,6 +130,29 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://telegram.org https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://tiles.openfreemap.org; img-src 'self' data: blob: https://tiles.openfreemap.org; worker-src blob:; base-uri 'none'; form-action 'none'")
 		mux.ServeHTTP(w, r)
 	})
+}
+
+func cityMarkers(places []domain.Place, distances map[int64]int) []mapPlace {
+	markers := make([]mapPlace, 0, len(places))
+	for _, place := range places {
+		if place.Point == nil {
+			continue
+		}
+		item := mapPlace{ID: place.ID, Name: place.Name, Address: place.Address,
+			Lat: place.Point.Lat, Lon: place.Point.Lon, Score: place.Rating.Score,
+			Count: place.Rating.Count, Uncertain: place.NeedsShawarmaConfirmation()}
+		if distance, ok := distances[place.ID]; ok {
+			item.Distance = &distance
+		}
+		markers = append(markers, item)
+	}
+	if len(distances) != 0 {
+		sort.SliceStable(markers, func(i, j int) bool {
+			first, second := markers[i].Distance, markers[j].Distance
+			return first != nil && (second == nil || *first < *second)
+		})
+	}
+	return markers
 }
 
 func telegramUserID(raw string, key []byte, now time.Time) int64 {

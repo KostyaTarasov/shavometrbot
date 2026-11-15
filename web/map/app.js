@@ -224,7 +224,10 @@
         (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
       stage.hidden = false
       const bounds = new gl.LngLatBounds()
-      for (const place of places) bounds.extend([place.lon, place.lat])
+      const nearbyPlaces = nearby ? places.filter(place => Number.isFinite(place.distance_m)) : []
+      for (const place of nearbyPlaces.length ? nearbyPlaces : places) {
+        bounds.extend([place.lon, place.lat])
+      }
       map = new gl.Map({
         container: 'map',
         style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'),

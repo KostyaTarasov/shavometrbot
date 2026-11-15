@@ -22,11 +22,21 @@ type catalogFixture struct {
 	nearbyCalls int
 }
 
-func (c *catalogFixture) CityTop(_ context.Context, id int64) (domain.City, []domain.Place, error) {
+func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
+	if id == 4 {
+		return domain.City{Name: "Город без точек"}, []domain.Place{{ID: 1}}, nil
+	}
 	if id != 2 {
 		return domain.City{}, nil, domain.ErrNotFound
 	}
-	return domain.City{Name: "Тбилиси"}, []domain.Place{{ID: 1, Name: "В каталоге, без точки"}}, nil
+	places := []domain.Place{{ID: 900, Name: "В каталоге, без точки"}}
+	for id := int64(105); id > 0; id-- {
+		places = append(places, domain.Place{
+			ID: id, CityID: 2, Name: "Шаурма", Point: &domain.Point{Lat: 40.003, Lon: 45.004},
+			Rating: domain.Rating{Score: 46, Count: 2}, PioneerName: "Личное поле",
+		})
+	}
+	return domain.City{Name: "Тбилиси"}, places, nil
 }
 
 func (c *catalogFixture) Nearby(_ context.Context, p domain.Point) ([]domain.Place, bool, error) {
@@ -34,10 +44,11 @@ func (c *catalogFixture) Nearby(_ context.Context, p domain.Point) ([]domain.Pla
 	if p != (domain.Point{Lat: 40.001, Lon: 45.002}) {
 		return nil, false, domain.ErrNotFound
 	}
-	return []domain.Place{{
-		ID: 1, Name: "Шаурма", Point: &domain.Point{Lat: 40.003, Lon: 45.004},
-		Rating: domain.Rating{Score: 46, Count: 2}, Distance: 250, PioneerName: "Личное поле",
-	}}, false, nil
+	return []domain.Place{
+		{ID: 1, CityID: 2, Distance: 0},
+		{ID: 111, CityID: 3, Distance: 150},
+		{ID: 2, CityID: 2, Distance: 250},
+	}, false, nil
 }
 
 func TestMapAccessAndResponse(t *testing.T) {
@@ -64,6 +75,7 @@ func TestMapAccessAndResponse(t *testing.T) {
 		status           int
 	}{
 		{"city without position", "?city=2", "", 200},
+		{"empty city", "?city=4", "", 200},
 		{"unknown city", "?city=999", "", 404},
 		{"mixed selectors", "?nearby=fixture&city=2", valid, 400},
 		{"no signature", "?nearby=fixture", "", 401},
@@ -91,14 +103,25 @@ func TestMapAccessAndResponse(t *testing.T) {
 			if err := json.Unmarshal(res.Body.Bytes(), &data); err != nil || data.BotUsername != "shavometrbot" {
 				t.Fatalf("invalid map result: %s (%v)", res.Body, err)
 			}
-			if test.name == "nearby" {
-				if len(data.Places) != 1 || data.Places[0].Distance == nil || *data.Places[0].Distance != 250 ||
-					data.Places[0].Score != 46 || data.Places[0].Lat != 40.003 ||
-					strings.Contains(res.Body.String(), "40.001") || strings.Contains(res.Body.String(), "Личное поле") {
-					t.Fatalf("incorrect map data: %s", res.Body)
+			if test.name == "empty city" {
+				if data.City != "Город без точек" || data.Places == nil || len(data.Places) != 0 {
+					t.Fatalf("incorrect empty city: %s", res.Body)
 				}
-			} else if data.City != "Тбилиси" || data.Places == nil || len(data.Places) != 0 {
-				t.Fatalf("incorrect empty city: %s", res.Body)
+				return
+			}
+			if data.City != "Тбилиси" || len(data.Places) != 105 || data.Places[0].Score != 46 ||
+				data.Places[0].Lat != 40.003 || strings.Contains(res.Body.String(), "40.001") ||
+				strings.Contains(res.Body.String(), "Личное поле") {
+				t.Fatalf("incorrect map data: city=%q, count=%d", data.City, len(data.Places))
+			}
+			if test.name == "nearby" {
+				first, second := data.Places[0], data.Places[1]
+				if first.ID != 1 || first.Distance == nil || *first.Distance != 0 ||
+					second.ID != 2 || second.Distance == nil || *second.Distance != 250 || data.Places[2].Distance != nil {
+					t.Fatalf("nearby markers must go first, got %+v", data.Places[:3])
+				}
+			} else if data.Places[0].ID != 105 || data.Places[0].Distance != nil {
+				t.Fatalf("city should preserve its order and have no distances: %+v", data.Places[0])
 			}
 		})
 	}

@@ -230,6 +230,18 @@ func (s *Store) TopPlaces(ctx context.Context, cityID int64, prior domain.RankPr
 	return scanPlaces(rows)
 }
 
+func (s *Store) CityMapPlaces(ctx context.Context, cityID int64, prior domain.RankPrior) ([]domain.Place, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
+		WHERE p.city_id = $1 AND p.hidden_at IS NULL AND p.lat IS NOT NULL
+		GROUP BY p.id, c.name
+		ORDER BY count(r.score) = 0, `+bayesianOrder(2, 3)+`, count(r.score) DESC, p.name, p.id`,
+		cityID, prior.Weight, int64(prior.Score))
+	if err != nil {
+		return nil, fmt.Errorf("заведения на карте города: %w", err)
+	}
+	return scanPlaces(rows)
+}
+
 func (s *Store) TopRatedPlaces(ctx context.Context, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
 		WHERE p.hidden_at IS NULL

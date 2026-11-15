@@ -109,6 +109,10 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(top) != 3 || top[0].ID != near || top[1].Rating.Count != 0 {
 		t.Fatalf("топ: %+v, %v", top, err)
 	}
+	mapPlaces, err := s.CityMapPlaces(ctx, city.ID, prior)
+	if err != nil || len(mapPlaces) != 2 || mapPlaces[0].ID != near || mapPlaces[1].ID != far {
+		t.Fatalf("карта города: %+v, %v", mapPlaces, err)
+	}
 
 	price := domain.Money{Minor: 29050, Currency: "RUB", Digits: 2}
 	dish, err := s.AddDish(ctx, domain.Dish{PlaceID: near, Name: "Классика", Price: &price}, 1, now)
@@ -391,6 +395,10 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if err := s.HidePlace(ctx, near, now); err != nil {
 		t.Fatal(err)
+	}
+	if mapPlaces, err := s.CityMapPlaces(ctx, city.ID, prior); err != nil ||
+		slices.ContainsFunc(mapPlaces, func(place domain.Place) bool { return place.ID == near || place.Point == nil }) {
+		t.Fatalf("карта не должна показывать скрытые заведения или места без координат: %+v, %v", mapPlaces, err)
 	}
 	if _, err := s.Place(ctx, near); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("скрытое заведение доступно: %v", err)
