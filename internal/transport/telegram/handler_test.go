@@ -1272,6 +1272,11 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 	if len(cat.hiddenPlaces) != 1 || cat.hiddenPlaces[0] != 5 {
 		t.Fatalf("второе нажатие hp:5 должно скрывать заведение: %+v", cat.hiddenPlaces)
 	}
+	calls = fb.listCalls()
+	hiddenMarkup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
+	if !strings.Contains(string(hiddenMarkup), "unhp:5") {
+		t.Fatalf("после скрытия ожидалась кнопка возврата unhp:5: %s", string(hiddenMarkup))
+	}
 }
 
 func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {

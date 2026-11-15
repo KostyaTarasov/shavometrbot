@@ -637,7 +637,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		}
 		h.logger.InfoContext(ctx, "заведение скрыто", "event", "place_hidden", "user_id", userID, "place_id", id)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.placeHiddenText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.placeHiddenText, markup: inline(button(t.btnModUnhidePlace, "unhp:"+strconv.FormatInt(id, 10)))})
 	case "unhp":
 		if err := h.catalog.UnhidePlace(ctx, id); err != nil {
 			h.fail(ctx, b, userID, lang, err)
