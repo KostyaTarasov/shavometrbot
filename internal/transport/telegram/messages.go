@@ -324,7 +324,9 @@ type texts struct {
 	wSavedPrefix            string
 	wDragHint               string
 	wNearbyHdr              string
+	wNearbyShortHdr         string
 	wNearbyExtHdr           string
+	wNearbyExtShortHdr      string
 	wTabPlaces              string
 	wTabDishes              string
 	wSortNear               string
@@ -586,7 +588,9 @@ var locales = map[domain.Lang]texts{
 		wSavedPrefix:           "Твоя оценка",
 		wDragHint:              "Потяни ползунок →",
 		wNearbyHdr:             "📍 Рядом с тобой",
+		wNearbyShortHdr:        "📍 Рядом",
 		wNearbyExtHdr:          "📍 Ближайшие в 10 км",
+		wNearbyExtShortHdr:     "📍 В 10 км",
 		wTabPlaces:             "🌯 Заведения",
 		wTabDishes:             "🍽 Блюда",
 		wSortNear:              "По расстоянию ↕",
@@ -859,7 +863,9 @@ var locales = map[domain.Lang]texts{
 		wSavedPrefix:           "Your rating",
 		wDragHint:              "Drag slider →",
 		wNearbyHdr:             "📍 Near you",
+		wNearbyShortHdr:        "📍 Nearby",
 		wNearbyExtHdr:          "📍 Within 10 km",
+		wNearbyExtShortHdr:     "📍 10 km",
 		wTabPlaces:             "🌯 Places",
 		wTabDishes:             "🍽 Dishes",
 		wSortNear:              "By distance ↕",
@@ -1132,7 +1138,9 @@ var locales = map[domain.Lang]texts{
 		wSavedPrefix:           "შენი შეფასება",
 		wDragHint:              "გაასრიალე →",
 		wNearbyHdr:             "📍 შენთან ახლოს",
+		wNearbyShortHdr:        "📍 ახლოს",
 		wNearbyExtHdr:          "📍 უახლოესი 10 კმ-ში",
+		wNearbyExtShortHdr:     "📍 10 კმ-ში",
 		wTabPlaces:             "🌯 ობიექტები",
 		wTabDishes:             "🍽 კერძები",
 		wSortNear:              "მანძილით ↕",

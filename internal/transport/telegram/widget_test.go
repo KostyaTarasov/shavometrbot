@@ -183,6 +183,7 @@ func TestListWidgetHTMLSizeGuard(t *testing.T) {
 		"HapticFeedback",
 		`request("seen")`,
 		"--brd:",
+		"fitTitle",
 	} {
 		if !strings.Contains(listWidgetHTML, needle) {
 			t.Errorf("в HTML виджета списка отсутствует %q", needle)
@@ -257,8 +258,15 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 		t.Fatalf("chat_data рядом %d байт или некорректный UTF-8", len(nearData))
 	}
 	var parsedNear listWidgetData
-	if err := json.Unmarshal([]byte(nearData), &parsedNear); err != nil || parsedNear.Ref != "ABCDEFGHIJKLMNOPQRSTUVWXYZ" || len(parsedNear.Items) != 5 {
-		t.Fatalf("ожидалась идентификатор без координат ABCDEFGHIJKLMNOPQRSTUVWXYZ, получено: %+v err=%v", parsedNear, err)
+	if err := json.Unmarshal([]byte(nearData), &parsedNear); err != nil || parsedNear.Ref != "ABCDEFGHIJKLMNOPQRSTUVWXYZ" ||
+		parsedNear.ShortTitle != tr(domain.LangKA).wNearbyExtShortHdr || len(parsedNear.Items) != 5 {
+		t.Fatalf("ожидалась идентификатор без координат ABCDEFGHIJKLMNOPQRSTUVWXYZ и короткий заголовок, получено: %+v err=%v", parsedNear, err)
+	}
+	nearShortSpec := nearbyListWidget(domain.LangRU, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", places, 5, false)
+	_, _, _, nearShortData := nearShortSpec.params(false)
+	var parsedNearShort listWidgetData
+	if err := json.Unmarshal([]byte(nearShortData), &parsedNearShort); err != nil || parsedNearShort.ShortTitle != tr(domain.LangRU).wNearbyShortHdr {
+		t.Fatalf("ожидался короткий заголовок рядом %q, получено: %+v err=%v", tr(domain.LangRU).wNearbyShortHdr, parsedNearShort, err)
 	}
 	if item := parsedNear.Items[1]; !strings.HasPrefix(item.Name, osmUncertainIcon) || !strings.HasPrefix(item.Sub, "1.2 ") {
 		t.Fatalf("пометка или число перед единицей расстояния обрезались в списке рядом: %+v", item)

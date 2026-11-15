@@ -26,12 +26,13 @@ const (
 )
 
 type listWidgetSpec struct {
-	mode  string
-	ref   string
-	title string
-	total int
-	items []listWidgetRow
-	lang  domain.Lang
+	mode       string
+	ref        string
+	title      string
+	shortTitle string
+	total      int
+	items      []listWidgetRow
+	lang       domain.Lang
 }
 
 type listWidgetRow struct {
@@ -44,17 +45,18 @@ type listWidgetRow struct {
 }
 
 type listWidgetData struct {
-	Mode  string          `json:"m"`
-	Ref   string          `json:"r"`
-	Title string          `json:"t,omitempty"`
-	Tab   string          `json:"b"`
-	Sort  int             `json:"o"`
-	Page  int             `json:"g"`
-	Total int             `json:"n"`
-	Probe int             `json:"p,omitempty"`
-	Err   string          `json:"e,omitempty"`
-	UI    *[10]string     `json:"u,omitempty"`
-	Items []listWidgetRow `json:"x"`
+	Mode       string          `json:"m"`
+	Ref        string          `json:"r"`
+	Title      string          `json:"t,omitempty"`
+	ShortTitle string          `json:"s,omitempty"`
+	Tab        string          `json:"b"`
+	Sort       int             `json:"o"`
+	Page       int             `json:"g"`
+	Total      int             `json:"n"`
+	Probe      int             `json:"p,omitempty"`
+	Err        string          `json:"e,omitempty"`
+	UI         *[10]string     `json:"u,omitempty"`
+	Items      []listWidgetRow `json:"x"`
 }
 
 type listQuery struct {
@@ -77,18 +79,20 @@ func nearbyListWidget(lang domain.Lang, ref string, places []domain.Place, total
 	if total < len(places) {
 		total = len(places)
 	}
-	mode, title := "n", tr(lang).wNearbyHdr
+	t := tr(lang)
+	mode, title, shortTitle := "n", t.wNearbyHdr, t.wNearbyShortHdr
 	if extended {
-		mode, title = "nx", tr(lang).wNearbyExtHdr
+		mode, title, shortTitle = "nx", t.wNearbyExtHdr, t.wNearbyExtShortHdr
 	}
 	return &widgetSpec{
 		list: &listWidgetSpec{
-			mode:  mode,
-			ref:   ref,
-			title: title,
-			total: total,
-			items: placeListRows(lang, pagePlaces, true),
-			lang:  lang,
+			mode:       mode,
+			ref:        ref,
+			title:      title,
+			shortTitle: shortTitle,
+			total:      total,
+			items:      placeListRows(lang, pagePlaces, true),
+			lang:       lang,
 		},
 	}
 }
@@ -199,16 +203,17 @@ func buildListChatData(spec listWidgetSpec, probe bool) string {
 		p = 1
 	}
 	return marshalListWidgetData(listWidgetData{
-		Mode:  spec.mode,
-		Ref:   spec.ref,
-		Title: spec.title,
-		Tab:   "p",
-		Sort:  0,
-		Page:  0,
-		Total: spec.total,
-		Probe: p,
-		UI:    &ui,
-		Items: spec.items,
+		Mode:       spec.mode,
+		Ref:        spec.ref,
+		Title:      spec.title,
+		ShortTitle: spec.shortTitle,
+		Tab:        "p",
+		Sort:       0,
+		Page:       0,
+		Total:      spec.total,
+		Probe:      p,
+		UI:         &ui,
+		Items:      spec.items,
 	})
 }
 
@@ -224,6 +229,7 @@ func buildListErrorData(errText string) string {
 
 func marshalListWidgetData(d listWidgetData) string {
 	d.Title = truncateUTF8Bytes(d.Title, maxListTitleBytes)
+	d.ShortTitle = truncateUTF8Bytes(d.ShortTitle, maxListTitleBytes)
 	d.Err = truncateUTF8Bytes(d.Err, maxErrBytes)
 	nameLim, subLim := 96, 54
 	if d.UI != nil {

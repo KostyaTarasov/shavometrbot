@@ -73,6 +73,7 @@ button { font-family: inherit; cursor: pointer; }
     m: "c",
     r: "",
     t: "Шавометр",
+    s: "",
     b: "p",
     o: 0,
     g: 0,
@@ -84,10 +85,18 @@ button { font-family: inherit; cursor: pointer; }
   };
   var busy = false, statusMsg = "", probed = false, reqTimes = [];
 
+  function $(id) { return document.getElementById(id); }
   function fmt(v) { return nf.format(v / 10); }
   function haptic() {
     if (w.HapticFeedback && w.HapticFeedback.selectionChanged) {
       try { w.HapticFeedback.selectionChanged(); } catch (e) {}
+    }
+  }
+  function fitTitle() {
+    var ttl = $("ttl");
+    ttl.textContent = state.t || "Шавометр";
+    if (state.s && ttl.clientWidth > 0 && ttl.scrollWidth > ttl.clientWidth) {
+      ttl.textContent = state.s;
     }
   }
   function canRequest() {
@@ -130,7 +139,7 @@ button { font-family: inherit; cursor: pointer; }
     return true;
   }
   function buildRows(paneId) {
-    var pane = document.getElementById(paneId);
+    var pane = $(paneId);
     var out = [];
     for (var i = 0; i < 5; i++) {
       var btn = document.createElement("button");
@@ -163,7 +172,7 @@ button { font-family: inherit; cursor: pointer; }
 
   function fillPane(rows, empId, active) {
     var items = active ? (state.x || []) : [];
-    var emp = document.getElementById(empId);
+    var emp = $(empId);
     emp.textContent = (state.u && state.u[4]) || "";
     emp.className = active && items.length === 0 ? "emp" : "emp hid";
     for (var i = 0; i < 5; i++) {
@@ -194,34 +203,26 @@ button { font-family: inherit; cursor: pointer; }
   }
   function render() {
     var u = state.u || [];
-    document.getElementById("ttl").textContent = state.t || "Шавометр";
-    document.getElementById("tbp").textContent = u[0] || "🌯";
-    document.getElementById("tbd").textContent = u[1] || "🍽";
-    document.getElementById("tbp").className = state.b === "d" ? "tab" : "tab on";
-    document.getElementById("tbd").className = state.b === "d" ? "tab on" : "tab";
-    document.getElementById("srt").textContent = state.o === 1 ? (u[3] || "★") : (u[2] || "★");
+    $("tbp").textContent = u[0] || "🌯";
+    $("tbd").textContent = u[1] || "🍽";
+    $("tbp").className = state.b === "d" ? "tab" : "tab on";
+    $("tbd").className = state.b === "d" ? "tab on" : "tab";
+    $("srt").textContent = state.o === 1 ? (u[3] || "★") : (u[2] || "★");
+    fitTitle();
     var isDish = state.b === "d";
-    document.getElementById("pp").className = isDish ? "pane off" : "pane";
-    document.getElementById("pd").className = isDish ? "pane" : "pane off";
+    $("pp").className = isDish ? "pane off" : "pane";
+    $("pd").className = isDish ? "pane" : "pane off";
     fillPane(pRows, "ep", !isDish);
     fillPane(dRows, "ed", isDish);
     var pages = Math.max(1, Math.ceil((state.n || 0) / 5));
     var hasPrev = !busy && state.g > 0;
     var hasNext = !busy && (state.g + 1) < pages;
-    document.getElementById("ftr").className = pages > 1 || busy || state.e ? "ftr" : "ftr hid";
-    document.getElementById("prv").className = pages === 1 ? "pg hid" : hasPrev ? "pg" : "pg dis";
-    document.getElementById("nxt").className = pages === 1 ? "pg hid" : hasNext ? "pg" : "pg dis";
-    var inf = document.getElementById("inf");
-    if (state.e) {
-      inf.className = "inf err";
-      inf.textContent = state.e;
-    } else if (busy && statusMsg) {
-      inf.className = "inf";
-      inf.textContent = statusMsg;
-    } else {
-      inf.className = "inf";
-      inf.textContent = (state.g + 1) + " / " + pages;
-    }
+    $("ftr").className = pages > 1 || busy || state.e ? "ftr" : "ftr hid";
+    $("prv").className = pages === 1 ? "pg hid" : hasPrev ? "pg" : "pg dis";
+    $("nxt").className = pages === 1 ? "pg hid" : hasNext ? "pg" : "pg dis";
+    var inf = $("inf");
+    inf.className = state.e ? "inf err" : "inf";
+    inf.textContent = state.e || (busy && statusMsg ? statusMsg : (state.g + 1) + " / " + pages);
   }
   function applyData(raw) {
     if (!raw) return;
@@ -229,6 +230,7 @@ button { font-family: inherit; cursor: pointer; }
       var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (!parsed || typeof parsed !== "object") return;
       if (parsed.m) {
+        if (parsed.t) state.s = "";
         for (var k in parsed) state[k] = parsed[k];
       }
       state.e = parsed.e ? String(parsed.e) : "";
@@ -257,6 +259,7 @@ button { font-family: inherit; cursor: pointer; }
   }
   applyData(w.chatData);
   render();
+  window.addEventListener("resize", fitTitle);
   if (state.p === 1 && !probed && w.request) {
     probed = true;
     reqTimes.push(Date.now());
@@ -268,19 +271,19 @@ button { font-family: inherit; cursor: pointer; }
       render();
     });
   }
-  document.getElementById("tbp").addEventListener("click", function () {
+  $("tbp").addEventListener("click", function () {
     if (state.b !== "p") loadList("p", state.o, 0);
   });
-  document.getElementById("tbd").addEventListener("click", function () {
+  $("tbd").addEventListener("click", function () {
     if (state.b !== "d") loadList("d", state.o, 0);
   });
-  document.getElementById("srt").addEventListener("click", function () {
+  $("srt").addEventListener("click", function () {
     loadList(state.b, state.o === 1 ? 0 : 1, 0);
   });
-  document.getElementById("prv").addEventListener("click", function () {
+  $("prv").addEventListener("click", function () {
     if (state.g > 0) loadList(state.b, state.o, state.g - 1);
   });
-  document.getElementById("nxt").addEventListener("click", function () {
+  $("nxt").addEventListener("click", function () {
     var pages = Math.max(1, Math.ceil((state.n || 0) / 5));
     if (state.g + 1 < pages) loadList(state.b, state.o, state.g + 1);
   });
