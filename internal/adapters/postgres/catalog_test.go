@@ -154,6 +154,12 @@ func TestCatalogQueries(t *testing.T) {
 	if revs, err := s.DishReviews(ctx, dish, 3); err != nil || len(revs) != 0 {
 		t.Fatalf("отзыв блюда не скрыт: %+v, %v", revs, err)
 	}
+	if err := s.SaveDishReview(ctx, dish, 2, "Новый текст", "", now); err != nil {
+		t.Fatal(err)
+	}
+	if revs, err := s.DishReviews(ctx, dish, 3); err != nil || len(revs) != 1 || revs[0].Text != "Новый текст" || revs[0].PhotoFileID != "" {
+		t.Fatalf("скрытое фото вернулось с новым отзывом: %+v, %v", revs, err)
+	}
 	if err := s.DeleteDishRating(ctx, dish, 1); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("удаление чужой оценки блюда: %v", err)
 	}

@@ -733,7 +733,7 @@ func (s *Store) DishReviews(ctx context.Context, dishID int64, limit int) ([]dom
 }
 
 func (s *Store) HidePlaceReview(ctx context.Context, placeID, userID int64, now time.Time) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE place_ratings SET media_hidden_at = $3 WHERE place_id = $1 AND user_id = $2 AND media_hidden_at IS NULL`, placeID, userID, now)
+	tag, err := s.pool.Exec(ctx, `UPDATE place_ratings SET review = '', photo_file_id = '', media_hidden_at = $3 WHERE place_id = $1 AND user_id = $2 AND media_hidden_at IS NULL`, placeID, userID, now)
 	if err != nil {
 		return err
 	}
@@ -744,7 +744,7 @@ func (s *Store) HidePlaceReview(ctx context.Context, placeID, userID int64, now 
 }
 
 func (s *Store) HideDishReview(ctx context.Context, dishID, userID int64, now time.Time) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE dish_ratings SET media_hidden_at = $3 WHERE dish_id = $1 AND user_id = $2 AND media_hidden_at IS NULL`, dishID, userID, now)
+	tag, err := s.pool.Exec(ctx, `UPDATE dish_ratings SET review = '', photo_file_id = '', media_hidden_at = $3 WHERE dish_id = $1 AND user_id = $2 AND media_hidden_at IS NULL`, dishID, userID, now)
 	if err != nil {
 		return err
 	}
