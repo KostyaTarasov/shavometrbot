@@ -34,6 +34,7 @@ type fakeRepo struct {
 	contributions int
 	reportExists  bool
 	reportSince   time.Time
+	reviewSince   time.Time
 	reports       []string
 	review        string
 	photo         string
@@ -203,14 +204,14 @@ func (f *fakeRepo) ReportDish(_ context.Context, _, _ int64, reason domain.Repor
 	return !f.reportExists, nil
 }
 
-func (f *fakeRepo) SavePlaceReview(_ context.Context, _, _ int64, review, photo string, _ time.Time) error {
-	f.review, f.photo = review, photo
-	return nil
+func (f *fakeRepo) SavePlaceReview(_ context.Context, _, _ int64, review, photo string, since, _ time.Time) (bool, error) {
+	f.review, f.photo, f.reviewSince = review, photo, since
+	return photo != "", nil
 }
 
-func (f *fakeRepo) SaveDishReview(_ context.Context, _, _ int64, review, photo string, _ time.Time) error {
-	f.review, f.photo = review, photo
-	return nil
+func (f *fakeRepo) SaveDishReview(_ context.Context, _, _ int64, review, photo string, since, _ time.Time) (bool, error) {
+	f.review, f.photo, f.reviewSince = review, photo, since
+	return photo != "", nil
 }
 
 func (f *fakeRepo) HidePlaceReview(_ context.Context, placeID, _ int64, _ time.Time) error {
@@ -501,17 +502,19 @@ func TestRateAntiSpamAndReports(t *testing.T) {
 		t.Fatalf("повторная жалоба на блюдо не должна считаться новой: created=%v, %v", created, err)
 	}
 	repo.reportExists = false
-	if err := svc.SavePlaceReview(t.Context(), 1, 1, "", ""); !errors.Is(err, domain.ErrValidation) {
+	if _, err := svc.SavePlaceReview(t.Context(), 1, 1, "", ""); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("пустой отзыв: %v", err)
 	}
-	if err := svc.SavePlaceReview(t.Context(), 1, 1, strings.Repeat("а", maxReviewLen+1), ""); !errors.Is(err, domain.ErrValidation) {
+	if _, err := svc.SavePlaceReview(t.Context(), 1, 1, strings.Repeat("а", maxReviewLen+1), ""); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("длинный отзыв: %v", err)
 	}
-	if err := svc.SavePlaceReview(t.Context(), 1, 1, "  Сочная   шаурма ", "file_123"); err != nil {
-		t.Fatal(err)
+	fixedNow := time.Date(2026, time.November, 15, 13, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return fixedNow }
+	if fresh, err := svc.SavePlaceReview(t.Context(), 1, 1, "  Сочная   шаурма ", "file_123"); err != nil || !fresh {
+		t.Fatalf("новое фото: fresh=%v, %v", fresh, err)
 	}
-	if repo.review != "Сочная шаурма" || repo.photo != "file_123" {
-		t.Fatalf("отзыв и фото: %q, %q", repo.review, repo.photo)
+	if repo.review != "Сочная шаурма" || repo.photo != "file_123" || !repo.reviewSince.Equal(fixedNow.Add(-24*time.Hour)) {
+		t.Fatalf("отзыв, фото и окно суток: %q, %q, %s", repo.review, repo.photo, repo.reviewSince)
 	}
 	if err := svc.HidePlaceReview(t.Context(), 1, 2); err != nil || len(repo.hidden) != 1 {
 		t.Fatalf("скрытие отзыва: %v", err)

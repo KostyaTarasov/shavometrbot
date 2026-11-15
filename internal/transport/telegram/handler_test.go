@@ -252,6 +252,7 @@ type stubCatalog struct {
 	hiddenPlaces   []int64
 	unhiddenPlaces []int64
 	reportedIDs    []int64
+	photoPlaces    []int64
 	reportReasons  []domain.ReportReason
 	userRatings    []domain.UserRating
 	reminders      map[int64]bool
@@ -283,8 +284,12 @@ func (c *stubCatalog) ReportDish(_ context.Context, _, dishID int64, reason doma
 	return domain.Dish{}, false, domain.ErrNotFound
 }
 
-func (c *stubCatalog) SavePlaceReview(context.Context, int64, int64, string, string) error {
-	return nil
+func (c *stubCatalog) SavePlaceReview(_ context.Context, _, placeID int64, _, photo string) (bool, error) {
+	fresh := photo != "" && !slices.Contains(c.photoPlaces, placeID)
+	if photo != "" {
+		c.photoPlaces = append(c.photoPlaces, placeID)
+	}
+	return fresh, nil
 }
 
 func (c *stubCatalog) HidePlace(_ context.Context, placeID int64) error {
@@ -1244,6 +1249,21 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 	last = calls[len(calls)-1]
 	if last.body["chat_id"] != "900" || !strings.Contains(last.body["text"].(string), "Шаурма №1") {
 		t.Fatalf("ожидалось уведомление администратору 900 о новом фото в отзыве: %+v", last)
+	}
+
+	before := len(calls)
+	users.dialog = domain.Dialog{Step: domain.StepPlaceReview, TargetID: 5}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat:  models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From:  &models.User{ID: 10},
+			Photo: []models.PhotoSize{{FileID: "ph_again"}},
+		},
+	})
+	for _, c := range fb.listCalls()[before:] {
+		if c.body["chat_id"] == "900" {
+			t.Fatalf("повторное фото к той же оценке в течение суток не должно снова уведомлять администратора: %+v", c)
+		}
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{

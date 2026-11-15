@@ -135,14 +135,24 @@ func TestCatalogQueries(t *testing.T) {
 	if sc, err := s.UserPlaceScore(ctx, near, 999); err != nil || sc != 0 {
 		t.Fatalf("UserPlaceScore без оценки: %d, %v", sc, err)
 	}
-	if err := s.SaveDishReview(ctx, dish, 2, "Лучшая в центре", "photo_1", now); err != nil {
-		t.Fatal(err)
+	daySince := now.Add(-24 * time.Hour)
+	if fresh, err := s.SaveDishReview(ctx, dish, 2, "Лучшая в центре", "photo_1", daySince, now); err != nil || !fresh {
+		t.Fatalf("первое фото к оценке должно уведомлять модераторов: fresh=%v, %v", fresh, err)
+	}
+	if fresh, err := s.SaveDishReview(ctx, dish, 2, "", "photo_spam", daySince, now); err != nil || fresh {
+		t.Fatalf("замена фото в течение суток не должна снова уведомлять: fresh=%v, %v", fresh, err)
+	}
+	if fresh, err := s.SaveDishReview(ctx, dish, 2, "", "photo_1", now.Add(time.Hour), now.Add(25*time.Hour)); err != nil || !fresh {
+		t.Fatalf("замена фото через сутки должна снова уведомлять: fresh=%v, %v", fresh, err)
+	}
+	if fresh, err := s.SaveDishReview(ctx, dish, 2, "Лучшая в центре", "", daySince, now); err != nil || fresh {
+		t.Fatalf("отзыв без фото не уведомляет: fresh=%v, %v", fresh, err)
 	}
 	revs, err := s.DishReviews(ctx, dish, 3)
 	if err != nil || len(revs) != 1 || revs[0].Author != "" || revs[0].Text != "Лучшая в центре" || revs[0].PhotoFileID != "photo_1" {
 		t.Fatalf("отзывы блюда (автор без согласия должен быть скрыт): %+v, %v", revs, err)
 	}
-	if err := s.SavePlaceReview(ctx, near, 1, "Сочная", "", now); err != nil {
+	if _, err := s.SavePlaceReview(ctx, near, 1, "Сочная", "", daySince, now); err != nil {
 		t.Fatal(err)
 	}
 	if pRevs, err := s.PlaceReviews(ctx, near, 3); err != nil || len(pRevs) != 1 || pRevs[0].Author != "Автор" {
@@ -154,7 +164,16 @@ func TestCatalogQueries(t *testing.T) {
 	if revs, err := s.DishReviews(ctx, dish, 3); err != nil || len(revs) != 0 {
 		t.Fatalf("отзыв блюда не скрыт: %+v, %v", revs, err)
 	}
-	if err := s.SaveDishReview(ctx, dish, 2, "Новый текст", "", now); err != nil {
+	if _, err := s.SaveDishReview(ctx, dish, 2, "Новый текст", "", daySince, now); err != nil {
+		t.Fatal(err)
+	}
+	if fresh, err := s.SaveDishReview(ctx, dish, 2, "", "photo_after_hide", daySince, now); err != nil || !fresh {
+		t.Fatalf("фото после скрытия модератором должно уведомлять: fresh=%v, %v", fresh, err)
+	}
+	if err := s.HideDishReview(ctx, dish, 2, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveDishReview(ctx, dish, 2, "Новый текст", "", daySince, now); err != nil {
 		t.Fatal(err)
 	}
 	if revs, err := s.DishReviews(ctx, dish, 3); err != nil || len(revs) != 1 || revs[0].Text != "Новый текст" || revs[0].PhotoFileID != "" {
@@ -190,7 +209,7 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RatePlace(ctx, near, 1, 45, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SavePlaceReview(ctx, near, 1, "Сочная", "", now); err != nil {
+	if _, err := s.SavePlaceReview(ctx, near, 1, "Сочная", "", daySince, now); err != nil {
 		t.Fatal(err)
 	}
 	d, err := s.Dish(ctx, dish)
@@ -347,7 +366,6 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	daySince := now.Add(-24 * time.Hour)
 	if fresh, err := s.ReportDish(ctx, 1, closingDish, domain.ReportWrongInfo, daySince, now); err != nil || !fresh {
 		t.Fatalf("жалоба на блюдо: fresh=%v, %v", fresh, err)
 	}
@@ -553,10 +571,10 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RateDish(ctx, dishOneFive, 16, 48, yesterdaySince, 3, yesterday); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SavePlaceReview(ctx, oneFive, 16, "Вчерашняя шаурма", "photo_prev_place", now); err != nil {
+	if _, err := s.SavePlaceReview(ctx, oneFive, 16, "Вчерашняя шаурма", "photo_prev_place", daySince, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveDishReview(ctx, dishOneFive, 16, "Вчерашнее блюдо", "photo_prev_dish", now); err != nil {
+	if _, err := s.SaveDishReview(ctx, dishOneFive, 16, "Вчерашнее блюдо", "photo_prev_dish", daySince, now); err != nil {
 		t.Fatal(err)
 	}
 	if count, err := s.DailyRatings(ctx, 16, since); err != nil || count != 0 {

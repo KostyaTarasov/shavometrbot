@@ -69,8 +69,8 @@ type Catalog interface {
 	CanRate(ctx context.Context, userID int64) error
 	RatePlace(ctx context.Context, userID, placeID int64, s domain.Score) error
 	RateDish(ctx context.Context, userID, dishID int64, s domain.Score) error
-	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) error
-	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) error
+	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) (bool, error)
+	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) (bool, error)
 	HidePlaceReview(ctx context.Context, placeID, userID int64) error
 	HideDishReview(ctx context.Context, dishID, userID int64) error
 	DeletePlaceRating(ctx context.Context, userID, placeID int64) error
@@ -952,7 +952,8 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 		save, show = h.catalog.SavePlaceReview, h.showPlace
 		target = "place"
 	}
-	if err := save(ctx, userID, id, reviewText, photoID); err != nil {
+	freshPhoto, err := save(ctx, userID, id, reviewText, photoID)
+	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return false
 	}
@@ -960,7 +961,7 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, view{text: tr(lang).reviewSavedText, markup: mainMenu(lang)})
 	show(ctx, b, userID, lang, id)
-	if photoID != "" {
+	if freshPhoto {
 		if place {
 			if p, _, err := h.catalog.Place(ctx, id); err == nil {
 				h.notifyAdmins(ctx, b, true, p.ID, func(t texts) string {

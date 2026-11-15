@@ -687,22 +687,28 @@ func (t ratingTable) sql(query string) string {
 	return fmt.Sprintf(query, t.name, t.idColumn)
 }
 
-func (s *Store) SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) error {
-	return s.saveReview(ctx, placeRatings, placeID, userID, review, photoFileID, now)
+func (s *Store) SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, since, now time.Time) (bool, error) {
+	return s.saveReview(ctx, placeRatings, placeID, userID, review, photoFileID, since, now)
 }
 
-func (s *Store) SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, now time.Time) error {
-	return s.saveReview(ctx, dishRatings, dishID, userID, review, photoFileID, now)
+func (s *Store) SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, since, now time.Time) (bool, error) {
+	return s.saveReview(ctx, dishRatings, dishID, userID, review, photoFileID, since, now)
 }
 
-func (s *Store) saveReview(ctx context.Context, t ratingTable, id, userID int64, review, photoFileID string, now time.Time) error {
-	tag, err := s.pool.Exec(ctx, t.sql(`UPDATE %[1]s
+func (s *Store) saveReview(ctx context.Context, t ratingTable, id, userID int64, review, photoFileID string, since, now time.Time) (bool, error) {
+	var freshPhoto bool
+	err := s.pool.QueryRow(ctx, t.sql(`WITH prev AS (
+			SELECT photo_file_id, updated_at FROM %[1]s WHERE %[2]s = $1 AND user_id = $2
+		)
+		UPDATE %[1]s
 		SET review = CASE WHEN $3 <> '' THEN $3 ELSE review END,
 			photo_file_id = CASE WHEN $4 <> '' THEN $4 ELSE photo_file_id END,
 			media_hidden_at = NULL,
-			updated_at = $5
-		WHERE %[2]s = $1 AND user_id = $2`), id, userID, review, photoFileID, now)
-	return affected(tag, err)
+			updated_at = $6
+		WHERE %[2]s = $1 AND user_id = $2
+		RETURNING $4 <> '' AND EXISTS (SELECT 1 FROM prev WHERE prev.photo_file_id = '' OR prev.updated_at < $5)`),
+		id, userID, review, photoFileID, since, now).Scan(&freshPhoto)
+	return freshPhoto, notFound(err)
 }
 
 func (s *Store) PlaceReviews(ctx context.Context, placeID int64, limit int) ([]domain.Review, error) {
