@@ -363,6 +363,13 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(mergedDishes) != 2 || mergedDishes[0].Rating != (domain.Rating{Score: 45, Count: 2}) {
 		t.Fatalf("блюда после объединения: %+v, %v", mergedDishes, err)
 	}
+	newDishID, err := s.AddDish(ctx, domain.Dish{PlaceID: dupPlace, Name: "С сыром", Price: &price}, 1, now)
+	if err != nil {
+		t.Fatalf("сохранение блюда после объединения: %v", err)
+	}
+	if newDish, err := s.Dish(ctx, newDishID); err != nil || newDish.PlaceID != near || newDish.Price == nil || *newDish.Price != price {
+		t.Fatalf("блюдо должно появиться в основном заведении с введённой ценой: %+v, %v", newDish, err)
+	}
 	if err := s.HideDish(ctx, dupDishNew, now); err != nil {
 		t.Fatal(err)
 	}
@@ -377,6 +384,9 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if _, err := s.Place(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("дубль скрытого целевого заведения доступен: %v", err)
+	}
+	if _, err := s.AddDish(ctx, domain.Dish{PlaceID: dupPlace, Name: "Без цены"}, 1, now); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("сохранение блюда в скрытом заведении: %v", err)
 	}
 
 	if count, err := s.DailyRatings(ctx, 2, now.Add(-time.Hour)); err != nil || count != 2 {

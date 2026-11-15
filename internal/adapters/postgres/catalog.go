@@ -25,6 +25,8 @@ const placeJoins = `FROM places p
 	JOIN cities c ON c.id = p.city_id
 	LEFT JOIN place_ratings r ON r.place_id = p.id`
 
+const visiblePlaceID = `p.id = COALESCE((SELECT merged_into FROM places WHERE id = $1), $1) AND p.hidden_at IS NULL`
+
 func bayesianOrder(weightParam, scoreParam int) string {
 	return fmt.Sprintf("(coalesce(sum(r.score), 0) + $%d::bigint * $%d::bigint)::numeric / GREATEST(count(r.score) + $%d::bigint, 1) DESC",
 		weightParam, scoreParam, weightParam)
@@ -95,7 +97,7 @@ func (s *Store) UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OS
 
 func (s *Store) Place(ctx context.Context, id int64) (domain.Place, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
-		WHERE p.id = COALESCE((SELECT merged_into FROM places WHERE id = $1), $1) AND p.hidden_at IS NULL GROUP BY p.id, c.name`, id)
+		WHERE `+visiblePlaceID+` GROUP BY p.id, c.name`, id)
 	if err != nil {
 		return domain.Place{}, err
 	}
@@ -300,12 +302,17 @@ func (s *Store) AddDish(ctx context.Context, d domain.Dish, userID int64, now ti
 	}
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO dishes (place_id, name, price_minor, currency, price_updated_at, price_updated_by, created_by, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, d.PlaceID, d.Name, price, currency, priceAt, priceBy, userID, now).Scan(&id)
+		SELECT p.id, $2, $3, $4, $5, $6, $7, $8
+		FROM places p WHERE `+visiblePlaceID+` FOR SHARE OF p
+		RETURNING id`, d.PlaceID, d.Name, price, currency, priceAt, priceBy, userID, now).Scan(&id)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return 0, domain.ValidationError(domain.ErrDuplicateDish)
 	}
-	return id, err
+	if err != nil {
+		return 0, fmt.Errorf("добавление блюда: %w", notFound(err))
+	}
+	return id, nil
 }
 
 func (s *Store) UpdateDishPrice(ctx context.Context, dishID int64, price domain.Money, userID int64, now time.Time) error {
