@@ -513,7 +513,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	case "rvp", "rvd":
 		step := domain.StepDishReview
 		if action == "rvp" {
-			step = domain.StepPlaceReview
+			step, id = domain.StepPlaceReview, h.placeID(ctx, id)
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: step, TargetID: id})
 		h.send(ctx, b, userID, view{text: t.askReviewText, markup: stepKeyboard(lang, t.phReview)})
@@ -534,7 +534,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	case "xp", "xd":
 		target, remove, show := "dish", h.catalog.DeleteDishRating, h.showDish
 		if action == "xp" {
-			target, remove, show = "place", h.catalog.DeletePlaceRating, h.showPlace
+			target, remove, show, id = "place", h.catalog.DeletePlaceRating, h.showPlace, h.placeID(ctx, id)
 		}
 		err := remove(ctx, userID, id)
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
@@ -807,6 +807,13 @@ func (h *Handler) placeAt(ctx context.Context, b *bot.Bot, userID int64, lang do
 	h.askPlaceName(ctx, b, userID, lang, d)
 }
 
+func (h *Handler) placeID(ctx context.Context, id int64) int64 {
+	if p, _, err := h.catalog.Place(ctx, id); err == nil {
+		return p.ID
+	}
+	return id
+}
+
 func (h *Handler) userTargetScore(ctx context.Context, userID int64, place bool, id int64) domain.Score {
 	if place {
 		score, _ := h.catalog.UserPlaceScore(ctx, userID, id)
@@ -924,20 +931,20 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, score domain.Score, source string) {
 	rate := h.catalog.RateDish
 	target := "dish"
+	var dishes []domain.Dish
 	if place {
+		p, dList, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		id, dishes = p.ID, dList
 		rate = h.catalog.RatePlace
 		target = "place"
 	}
 	if err := rate(ctx, userID, id, score); err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
-	}
-	var dishes []domain.Dish
-	if place {
-		if p, dList, err := h.catalog.Place(ctx, id); err == nil {
-			id = p.ID
-			dishes = dList
-		}
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", source)
 	h.recordEvent(ctx, userID, domain.EventRatingSaved, source, false)
@@ -1291,7 +1298,13 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
 		return
 	}
-	saved, err := h.catalog.ToggleSavedPlace(ctx, userID, placeID)
+	place, dishes, err := h.catalog.Place(ctx, placeID)
+	if err != nil {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	saved, err := h.catalog.ToggleSavedPlace(ctx, userID, place.ID)
 	if err != nil {
 		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
 		h.fail(ctx, b, userID, lang, err)
@@ -1304,18 +1317,16 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 	if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast}); err != nil {
 		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", userID)...)
 	}
-	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", placeID, "saved", saved)
+	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", place.ID, "saved", saved)
 	if q.Message.Message != nil {
-		if place, dishes, pErr := h.catalog.Place(ctx, placeID); pErr == nil {
-			myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
-			v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID))
-			if _, eErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
-				ChatID:      q.Message.Message.Chat.ID,
-				MessageID:   q.Message.Message.ID,
-				ReplyMarkup: v.markup,
-			}); eErr != nil {
-				h.logger.WarnContext(ctx, "не удалось обновить кнопки карточки", ErrorAttrs(eErr, "event", "edit_markup_failed", "user_id", userID)...)
-			}
+		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
+		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID))
+		if _, eErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
+			ChatID:      q.Message.Message.Chat.ID,
+			MessageID:   q.Message.Message.ID,
+			ReplyMarkup: v.markup,
+		}); eErr != nil {
+			h.logger.WarnContext(ctx, "не удалось обновить кнопки карточки", ErrorAttrs(eErr, "event", "edit_markup_failed", "user_id", userID)...)
 		}
 	}
 }

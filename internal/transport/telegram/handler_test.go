@@ -1164,6 +1164,28 @@ func TestHandlerMergedPlaceButtonsUseTarget(t *testing.T) {
 	if _, stale := cat.placeScores[9]; stale || cat.placeScores[5] != 48 {
 		t.Fatalf("оценка из старого виджета дубля должна сохраняться для основного заведения: %+v", cat.placeScores)
 	}
+
+	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "sp:9:4")
+	if _, stale := cat.placeScores[9]; stale || cat.placeScores[5] != 40 {
+		t.Fatalf("оценка кнопкой из старой карточки дубля должна сохраняться для основного заведения: %+v", cat.placeScores)
+	}
+
+	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "rvp:9")
+	if users.dialog.Step != domain.StepPlaceReview || users.dialog.TargetID != 5 {
+		t.Fatalf("отзыв из старой карточки дубля должен относиться к основному заведению: %+v", users.dialog)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_sv_merged", From: models.User{ID: 10}, Data: "sv:9"},
+	})
+	if cat.saved[9] || !cat.saved[5] {
+		t.Fatalf("закладка из старой карточки дубля должна ставиться на основное заведение: %+v", cat.saved)
+	}
+
+	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "xp:9")
+	if _, left := cat.placeScores[5]; left {
+		t.Fatalf("удаление оценки из старой карточки дубля должно удалять оценку основного заведения: %+v", cat.placeScores)
+	}
 }
 
 func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
