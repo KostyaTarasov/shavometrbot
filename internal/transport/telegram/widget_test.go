@@ -47,6 +47,7 @@ func TestWidgetHTMLSizeGuard(t *testing.T) {
 		"score <= 42",
 		"padding: 0 9px",
 		"white-space: pre",
+		"--brd:",
 	} {
 		if !strings.Contains(widgetHTML, needle) {
 			t.Errorf("в HTML виджета отсутствует %q", needle)
@@ -181,6 +182,7 @@ func TestListWidgetHTMLSizeGuard(t *testing.T) {
 		"chatDataChanged",
 		"HapticFeedback",
 		`request("seen")`,
+		"--brd:",
 	} {
 		if !strings.Contains(listWidgetHTML, needle) {
 			t.Errorf("в HTML виджета списка отсутствует %q", needle)
