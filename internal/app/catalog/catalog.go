@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -35,6 +36,7 @@ const (
 	dailyRatingLimit                    = 20
 	dailyContributionLimit              = 30
 	ratingLimitWindow                   = 24 * time.Hour
+	comparisonMaxGap                    = 1
 )
 
 func defaultPrior() domain.RankPrior {
@@ -807,47 +809,63 @@ func (s *Service) PickPlaceComparison(ctx context.Context, userID, excludeA, exc
 	if len(items) < 2 {
 		return domain.UserRating{}, domain.UserRating{}, false, nil
 	}
-	if len(items) == 2 {
-		return items[0], items[1], true, nil
-	}
 	if excludeA > 0 && excludeB > 0 {
 		excludeA = s.resolveRatedPlaceID(ctx, excludeA, items)
 		excludeB = s.resolveRatedPlaceID(ctx, excludeB, items)
 	}
-	minDiff := int(domain.MaxScore - domain.MinScore + 1)
-	for i := 0; i < len(items); i++ {
-		for j := i + 1; j < len(items); j++ {
-			if samePair(items[i].ID, items[j].ID, excludeA, excludeB) {
+	var groups [domain.MaxScore + 1][]int
+	excludedA, excludedB := -1, -1
+	for i, rating := range items {
+		groups[rating.Score] = append(groups[rating.Score], i)
+		switch rating.ID {
+		case excludeA:
+			excludedA = i
+		case excludeB:
+			excludedB = i
+		}
+	}
+	excludedA, excludedB = min(excludedA, excludedB), max(excludedA, excludedB)
+	partnerAfter := func(score, gap, after int) int {
+		next := len(items)
+		for candidate := max(int(domain.MinScore), score-gap); candidate <= min(int(domain.MaxScore), score+gap); candidate++ {
+			if absInt(candidate-score) != gap {
 				continue
 			}
-			if d := absScoreDiff(items[i].Score, items[j].Score); d < minDiff {
-				minDiff = d
+			group := groups[candidate]
+			if index := sort.SearchInts(group, after+1); index < len(group) {
+				next = min(next, group[index])
 			}
 		}
+		return next
 	}
-	type idxPair struct{ i, j int }
-	var best []idxPair
-	excludeIdx := -1
-	for i := 0; i < len(items); i++ {
-		for j := i + 1; j < len(items); j++ {
-			if absScoreDiff(items[i].Score, items[j].Score) == minDiff {
-				if samePair(items[i].ID, items[j].ID, excludeA, excludeB) {
-					excludeIdx = len(best)
+	for gap := 0; gap <= comparisonMaxGap; gap++ {
+		rotate := excludedA >= 0 && absScoreDiff(items[excludedA].Score, items[excludedB].Score) == gap
+		firstA, firstB := -1, -1
+		for i, rating := range items {
+			j := partnerAfter(int(rating.Score), gap, i)
+			if rotate && i == excludedA && j == excludedB {
+				j = partnerAfter(int(rating.Score), gap, excludedB)
+			}
+			if j == len(items) {
+				continue
+			}
+			if !rotate || i > excludedA || i == excludedA && j > excludedB {
+				return rating, items[j], true, nil
+			}
+			if firstA < 0 {
+				firstA, firstB = i, j
+			}
+			if i == excludedA {
+				if next := partnerAfter(int(rating.Score), gap, excludedB); next < len(items) {
+					return rating, items[next], true, nil
 				}
-				best = append(best, idxPair{i: i, j: j})
 			}
 		}
-	}
-	if excludeIdx >= 0 && len(best) > 1 {
-		next := best[(excludeIdx+1)%len(best)]
-		return items[next.i], items[next.j], true, nil
-	}
-	for _, p := range best {
-		if !samePair(items[p.i].ID, items[p.j].ID, excludeA, excludeB) {
-			return items[p.i], items[p.j], true, nil
+		if firstA >= 0 {
+			return items[firstA], items[firstB], true, nil
 		}
 	}
-	return items[0], items[1], true, nil
+	return domain.UserRating{}, domain.UserRating{}, false, nil
 }
 
 func (s *Service) ApplyPlaceComparison(ctx context.Context, userID, winnerID, loserID int64) (domain.UserRating, domain.UserRating, error) {
@@ -873,7 +891,7 @@ func (s *Service) ApplyPlaceComparison(ctx context.Context, userID, winnerID, lo
 			loser, hasLoser = r, true
 		}
 	}
-	if !hasWinner || !hasLoser {
+	if !hasWinner || !hasLoser || absScoreDiff(winner.Score, loser.Score) > comparisonMaxGap {
 		return domain.UserRating{}, domain.UserRating{}, domain.ErrNotFound
 	}
 	winner.Score, loser.Score = adjustComparedScores(winner.Score, loser.Score)
@@ -912,20 +930,7 @@ func (s *Service) PickPlacePivot(ctx context.Context, userID, targetPlaceID int6
 }
 
 func adjustComparedScores(scoreW, scoreL domain.Score) (domain.Score, domain.Score) {
-	if scoreW < scoreL {
-		scoreW, scoreL = scoreL, scoreW
-	}
-	if scoreW < domain.MaxScore {
-		scoreW++
-	}
-	if scoreL > domain.MinScore {
-		scoreL--
-	}
-	return scoreW, scoreL
-}
-
-func samePair(a1, b1, a2, b2 int64) bool {
-	return (a1 == a2 && b1 == b2) || (a1 == b2 && b1 == a2)
+	return min(scoreW+1, domain.MaxScore), max(scoreL-1, domain.MinScore)
 }
 
 func absScoreDiff(a, b domain.Score) int {

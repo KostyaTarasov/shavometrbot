@@ -1152,7 +1152,7 @@ func TestPickPlaceComparison(t *testing.T) {
 			wantOK: false,
 		},
 		{
-			name:   "ровно два места возвращаются даже при совпадении с исключением",
+			name:   "единственная пара не считается другой",
 			userID: 1,
 			items: []domain.UserRating{
 				{Place: true, ID: 1, Score: 45},
@@ -1160,9 +1160,15 @@ func TestPickPlaceComparison(t *testing.T) {
 			},
 			exA:    1,
 			exB:    2,
-			wantA:  1,
-			wantB:  2,
-			wantOK: true,
+			wantOK: false,
+		},
+		{
+			name:   "две далёкие оценки без пары",
+			userID: 1,
+			items: []domain.UserRating{
+				{Place: true, ID: 1, Score: 10},
+				{Place: true, ID: 2, Score: 50},
+			},
 		},
 		{
 			name:   "приоритет равным оценкам",
@@ -1180,7 +1186,7 @@ func TestPickPlaceComparison(t *testing.T) {
 			name:   "исключение предыдущей пары и ближайшая разница",
 			userID: 1,
 			items: []domain.UserRating{
-				{Place: true, ID: 1, Score: 48},
+				{Place: true, ID: 1, Score: 45},
 				{Place: true, ID: 2, Score: 45},
 				{Place: true, ID: 3, Score: 44},
 			},
@@ -1237,9 +1243,9 @@ func TestApplyPlaceComparison(t *testing.T) {
 		{name: "ничья в середине", userID: 7, wID: 1, lID: 2, scoreW: 40, scoreL: 40, dailyRatings: dailyRatingLimit, wantScoreW: 41, wantL: 39},
 		{name: "ничья на потолке 5.0", userID: 7, wID: 1, lID: 2, scoreW: 50, scoreL: 50, wantScoreW: 50, wantL: 49},
 		{name: "ничья на полу 1.0", userID: 7, wID: 1, lID: 2, scoreW: 10, scoreL: 10, wantScoreW: 11, wantL: 10},
-		{name: "победа андердога меняет местами и разводит", userID: 7, wID: 1, lID: 2, scoreW: 42, scoreL: 45, wantScoreW: 46, wantL: 41},
-		{name: "андердог у потолка", userID: 7, wID: 1, lID: 2, scoreW: 49, scoreL: 50, wantScoreW: 50, wantL: 48},
-		{name: "андердог у пола", userID: 7, wID: 1, lID: 2, scoreW: 10, scoreL: 11, wantScoreW: 12, wantL: 10},
+		{name: "разница больше 0,1", userID: 7, wID: 1, lID: 2, scoreW: 42, scoreL: 45, wantErr: domain.ErrNotFound},
+		{name: "победа меньшей оценки у потолка", userID: 7, wID: 1, lID: 2, scoreW: 49, scoreL: 50, wantScoreW: 50, wantL: 49},
+		{name: "победа меньшей оценки у пола", userID: 7, wID: 1, lID: 2, scoreW: 10, scoreL: 11, wantScoreW: 11, wantL: 10},
 		{name: "одинаковые идентификаторы", userID: 7, wID: 1, lID: 1, scoreW: 40, scoreL: 40, wantErr: domain.ErrValidation},
 		{name: "неоценённое заведение", userID: 7, wID: 1, lID: 99, scoreW: 40, scoreL: 40, wantErr: domain.ErrNotFound},
 	}
