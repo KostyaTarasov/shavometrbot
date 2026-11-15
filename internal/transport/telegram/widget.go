@@ -226,7 +226,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 			h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, errText: h.widgetErrorText(lang, err), lang: lang}, false))
 			return
 		}
-		name = p.Name
+		id, name = p.ID, p.Name
 	} else {
 		d, err := h.catalog.Dish(ctx, id)
 		if err != nil {

@@ -239,6 +239,7 @@ type stubCatalog struct {
 	preferred int64
 	Catalog
 	places         []domain.Place
+	mergedInto     map[int64]int64
 	similar        []domain.Place
 	dishes         []domain.Dish
 	nearbyErr      error
@@ -398,6 +399,9 @@ func (c *stubCatalog) InlineSearch(_ context.Context, _ int64, query string, loc
 }
 
 func (c *stubCatalog) Place(_ context.Context, id int64) (domain.Place, []domain.Dish, error) {
+	if target, ok := c.mergedInto[id]; ok {
+		id = target
+	}
 	for _, p := range c.places {
 		if p.ID == id {
 			return p, c.dishes, nil
@@ -1122,6 +1126,32 @@ func TestHandlerRatingShowsMyScoreAndSinglePostRatingMessage(t *testing.T) {
 	rawMarkup, _ := json.Marshal(calls[4].body["reply_markup"])
 	if !strings.Contains(string(rawMarkup), "rd:17") || !strings.Contains(string(rawMarkup), "rvp:5") || !strings.Contains(string(rawMarkup), "p:5") {
 		t.Fatalf("в сообщении после оценки заведения ожидались кнопки блюда, отзыва и возврата к карточке: %s", string(rawMarkup))
+	}
+}
+
+func TestHandlerMergedPlaceButtonsUseTarget(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places:     []domain.Place{{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"}},
+		mergedInto: map[int64]int64{9: 5},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "ad:9")
+	if users.dialog.Step != domain.StepDishName || users.dialog.TargetID != 5 {
+		t.Fatalf("блюдо из старой карточки дубля должно добавляться в основное заведение: %+v", users.dialog)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		WidgetQuery: &models.WidgetQuery{
+			ID:   "wq_merged",
+			From: models.User{ID: 10},
+			Data: "r:p:9:48",
+		},
+	})
+	if _, stale := cat.placeScores[9]; stale || cat.placeScores[5] != 48 {
+		t.Fatalf("оценка из старого виджета дубля должна сохраняться для основного заведения: %+v", cat.placeScores)
 	}
 }
 

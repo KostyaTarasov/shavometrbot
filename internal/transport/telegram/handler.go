@@ -479,7 +479,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepDishName, TargetID: id})
+		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepDishName, TargetID: place.ID})
 		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishNameText, html.EscapeString(place.Name)), markup: stepKeyboard(lang, t.phDishName)})
 	case "up":
 		dish, err := h.catalog.Dish(ctx, id)
