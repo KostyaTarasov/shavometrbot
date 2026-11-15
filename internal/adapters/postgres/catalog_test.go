@@ -68,6 +68,12 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Без точки", Address: "Тверская, 1"}, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	if loaded, err := s.City(ctx, city.ID); err != nil || loaded.HasMapPlaces {
+		t.Fatalf("город с адресом без координат: %+v, %v", loaded, err)
+	}
 	near, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Рядом", Point: &domain.Point{Lat: 55.751, Lon: 37.618}}, 1, now)
 	if err != nil {
 		t.Fatal(err)
@@ -76,8 +82,8 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Без точки", Address: "Тверская, 1"}, 1, now); err != nil {
-		t.Fatal(err)
+	if loaded, err := s.City(ctx, city.ID); err != nil || !loaded.HasMapPlaces {
+		t.Fatalf("город с координатами: %+v, %v", loaded, err)
 	}
 	for user, score := range map[int64]domain.Score{1: 44, 2: 41} {
 		if err := s.RatePlace(ctx, near, user, score, since, 20, now); err != nil {

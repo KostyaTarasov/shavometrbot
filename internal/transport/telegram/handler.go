@@ -1387,7 +1387,7 @@ func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	}
 	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
 	v := cityView(lang, h.username, c, places, total)
-	if len(places) > 0 {
+	if c.HasMapPlaces {
 		h.addMapButton(&v, lang, "city", strconv.FormatInt(c.ID, 10))
 	}
 	if textOnly {

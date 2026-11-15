@@ -260,8 +260,9 @@ func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
 }
 
 type stubCatalog struct {
-	authors   []domain.TopAuthor
-	preferred int64
+	cityHasMapPlaces bool
+	authors          []domain.TopAuthor
+	preferred        int64
 	Catalog
 	places         []domain.Place
 	mergedInto     map[int64]int64
@@ -653,7 +654,7 @@ func (c *stubCatalog) CityTopAuthors(_ context.Context, cityID int64) (domain.Ci
 }
 
 func (c *stubCatalog) CityTop(_ context.Context, cityID int64) (domain.City, []domain.Place, error) {
-	return domain.City{ID: cityID, Name: "Тбилиси", CountryCode: "GE"}, c.places, nil
+	return domain.City{ID: cityID, Name: "Тбилиси", CountryCode: "GE", HasMapPlaces: c.cityHasMapPlaces}, c.places, nil
 }
 
 func (c *stubCatalog) CityPlacesPage(_ context.Context, _ int64, _ bool, page int) ([]domain.Place, int, int, error) {
@@ -1482,6 +1483,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU, useWidget: true, probe: false}
 	cat := &stubCatalog{
+		cityHasMapPlaces: true,
 		places: []domain.Place{
 			{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1", Rating: domain.Rating{Score: 48, Count: 12}},
 		},
@@ -1516,6 +1518,15 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	if markup := fmt.Sprint(textCall.body["reply_markup"]); textCall.method != "sendMessage" ||
 		!strings.Contains(markup, "p:5") || !strings.Contains(markup, `city=1\u0026lang=ru`) {
 		t.Fatalf("кнопка должна открыть обычное сообщение с кнопками заведений: %+v", textCall)
+	}
+
+	cat.cityHasMapPlaces = false
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_no_map", From: models.User{ID: 10}, Data: "ct:1"},
+	})
+	calls = fb.listCalls()
+	if markup := fmt.Sprint(calls[len(calls)-1].body["reply_markup"]); strings.Contains(markup, "web_app") {
+		t.Fatalf("карта города без меток не должна открываться: %s", markup)
 	}
 
 	fb.mu.Lock()

@@ -65,9 +65,10 @@ type OSMPlace struct {
 }
 
 type City struct {
-	ID          int64
-	Name        string
-	CountryCode string
+	ID           int64
+	Name         string
+	CountryCode  string
+	HasMapPlaces bool
 }
 
 type Rating struct {

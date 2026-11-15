@@ -53,7 +53,9 @@ func (s *Store) UpsertCity(ctx context.Context, gc domain.GeoCity, now time.Time
 
 func (s *Store) City(ctx context.Context, id int64) (domain.City, error) {
 	c := domain.City{ID: id}
-	err := s.pool.QueryRow(ctx, `SELECT name, country_code FROM cities WHERE id = $1`, id).Scan(&c.Name, &c.CountryCode)
+	err := s.pool.QueryRow(ctx, `SELECT name, country_code, EXISTS (
+		SELECT 1 FROM places WHERE city_id = $1 AND hidden_at IS NULL AND lat IS NOT NULL
+	) FROM cities WHERE id = $1`, id).Scan(&c.Name, &c.CountryCode, &c.HasMapPlaces)
 	return c, notFound(err)
 }
 
