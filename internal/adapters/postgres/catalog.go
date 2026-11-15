@@ -982,6 +982,62 @@ func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]dom
 	return out, rows.Err()
 }
 
+func (s *Store) UserPlaceRatings(ctx context.Context, userID int64) ([]domain.UserRating, error) {
+	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, c.name, pr.score
+		FROM place_ratings pr
+		JOIN places p ON p.id = pr.place_id
+		JOIN cities c ON c.id = p.city_id
+		WHERE pr.user_id = $1 AND p.hidden_at IS NULL
+		ORDER BY pr.updated_at DESC, p.id DESC`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("оценки заведений пользователя: %w", err)
+	}
+	defer rows.Close()
+	var out []domain.UserRating
+	for rows.Next() {
+		r := domain.UserRating{Place: true}
+		if err := rows.Scan(&r.ID, &r.Name, &r.Context, &r.Score); err != nil {
+			return nil, fmt.Errorf("чтение оценки заведения пользователя: %w", err)
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("обход оценок заведений пользователя: %w", err)
+	}
+	return out, nil
+}
+
+func (s *Store) UpdateComparedPlaceScores(ctx context.Context, userID, winnerID int64, scoreW domain.Score, loserID int64, scoreL domain.Score, now time.Time) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("начало транзакции сравнения: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, userID); err != nil {
+		return fmt.Errorf("блокировка пользователя при сравнении: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `UPDATE place_ratings pr
+		SET score = CASE WHEN pr.place_id = $2 THEN $3::smallint ELSE $5::smallint END,
+			updated_at = $6
+		FROM places p
+		WHERE pr.user_id = $1
+			AND pr.place_id = p.id
+			AND p.hidden_at IS NULL
+			AND pr.place_id IN ($2, $4)`,
+		userID, winnerID, scoreW, loserID, scoreL, now)
+	if err != nil {
+		return fmt.Errorf("обновление оценок при сравнении: %w", err)
+	}
+	if tag.RowsAffected() != 2 {
+		return domain.ErrNotFound
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("фиксация оценок при сравнении: %w", err)
+	}
+	return nil
+}
+
 func (s *Store) UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error) {
 	return s.userScore(ctx, placeRatings, placeID, userID)
 }

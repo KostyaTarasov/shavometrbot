@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -482,5 +483,126 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 	many := badgeUnlockedView(domain.LangEN, []domain.Badge{domain.BadgePhoto, domain.BadgeReviewer})
 	if many.text != "🎉 <b>New badges:</b> 📸 Photo hunter · ✍️ Reviewer" {
 		t.Fatalf("неожиданное поздравление с несколькими бейджами: %s", many.text)
+	}
+}
+
+func assertCallbackDataLimit(t *testing.T, v view) {
+	t.Helper()
+	m, ok := v.markup.(*models.InlineKeyboardMarkup)
+	if !ok || m == nil {
+		return
+	}
+	for _, row := range m.InlineKeyboard {
+		for _, btn := range row {
+			if len(btn.CallbackData) > 64 {
+				t.Fatalf("callback_data длиннее 64 байт (%d): %q", len(btn.CallbackData), btn.CallbackData)
+			}
+		}
+	}
+}
+
+func viewHasCallback(v view, want string) bool {
+	return hasCallbackButton(v.markup, want)
+}
+
+func TestComparisonViewsAndCallbackDataLimit(t *testing.T) {
+	maxID := int64(math.MaxInt64)
+	prevID := maxID - 1
+
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		prof := profileView(lang, domain.AuthorProfile{RatingsCount: 2})
+		assertCallbackDataLimit(t, prof)
+		if !viewHasCallback(prof, "cmp") {
+			t.Fatalf("%s: в профиле ожидалась кнопка cmp", lang)
+		}
+
+		empty := placeComparisonEmptyView(lang)
+		assertCallbackDataLimit(t, empty)
+		if empty.text != tr(lang).compareEmptyText || !viewHasCallback(empty, "me") {
+			t.Fatalf("%s: неожиданный экран пустого сравнения: %+v", lang, empty)
+		}
+	}
+
+	duel := placeComparisonView(domain.LangRU,
+		domain.UserRating{Place: true, ID: maxID, Name: "Точка <А>", Context: "Тбилиси", Score: 44},
+		domain.UserRating{Place: true, ID: prevID, Name: "Точка &Б", Context: "Батуми", Score: 44},
+	)
+	assertCallbackDataLimit(t, duel)
+	if !strings.Contains(duel.text, "1. 🌯 <b>Точка &lt;А&gt;</b> (Тбилиси) — ★4.4") || !strings.Contains(duel.text, "2. 🌯 <b>Точка &amp;Б</b> (Батуми) — ★4.4") {
+		t.Fatalf("неожиданный текст дуэли: %s", duel.text)
+	}
+
+	saved := placeComparisonSavedView(domain.LangEN,
+		domain.UserRating{Place: true, ID: maxID, Name: "Alpha", Context: "Tbilisi", Score: 45},
+		domain.UserRating{Place: true, ID: prevID, Name: "Beta", Context: "Batumi", Score: 43},
+	)
+	assertCallbackDataLimit(t, saved)
+	if !strings.Contains(saved.text, "🏆 <b>Alpha</b> (Tbilisi) — ★<b>4.5</b>") || !strings.Contains(saved.text, "🌯 <b>Beta</b> (Batumi) — ★<b>4.3</b>") {
+		t.Fatalf("неожиданный итог сравнения: %s", saved.text)
+	}
+
+	rateNoCmp := rateView(domain.LangRU, "Шаурма", "p", maxID, 0, false)
+	assertCallbackDataLimit(t, rateNoCmp)
+	if viewHasCallback(rateNoCmp, "rcm:9223372036854775807:10:50:0") {
+		t.Fatalf("при canCompare=false не должно быть кнопки rcm")
+	}
+	rateDish := rateView(domain.LangRU, "Классика", "d", maxID, 0, true)
+	if viewHasCallback(rateDish, "rcm:9223372036854775807:10:50:0") {
+		t.Fatalf("для блюда не должно быть кнопки rcm")
+	}
+	rateCmp := rateView(domain.LangKA, "შაურმა", "p", maxID, 42, true)
+	assertCallbackDataLimit(t, rateCmp)
+	if !viewHasCallback(rateCmp, "rcm:9223372036854775807:10:50:0") {
+		t.Fatalf("при canCompare=true для места ожидалась кнопка rcm")
+	}
+
+	stepMid := rateCompareStepView(domain.LangRU, maxID, "Новая", domain.UserRating{ID: prevID, Name: "Эталон", Context: "Тбилиси", Score: 44}, 10, 50, 0)
+	assertCallbackDataLimit(t, stepMid)
+	for _, want := range []string{
+		"rcm:9223372036854775807:45:50:1",
+		"rps:9223372036854775807:44",
+		"rcm:9223372036854775807:10:43:1",
+		"rp:9223372036854775807",
+	} {
+		if !viewHasCallback(stepMid, want) {
+			t.Fatalf("в шаге сравнения нет кнопки %s", want)
+		}
+	}
+
+	stepTop := rateCompareStepView(domain.LangRU, 7, "Новая", domain.UserRating{ID: 8, Name: "Макс", Context: "Тбилиси", Score: 50}, 10, 50, 0)
+	assertCallbackDataLimit(t, stepTop)
+	if !viewHasCallback(stepTop, "rcm:7:50:50:3") {
+		t.Fatalf("верхняя граница ★5.0 должна завершать поиск на step=3")
+	}
+
+	stepLow := rateCompareStepView(domain.LangRU, 7, "Новая", domain.UserRating{ID: 8, Name: "Мин", Context: "Тбилиси", Score: 10}, 10, 50, 0)
+	assertCallbackDataLimit(t, stepLow)
+	if !viewHasCallback(stepLow, "rcm:7:10:10:3") {
+		t.Fatalf("нижняя граница ★1.0 должна завершать поиск на step=3")
+	}
+
+	resMid := rateCompareResultView(domain.LangRU, maxID, "Новая", 45, 50)
+	assertCallbackDataLimit(t, resMid)
+	for _, want := range []string{
+		"rps:9223372036854775807:47",
+		"rps:9223372036854775807:46",
+		"rps:9223372036854775807:48",
+		"rp:9223372036854775807",
+	} {
+		if !viewHasCallback(resMid, want) {
+			t.Fatalf("в результате сравнения нет кнопки %s", want)
+		}
+	}
+
+	resMin := rateCompareResultView(domain.LangEN, 7, "New", 10, 10)
+	assertCallbackDataLimit(t, resMin)
+	if !viewHasCallback(resMin, "rps:7:10") || !viewHasCallback(resMin, "rps:7:11") || viewHasCallback(resMin, "rps:7:9") {
+		t.Fatalf("неожиданные кнопки на нижней границе ★1.0: %+v", resMin.markup)
+	}
+
+	resMax := rateCompareResultView(domain.LangKA, 7, "ახალი", 50, 50)
+	assertCallbackDataLimit(t, resMax)
+	if !viewHasCallback(resMax, "rps:7:50") || !viewHasCallback(resMax, "rps:7:49") || viewHasCallback(resMax, "rps:7:51") {
+		t.Fatalf("неожиданные кнопки на верхней границе ★5.0: %+v", resMax.markup)
 	}
 }

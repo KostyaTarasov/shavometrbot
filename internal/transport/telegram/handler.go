@@ -86,6 +86,9 @@ type Catalog interface {
 	UserPlaceScore(ctx context.Context, userID, placeID int64) (domain.Score, error)
 	UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
+	PickPlaceComparison(ctx context.Context, userID, excludeA, excludeB int64) (domain.UserRating, domain.UserRating, bool, error)
+	ApplyPlaceComparison(ctx context.Context, userID, winnerID, loserID int64) (domain.UserRating, domain.UserRating, error)
+	PickPlacePivot(ctx context.Context, userID, targetPlaceID int64, low, high domain.Score) (domain.UserRating, bool, error)
 	CityTopAuthors(ctx context.Context, cityID int64) (domain.City, []domain.TopAuthor, error)
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
@@ -419,6 +422,20 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.showProfile(ctx, b, userID, lang)
 	case "myr":
 		h.showUserRatings(ctx, b, userID, lang)
+	case "cmp":
+		h.showPlaceComparison(ctx, b, userID, lang, 0, 0)
+	case "cmn":
+		excludeB, err := strconv.ParseInt(extra, 10, 64)
+		if err != nil || id <= 0 || excludeB <= 0 {
+			return
+		}
+		h.showPlaceComparison(ctx, b, userID, lang, id, excludeB)
+	case "cmw":
+		loserID, err := strconv.ParseInt(extra, 10, 64)
+		if err != nil || id <= 0 || loserID <= 0 || id == loserID {
+			return
+		}
+		h.applyPlaceComparison(ctx, b, userID, lang, id, loserID)
 	case "mys":
 		h.savedPlaces(ctx, b, userID, lang)
 	case "c", "ct":
@@ -519,6 +536,14 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			return
 		}
 		h.saveScore(ctx, b, userID, lang, action == "sp", id, domain.Score(n*10), "button")
+	case "rcm":
+		h.onRateCompare(ctx, b, userID, lang, id, extra)
+	case "rps":
+		sc, err := strconv.Atoi(extra)
+		if err != nil || id <= 0 || domain.Score(sc) < domain.MinScore || domain.Score(sc) > domain.MaxScore {
+			return
+		}
+		h.saveScore(ctx, b, userID, lang, true, id, domain.Score(sc), "button")
 	case "rvp", "rvd":
 		step := domain.StepDishReview
 		if action == "rvp" {
@@ -855,13 +880,24 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 	}
 	h.reset(ctx, userID)
 	myScore := h.userTargetScore(ctx, userID, place, id)
-	v := rateView(lang, name, kind, id, myScore)
+	var placeCard domain.Place
+	var hasPlace bool
+	canCompare := false
 	if place {
 		if p, _, err := h.catalog.Place(ctx, id); err == nil {
+			placeCard, hasPlace = p, true
 			if p.ID != id {
+				id = p.ID
+				name = p.Name
 				myScore, _ = h.catalog.UserPlaceScore(ctx, userID, p.ID)
 			}
-			v.widget = placeWidget(lang, p, myScore)
+		}
+		_, canCompare, _ = h.catalog.PickPlacePivot(ctx, userID, id, domain.MinScore, domain.MaxScore)
+	}
+	v := rateView(lang, name, kind, id, myScore, canCompare)
+	if place {
+		if hasPlace {
+			v.widget = placeWidget(lang, placeCard, myScore)
 		}
 	} else {
 		if d, err := h.catalog.Dish(ctx, id); err == nil {
@@ -869,6 +905,63 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 		}
 	}
 	h.send(ctx, b, userID, v)
+}
+
+func (h *Handler) onRateCompare(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, placeID int64, extra string) {
+	lowText, rest, ok := strings.Cut(extra, ":")
+	if !ok {
+		return
+	}
+	highText, stepText, ok := strings.Cut(rest, ":")
+	if !ok {
+		return
+	}
+	lowNum, err := strconv.Atoi(lowText)
+	if err != nil {
+		return
+	}
+	highNum, err := strconv.Atoi(highText)
+	if err != nil {
+		return
+	}
+	step, err := strconv.Atoi(stepText)
+	if err != nil || placeID <= 0 || step < 0 || step > maxCompareSteps {
+		return
+	}
+	low, high := domain.Score(lowNum), domain.Score(highNum)
+	if low < domain.MinScore || high > domain.MaxScore || low > high {
+		return
+	}
+	place, _, err := h.catalog.Place(ctx, placeID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	rateErr := h.catalog.CanRate(ctx, userID)
+	if errors.Is(rateErr, domain.ErrRateLimit) && h.userTargetScore(ctx, userID, true, place.ID) > 0 {
+		rateErr = nil
+	}
+	if rateErr != nil {
+		h.fail(ctx, b, userID, lang, rateErr)
+		return
+	}
+	h.reset(ctx, userID)
+	if step < maxCompareSteps && low < high {
+		pivot, found, pErr := h.catalog.PickPlacePivot(ctx, userID, place.ID, low, high)
+		if pErr != nil {
+			h.fail(ctx, b, userID, lang, pErr)
+			return
+		}
+		if found {
+			h.send(ctx, b, userID, rateCompareStepView(lang, place.ID, place.Name, pivot, low, high, step))
+			return
+		}
+		if step == 0 {
+			h.promptRate(ctx, b, userID, lang, true, place.ID, place.Name)
+			return
+		}
+	}
+	h.send(ctx, b, userID, rateCompareResultView(lang, place.ID, place.Name, low, high))
 }
 
 func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reason domain.ReportReason) {
@@ -1296,6 +1389,34 @@ func (h *Handler) showUserRatings(ctx context.Context, b *bot.Bot, userID int64,
 	}
 	h.logger.InfoContext(ctx, "загружены оценки автора", "event", "author_ratings_loaded", "user_id", userID, "result_count", len(items))
 	h.send(ctx, b, userID, userRatingsView(lang, items))
+}
+
+func (h *Handler) showPlaceComparison(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, excludeA, excludeB int64) {
+	h.reset(ctx, userID)
+	first, second, ok, err := h.catalog.PickPlaceComparison(ctx, userID, excludeA, excludeB)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	if !ok {
+		h.send(ctx, b, userID, placeComparisonEmptyView(lang))
+		return
+	}
+	h.logger.InfoContext(ctx, "загружена пара для сравнения", "event", "place_comparison_loaded", "user_id", userID, "place_a", first.ID, "place_b", second.ID)
+	h.send(ctx, b, userID, placeComparisonView(lang, first, second))
+}
+
+func (h *Handler) applyPlaceComparison(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, winnerID, loserID int64) {
+	beforeBadges, badgesOK := h.userBadges(ctx, userID)
+	winner, loser, err := h.catalog.ApplyPlaceComparison(ctx, userID, winnerID, loserID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.logger.InfoContext(ctx, "сохранено попарное сравнение", "event", "place_comparison_saved", "user_id", userID, "winner_id", winner.ID, "loser_id", loser.ID)
+	h.reset(ctx, userID)
+	h.send(ctx, b, userID, placeComparisonSavedView(lang, winner, loser))
+	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 }
 
 func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {

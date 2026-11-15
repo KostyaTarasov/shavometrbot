@@ -90,6 +90,8 @@ type Repository interface {
 	UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error)
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
+	UserPlaceRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
+	UpdateComparedPlaceScores(ctx context.Context, userID, winnerID int64, scoreW domain.Score, loserID int64, scoreL domain.Score, now time.Time) error
 	CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
@@ -777,6 +779,164 @@ func (s *Service) UserDishScore(ctx context.Context, userID, dishID int64) (doma
 		return 0, nil
 	}
 	return s.repo.UserDishScore(ctx, dishID, userID)
+}
+
+func (s *Service) resolveRatedPlaceID(ctx context.Context, id int64, items []domain.UserRating) int64 {
+	if id <= 0 {
+		return id
+	}
+	for _, r := range items {
+		if r.ID == id {
+			return id
+		}
+	}
+	if p, err := s.repo.Place(ctx, id); err == nil && p.ID > 0 {
+		return p.ID
+	}
+	return id
+}
+
+func (s *Service) PickPlaceComparison(ctx context.Context, userID, excludeA, excludeB int64) (domain.UserRating, domain.UserRating, bool, error) {
+	if userID <= 0 {
+		return domain.UserRating{}, domain.UserRating{}, false, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
+	}
+	items, err := s.repo.UserPlaceRatings(ctx, userID)
+	if err != nil {
+		return domain.UserRating{}, domain.UserRating{}, false, fmt.Errorf("выборка оценок для сравнения: %w", err)
+	}
+	if len(items) < 2 {
+		return domain.UserRating{}, domain.UserRating{}, false, nil
+	}
+	if len(items) == 2 {
+		return items[0], items[1], true, nil
+	}
+	if excludeA > 0 && excludeB > 0 {
+		excludeA = s.resolveRatedPlaceID(ctx, excludeA, items)
+		excludeB = s.resolveRatedPlaceID(ctx, excludeB, items)
+	}
+	minDiff := int(domain.MaxScore - domain.MinScore + 1)
+	for i := 0; i < len(items); i++ {
+		for j := i + 1; j < len(items); j++ {
+			if samePair(items[i].ID, items[j].ID, excludeA, excludeB) {
+				continue
+			}
+			if d := absScoreDiff(items[i].Score, items[j].Score); d < minDiff {
+				minDiff = d
+			}
+		}
+	}
+	type idxPair struct{ i, j int }
+	var best []idxPair
+	excludeIdx := -1
+	for i := 0; i < len(items); i++ {
+		for j := i + 1; j < len(items); j++ {
+			if absScoreDiff(items[i].Score, items[j].Score) == minDiff {
+				if samePair(items[i].ID, items[j].ID, excludeA, excludeB) {
+					excludeIdx = len(best)
+				}
+				best = append(best, idxPair{i: i, j: j})
+			}
+		}
+	}
+	if excludeIdx >= 0 && len(best) > 1 {
+		next := best[(excludeIdx+1)%len(best)]
+		return items[next.i], items[next.j], true, nil
+	}
+	for _, p := range best {
+		if !samePair(items[p.i].ID, items[p.j].ID, excludeA, excludeB) {
+			return items[p.i], items[p.j], true, nil
+		}
+	}
+	return items[0], items[1], true, nil
+}
+
+func (s *Service) ApplyPlaceComparison(ctx context.Context, userID, winnerID, loserID int64) (domain.UserRating, domain.UserRating, error) {
+	if userID <= 0 || winnerID <= 0 || loserID <= 0 || winnerID == loserID {
+		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("%w: некорректная пара заведений", domain.ErrValidation)
+	}
+	items, err := s.repo.UserPlaceRatings(ctx, userID)
+	if err != nil {
+		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("загрузка оценок для сравнения: %w", err)
+	}
+	winnerID = s.resolveRatedPlaceID(ctx, winnerID, items)
+	loserID = s.resolveRatedPlaceID(ctx, loserID, items)
+	if winnerID == loserID {
+		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("%w: некорректная пара заведений", domain.ErrValidation)
+	}
+	var winner, loser domain.UserRating
+	var hasWinner, hasLoser bool
+	for _, r := range items {
+		switch r.ID {
+		case winnerID:
+			winner, hasWinner = r, true
+		case loserID:
+			loser, hasLoser = r, true
+		}
+	}
+	if !hasWinner || !hasLoser {
+		return domain.UserRating{}, domain.UserRating{}, domain.ErrNotFound
+	}
+	winner.Score, loser.Score = adjustComparedScores(winner.Score, loser.Score)
+	if err := s.repo.UpdateComparedPlaceScores(ctx, userID, winner.ID, winner.Score, loser.ID, loser.Score, s.now()); err != nil {
+		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("сохранение результата сравнения: %w", err)
+	}
+	return winner, loser, nil
+}
+
+func (s *Service) PickPlacePivot(ctx context.Context, userID, targetPlaceID int64, low, high domain.Score) (domain.UserRating, bool, error) {
+	if userID <= 0 || targetPlaceID <= 0 {
+		return domain.UserRating{}, false, fmt.Errorf("%w: некорректные параметры сравнения", domain.ErrValidation)
+	}
+	if low < domain.MinScore || high > domain.MaxScore || low > high {
+		return domain.UserRating{}, false, domain.ValidationError(domain.ErrScoreRange)
+	}
+	items, err := s.repo.UserPlaceRatings(ctx, userID)
+	if err != nil {
+		return domain.UserRating{}, false, fmt.Errorf("выборка опорного заведения: %w", err)
+	}
+	targetPlaceID = s.resolveRatedPlaceID(ctx, targetPlaceID, items)
+	sum := int(low) + int(high)
+	var best domain.UserRating
+	bestDist := int(domain.MaxScore)*2 + 1
+	found := false
+	for _, r := range items {
+		if r.ID == targetPlaceID || r.Score < low || r.Score > high {
+			continue
+		}
+		dist := absInt(int(r.Score)*2 - sum)
+		if !found || dist < bestDist {
+			best, bestDist, found = r, dist, true
+		}
+	}
+	return best, found, nil
+}
+
+func adjustComparedScores(scoreW, scoreL domain.Score) (domain.Score, domain.Score) {
+	if scoreW < scoreL {
+		scoreW, scoreL = scoreL, scoreW
+	}
+	if scoreW < domain.MaxScore {
+		scoreW++
+	}
+	if scoreL > domain.MinScore {
+		scoreL--
+	}
+	return scoreW, scoreL
+}
+
+func samePair(a1, b1, a2, b2 int64) bool {
+	return (a1 == a2 && b1 == b2) || (a1 == b2 && b1 == a2)
+}
+
+func absScoreDiff(a, b domain.Score) int {
+	return absInt(int(a) - int(b))
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 func text(s string, limit int, emptyErr, longErr error) (string, error) {

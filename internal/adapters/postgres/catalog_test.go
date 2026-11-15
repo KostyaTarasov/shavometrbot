@@ -649,6 +649,30 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RatePlace(ctx, proven, 16, 49, since, 3, now); !errors.Is(err, domain.ErrRateLimit) {
 		t.Fatalf("ожидался дневной лимит после исчерпания лимита сегодня: %v", err)
 	}
+	placeRatings16, err := s.UserPlaceRatings(ctx, 16)
+	if err != nil || len(placeRatings16) != 3 {
+		t.Fatalf("ожидались 3 оценки заведений пользователя 16: %+v, err=%v", placeRatings16, err)
+	}
+	cmpNow := now.Add(time.Minute)
+	if err := s.UpdateComparedPlaceScores(ctx, 16, oneFive, 45, lowRated, 40, cmpNow); err != nil {
+		t.Fatalf("обновление пары оценок при сравнении: %v", err)
+	}
+	if count, err := s.DailyRatings(ctx, 16, since); err != nil || count != 3 {
+		t.Fatalf("попарное сравнение вчерашней и сегодняшней оценок не должно расходовать дневной лимит: count=%d, err=%v", count, err)
+	}
+	if sc, err := s.UserPlaceScore(ctx, oneFive, 16); err != nil || sc != 45 {
+		t.Fatalf("обновлённая оценка победителя: %d, %v", sc, err)
+	}
+	if sc, err := s.UserPlaceScore(ctx, lowRated, 16); err != nil || sc != 40 {
+		t.Fatalf("обновлённая оценка проигравшего: %d, %v", sc, err)
+	}
+	revsAfterCmp, err := s.PlaceReviews(ctx, oneFive, 5)
+	if err != nil || len(revsAfterCmp) != 1 || revsAfterCmp[0].Text != "Вчерашняя шаурма" || revsAfterCmp[0].PhotoFileID != "photo_prev_place" {
+		t.Fatalf("отзыв и фото должны сохраняться после попарного сравнения: %+v, err=%v", revsAfterCmp, err)
+	}
+	if err := s.UpdateComparedPlaceScores(ctx, 16, oneFive, 46, proven, 48, cmpNow); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("сравнение с неоценённым заведением должно возвращать ErrNotFound: %v", err)
+	}
 	if err := s.DeletePlaceRating(ctx, lowRated, 16); err != nil {
 		t.Fatal(err)
 	}

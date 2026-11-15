@@ -266,6 +266,7 @@ type stubCatalog struct {
 	saved          map[int64]bool
 	placeScores    map[int64]domain.Score
 	dishScores     map[int64]domain.Score
+	canRateErr     error
 	hiddenPlaces   []int64
 	unhiddenPlaces []int64
 	reportedIDs    []int64
@@ -335,7 +336,7 @@ func (c *stubCatalog) UserDishScore(_ context.Context, _, dishID int64) (domain.
 }
 
 func (c *stubCatalog) CanRate(context.Context, int64) error {
-	return nil
+	return c.canRateErr
 }
 
 func (c *stubCatalog) RatePlace(_ context.Context, _, placeID int64, score domain.Score) error {
@@ -372,6 +373,112 @@ func (c *stubCatalog) DeleteDishRating(_ context.Context, _, dishID int64) error
 
 func (c *stubCatalog) UserRatings(context.Context, int64) ([]domain.UserRating, error) {
 	return c.userRatings, nil
+}
+
+func (c *stubCatalog) ratedPlaceItems() []domain.UserRating {
+	var items []domain.UserRating
+	seen := map[int64]bool{}
+	for _, p := range c.places {
+		if sc := c.placeScores[p.ID]; sc > 0 {
+			seen[p.ID] = true
+			items = append(items, domain.UserRating{
+				Place:   true,
+				ID:      p.ID,
+				Name:    p.Name,
+				Context: p.CityName,
+				Score:   sc,
+			})
+		}
+	}
+	for _, r := range c.userRatings {
+		if r.Place && !seen[r.ID] && r.Score > 0 {
+			seen[r.ID] = true
+			items = append(items, r)
+		}
+	}
+	return items
+}
+
+func (c *stubCatalog) PickPlaceComparison(_ context.Context, _, excludeA, excludeB int64) (domain.UserRating, domain.UserRating, bool, error) {
+	items := c.ratedPlaceItems()
+	if len(items) < 2 {
+		return domain.UserRating{}, domain.UserRating{}, false, nil
+	}
+	if len(items) == 2 {
+		return items[0], items[1], true, nil
+	}
+	bestI, bestJ := 0, 1
+	bestDiff := int(domain.MaxScore)*2 + 1
+	for i := 0; i < len(items); i++ {
+		for j := i + 1; j < len(items); j++ {
+			if (items[i].ID == excludeA && items[j].ID == excludeB) || (items[i].ID == excludeB && items[j].ID == excludeA) {
+				continue
+			}
+			d := int(items[i].Score) - int(items[j].Score)
+			if d < 0 {
+				d = -d
+			}
+			if d < bestDiff {
+				bestDiff, bestI, bestJ = d, i, j
+			}
+		}
+	}
+	return items[bestI], items[bestJ], true, nil
+}
+
+func (c *stubCatalog) ApplyPlaceComparison(_ context.Context, _, winnerID, loserID int64) (domain.UserRating, domain.UserRating, error) {
+	if winnerID == loserID {
+		return domain.UserRating{}, domain.UserRating{}, domain.ErrValidation
+	}
+	items := c.ratedPlaceItems()
+	var winner, loser domain.UserRating
+	var hasW, hasL bool
+	for _, r := range items {
+		if r.ID == winnerID {
+			winner, hasW = r, true
+		}
+		if r.ID == loserID {
+			loser, hasL = r, true
+		}
+	}
+	if !hasW || !hasL {
+		return domain.UserRating{}, domain.UserRating{}, domain.ErrNotFound
+	}
+	if winner.Score < loser.Score {
+		winner.Score, loser.Score = loser.Score, winner.Score
+	}
+	if winner.Score < domain.MaxScore {
+		winner.Score++
+	}
+	if loser.Score > domain.MinScore {
+		loser.Score--
+	}
+	if c.placeScores == nil {
+		c.placeScores = map[int64]domain.Score{}
+	}
+	c.placeScores[winner.ID] = winner.Score
+	c.placeScores[loser.ID] = loser.Score
+	return winner, loser, nil
+}
+
+func (c *stubCatalog) PickPlacePivot(_ context.Context, _, targetPlaceID int64, low, high domain.Score) (domain.UserRating, bool, error) {
+	sum := int(low) + int(high)
+	var best domain.UserRating
+	bestDist := int(domain.MaxScore)*2 + 1
+	found := false
+	for _, r := range c.ratedPlaceItems() {
+		if r.ID == targetPlaceID || r.Score < low || r.Score > high {
+			continue
+		}
+		dist := int(r.Score)*2 - sum
+		if dist < 0 {
+			dist = -dist
+		}
+		if !found || dist < bestDist {
+			best, bestDist, found = r, dist, true
+		}
+	}
+	return best, found, nil
 }
 
 func (c *stubCatalog) ToggleSavedPlace(_ context.Context, _, placeID int64) (bool, error) {
@@ -1892,4 +1999,178 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 			t.Fatalf("ожидалось поздравление с бейджем Картограф при добавлении 3-го заведения: %+v", calls)
 		}
 	})
+}
+
+func TestHandlerPlaceComparisonDuel(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{ID: 1, Name: "Точка А", CityID: 1, CityName: "Тбилиси"},
+			{ID: 2, Name: "Точка Б", CityID: 1, CityName: "Тбилиси"},
+			{ID: 3, Name: "Точка В", CityID: 2, CityName: "Батуми"},
+		},
+		placeScores: map[int64]domain.Score{1: 42},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_cmp_empty", From: models.User{ID: 10}, Data: "cmp"},
+	})
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	if txt, _ := last.body["text"].(string); txt != tr(domain.LangRU).compareEmptyText {
+		t.Fatalf("при < 2 оценённых мест ожидалась подсказка compareEmptyText: %+v", last)
+	}
+
+	cat.placeScores[2] = 42
+	cat.placeScores[3] = 48
+	cat.canRateErr = domain.ErrRateLimit
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_cmp_pair", From: models.User{ID: 10}, Data: "cmp"},
+	})
+	calls = fb.listCalls()
+	duelMsg := calls[len(calls)-1]
+	duelMarkup, _ := duelMsg.body["reply_markup"].(string)
+	for _, want := range []string{"cmw:1:2", "cmw:2:1", "cmn:1:2", `"callback_data":"me"`} {
+		if !strings.Contains(duelMarkup, want) {
+			t.Fatalf("в дуэли ожидалась кнопка %s: %s", want, duelMarkup)
+		}
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_cmn", From: models.User{ID: 10}, Data: "cmn:1:2"},
+	})
+	calls = fb.listCalls()
+	nextMarkup, _ := calls[len(calls)-1].body["reply_markup"].(string)
+	if strings.Contains(nextMarkup, "cmn:1:2") || strings.Contains(nextMarkup, "cmn:2:1") {
+		t.Fatalf("кнопка пропуска должна предлагать другую пару при >= 3 местах: %s", nextMarkup)
+	}
+
+	badgeStep := 0
+	users.profileFn = func() domain.AuthorProfile {
+		badgeStep++
+		if badgeStep == 1 {
+			return domain.AuthorProfile{RatingsCount: 3}
+		}
+		return domain.AuthorProfile{RatingsCount: 3, PioneeredCount: 1}
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_cmw", From: models.User{ID: 10}, Data: "cmw:2:1"},
+	})
+	if cat.placeScores[2] != 43 || cat.placeScores[1] != 41 {
+		t.Fatalf("ожидался сдвиг оценок пары до 43 и 41 без блокировки дневным лимитом: %+v", cat.placeScores)
+	}
+	calls = fb.listCalls()
+	savedText, _ := calls[len(calls)-2].body["text"].(string)
+	if !strings.Contains(savedText, "🏆 <b>Точка Б</b> (Тбилиси) — ★<b>4.3</b>") || !strings.Contains(savedText, "🌯 <b>Точка А</b> (Тбилиси) — ★<b>4.1</b>") {
+		t.Fatalf("неожиданный итог попарного сравнения: %s", savedText)
+	}
+	badgeText, _ := calls[len(calls)-1].body["text"].(string)
+	if badgeText != "🎉 <b>Новый бейдж:</b> 🧭 Первооткрыватель" {
+		t.Fatalf("ожидалась проверка открытия бейджа после попарного сравнения: %s", badgeText)
+	}
+}
+
+func TestHandlerRateCompareBinarySearch(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{ID: 1, Name: "Южная", CityID: 1, CityName: "Тбилиси"},
+			{ID: 2, Name: "Центральная", CityID: 1, CityName: "Тбилиси"},
+			{ID: 3, Name: "Северная", CityID: 2, CityName: "Батуми"},
+			{ID: 4, Name: "Новинка", CityID: 2, CityName: "Батуми"},
+		},
+		placeScores: map[int64]domain.Score{},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rp_first", From: models.User{ID: 10}, Data: "rp:4"},
+	})
+	calls := fb.listCalls()
+	firstRateMarkup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
+	if strings.Contains(string(firstRateMarkup), "rcm:") {
+		t.Fatalf("без других оценённых мест кнопка rcm не должна показываться: %s", string(firstRateMarkup))
+	}
+
+	cat.placeScores[1] = 25
+	cat.placeScores[2] = 38
+	cat.placeScores[3] = 46
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rp_cmp", From: models.User{ID: 10}, Data: "rp:4"},
+	})
+	calls = fb.listCalls()
+	rateMarkup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
+	if !strings.Contains(string(rateMarkup), "rcm:4:10:50:0") {
+		t.Fatalf("при наличии других оценённых мест ожидалась кнопка rcm:4:10:50:0: %s", string(rateMarkup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rcm_0", From: models.User{ID: 10}, Data: "rcm:4:10:50:0"},
+	})
+	calls = fb.listCalls()
+	step0Markup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
+	if !strings.Contains(string(step0Markup), "rcm:4:26:50:1") || !strings.Contains(string(step0Markup), "rps:4:25") {
+		t.Fatalf("шаг 0 должен сравнивать с Южной (★2.5): %s", string(step0Markup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rcm_1", From: models.User{ID: 10}, Data: "rcm:4:26:50:1"},
+	})
+	calls = fb.listCalls()
+	step1Markup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
+	if !strings.Contains(string(step1Markup), "rcm:4:39:50:2") || !strings.Contains(string(step1Markup), "rps:4:38") {
+		t.Fatalf("шаг 1 должен сравнивать с Центральной (★3.8): %s", string(step1Markup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rcm_2", From: models.User{ID: 10}, Data: "rcm:4:39:50:2"},
+	})
+	calls = fb.listCalls()
+	step2Markup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
+	if !strings.Contains(string(step2Markup), "rcm:4:39:45:3") || !strings.Contains(string(step2Markup), "rps:4:46") {
+		t.Fatalf("шаг 2 должен сравнивать с Северной (★4.6): %s", string(step2Markup))
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rcm_3", From: models.User{ID: 10}, Data: "rcm:4:39:45:3"},
+	})
+	calls = fb.listCalls()
+	resMsg := calls[len(calls)-1]
+	resMarkup, _ := json.Marshal(resMsg.body["reply_markup"])
+	for _, want := range []string{"rps:4:42", "rps:4:41", "rps:4:43", "rp:4"} {
+		if !strings.Contains(string(resMarkup), want) {
+			t.Fatalf("после 3 вопросов ожидалось предложение оценки ★4.2 с соседними ±0.1 (%s): %s", want, string(resMarkup))
+		}
+	}
+
+	badgeStep := 0
+	users.profileFn = func() domain.AuthorProfile {
+		badgeStep++
+		if badgeStep == 1 {
+			return domain.AuthorProfile{CitiesRatedCount: 1}
+		}
+		return domain.AuthorProfile{CitiesRatedCount: 2}
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_rps", From: models.User{ID: 10}, Data: "rps:4:43"},
+	})
+	if cat.placeScores[4] != 43 {
+		t.Fatalf("ожидалось сохранение точной оценки 43 (★4.3): %+v", cat.placeScores)
+	}
+	calls = fb.listCalls()
+	savedText, _ := calls[len(calls)-2].body["text"].(string)
+	if !strings.Contains(savedText, "4.3") {
+		t.Fatalf("ожидалось сообщение о сохранённой оценке 4.3: %s", savedText)
+	}
+	badgeText, _ := calls[len(calls)-1].body["text"].(string)
+	if badgeText != "🎉 <b>Новый бейдж:</b> 🗺 Путешественник" {
+		t.Fatalf("ожидалось поздравление с новым бейджем после сохранения оценки через rps: %s", badgeText)
+	}
 }
