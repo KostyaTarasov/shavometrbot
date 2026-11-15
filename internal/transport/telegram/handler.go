@@ -245,7 +245,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		case domain.StepPlaceWhere:
 			h.placeAt(ctx, b, userID, lang, d, p, msg.Venue)
 		case domain.StepNearby:
-			h.nearby(ctx, b, userID, lang, p)
+			h.nearby(ctx, b, userID, lang, p, false)
 		case domain.StepPlaceCity, domain.StepPlaceName, domain.StepConfirmPlace:
 			h.send(ctx, b, userID, view{text: t.placeLocationStepText})
 		default:
@@ -421,8 +421,17 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.showUserRatings(ctx, b, userID, lang)
 	case "mys":
 		h.savedPlaces(ctx, b, userID, lang)
-	case "c":
-		h.showCity(ctx, b, userID, lang, id)
+	case "c", "ct":
+		if err := h.showCityErr(ctx, b, userID, lang, id, action == "ct"); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+		}
+	case "nt":
+		point, ok := h.users.NearbyPoint(userID, arg)
+		if !ok {
+			h.send(ctx, b, userID, view{text: t.nearbyExpiredText})
+			return
+		}
+		h.nearby(ctx, b, userID, lang, point, true)
 	case "ta":
 		city, authors, err := h.catalog.CityTopAuthors(ctx, id)
 		if err != nil {
@@ -711,9 +720,11 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 	}
 }
 
-func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point) {
-	h.reset(ctx, userID)
-	h.sendLocationAction(ctx, b, userID)
+func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, textOnly bool) {
+	if !textOnly {
+		h.reset(ctx, userID)
+		h.sendLocationAction(ctx, b, userID)
+	}
 	places, extended, err := h.catalog.Nearby(ctx, p)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
@@ -721,14 +732,14 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	}
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
 	total := len(places)
-	if len(places) >= catalog.ListLimit {
-		if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, extended, false, 0); pErr == nil && cnt > total {
-			total = cnt
-		}
-	}
 	ref := ""
-	if len(places) > 0 {
+	if !textOnly && len(places) > 0 {
 		ref = h.users.SaveNearby(userID, p)
+		if len(places) >= catalog.ListLimit {
+			if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, extended, false, 0); pErr == nil && cnt > total {
+				total = cnt
+			}
+		}
 	}
 	h.send(ctx, b, userID, nearbyView(lang, ref, places, total, extended))
 }
@@ -1131,7 +1142,7 @@ func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, la
 	case domain.DeepLinkDish:
 		err = h.showDishErr(ctx, b, userID, lang, link.ID)
 	case domain.DeepLinkCity:
-		err = h.showCityErr(ctx, b, userID, lang, link.ID)
+		err = h.showCityErr(ctx, b, userID, lang, link.ID, false)
 	}
 	if errors.Is(err, domain.ErrNotFound) {
 		h.send(ctx, b, userID, view{text: tr(lang).welcomeText, markup: mainMenu(lang)})
@@ -1185,25 +1196,23 @@ func (h *Handler) sendDueReminders(ctx context.Context, b *bot.Bot) {
 	}
 }
 
-func (h *Handler) showCity(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
-	if err := h.showCityErr(ctx, b, userID, lang, id); err != nil {
-		h.fail(ctx, b, userID, lang, err)
-	}
-}
-
-func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) error {
+func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64, textOnly bool) error {
 	c, places, err := h.catalog.CityTop(ctx, id)
 	if err != nil {
 		return err
 	}
 	total := len(places)
-	if len(places) >= catalog.ListLimit {
+	if !textOnly && len(places) >= catalog.ListLimit {
 		if _, _, cnt, pErr := h.catalog.CityPlacesPage(ctx, id, false, 0); pErr == nil && cnt > total {
 			total = cnt
 		}
 	}
 	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
-	h.send(ctx, b, userID, cityView(lang, h.username, c, places, total))
+	v := cityView(lang, h.username, c, places, total)
+	if textOnly {
+		v.widget = nil
+	}
+	h.send(ctx, b, userID, v)
 	return nil
 }
 

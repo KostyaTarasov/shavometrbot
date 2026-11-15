@@ -163,6 +163,7 @@ type texts struct {
 	btnBackDishCard        string
 	btnCancel              string
 	btnAllCities           string
+	btnShowList            string
 	btnShare               string
 	btnOpenInBot           string
 	inlineEmptyTitle       string
@@ -387,6 +388,7 @@ var locales = map[domain.Lang]texts{
 		btnBackDishCard:        "← К блюду",
 		btnCancel:              "✖️ Отмена",
 		btnAllCities:           "🏙 Все города",
+		btnShowList:            "Показать списком",
 		btnShare:               "📤 Поделиться",
 		btnOpenInBot:           "🌯 Открыть в Шавометре",
 		inlineEmptyTitle:       "Ничего не нашлось — добавить заведение",
@@ -630,6 +632,7 @@ var locales = map[domain.Lang]texts{
 		btnBackDishCard:        "← To dish",
 		btnCancel:              "✖️ Cancel",
 		btnAllCities:           "🏙 All cities",
+		btnShowList:            "Show as list",
 		btnShare:               "📤 Share",
 		btnOpenInBot:           "🌯 Open in Shavometr",
 		inlineEmptyTitle:       "Nothing found — add a place",
@@ -873,6 +876,7 @@ var locales = map[domain.Lang]texts{
 		btnBackDishCard:        "← კერძზე",
 		btnCancel:              "✖️ გაუქმება",
 		btnAllCities:           "🏙 ყველა ქალაქი",
+		btnShowList:            "სიის ჩვენება",
 		btnShare:               "📤 გაზიარება",
 		btnOpenInBot:           "🌯 გახსნა შავომეტრში",
 		inlineEmptyTitle:       "ვერაფერი მოიძებნა — ობიექტის დამატება",

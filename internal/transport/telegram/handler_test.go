@@ -133,6 +133,8 @@ type stubUsers struct {
 	payload           string
 	registerCalls     int
 	dialog            domain.Dialog
+	nearbyOwner       int64
+	nearbyPoint       domain.Point
 	useWidget         bool
 	probe             bool
 	markedUnsupported int
@@ -179,9 +181,20 @@ func (s *stubUsers) SaveDialog(_ context.Context, _ int64, d domain.Dialog) erro
 	return nil
 }
 
-func (s *stubUsers) SaveNearby(int64, domain.Point) string          { return "ABCDEFGHIJKLMNOPQRSTUVWXYZ" }
-func (s *stubUsers) NearbyPoint(int64, string) (domain.Point, bool) { return domain.Point{}, false }
-func (s *stubUsers) ClearNearby(int64)                              {}
+func (s *stubUsers) SaveNearby(userID int64, point domain.Point) string {
+	s.nearbyOwner, s.nearbyPoint = userID, point
+	return "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+}
+
+func (s *stubUsers) NearbyPoint(userID int64, ref string) (domain.Point, bool) {
+	return s.nearbyPoint, s.nearbyOwner == userID && ref == "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+}
+
+func (s *stubUsers) ClearNearby(userID int64) {
+	if s.nearbyOwner == userID {
+		s.nearbyOwner, s.nearbyPoint = 0, domain.Point{}
+	}
+}
 
 func (s *stubUsers) ResetDialog(context.Context, int64) error {
 	s.dialog = domain.Dialog{}
@@ -1361,8 +1374,8 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	})
 	calls := fb.listCalls()
 	supMarkup, _ := calls[1].body["reply_markup"].(string)
-	if strings.Contains(supMarkup, "p:5") || !strings.Contains(supMarkup, "cities") {
-		t.Fatalf("для подтверждённого клиента под виджетом списка должны оставаться только компактные кнопки без списка мест: %s", supMarkup)
+	if strings.Contains(supMarkup, "p:5") || !strings.Contains(supMarkup, "cities") || !strings.Contains(supMarkup, "ct:1") {
+		t.Fatalf("под компактным виджетом нужна кнопка открытия текстового списка: %s", supMarkup)
 	}
 
 	users.probe = true
@@ -1373,6 +1386,16 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	probeMarkup, _ := calls[3].body["reply_markup"].(string)
 	if !strings.Contains(probeMarkup, "p:5") {
 		t.Fatalf("при пробе виджета под ним должны сохраняться кнопки мест: %s", probeMarkup)
+	}
+
+	users.probe = false
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_city_text", From: models.User{ID: 10}, Data: "ct:1"},
+	})
+	calls = fb.listCalls()
+	textCall := calls[len(calls)-1]
+	if textCall.method != "sendMessage" || !strings.Contains(fmt.Sprint(textCall.body["reply_markup"]), "p:5") {
+		t.Fatalf("кнопка должна открыть обычное сообщение с кнопками заведений: %+v", textCall)
 	}
 
 	fb.mu.Lock()
@@ -1395,6 +1418,41 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	})
 	if users.markedUnsupported != 1 {
 		t.Fatalf("явная неподдержка виджета должна помечать клиент как неподдерживаемый: %d", users.markedUnsupported)
+	}
+}
+
+func TestHandlerNearbyWidgetTextList(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, useWidget: true, dialog: domain.Dialog{Step: domain.StepNearby}}
+	cat := &stubCatalog{places: []domain.Place{{ID: 5, Name: "Шаурма №1", Distance: 240}}}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			From:     &models.User{ID: 10},
+			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			Location: &models.Location{Latitude: 41.7151, Longitude: 44.8271},
+		},
+	})
+	calls := fb.listCalls()
+	widgetCall := calls[len(calls)-1]
+	data := "nt:ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	if widgetCall.method != "sendWidget" || !strings.Contains(fmt.Sprint(widgetCall.body["reply_markup"]), data) {
+		t.Fatalf("под виджетом нужна кнопка открытия списка по ссылке поиска: %+v", widgetCall)
+	}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "nearby_text", From: models.User{ID: 10}, Data: data},
+	})
+	calls = fb.listCalls()
+	textCall := calls[len(calls)-1]
+	if textCall.method != "sendMessage" || !strings.Contains(fmt.Sprint(textCall.body["reply_markup"]), "p:5") {
+		t.Fatalf("ожидался текстовый список с кнопкой заведения: %+v", textCall)
+	}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "nearby_other_user", From: models.User{ID: 11}, Data: data},
+	})
+	calls = fb.listCalls()
+	if last := calls[len(calls)-1]; last.body["text"] != tr(domain.LangRU).nearbyExpiredText {
+		t.Fatalf("чужая ссылка должна считаться недействительной: %+v", last)
 	}
 }
 

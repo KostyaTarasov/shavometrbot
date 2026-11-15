@@ -172,12 +172,12 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 		text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 	}
 	addRow := button(t.btnAdd, "ap")
-	return view{
-		text:         text,
-		markup:       inline(append(rows, addRow)...),
-		widgetMarkup: inline(addRow),
-		widget:       nearbyListWidget(lang, ref, places, total, extended),
+	v := view{text: text, markup: inline(append(rows, addRow)...)}
+	if ref != "" {
+		v.widgetMarkup = inline(button(t.btnShowList, "nt:"+ref), addRow)
+		v.widget = nearbyListWidget(lang, ref, places, total, extended)
 	}
+	return v
 }
 
 func countUnrated(places []domain.Place) int {
@@ -243,7 +243,7 @@ func cityView(lang domain.Lang, botUsername string, c domain.City, places []doma
 	return view{
 		text:         text,
 		markup:       inline(append(rows, footer, authors)...),
-		widgetMarkup: inline(footer, authors),
+		widgetMarkup: inline(button(t.btnShowList, "ct:"+strconv.FormatInt(c.ID, 10)), footer, authors),
 		widget:       cityListWidget(lang, c, places, total),
 	}
 }
