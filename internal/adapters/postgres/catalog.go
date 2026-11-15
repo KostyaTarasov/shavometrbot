@@ -983,7 +983,7 @@ func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]dom
 }
 
 func (s *Store) UserPlaceRatings(ctx context.Context, userID int64) ([]domain.UserRating, error) {
-	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, c.name, pr.score
+	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, c.name, pr.score, pr.updated_at
 		FROM place_ratings pr
 		JOIN places p ON p.id = pr.place_id
 		JOIN cities c ON c.id = p.city_id
@@ -996,7 +996,7 @@ func (s *Store) UserPlaceRatings(ctx context.Context, userID int64) ([]domain.Us
 	var out []domain.UserRating
 	for rows.Next() {
 		r := domain.UserRating{Place: true}
-		if err := rows.Scan(&r.ID, &r.Name, &r.Context, &r.Score); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Context, &r.Score, &r.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("чтение оценки заведения пользователя: %w", err)
 		}
 		out = append(out, r)
@@ -1007,7 +1007,7 @@ func (s *Store) UserPlaceRatings(ctx context.Context, userID int64) ([]domain.Us
 	return out, nil
 }
 
-func (s *Store) UpdateComparedPlaceScores(ctx context.Context, userID, winnerID int64, scoreW domain.Score, loserID int64, scoreL domain.Score, now time.Time) error {
+func (s *Store) UpdateComparedPlaceScores(ctx context.Context, userID int64, winner, loser domain.UserRating, now time.Time) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("начало транзакции сравнения: %w", err)
@@ -1017,20 +1017,24 @@ func (s *Store) UpdateComparedPlaceScores(ctx context.Context, userID, winnerID 
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, userID); err != nil {
 		return fmt.Errorf("блокировка пользователя при сравнении: %w", err)
 	}
-	tag, err := tx.Exec(ctx, `UPDATE place_ratings pr
-		SET score = CASE WHEN pr.place_id = $2 THEN $3::smallint ELSE $5::smallint END,
-			updated_at = $6
-		FROM places p
-		WHERE pr.user_id = $1
-			AND pr.place_id = p.id
-			AND p.hidden_at IS NULL
-			AND pr.place_id IN ($2, $4)`,
-		userID, winnerID, scoreW, loserID, scoreL, now)
+	locked, err := tx.Exec(ctx, `SELECT id FROM places
+		WHERE id IN ($1, $2) AND hidden_at IS NULL ORDER BY id FOR SHARE`, winner.ID, loser.ID)
+	if err != nil {
+		return fmt.Errorf("блокировка заведений при сравнении: %w", err)
+	}
+	if locked.RowsAffected() != 2 {
+		return domain.ErrComparisonStale
+	}
+	tag, err := tx.Exec(ctx, `UPDATE place_ratings
+		SET score = CASE WHEN place_id = $2 THEN $3::smallint ELSE $6::smallint END, updated_at = $8
+		WHERE user_id = $1 AND (
+			(place_id = $2 AND updated_at = $4) OR (place_id = $5 AND updated_at = $7)
+		)`, userID, winner.ID, winner.Score, winner.UpdatedAt, loser.ID, loser.Score, loser.UpdatedAt, now)
 	if err != nil {
 		return fmt.Errorf("обновление оценок при сравнении: %w", err)
 	}
 	if tag.RowsAffected() != 2 {
-		return domain.ErrNotFound
+		return domain.ErrComparisonStale
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("фиксация оценок при сравнении: %w", err)

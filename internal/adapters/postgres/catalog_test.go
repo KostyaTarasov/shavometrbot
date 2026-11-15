@@ -664,9 +664,40 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(placeRatings16) != 3 {
 		t.Fatalf("ожидались 3 оценки заведений пользователя 16: %+v, err=%v", placeRatings16, err)
 	}
+	var winner, loser domain.UserRating
+	for _, rating := range placeRatings16 {
+		switch rating.ID {
+		case oneFive:
+			winner = rating
+		case lowRated:
+			loser = rating
+		}
+	}
+	winner.Score, loser.Score = 45, 40
 	cmpNow := now.Add(time.Minute)
-	if err := s.UpdateComparedPlaceScores(ctx, 16, oneFive, 45, lowRated, 40, cmpNow); err != nil {
+	merge, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = merge.Rollback(ctx) }()
+	if _, err := merge.Exec(ctx, `SELECT id FROM places WHERE id = $1 FOR UPDATE`, oneFive); err != nil {
+		t.Fatal(err)
+	}
+	waitCtx, stopWait := context.WithTimeout(ctx, 150*time.Millisecond)
+	waitErr := s.UpdateComparedPlaceScores(waitCtx, 16, winner, loser, cmpNow)
+	stopWait()
+	if !errors.Is(waitErr, context.DeadlineExceeded) {
+		t.Fatalf("сравнение должно ждать блокировку слияния: %v", waitErr)
+	}
+	if err := merge.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateComparedPlaceScores(ctx, 16, winner, loser, cmpNow); err != nil {
 		t.Fatalf("обновление пары оценок при сравнении: %v", err)
+	}
+	winner.UpdatedAt, winner.Score = cmpNow, 46
+	if err := s.UpdateComparedPlaceScores(ctx, 16, winner, loser, cmpNow.Add(time.Minute)); !errors.Is(err, domain.ErrComparisonStale) {
+		t.Fatalf("устарела одна из двух оценок, обе записи должны сохраниться без изменений: %v", err)
 	}
 	if count, err := s.DailyRatings(ctx, 16, since); err != nil || count != 3 {
 		t.Fatalf("попарное сравнение вчерашней и сегодняшней оценок не должно расходовать дневной лимит: count=%d, err=%v", count, err)
@@ -681,8 +712,9 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(revsAfterCmp) != 1 || revsAfterCmp[0].Text != "Вчерашняя шаурма" || revsAfterCmp[0].PhotoFileID != "photo_prev_place" {
 		t.Fatalf("отзыв и фото должны сохраняться после попарного сравнения: %+v, err=%v", revsAfterCmp, err)
 	}
-	if err := s.UpdateComparedPlaceScores(ctx, 16, oneFive, 46, proven, 48, cmpNow); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("сравнение с неоценённым заведением должно возвращать ErrNotFound: %v", err)
+	missing := domain.UserRating{ID: proven, Score: 48, UpdatedAt: cmpNow}
+	if err := s.UpdateComparedPlaceScores(ctx, 16, winner, missing, cmpNow); !errors.Is(err, domain.ErrComparisonStale) {
+		t.Fatalf("сравнение с неоценённым заведением должно считаться устаревшим: %v", err)
 	}
 	if err := s.DeletePlaceRating(ctx, lowRated, 16); err != nil {
 		t.Fatal(err)

@@ -234,6 +234,7 @@ type texts struct {
 	badgeUnlockedManyFmt    string
 	btnComparePlaces        string
 	compareEmptyText        string
+	compareStaleText        string
 	compareTitle            string
 	btnCompareTieNext       string
 	compareSavedTitle       string
@@ -485,6 +486,7 @@ var locales = map[domain.Lang]texts{
 		badgeUnlockedManyFmt:    "🎉 <b>Новые бейджи:</b> %s",
 		btnComparePlaces:        "⚖️ Сравнить места",
 		compareEmptyText:        "⚖️ Для дуэли нужны два заведения с разницей в оценках не больше 0,1.",
+		compareStaleText:        "Эта пара устарела. Открой сравнение заново.",
 		compareTitle:            "⚖️ <b>Где шаурма вкуснее?</b>\nВыбери фаворита — твои оценки уточнятся на 0.1:",
 		btnCompareTieNext:       "🤝 Ничья / Другая пара",
 		compareSavedTitle:       "✅ <b>Оценки уточнены</b>",
@@ -748,6 +750,7 @@ var locales = map[domain.Lang]texts{
 		badgeUnlockedManyFmt:    "🎉 <b>New badges:</b> %s",
 		btnComparePlaces:        "⚖️ Compare places",
 		compareEmptyText:        "⚖️ To compare two places, their ratings must be within 0.1 of each other.",
+		compareStaleText:        "This comparison has expired. Open a new pair.",
 		compareTitle:            "⚖️ <b>Where is the shawarma better?</b>\nPick your favorite to fine-tune your ratings by 0.1:",
 		btnCompareTieNext:       "🤝 Tie / Another pair",
 		compareSavedTitle:       "✅ <b>Ratings updated</b>",
@@ -1011,6 +1014,7 @@ var locales = map[domain.Lang]texts{
 		badgeUnlockedManyFmt:    "🎉 <b>ახალი ნიშნები:</b> %s",
 		btnComparePlaces:        "⚖️ ობიექტების შედარება",
 		compareEmptyText:        "⚖️ შესადარებლად აირჩიე ორი ობიექტი, რომელთა შეფასებების სხვაობა მაქსიმუმ 0,1-ია.",
+		compareStaleText:        "ეს შედარება მოძველდა. გახსენი ახალი წყვილი.",
 		compareTitle:            "⚖️ <b>სად არის უკეთესი შაურმა?</b>\nაირჩიე ფავორიტი — შენი შეფასებები 0.1-ით დაზუსტდება:",
 		btnCompareTieNext:       "🤝 ფრე / სხვა წყვილი",
 		compareSavedTitle:       "✅ <b>შეფასებები განახლდა</b>",

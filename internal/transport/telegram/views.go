@@ -430,6 +430,7 @@ func placeComparisonView(lang domain.Lang, a, b domain.UserRating) view {
 	t := tr(lang)
 	idA := strconv.FormatInt(a.ID, 10)
 	idB := strconv.FormatInt(b.ID, 10)
+	version := domain.ComparisonVersion(a, b)
 	lines := []string{
 		t.compareTitle,
 		"",
@@ -439,8 +440,8 @@ func placeComparisonView(lang domain.Lang, a, b domain.UserRating) view {
 	return view{
 		text: strings.Join(lines, "\n"),
 		markup: inline(
-			button(fmt.Sprintf(compareChoiceBtnFmt, a.Name, a.Score), "cmw:"+idA+":"+idB),
-			button(fmt.Sprintf(compareChoiceBtnFmt, b.Name, b.Score), "cmw:"+idB+":"+idA),
+			button(fmt.Sprintf(compareChoiceBtnFmt, a.Name, a.Score), "cmw:"+idA+":"+idB+":"+version),
+			button(fmt.Sprintf(compareChoiceBtnFmt, b.Name, b.Score), "cmw:"+idB+":"+idA+":"+version),
 			button(t.btnCompareTieNext, "cmn:"+idA+":"+idB),
 			button(t.btnBackProfile, "me"),
 		),

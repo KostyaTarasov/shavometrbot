@@ -93,7 +93,7 @@ type Repository interface {
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
 	UserPlaceRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
-	UpdateComparedPlaceScores(ctx context.Context, userID, winnerID int64, scoreW domain.Score, loserID int64, scoreL domain.Score, now time.Time) error
+	UpdateComparedPlaceScores(ctx context.Context, userID int64, winner, loser domain.UserRating, now time.Time) error
 	CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
@@ -868,18 +868,16 @@ func (s *Service) PickPlaceComparison(ctx context.Context, userID, excludeA, exc
 	return domain.UserRating{}, domain.UserRating{}, false, nil
 }
 
-func (s *Service) ApplyPlaceComparison(ctx context.Context, userID, winnerID, loserID int64) (domain.UserRating, domain.UserRating, error) {
+func (s *Service) ApplyPlaceComparison(ctx context.Context, userID, winnerID, loserID int64, version string) (domain.UserRating, domain.UserRating, error) {
 	if userID <= 0 || winnerID <= 0 || loserID <= 0 || winnerID == loserID {
 		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("%w: некорректная пара заведений", domain.ErrValidation)
+	}
+	if version == "" {
+		return domain.UserRating{}, domain.UserRating{}, domain.ErrComparisonStale
 	}
 	items, err := s.repo.UserPlaceRatings(ctx, userID)
 	if err != nil {
 		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("загрузка оценок для сравнения: %w", err)
-	}
-	winnerID = s.resolveRatedPlaceID(ctx, winnerID, items)
-	loserID = s.resolveRatedPlaceID(ctx, loserID, items)
-	if winnerID == loserID {
-		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("%w: некорректная пара заведений", domain.ErrValidation)
 	}
 	var winner, loser domain.UserRating
 	var hasWinner, hasLoser bool
@@ -891,11 +889,12 @@ func (s *Service) ApplyPlaceComparison(ctx context.Context, userID, winnerID, lo
 			loser, hasLoser = r, true
 		}
 	}
-	if !hasWinner || !hasLoser || absScoreDiff(winner.Score, loser.Score) > comparisonMaxGap {
-		return domain.UserRating{}, domain.UserRating{}, domain.ErrNotFound
+	if !hasWinner || !hasLoser || absScoreDiff(winner.Score, loser.Score) > comparisonMaxGap ||
+		domain.ComparisonVersion(winner, loser) != version {
+		return domain.UserRating{}, domain.UserRating{}, domain.ErrComparisonStale
 	}
 	winner.Score, loser.Score = adjustComparedScores(winner.Score, loser.Score)
-	if err := s.repo.UpdateComparedPlaceScores(ctx, userID, winner.ID, winner.Score, loser.ID, loser.Score, s.now()); err != nil {
+	if err := s.repo.UpdateComparedPlaceScores(ctx, userID, winner, loser, s.now()); err != nil {
 		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("сохранение результата сравнения: %w", err)
 	}
 	return winner, loser, nil

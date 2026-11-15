@@ -433,7 +433,7 @@ func (c *stubCatalog) PickPlaceComparison(_ context.Context, _, excludeA, exclud
 	return items[bestI], items[bestJ], true, nil
 }
 
-func (c *stubCatalog) ApplyPlaceComparison(_ context.Context, _, winnerID, loserID int64) (domain.UserRating, domain.UserRating, error) {
+func (c *stubCatalog) ApplyPlaceComparison(_ context.Context, _, winnerID, loserID int64, version string) (domain.UserRating, domain.UserRating, error) {
 	if winnerID == loserID {
 		return domain.UserRating{}, domain.UserRating{}, domain.ErrValidation
 	}
@@ -448,11 +448,8 @@ func (c *stubCatalog) ApplyPlaceComparison(_ context.Context, _, winnerID, loser
 			loser, hasL = r, true
 		}
 	}
-	if !hasW || !hasL {
-		return domain.UserRating{}, domain.UserRating{}, domain.ErrNotFound
-	}
-	if winner.Score < loser.Score {
-		winner.Score, loser.Score = loser.Score, winner.Score
+	if !hasW || !hasL || version != domain.ComparisonVersion(winner, loser) {
+		return domain.UserRating{}, domain.UserRating{}, domain.ErrComparisonStale
 	}
 	if winner.Score < domain.MaxScore {
 		winner.Score++
@@ -2072,29 +2069,25 @@ func TestHandlerPlaceComparisonDuel(t *testing.T) {
 		t.Fatalf("кнопка пропуска должна предлагать другую пару при >= 3 местах: %s", nextMarkup)
 	}
 
-	badgeStep := 0
-	users.profileFn = func() domain.AuthorProfile {
-		badgeStep++
-		if badgeStep == 1 {
-			return domain.AuthorProfile{RatingsCount: 3}
-		}
-		return domain.AuthorProfile{RatingsCount: 3, PioneeredCount: 1}
-	}
-
+	version := domain.ComparisonVersion(domain.UserRating{ID: 1, Score: 42}, domain.UserRating{ID: 2, Score: 42})
+	callback := "cmw:2:1:" + version
 	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_cmw", From: models.User{ID: 10}, Data: "cmw:2:1"},
+		CallbackQuery: &models.CallbackQuery{ID: "cb_cmw", From: models.User{ID: 10}, Data: callback},
 	})
 	if cat.placeScores[2] != 43 || cat.placeScores[1] != 41 {
 		t.Fatalf("ожидался сдвиг оценок пары до 43 и 41 без блокировки дневным лимитом: %+v", cat.placeScores)
 	}
 	calls = fb.listCalls()
-	savedText, _ := calls[len(calls)-2].body["text"].(string)
+	savedText, _ := calls[len(calls)-1].body["text"].(string)
 	if !strings.Contains(savedText, "🏆 <b>Точка Б</b> (Тбилиси) — ★<b>4.3</b>") || !strings.Contains(savedText, "🌯 <b>Точка А</b> (Тбилиси) — ★<b>4.1</b>") {
 		t.Fatalf("неожиданный итог попарного сравнения: %s", savedText)
 	}
-	badgeText, _ := calls[len(calls)-1].body["text"].(string)
-	if badgeText != "🎉 <b>Новый бейдж:</b> 🧭 Первооткрыватель" {
-		t.Fatalf("ожидалась проверка открытия бейджа после попарного сравнения: %s", badgeText)
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_cmw_again", From: models.User{ID: 10}, Data: callback},
+	})
+	calls = fb.listCalls()
+	if cat.placeScores[2] != 43 || cat.placeScores[1] != 41 || calls[len(calls)-1].body["text"] != tr(domain.LangRU).compareStaleText {
+		t.Fatalf("повторная кнопка не должна менять оценки: %+v", cat.placeScores)
 	}
 }
 

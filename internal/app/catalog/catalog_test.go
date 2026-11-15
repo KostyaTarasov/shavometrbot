@@ -125,15 +125,15 @@ func (f *fakeRepo) UserPlaceRatings(context.Context, int64) ([]domain.UserRating
 	return f.placeRatings, nil
 }
 
-func (f *fakeRepo) UpdateComparedPlaceScores(_ context.Context, _, winnerID int64, scoreW domain.Score, loserID int64, scoreL domain.Score, _ time.Time) error {
+func (f *fakeRepo) UpdateComparedPlaceScores(_ context.Context, _ int64, winner, loser domain.UserRating, now time.Time) error {
 	updated := 0
 	for i := range f.placeRatings {
 		switch f.placeRatings[i].ID {
-		case winnerID:
-			f.placeRatings[i].Score = scoreW
+		case winner.ID:
+			f.placeRatings[i].Score, f.placeRatings[i].UpdatedAt = winner.Score, now
 			updated++
-		case loserID:
-			f.placeRatings[i].Score = scoreL
+		case loser.ID:
+			f.placeRatings[i].Score, f.placeRatings[i].UpdatedAt = loser.Score, now
 			updated++
 		}
 	}
@@ -1243,11 +1243,11 @@ func TestApplyPlaceComparison(t *testing.T) {
 		{name: "ничья в середине", userID: 7, wID: 1, lID: 2, scoreW: 40, scoreL: 40, dailyRatings: dailyRatingLimit, wantScoreW: 41, wantL: 39},
 		{name: "ничья на потолке 5.0", userID: 7, wID: 1, lID: 2, scoreW: 50, scoreL: 50, wantScoreW: 50, wantL: 49},
 		{name: "ничья на полу 1.0", userID: 7, wID: 1, lID: 2, scoreW: 10, scoreL: 10, wantScoreW: 11, wantL: 10},
-		{name: "разница больше 0,1", userID: 7, wID: 1, lID: 2, scoreW: 42, scoreL: 45, wantErr: domain.ErrNotFound},
+		{name: "разница больше 0,1", userID: 7, wID: 1, lID: 2, scoreW: 42, scoreL: 45, wantErr: domain.ErrComparisonStale},
 		{name: "победа меньшей оценки у потолка", userID: 7, wID: 1, lID: 2, scoreW: 49, scoreL: 50, wantScoreW: 50, wantL: 49},
 		{name: "победа меньшей оценки у пола", userID: 7, wID: 1, lID: 2, scoreW: 10, scoreL: 11, wantScoreW: 11, wantL: 10},
 		{name: "одинаковые идентификаторы", userID: 7, wID: 1, lID: 1, scoreW: 40, scoreL: 40, wantErr: domain.ErrValidation},
-		{name: "неоценённое заведение", userID: 7, wID: 1, lID: 99, scoreW: 40, scoreL: 40, wantErr: domain.ErrNotFound},
+		{name: "неоценённое заведение", userID: 7, wID: 1, lID: 99, scoreW: 40, scoreL: 40, wantErr: domain.ErrComparisonStale},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1258,7 +1258,9 @@ func TestApplyPlaceComparison(t *testing.T) {
 					{Place: true, ID: 2, Name: "Вторая", Context: "Тбилиси", Score: tt.scoreL},
 				},
 			}
-			w, l, err := New(repo).ApplyPlaceComparison(t.Context(), tt.userID, tt.wID, tt.lID)
+			version := domain.ComparisonVersion(repo.placeRatings[0], repo.placeRatings[1])
+			svc := New(repo)
+			w, l, err := svc.ApplyPlaceComparison(t.Context(), tt.userID, tt.wID, tt.lID, version)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) {
 					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
@@ -1270,6 +1272,9 @@ func TestApplyPlaceComparison(t *testing.T) {
 			}
 			if repo.dailyRatings != tt.dailyRatings {
 				t.Fatalf("дневной лимит не должен расходоваться при сравнении: было %d, стало %d", tt.dailyRatings, repo.dailyRatings)
+			}
+			if _, _, err := svc.ApplyPlaceComparison(t.Context(), tt.userID, tt.wID, tt.lID, version); !errors.Is(err, domain.ErrComparisonStale) {
+				t.Fatalf("старая кнопка должна быть недействительной: %v", err)
 			}
 		})
 	}
@@ -1286,11 +1291,10 @@ func TestApplyPlaceComparison(t *testing.T) {
 	if a, b, ok, err := svc.PickPlaceComparison(t.Context(), 7, 1, 77); err != nil || !ok || (a.ID == 1 && b.ID == 2) {
 		t.Fatalf("ожидалось исключение объединённого дубля (1, 77->2): (%d, %d) ok=%v err=%v", a.ID, b.ID, ok, err)
 	}
-	if w, l, err := svc.ApplyPlaceComparison(t.Context(), 7, 1, 77); err != nil || w.ID != 1 || l.ID != 2 || w.Score != 41 || l.Score != 39 {
-		t.Fatalf("ожидалось сохранение сравнения для объединённого дубля 77->2: w=%+v l=%+v err=%v", w, l, err)
-	}
-	if _, _, err := svc.ApplyPlaceComparison(t.Context(), 7, 2, 77); !errors.Is(err, domain.ErrValidation) {
-		t.Fatalf("сравнение места с его собственным дублем после слияния должно возвращать ErrValidation: %v", err)
+	original := domain.UserRating{ID: 77, Score: 40}
+	version := domain.ComparisonVersion(mergedRepo.placeRatings[0], original)
+	if _, _, err := svc.ApplyPlaceComparison(t.Context(), 7, 1, 77, version); !errors.Is(err, domain.ErrComparisonStale) {
+		t.Fatalf("после объединения дубля старая пара должна устареть: %v", err)
 	}
 }
 
