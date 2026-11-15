@@ -1170,11 +1170,6 @@ func TestHandlerMergedPlaceButtonsUseTarget(t *testing.T) {
 		t.Fatalf("оценка кнопкой из старой карточки дубля должна сохраняться для основного заведения: %+v", cat.placeScores)
 	}
 
-	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "rvp:9")
-	if users.dialog.Step != domain.StepPlaceReview || users.dialog.TargetID != 5 {
-		t.Fatalf("отзыв из старой карточки дубля должен относиться к основному заведению: %+v", users.dialog)
-	}
-
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		CallbackQuery: &models.CallbackQuery{ID: "cb_sv_merged", From: models.User{ID: 10}, Data: "sv:9"},
 	})
@@ -1185,6 +1180,23 @@ func TestHandlerMergedPlaceButtonsUseTarget(t *testing.T) {
 	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "xp:9")
 	if _, left := cat.placeScores[5]; left {
 		t.Fatalf("удаление оценки из старой карточки дубля должно удалять оценку основного заведения: %+v", cat.placeScores)
+	}
+
+	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "rvp:9")
+	if users.dialog.Step != domain.StepPlaceReview {
+		t.Fatalf("из старой карточки должен открываться шаг отзыва: %+v", users.dialog)
+	}
+	cat.places = []domain.Place{{ID: 7, Name: "Шаурма №2", CityID: 1, CityName: "Тбилиси"}}
+	cat.mergedInto[5], cat.mergedInto[9] = 7, 7
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat:  models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From:  &models.User{ID: 10},
+			Photo: []models.PhotoSize{{FileID: "review_photo"}},
+		},
+	})
+	if cat.photos[7] != "review_photo" || len(cat.photos) != 1 || users.dialog.Step != "" {
+		t.Fatalf("отзыв после повторного объединения должен сохраниться у текущего заведения и завершить диалог: фото %+v, диалог %+v", cat.photos, users.dialog)
 	}
 }
 

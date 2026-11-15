@@ -513,7 +513,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	case "rvp", "rvd":
 		step := domain.StepDishReview
 		if action == "rvp" {
-			step, id = domain.StepPlaceReview, h.placeID(ctx, id)
+			step = domain.StepPlaceReview
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: step, TargetID: id})
 		h.send(ctx, b, userID, view{text: t.askReviewText, markup: stepKeyboard(lang, t.phReview)})
@@ -956,6 +956,7 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	save, show := h.catalog.SaveDishReview, h.showDish
 	target := "dish"
 	if place {
+		id = h.placeID(ctx, id)
 		save, show = h.catalog.SavePlaceReview, h.showPlace
 		target = "place"
 	}
