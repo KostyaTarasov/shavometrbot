@@ -729,7 +729,7 @@ func TestSetupProfileAndCommands(t *testing.T) {
 		})
 	}
 	allCalls := fb.listCalls()
-	if len(allCalls) != 20 || users.dialog.Step != domain.StepPlaceCity {
+	if len(allCalls) != 21 || users.dialog.Step != domain.StepPlaceCity {
 		t.Fatalf("неожиданная обработка команд: calls=%d step=%q", len(allCalls), users.dialog.Step)
 	}
 }
@@ -1267,7 +1267,7 @@ func TestHandlerRatingShowsMyScoreAndSinglePostRatingMessage(t *testing.T) {
 		t.Fatalf("после оценки из виджета должно уходить ровно одно компактное сообщение без дублирующей карточки: %+v", calls)
 	}
 	rawMarkup, _ := json.Marshal(calls[4].body["reply_markup"])
-	if !strings.Contains(string(rawMarkup), "rd:17") || !strings.Contains(string(rawMarkup), "rvp:5") || !strings.Contains(string(rawMarkup), "p:5") {
+	if !strings.Contains(string(rawMarkup), "pd:5:0") || !strings.Contains(string(rawMarkup), "rvp:5") || !strings.Contains(string(rawMarkup), "p:5") {
 		t.Fatalf("в сообщении после оценки заведения ожидались кнопки блюда, отзыва и возврата к карточке: %s", string(rawMarkup))
 	}
 }
@@ -1483,17 +1483,17 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	users := &stubUsers{lang: domain.LangRU, useWidget: true, probe: false}
 	cat := &stubCatalog{
 		places: []domain.Place{
-			{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1", Rating: domain.Rating{Score: 48, Count: 12}},
+			{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1", Point: &domain.Point{Lat: 41.71, Lon: 44.82}, Rating: domain.Rating{Score: 48, Count: 12}},
 		},
 	}
-	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		CallbackQuery: &models.CallbackQuery{ID: "cb_city_sup", From: models.User{ID: 10}, Data: "c:1"},
 	})
 	calls := fb.listCalls()
 	supMarkup, _ := calls[1].body["reply_markup"].(string)
-	if strings.Contains(supMarkup, "p:5") || !strings.Contains(supMarkup, "cities") || !strings.Contains(supMarkup, "ct:1") {
+	if strings.Contains(supMarkup, "p:5") || !strings.Contains(supMarkup, "cities") || !strings.Contains(supMarkup, "ct:1") || !strings.Contains(supMarkup, "city=1") || !strings.Contains(supMarkup, "lang=ru") {
 		t.Fatalf("под компактным виджетом нужна кнопка открытия текстового списка: %s", supMarkup)
 	}
 
@@ -1513,7 +1513,8 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	})
 	calls = fb.listCalls()
 	textCall := calls[len(calls)-1]
-	if textCall.method != "sendMessage" || !strings.Contains(fmt.Sprint(textCall.body["reply_markup"]), "p:5") {
+	if markup := fmt.Sprint(textCall.body["reply_markup"]); textCall.method != "sendMessage" ||
+		!strings.Contains(markup, "p:5") || !strings.Contains(markup, `city=1\u0026lang=ru`) {
 		t.Fatalf("кнопка должна открыть обычное сообщение с кнопками заведений: %+v", textCall)
 	}
 
@@ -1543,8 +1544,8 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 func TestHandlerNearbyWidgetTextList(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU, useWidget: true, dialog: domain.Dialog{Step: domain.StepNearby}}
-	cat := &stubCatalog{places: []domain.Place{{ID: 5, Name: "Шаурма №1", Distance: 240}}}
-	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	cat := &stubCatalog{places: []domain.Place{{ID: 5, Name: "Шаурма №1", Distance: 240, Point: &domain.Point{Lat: 41.71, Lon: 44.82}}}}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		Message: &models.Message{
 			From:     &models.User{ID: 10},
@@ -1555,7 +1556,9 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 	calls := fb.listCalls()
 	widgetCall := calls[len(calls)-1]
 	data := "nt:ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	if widgetCall.method != "sendWidget" || !strings.Contains(fmt.Sprint(widgetCall.body["reply_markup"]), data) {
+	mapRef := "nearby=ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	if markup := fmt.Sprint(widgetCall.body["reply_markup"]); widgetCall.method != "sendWidget" ||
+		!strings.Contains(markup, data) || !strings.Contains(markup, mapRef) || strings.Contains(markup, "41.7151") {
 		t.Fatalf("под виджетом нужна кнопка открытия списка по ссылке поиска: %+v", widgetCall)
 	}
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -1563,7 +1566,8 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 	})
 	calls = fb.listCalls()
 	textCall := calls[len(calls)-1]
-	if textCall.method != "sendMessage" || !strings.Contains(fmt.Sprint(textCall.body["reply_markup"]), "p:5") {
+	if markup := fmt.Sprint(textCall.body["reply_markup"]); textCall.method != "sendMessage" ||
+		!strings.Contains(markup, "p:5") || !strings.Contains(markup, `lang=ru\u0026`+mapRef) {
 		t.Fatalf("ожидался текстовый список с кнопкой заведения: %+v", textCall)
 	}
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -1599,8 +1603,8 @@ func TestHandlerMergeSimilarDishesCapAndAlbumReview(t *testing.T) {
 	calls := fb.listCalls()
 	cardText, _ := calls[1].body["text"].(string)
 	cardMarkup, _ := json.Marshal(calls[1].body["reply_markup"])
-	if strings.Contains(cardText, "Блюдо 11") || !strings.Contains(string(cardMarkup), "pd:5:0") {
-		t.Fatalf("карточка должна показывать не более 10 блюд и кнопку Все блюда (12): text=%s markup=%s", cardText, string(cardMarkup))
+	if !strings.Contains(cardText, "Блюдо 2") || strings.Contains(cardText, "Блюдо 3") || !strings.Contains(string(cardMarkup), "pd:5:0") {
+		t.Fatalf("карточка должна показывать не более двух блюд и кнопку Все блюда (12): text=%s markup=%s", cardText, string(cardMarkup))
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -1686,7 +1690,21 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 	if users.dialog.Step != domain.StepNearby || users.dialog.Point != nil || len(fb.listCalls()) != 1 {
 		t.Fatalf("первая точка должна открыть запрос согласия: %+v", users.dialog)
 	}
+	if keyboard := fmt.Sprint(fb.listCalls()[0].body["reply_markup"]); !strings.Contains(keyboard, tr(domain.LangRU).btnChooseCity) ||
+		!strings.Contains(keyboard, "request_location") || strings.Contains(keyboard, tr(domain.LangRU).btnAdd) {
+		t.Fatalf("ожидалась короткая клавиатура геопозиции: %s", keyboard)
+	}
+	send(tr(domain.LangRU).btnChooseCity, nil)
+	calls := fb.listCalls()
+	if reply := fmt.Sprint(calls[len(calls)-1].body["reply_markup"]); users.dialog.Step != domain.StepNone || !strings.Contains(reply, "c:1") {
+		t.Fatalf("кнопка «Выбрать город» не открыла список из запроса геопозиции: %s", reply)
+	}
+	send("/nearby", nil)
 	send("", loc)
+	calls = fb.listCalls()
+	if reply := fmt.Sprint(calls[len(calls)-1].body["reply_markup"]); !strings.Contains(reply, "cities") {
+		t.Fatalf("пустой поиск рядом не предлагает выбрать город: %s", reply)
+	}
 	if users.dialog.Step != domain.StepNone || users.dialog.Point != nil {
 		t.Fatalf("поиск не должен сохранять точку в диалоге: %+v", users.dialog)
 	}
@@ -1724,12 +1742,12 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 
 func TestHandlerDeleteOwnRating(t *testing.T) {
 	tests := []struct {
-		name          string
-		card, ask, ok string
-		review        string
+		name                string
+		card, more, ask, ok string
+		review              string
 	}{
-		{name: "заведение", card: "p:5", ask: "xpask:5", ok: "xp:5", review: "rvp:5"},
-		{name: "блюдо", card: "d:7", ask: "xdask:7", ok: "xd:7", review: "rvd:7"},
+		{name: "заведение", card: "p:5", more: "morep:5", ask: "xpask:5", ok: "xp:5", review: "rvp:5"},
+		{name: "блюдо", card: "d:7", more: "mored:7", ask: "xdask:7", ok: "xd:7", review: "rvd:7"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1749,8 +1767,11 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 				})
 				return fmt.Sprintf("%+v", fb.listCalls()[before:])
 			}
-			if card := press(tt.card); !strings.Contains(card, tt.ask) || !strings.Contains(card, tt.review) {
-				t.Fatalf("в карточке со своей оценкой нет кнопок отзыва и удаления: %s", card)
+			if card := press(tt.card); !strings.Contains(card, tt.more) || strings.Contains(card, tt.ask) {
+				t.Fatalf("карточка должна открывать действия по кнопке «Ещё»: %s", card)
+			}
+			if actions := press(tt.more); !strings.Contains(actions, tt.ask) || !strings.Contains(actions, tt.review) {
+				t.Fatalf("в действиях со своей оценкой нет кнопок отзыва и удаления: %s", actions)
 			}
 			if press(tt.review); users.dialog.Step == "" {
 				t.Fatal("кнопка отзыва не открыла шаг отзыва")
@@ -1765,6 +1786,9 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 			deleted := tr(domain.LangRU).ratingDeletedText
 			if len(cat.placeScores)+len(cat.dishScores) != 1 || !strings.Contains(after, deleted) || !strings.Contains(after, "Шаурма №1") || strings.Contains(after, tt.ask) {
 				t.Fatalf("оценка не удалена, нет подтверждения с карточкой или кнопка осталась: %s", after)
+			}
+			if actions := press(tt.more); strings.Contains(actions, tt.ask) || strings.Contains(actions, tt.review) {
+				t.Fatalf("после удаления оценки кнопки отзыва и удаления пропадают: %s", actions)
 			}
 			if users.dialog.Step != "" {
 				t.Fatalf("шаг отзыва не сброшен после удаления оценки: %+v", users.dialog)

@@ -81,24 +81,13 @@ body {
   background: var(--acc);
   color: var(--acc-fg);
 }
-.vp {
-  position: relative;
-  height: max(236px, 15.2em);
-  margin-bottom: 0.5em;
-}
 .pane {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25em;
 }
 .pane.off {
-  visibility: hidden;
-  pointer-events: none;
+  display: none;
 }
 .row {
   height: 2.84em;
@@ -116,10 +105,6 @@ body {
   font-size: 1em;
   text-align: left;
   cursor: pointer;
-}
-.row.hid {
-  visibility: hidden;
-  pointer-events: none;
 }
 .rk {
   width: 1.5em;
@@ -163,25 +148,22 @@ body {
   font-weight: 600;
 }
 .emp {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--hint);
   font-size: 0.88em;
 }
-.emp.hid {
-  display: none;
-}
 .ftr {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5em;
+  margin-top: 0.5em;
+}
+.row.hid, .emp.hid, .ftr.hid, .pg.hid {
+  display: none;
 }
 .pg {
   min-width: 44px;
@@ -228,11 +210,9 @@ body {
   <button type="button" class="tab on" id="tbp">🌯 Заведения</button>
   <button type="button" class="tab" id="tbd">🍽 Блюда</button>
 </div>
-<div class="vp">
-  <div class="pane" id="pp"><div class="emp hid" id="ep"></div></div>
-  <div class="pane off" id="pd"><div class="emp hid" id="ed"></div></div>
-</div>
-<div class="ftr">
+<div class="pane" id="pp"><div class="emp hid" id="ep"></div></div>
+<div class="pane off" id="pd"><div class="emp hid" id="ed"></div></div>
+<div class="ftr hid" id="ftr">
   <button type="button" class="pg dis" id="prv">‹</button>
   <div class="inf" id="inf">1 / 1</div>
   <button type="button" class="pg dis" id="nxt">›</button>
@@ -354,7 +334,7 @@ body {
       r.rn.textContent = it.n || "";
       var sub = it.s || "";
       if (it.c > 0 && it.c < 3 && state.u && state.u[7]) {
-        sub = sub ? state.u[7] + " · " + sub : state.u[7];
+        sub = sub ? sub + " · " + state.u[7] : state.u[7];
       }
       r.rs.textContent = sub;
       if (it.c > 0 && it.a > 0) {
@@ -382,8 +362,9 @@ body {
     var pages = Math.max(1, Math.ceil((state.n || 0) / 5));
     var hasPrev = !busy && state.g > 0;
     var hasNext = !busy && (state.g + 1) < pages;
-    document.getElementById("prv").className = hasPrev ? "pg" : "pg dis";
-    document.getElementById("nxt").className = hasNext ? "pg" : "pg dis";
+    document.getElementById("ftr").className = pages > 1 || busy || state.e ? "ftr" : "ftr hid";
+    document.getElementById("prv").className = pages === 1 ? "pg hid" : hasPrev ? "pg" : "pg dis";
+    document.getElementById("nxt").className = pages === 1 ? "pg hid" : hasNext ? "pg" : "pg dis";
     var inf = document.getElementById("inf");
     if (state.e) {
       inf.className = "inf err";

@@ -43,7 +43,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 		savedPlacesView(lang, items).text,
 		searchViews(lang, p.Name, items, nil)[0].text,
 		inlinePlaceResult(lang, "shavometrbot", p).Description,
-		placeView(lang, "", p, nil, 0, false, false).text,
+		placeView(lang, p, nil, 0, false, false).text,
 		cityListWidget(lang, domain.City{ID: 1}, items, 1).list.caption(list),
 	} {
 		if !strings.Contains(got, warning) {
@@ -54,7 +54,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 	ratedAt := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	p.FirstRatedAt = &ratedAt
 	p.Rating = domain.Rating{Score: 40, Count: 1}
-	card := placeView(lang, "", p, nil, 0, false, false).text
+	card := placeView(lang, p, nil, 0, false, false).text
 	if !strings.Contains(card, "Первая оценка: 14.11.2026") || strings.Contains(card, warning) {
 		t.Errorf("карточка после первой оценки: %q", card)
 	}
@@ -62,7 +62,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 
 func TestPlaceViewEscapesUserText(t *testing.T) {
 	ratedAt := time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
-	v := placeView(domain.LangRU, "shavometrbot", domain.Place{
+	v := placeView(domain.LangRU, domain.Place{
 		ID:          1,
 		CityName:    "Москва",
 		Name:        "<b>Ашот</b> & Co",
@@ -78,10 +78,10 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Errorf("нет рейтинга или свежести: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 4 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" || !strings.Contains(rows[2][0].URL, "google.com/maps/search/?api=1&query=") || !strings.Contains(rows[3][0].URL, "start%3Dp_1") || rows[3][1].CallbackData != "fgp:1" {
+	if len(rows) != 3 || len(rows[0]) != 1 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" || rows[1][1].CallbackData != "pd:1:0" || rows[2][0].CallbackData != "morep:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
-	adminView := placeView(domain.LangRU, "shavometrbot", domain.Place{
+	adminView := placeView(domain.LangRU, domain.Place{
 		ID:       1,
 		CityName: "Москва",
 		Name:     "Шаурма",
@@ -95,14 +95,17 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 	if adminRows[0][0].Text != tr(domain.LangRU).wBtnChange {
 		t.Fatalf("ожидалась кнопка изменения оценки: %+v", adminRows[0])
 	}
-	if adminView.photo != "ph1" || len(adminRows) != 7 || adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace || adminRows[2][0].CallbackData != "rvp:1" || adminRows[2][1].CallbackData != "xpask:1" || adminRows[3][0].CallbackData != "loc:1" || adminRows[5][0].Style != "danger" || adminRows[6][0].Style != "danger" {
-		t.Fatalf("нет обложки фото, закладки, своих кнопок оценки, карты и модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
+	if adminView.photo != "ph1" || len(adminRows) != 5 || adminRows[0][1].CallbackData != "loc:1" ||
+		adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace ||
+		adminRows[2][0].URL != "https://www.google.com/maps/dir/?api=1&destination=55.75%2C37.62&travelmode=walking" ||
+		adminRows[3][0].Style != "danger" || adminRows[4][0].Style != "danger" {
+		t.Fatalf("нет обложки фото, закладки, маршрута или модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
 	}
 }
 
 func TestPlaceViewPhotoCaptionShrinksReviewsNotDishes(t *testing.T) {
 	longReview := strings.Repeat("очень вкусная шаурма ", 15)
-	v := placeView(domain.LangRU, "shavometrbot", domain.Place{
+	v := placeView(domain.LangRU, domain.Place{
 		ID:       1,
 		CityName: "Тбилиси",
 		Name:     "Шаурма №1",
@@ -159,8 +162,8 @@ func TestLangViewAndMenu(t *testing.T) {
 		t.Fatalf("неожиданная клавиатура языка: %+v", rows)
 	}
 	menu := mainMenu(domain.LangEN)
-	if len(menu.Keyboard) != 3 || !isProfileButton(menu.Keyboard[2][0].Text) || !isLangButton(menu.Keyboard[2][1].Text) || menu.InputFieldPlaceholder == "" {
-		t.Fatalf("нет кнопок профиля и языка или подсказки поиска в меню: %+v", menu)
+	if len(menu.Keyboard) != 2 || !isProfileButton(menu.Keyboard[1][1].Text) || !hasCallbackButton(profileView(domain.LangEN, domain.AuthorProfile{}).markup, "langmenu") || menu.InputFieldPlaceholder == "" {
+		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v", menu)
 	}
 }
 
@@ -249,29 +252,23 @@ func TestFewRatingsLabelInLists(t *testing.T) {
 	}
 }
 
-func TestRateSavedViewQuickDishButtons(t *testing.T) {
-	v := rateSavedView(domain.LangRU, true, 5, 47, []domain.Dish{
-		{ID: 11, PlaceID: 5, Name: "Классика"},
-		{ID: 12, PlaceID: 5, Name: "Сырная"},
-		{ID: 13, PlaceID: 5, Name: "Острая"},
-		{ID: 14, PlaceID: 5, Name: "Двойная"},
-	})
+func TestRateSavedViewOffersReviewAndKeepsDishAccess(t *testing.T) {
+	v := rateSavedView(domain.LangRU, true, 5, 47)
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 5 || rows[0][0].CallbackData != "rvp:5" || rows[0][1].CallbackData != "p:5" ||
-		rows[1][0].CallbackData != "rd:11" || rows[2][0].CallbackData != "rd:12" || rows[3][0].CallbackData != "rd:13" ||
-		rows[4][0].CallbackData != "ad:5" {
+	if len(rows) != 2 || len(rows[0]) != 1 || rows[0][0].CallbackData != "rvp:5" || rows[0][0].Style != "primary" ||
+		rows[1][0].CallbackData != "p:5" || rows[1][1].CallbackData != "pd:5:0" {
 		t.Fatalf("неожиданная клавиатура после оценки заведения: %+v", rows)
 	}
 
-	dv := rateSavedView(domain.LangEN, false, 11, 49, nil)
+	dv := rateSavedView(domain.LangEN, false, 11, 49)
 	dRows := dv.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(dRows) != 1 || dRows[0][0].CallbackData != "rvd:11" || dRows[0][1].CallbackData != "d:11" {
+	if len(dRows) != 2 || dRows[0][0].CallbackData != "rvd:11" || dRows[1][0].CallbackData != "d:11" {
 		t.Fatalf("неожиданная клавиатура после оценки блюда: %+v", dRows)
 	}
 }
 
 func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
-	lowScoreCard := placeView(domain.LangRU, "shavometrbot", domain.Place{
+	lowScoreCard := placeView(domain.LangRU, domain.Place{
 		ID:       3,
 		CityName: "Тбилиси",
 		Name:     "Шаурма №3",
@@ -406,11 +403,15 @@ func hasCallbackButton(markup any, want string) bool {
 
 func TestPlaceReminderViews(t *testing.T) {
 	place := domain.Place{ID: 14, Name: "<Шаурма>", CityName: "Тбилиси"}
-	unrated := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, false)
+	unrated := placeActionsView(domain.LangRU, "shavometrbot", place, 0)
 	if !hasCallbackButton(unrated.markup, "rm:14") {
 		t.Fatalf("в карточке без своей оценки нет кнопки напоминания: %+v", unrated.markup)
 	}
-	rated := placeView(domain.LangRU, "shavometrbot", place, nil, 45, false, false)
+	rated := placeActionsView(domain.LangRU, "shavometrbot", place, 45)
+	if rows := unrated.markup.(*models.InlineKeyboardMarkup).InlineKeyboard; rows[1][0].URL != googleMapsURLForPlace(place) ||
+		!strings.Contains(rows[2][0].URL, "start%3Dp_14") || rows[2][1].CallbackData != "fgp:14" {
+		t.Fatalf("дополнительные действия потеряли внешние отзывы, ссылку или жалобу: %+v", rows)
+	}
 	if hasCallbackButton(rated.markup, "rm:14") {
 		t.Fatalf("в карточке со своей оценкой не должно быть кнопки напоминания: %+v", rated.markup)
 	}
@@ -476,7 +477,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		t.Fatalf("неожиданная строка бейджей профиля: %s", full.text)
 	}
 
-	card := placeView(domain.LangRU, "shavometrbot", domain.Place{
+	card := placeView(domain.LangRU, domain.Place{
 		ID:            1,
 		CityName:      "Тбилиси",
 		Name:          "Шаурма №1",

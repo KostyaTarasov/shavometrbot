@@ -166,7 +166,6 @@ func TestListWidgetHTMLSizeGuard(t *testing.T) {
 		t.Fatalf("сжатый zlib-9 размер HTML виджета списка %d байт превышает порог 3900 байт", buf.Len())
 	}
 	for _, needle := range []string{
-		"position: absolute",
 		"text-overflow: ellipsis",
 		"chatDataChanged",
 		"HapticFeedback",

@@ -263,11 +263,9 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 		return
 	}
 	var spec *widgetSpec
-	var dishes []domain.Dish
 	if isPlace {
-		if p, dList, err := h.catalog.Place(ctx, id); err == nil {
+		if p, _, err := h.catalog.Place(ctx, id); err == nil {
 			id = p.ID
-			dishes = dList
 			spec = placeWidget(lang, p, score)
 		}
 	} else {
@@ -292,7 +290,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", "widget")
 	h.recordEvent(ctx, userID, domain.EventRatingSaved, "widget", false)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score, dishes))
+	h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score))
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 }
 

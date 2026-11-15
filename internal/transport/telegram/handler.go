@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -108,6 +109,7 @@ type Handler struct {
 	users        Users
 	catalog      Catalog
 	username     string
+	mapURL       string
 	logger       *slog.Logger
 	albumMu      sync.Mutex
 	reviewAlbums map[int64]string
@@ -127,6 +129,11 @@ func (h *Handler) WithUsername(username string) *Handler {
 	if username != "" {
 		h.username = username
 	}
+	return h
+}
+
+func (h *Handler) WithMapURL(mapURL string) *Handler {
+	h.mapURL = mapURL
 	return h
 }
 
@@ -249,7 +256,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		case domain.StepPlaceWhere:
 			h.placeAt(ctx, b, userID, lang, d, p, msg.Venue)
 		case domain.StepNearby:
-			h.nearby(ctx, b, userID, lang, p, false)
+			h.nearby(ctx, b, userID, lang, p, "")
 		case domain.StepPlaceCity, domain.StepPlaceName, domain.StepConfirmPlace:
 			h.send(ctx, b, userID, view{text: t.placeLocationStepText})
 		default:
@@ -309,6 +316,9 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.send(ctx, b, userID, langView(lang))
 		return
 	case command == "/top" || isCitiesButton(text):
+		if d.Step == domain.StepNearby {
+			h.send(ctx, b, userID, view{text: t.chooseCityText, markup: mainMenu(lang)})
+		}
 		h.reset(ctx, userID)
 		h.cities(ctx, b, userID, lang)
 		return
@@ -417,6 +427,8 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.logger.InfoContext(ctx, "изменён язык", "event", "language_changed", "user_id", userID, "lang", newLang)
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: tr(newLang).langSavedText, markup: mainMenu(newLang)})
+	case "langmenu":
+		h.send(ctx, b, userID, langView(lang))
 	case "cities":
 		h.cities(ctx, b, userID, lang)
 	case "me":
@@ -450,7 +462,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			h.send(ctx, b, userID, view{text: t.nearbyExpiredText})
 			return
 		}
-		h.nearby(ctx, b, userID, lang, point, true)
+		h.nearby(ctx, b, userID, lang, point, arg)
 	case "ta":
 		city, authors, err := h.catalog.CityTopAuthors(ctx, id)
 		if err != nil {
@@ -480,11 +492,27 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.preferredCitySavedText, html.EscapeString(city.Name)), markup: mainMenu(lang)})
 	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
+	case "morep":
+		place, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		score := h.userTargetScore(ctx, userID, true, place.ID)
+		h.send(ctx, b, userID, placeActionsView(lang, h.username, place, score))
 	case "pd":
 		page, _ := strconv.Atoi(extra)
 		h.showPlaceDishes(ctx, b, userID, lang, id, page)
 	case "d":
 		h.showDish(ctx, b, userID, lang, id)
+	case "mored":
+		dish, err := h.catalog.Dish(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		score := h.userTargetScore(ctx, userID, false, dish.ID)
+		h.send(ctx, b, userID, dishActionsView(lang, h.username, dish, score))
 	case "ap", "ah":
 		h.startPlace(ctx, b, userID, lang)
 	case "apf":
@@ -747,10 +775,11 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 	}
 }
 
-func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, textOnly bool) {
+func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, ref string) {
+	textOnly := ref != ""
 	if !textOnly {
 		h.reset(ctx, userID)
-		h.sendLocationAction(ctx, b, userID)
+		h.send(ctx, b, userID, view{text: tr(lang).nearbyLoadingText, markup: mainMenu(lang)})
 	}
 	places, extended, err := h.catalog.Nearby(ctx, p)
 	if err != nil {
@@ -759,7 +788,6 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	}
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
 	total := len(places)
-	ref := ""
 	if !textOnly && len(places) > 0 {
 		ref = h.users.SaveNearby(userID, p)
 		if len(places) >= catalog.ListLimit {
@@ -768,7 +796,35 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 			}
 		}
 	}
-	h.send(ctx, b, userID, nearbyView(lang, ref, places, total, extended))
+	v := nearbyView(lang, ref, places, total, extended)
+	if textOnly {
+		v.widget = nil
+	}
+	h.addMapButton(&v, lang, places, "nearby", ref)
+	h.send(ctx, b, userID, v)
+}
+
+func (h *Handler) addMapButton(v *view, lang domain.Lang, places []domain.Place, key, value string) {
+	if h.mapURL == "" || value == "" {
+		return
+	}
+	for _, place := range places {
+		if place.Point == nil {
+			continue
+		}
+		query := url.Values{key: {value}, "lang": {string(lang)}}
+		row := []models.InlineKeyboardButton{{
+			Text:   tr(lang).btnPlacesMap,
+			WebApp: &models.WebAppInfo{URL: h.mapURL + "?" + query.Encode()},
+		}}
+		if text, ok := v.markup.(*models.InlineKeyboardMarkup); ok {
+			text.InlineKeyboard = append([][]models.InlineKeyboardButton{row}, text.InlineKeyboard...)
+		}
+		if widget, ok := v.widgetMarkup.(*models.InlineKeyboardMarkup); ok {
+			widget.InlineKeyboard = append([][]models.InlineKeyboardButton{row}, widget.InlineKeyboard...)
+		}
+		return
+	}
 }
 
 func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -1075,14 +1131,13 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 	beforeBadges, badgesOK := h.userBadges(ctx, userID)
 	rate := h.catalog.RateDish
 	target := "dish"
-	var dishes []domain.Dish
 	if place {
-		p, dList, err := h.catalog.Place(ctx, id)
+		p, _, err := h.catalog.Place(ctx, id)
 		if err != nil {
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		id, dishes = p.ID, dList
+		id = p.ID
 		rate = h.catalog.RatePlace
 		target = "place"
 	}
@@ -1093,7 +1148,7 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", source)
 	h.recordEvent(ctx, userID, domain.EventRatingSaved, source, false)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, rateSavedView(lang, place, id, score, dishes))
+	h.send(ctx, b, userID, rateSavedView(lang, place, id, score))
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 }
 
@@ -1229,15 +1284,6 @@ func (h *Handler) showLocation(ctx context.Context, b *bot.Bot, userID int64, la
 	}
 }
 
-func (h *Handler) sendLocationAction(ctx context.Context, b *bot.Bot, userID int64) {
-	if _, err := b.SendChatAction(ctx, &bot.SendChatActionParams{
-		ChatID: userID,
-		Action: models.ChatActionFindLocation,
-	}); err != nil {
-		h.logger.WarnContext(ctx, "не удалось отправить статус поиска геопозиции", ErrorAttrs(err, "event", "chat_action_failed", "user_id", userID)...)
-	}
-}
-
 func (h *Handler) showPhoto(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64) {
 	var reviews []domain.Review
 	if place {
@@ -1345,6 +1391,7 @@ func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	}
 	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
 	v := cityView(lang, h.username, c, places, total)
+	h.addMapButton(&v, lang, places, "city", strconv.FormatInt(c.ID, 10))
 	if textOnly {
 		v.widget = nil
 	}
@@ -1367,7 +1414,7 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 	myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", place.ID)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "place", false)
-	h.send(ctx, b, userID, placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID)))
 	return nil
 }
 
@@ -1497,7 +1544,7 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", place.ID, "saved", saved)
 	if q.Message.Message != nil {
 		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
-		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID))
+		v := placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID))
 		if _, eErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
 			ChatID:      q.Message.Message.Chat.ID,
 			MessageID:   q.Message.Message.ID,
@@ -1522,7 +1569,7 @@ func (h *Handler) showDishErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "dish", false)
-	h.send(ctx, b, userID, dishView(lang, h.username, dish, myScore, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, dishView(lang, dish, myScore, h.users.IsAdmin(userID)))
 	return nil
 }
 

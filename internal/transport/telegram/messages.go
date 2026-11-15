@@ -88,6 +88,8 @@ const (
 	btnScorePlusFmt     = "+0.1 (★%s)"
 )
 
+const googleMapsDirectionsURL = "https://www.google.com/maps/dir/?api=1&destination="
+
 var badgeIcons = [domain.BadgeCount]string{"🧭", "📸", "✍️", "🍽", "🗺", "📍"}
 
 type texts struct {
@@ -139,6 +141,9 @@ type texts struct {
 	searchPlaceUnrated      string
 	btnNearby               string
 	btnCities               string
+	btnChooseCity           string
+	chooseCityText          string
+	nearbyLoadingText       string
 	btnAdd                  string
 	btnLang                 string
 	btnProfile              string
@@ -168,6 +173,9 @@ type texts struct {
 	btnPublicNameOff        string
 	btnBackProfile          string
 	btnMap                  string
+	btnPlacesMap            string
+	btnWalk                 string
+	btnMore                 string
 	btnGoogleReviews        string
 	btnBack                 string
 	btnBackCard             string
@@ -186,6 +194,7 @@ type texts struct {
 	btnReportWrongInfo      string
 	btnReportInappropriate  string
 	btnReview               string
+	btnAddReview            string
 	btnPhoto                string
 	btnHide                 string
 	btnConfirmHide          string
@@ -213,8 +222,6 @@ type texts struct {
 	askMergeTargetText      string
 	mergeNoTargetsText      string
 	rateSavedText           string
-	rateDishPrompt          string
-	rateDishEmptyPrompt     string
 	myScoreLine             string
 	reviewSavedText         string
 	placeSavedText          string
@@ -354,6 +361,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
+			"Картографическая подложка Mini App загружается с OpenFreeMap. По запросам фрагментов карты можно определить видимую область. Кнопка «Показать меня» по согласию использует геопозицию на устройстве. Бот не передаёт точные координаты пользователя сервису карты. Кнопка «Пешком» передаёт навигатору только точку заведения. Старт маршрута навигатор запрашивает сам.\n\n" +
 			"В карточке из OpenStreetMap видна дата самой ранней из оставшихся оценок заведения. Эта дата показывается отдельно от имени автора.\n\n" +
 			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, разовые напоминания об оценке (до отправки, отмены или оценки заведения), оценки, отзывы и жалобы. Имя в отзывах, у первооткрывателя и в авторах города показывается, только если включить это в профиле; тогда рядом с именем отображаются полученные в боте значки достижений, а в авторах города — число оценок. Технические логи с ID удаляются при ротации. Для суточного лимита бот записывает Telegram ID и время новых оценок, правок цен и добавления или замены фото в отзывах. Запись о времени удалённой оценки учитывается в лимите 24 часа с момента оценки. Дни активности, события и жалобы удаляются через 30 дней. Чтобы поздравление с бейджем не повторялось, бот хранит отметку об уведомлении до удаления аккаунта. Опубликованные карточки остаются в каталоге без связи с профилем.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
@@ -386,6 +394,9 @@ var locales = map[domain.Lang]texts{
 
 		btnNearby:              "📍 Рядом со мной",
 		btnCities:              "🏙 Города",
+		btnChooseCity:          "🏙 Выбрать город",
+		chooseCityText:         "Выбери город из списка ниже.",
+		nearbyLoadingText:      "Ищу заведения рядом…",
 		btnAdd:                 "➕ Добавить заведение",
 		btnLang:                "🌐 Язык",
 		btnProfile:             "👤 Профиль",
@@ -415,6 +426,9 @@ var locales = map[domain.Lang]texts{
 		btnPublicNameOff:       "🙈 Скрыть моё имя",
 		btnBackProfile:         "← В профиль",
 		btnMap:                 "🗺 На карте",
+		btnPlacesMap:           "🗺 Карта мест",
+		btnWalk:                "🚶 Пешком",
+		btnMore:                "⋯ Ещё",
 		btnGoogleReviews:       "⭐ Отзывы в Google Картах",
 		btnBack:                "← К заведению",
 		btnBackCard:            "← К карточке",
@@ -433,6 +447,7 @@ var locales = map[domain.Lang]texts{
 		btnReportWrongInfo:     "✏️ Неверные данные",
 		btnReportInappropriate: "🧹 Неуместный отзыв или фото",
 		btnReview:              "💬 Отзыв / фото",
+		btnAddReview:           "💬 Добавить отзыв или фото",
 		btnPhoto:               "📷 Фото",
 		btnHide:                "🙈 Скрыть",
 		btnConfirmHide:         "🙈 Да, скрыть",
@@ -461,8 +476,6 @@ var locales = map[domain.Lang]texts{
 		askMergeTargetText:     "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
 		mergeNoTargetsText:     "В этом городе пока нет других заведений для объединения",
 		rateSavedText:          "✅ Оценка %s сохранена",
-		rateDishPrompt:         "\n🍽 Что пробовал? Оцени блюдо:",
-		rateDishEmptyPrompt:    "\n🍽 Добавь блюдо, которое пробовал:",
 		myScoreLine:            "⭐ Твоя оценка: <b>%s</b>",
 		reviewSavedText:        "✅ Отзыв сохранён",
 		placeSavedText:         "✅ Заведение добавлено. Поставь первую оценку!",
@@ -544,7 +557,7 @@ var locales = map[domain.Lang]texts{
 		nearbyTitle:            "📍 <b>Рядом с тобой</b>",
 		nearbyExtTitle:         "📍 <b>В 3 км пусто — ближайшие в 10 км</b>",
 		nearbyUnratedHint:      "\n\n💡 Рядом %d %s без оценок. Поставь первую оценку!",
-		nearbyEmpty:            "📍 Рядом пока никто не оценивал шаурму.\nПоставь первую оценку!",
+		nearbyEmpty:            "📍 Рядом не нашлось заведений. Посмотри места в городе или добавь своё.",
 		citiesTitle:            "🏙 <b>Города</b>\n\nНа кнопке — число заведений и средняя оценка",
 		citiesEmpty:            "🏙 Пока ни одного города.\nОтправь геопозицию или добавь первое заведение!",
 		cityTitle:              "🏆 <b>%s</b>",
@@ -597,7 +610,7 @@ var locales = map[domain.Lang]texts{
 		nearbyExpiredText:      "Поиск истёк. Нажми «Рядом со мной» и отправь точку снова.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nУкажи публичный адрес заведения или выбери его точку через 📎 → Геопозиция. Можно продолжить без адреса.",
 		publishPlaceText:       "Опубликовать «%s» в городе <b>%s</b>? Адрес и точка заведения будут видны всем.",
-		askNearbyText:          "Точка нужна для поиска заведений рядом. Бот использует её на своём сервере и удаляет из памяти в течение 10 минут. Для поиска без геопозиции выбери город в меню.",
+		askNearbyText:          "Точка нужна для поиска заведений рядом. Бот использует её на своём сервере и удаляет из памяти в течение 10 минут. Для поиска без геопозиции выбери город.",
 	},
 	domain.LangEN: {
 		btnUseCity:             "Use this city",
@@ -621,6 +634,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
+			"The Mini App loads its basemap from OpenFreeMap. Tile requests can reveal the area on screen. With permission, “Show my location” uses your location on your device. The bot does not send your precise coordinates to the map provider. “Walking directions” sends only the venue location to the navigation service, which requests the starting point separately.\n\n" +
 			"An OpenStreetMap place card shows the date of the earliest remaining rating of the place. The date is shown separately from the author’s name.\n\n" +
 			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, one-off rating reminders (until sent, cancelled, or you rate the place), ratings, reviews and reports. Your name in reviews, pioneer badges and city authors is shown only if you turn it on in your profile; when enabled, achievement badges earned in the bot appear next to your name, and city authors also shows your rating count. Technical logs with your ID are cleared on rotation. For the daily limit, the bot records the Telegram ID and time of new ratings, price edits, and review photo additions or replacements. A deleted rating still counts toward the limit for 24 hours from when you rated. Active dates, events and reports are deleted after 30 days. The bot keeps a record of badge notifications until you delete your account to prevent repeat messages. Published cards stay in the catalog without a link to your profile.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
@@ -653,6 +667,9 @@ var locales = map[domain.Lang]texts{
 
 		btnNearby:              "📍 Nearby",
 		btnCities:              "🏙 Cities",
+		btnChooseCity:          "🏙 Choose city",
+		chooseCityText:         "Choose a city from the list below.",
+		nearbyLoadingText:      "Looking for places nearby…",
 		btnAdd:                 "➕ Add place",
 		btnLang:                "🌐 Language",
 		btnProfile:             "👤 Profile",
@@ -682,6 +699,9 @@ var locales = map[domain.Lang]texts{
 		btnPublicNameOff:       "🙈 Hide my name",
 		btnBackProfile:         "← Back to profile",
 		btnMap:                 "🗺 On map",
+		btnPlacesMap:           "🗺 Map of places",
+		btnWalk:                "🚶 Walking directions",
+		btnMore:                "⋯ More",
 		btnGoogleReviews:       "⭐ Google Maps reviews",
 		btnBack:                "← Back to place",
 		btnBackCard:            "← To card",
@@ -700,6 +720,7 @@ var locales = map[domain.Lang]texts{
 		btnReportWrongInfo:     "✏️ Wrong info",
 		btnReportInappropriate: "🧹 Inappropriate review or photo",
 		btnReview:              "💬 Review / photo",
+		btnAddReview:           "💬 Add a review or photo",
 		btnPhoto:               "📷 Photo",
 		btnHide:                "🙈 Hide",
 		btnConfirmHide:         "🙈 Yes, hide",
@@ -728,8 +749,6 @@ var locales = map[domain.Lang]texts{
 		askMergeTargetText:     "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
 		mergeNoTargetsText:     "No other places in this city to merge with",
 		rateSavedText:          "✅ Rating %s saved",
-		rateDishPrompt:         "\n🍽 What did you order? Rate a dish:",
-		rateDishEmptyPrompt:    "\n🍽 Add the dish you tried:",
 		myScoreLine:            "⭐ Your rating: <b>%s</b>",
 		reviewSavedText:        "✅ Review saved",
 		placeSavedText:         "✅ Place added. Leave the first rating!",
@@ -811,7 +830,7 @@ var locales = map[domain.Lang]texts{
 		nearbyTitle:            "📍 <b>Near you</b>",
 		nearbyExtTitle:         "📍 <b>Nothing within 3 km — nearest within 10 km</b>",
 		nearbyUnratedHint:      "\n\n💡 %d %s nearby without ratings. Leave the first rating!",
-		nearbyEmpty:            "📍 No shawarma rated nearby yet.\nBe the first!",
+		nearbyEmpty:            "📍 No places found nearby. Browse places by city or add one.",
 		citiesTitle:            "🏙 <b>Cities</b>\n\nEach button shows places count and average score",
 		citiesEmpty:            "🏙 No cities yet.\nShare your location or add the first place!",
 		cityTitle:              "🏆 <b>%s</b>",
@@ -864,7 +883,7 @@ var locales = map[domain.Lang]texts{
 		nearbyExpiredText:      "The search expired. Tap Nearby and share your location again.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nEnter the place’s public address or pin the place via 📎 → Location. You can skip the address.",
 		publishPlaceText:       "Publish “%s” in <b>%s</b>? The place’s address and pin will be visible to everyone.",
-		askNearbyText:          "The bot uses your location on its own server to find places nearby and clears it from memory within 10 minutes. To search without sharing location, choose a city from the menu.",
+		askNearbyText:          "The bot uses your location on its own server to find places nearby and clears it from memory within 10 minutes. To search without sharing location, choose a city.",
 	},
 	domain.LangKA: {
 		btnUseCity:             "ქალაქის არჩევა",
@@ -888,6 +907,7 @@ var locales = map[domain.Lang]texts{
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
+			"Mini App რუკის ფონს OpenFreeMap-იდან ტვირთავს. რუკის ფრაგმენტების მოთხოვნებით შეიძლება ეკრანზე ხილული არეალის დადგენა. ღილაკი „ჩემი მდებარეობა“ შენი თანხმობით მდებარეობას მოწყობილობაზე იყენებს. ბოტი რუკის სერვისს მომხმარებლის ზუსტ კოორდინატებს არ აწვდის. ღილაკი „ფეხით მისვლა“ სანავიგაციო სერვისს მხოლოდ ობიექტის მდებარეობას აწვდის. მარშრუტის საწყის წერტილს სერვისი ცალკე ითხოვს.\n\n" +
 			"OpenStreetMap-იდან დამატებული ობიექტის ბარათზე ჩანს დარჩენილი შეფასებებიდან ყველაზე ადრეულის თარიღი. თარიღი ავტორის სახელისგან ცალკე ჩანს.\n\n" +
 			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასების ერთჯერადი შეხსენებები (გაგზავნამდე, გაუქმებამდე ან ობიექტის შეფასებამდე), შეფასებები, მიმოხილვები და საჩივრები. შენი სახელი მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში ჩანს მხოლოდ მაშინ, თუ ამას პროფილში ჩართავ; ჩართვისას სახელთან ერთად ჩანს ბოტში მიღებული მიღწევების ნიშნები, ხოლო ქალაქის ავტორებში — შეფასებების რაოდენობა. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. დღიური ლიმიტისთვის ბოტი ინახავს Telegram ID-სა და დროს ახალი შეფასების, ფასის ცვლილებისა და მიმოხილვაში ფოტოს დამატების ან შეცვლისას. წაშლილი შეფასება შეფასებიდან 24 საათის განმავლობაში ლიმიტში ითვლება. აქტივობის თარიღები, მოვლენები და საჩივრები 30 დღის შემდეგ იშლება. ბოტი მიღწევის შეტყობინების ჩანაწერს ანგარიშის წაშლამდე ინახავს, რათა შეტყობინება არ განმეორდეს. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
@@ -920,6 +940,9 @@ var locales = map[domain.Lang]texts{
 
 		btnNearby:              "📍 ჩემთან ახლოს",
 		btnCities:              "🏙 ქალაქები",
+		btnChooseCity:          "🏙 ქალაქის არჩევა",
+		chooseCityText:         "აირჩიე ქალაქი ქვემოთ მოცემული სიიდან.",
+		nearbyLoadingText:      "ვეძებ ობიექტებს ახლომახლო…",
 		btnAdd:                 "➕ ობიექტის დამატება",
 		btnLang:                "🌐 ენა",
 		btnProfile:             "👤 პროფილი",
@@ -949,6 +972,9 @@ var locales = map[domain.Lang]texts{
 		btnPublicNameOff:       "🙈 სახელის დამალვა",
 		btnBackProfile:         "← პროფილზე",
 		btnMap:                 "🗺 რუკაზე",
+		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
+		btnWalk:                "🚶 ფეხით მისვლა",
+		btnMore:                "⋯ მეტი",
 		btnGoogleReviews:       "⭐ Google Maps მიმოხილვები",
 		btnBack:                "← ობიექტზე",
 		btnBackCard:            "← ბარათზე",
@@ -967,6 +993,7 @@ var locales = map[domain.Lang]texts{
 		btnReportWrongInfo:     "✏️ არასწორი მონაცემები",
 		btnReportInappropriate: "🧹 შეუსაბამო მიმოხილვა ან ფოტო",
 		btnReview:              "💬 მიმოხილვა / ფოტო",
+		btnAddReview:           "💬 დაამატე მიმოხილვა ან ფოტო",
 		btnPhoto:               "📷 ფოტო",
 		btnHide:                "🙈 დამალვა",
 		btnConfirmHide:         "🙈 დიახ, დამალვა",
@@ -995,8 +1022,6 @@ var locales = map[domain.Lang]texts{
 		askMergeTargetText:     "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
 		mergeNoTargetsText:     "ამ ქალაქში გასაერთიანებელი სხვა ობიექტები არ არის",
 		rateSavedText:          "✅ შეფასება %s შენახულია",
-		rateDishPrompt:         "\n🍽 რა გასინჯე? შეაფასე კერძი:",
-		rateDishEmptyPrompt:    "\n🍽 დაამატე კერძი, რომელიც გასინჯე:",
 		myScoreLine:            "⭐ შენი შეფასება: <b>%s</b>",
 		reviewSavedText:        "✅ მიმოხილვა შენახულია",
 		placeSavedText:         "✅ ობიექტი დამატებულია. დაწერე პირველი შეფასება!",
@@ -1078,7 +1103,7 @@ var locales = map[domain.Lang]texts{
 		nearbyTitle:            "📍 <b>შენთან ახლოს</b>",
 		nearbyExtTitle:         "📍 <b>3 კმ-ში ცარიელია — უახლოესი 10 კმ-ში</b>",
 		nearbyUnratedHint:      "\n\n💡 ახლოს %d %s შეფასების გარეშეა. დაწერე პირველი შეფასება!",
-		nearbyEmpty:            "📍 ახლოს შაურმა ჯერ არავის შეუფასებია.\nიყავი პირველი!",
+		nearbyEmpty:            "📍 ახლოს ობიექტები ვერ მოიძებნა. აირჩიე ქალაქი ან დაამატე ობიექტი.",
 		citiesTitle:            "🏙 <b>ქალაქები</b>\n\nღილაკზე — ობიექტების რაოდენობა და საშუალო შეფასება",
 		citiesEmpty:            "🏙 ჯერ არცერთი ქალაქი არ არის.\nგააგზავნე მდებარეობა ან დაამატე პირველი ობიექტი!",
 		cityTitle:              "🏆 <b>%s</b>",
@@ -1131,7 +1156,7 @@ var locales = map[domain.Lang]texts{
 		nearbyExpiredText:      "ძიების ვადა ამოიწურა. დააჭირე «ჩემთან ახლოს» და ხელახლა გააგზავნე მდებარეობა.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nმიუთითე ობიექტის საჯარო მისამართი ან მონიშნე ის რუკაზე 📎 → მდებარეობა. შეგიძლია მისამართის გამოტოვება.",
 		publishPlaceText:       "გამოვაქვეყნოთ «%s» ქალაქში <b>%s</b>? ობიექტის მისამართი და მდებარეობა ყველასთვის ხილული იქნება.",
-		askNearbyText:          "ბოტი მდებარეობას საკუთარ სერვერზე იყენებს ახლომდებარე ობიექტების მოსაძებნად და 10 წუთში შლის მეხსიერებიდან. მდებარეობის გარეშე მოსაძებნად აირჩიე ქალაქი მენიუდან.",
+		askNearbyText:          "ბოტი მდებარეობას საკუთარ სერვერზე იყენებს ახლომდებარე ობიექტების მოსაძებნად და 10 წუთში შლის მეხსიერებიდან. მდებარეობის გარეშე მოსაძებნად აირჩიე ქალაქი.",
 	},
 }
 
@@ -1144,7 +1169,7 @@ func tr(lang domain.Lang) texts {
 
 func isCitiesButton(text string) bool {
 	for _, t := range locales {
-		if text == t.btnCities {
+		if text == t.btnCities || text == t.btnChooseCity {
 			return true
 		}
 	}
