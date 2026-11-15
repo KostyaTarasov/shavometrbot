@@ -18,12 +18,13 @@ import (
 var widgetHTML string
 
 const (
-	widgetWidth     = 360
-	widgetHeight    = 0
-	maxCaptionRunes = 1024
-	maxTitleBytes   = 180
-	maxSubBytes     = 240
-	maxErrBytes     = 160
+	widgetWidth        = 360
+	widgetHeight       = 0
+	maxWidgetDataBytes = 1024
+	maxCaptionRunes    = 1024
+	maxTitleBytes      = 180
+	maxSubBytes        = 240
+	maxErrBytes        = 160
 )
 
 type widgetSpec struct {
@@ -131,11 +132,26 @@ func buildChatData(spec widgetSpec, probe bool) string {
 			t.internalErrorText,
 		},
 	}
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return "{}"
+	for {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return "{}"
+		}
+		overflow := len(raw) - maxWidgetDataBytes
+		if overflow <= 0 {
+			return string(raw)
+		}
+		switch {
+		case payload.Sub != "":
+			payload.Sub = truncateUTF8Bytes(payload.Sub, len(payload.Sub)-overflow)
+		case payload.Title != "":
+			payload.Title = truncateUTF8Bytes(payload.Title, len(payload.Title)-overflow)
+		case payload.Err != "":
+			payload.Err = truncateUTF8Bytes(payload.Err, len(payload.Err)-overflow)
+		default:
+			return "{}"
+		}
 	}
-	return string(raw)
 }
 
 func truncateUTF8Bytes(s string, maxBytes int) string {

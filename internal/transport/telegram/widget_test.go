@@ -92,6 +92,35 @@ func TestChatDataGeorgianByteLimitGuard(t *testing.T) {
 	}
 }
 
+func TestChatDataEscapedByteLimitGuard(t *testing.T) {
+	name := strings.TrimSpace(strings.Repeat("A&B ", 24))
+	p := domain.Place{
+		ID:       23,
+		Name:     name,
+		CityName: "თბილისი",
+		Address:  strings.TrimSpace(strings.Repeat("A&B ", 50)),
+		Rating:   domain.Rating{Score: 48, Count: 20},
+	}
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		t.Run(string(lang), func(t *testing.T) {
+			spec := placeWidget(lang, p, 47)
+			spec.errText = tr(lang).rateLimitText
+			raw := buildChatData(*spec, true)
+			if len(raw) > maxWidgetDataBytes || !utf8.ValidString(raw) {
+				t.Fatalf("данные с экранированием: %d байт, требуется корректный UTF-8 до %d байт", len(raw), maxWidgetDataBytes)
+			}
+			var data widgetData
+			if err := json.Unmarshal([]byte(raw), &data); err != nil {
+				t.Fatal(err)
+			}
+			if data.ID != p.ID || data.Title != name || data.MyScore != 47 || data.Probe != 1 ||
+				data.Err != truncateUTF8Bytes(spec.errText, maxErrBytes) || data.Labels[8] != tr(lang).internalErrorText {
+				t.Fatalf("при сокращении потерялись данные карточки: %+v", data)
+			}
+		})
+	}
+}
+
 func TestParseWidgetQuery(t *testing.T) {
 	for _, tc := range []struct {
 		raw   string

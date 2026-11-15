@@ -19,10 +19,9 @@ import (
 var listWidgetHTML string
 
 const (
-	listWidgetWidth    = 360
-	listWidgetHeight   = 0
-	maxWidgetDataBytes = 1024
-	maxListTitleBytes  = 90
+	listWidgetWidth   = 360
+	listWidgetHeight  = 0
+	maxListTitleBytes = 90
 )
 
 type listWidgetSpec struct {
