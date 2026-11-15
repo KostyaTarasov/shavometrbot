@@ -635,3 +635,12 @@ func TestComparisonViewsAndCallbackDataLimit(t *testing.T) {
 		t.Fatalf("неожиданные кнопки на верхней границе ★5.0: %+v", resMax.markup)
 	}
 }
+
+func TestCommandHelpUsesGELanguageLabel(t *testing.T) {
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		help := tr(lang).commandHelpText
+		if !strings.Contains(help, "(RU / EN / GE)") || strings.Contains(help, "KA") {
+			t.Fatalf("в справке %s ожидалась подпись (RU / EN / GE): %s", lang, help)
+		}
+	}
+}

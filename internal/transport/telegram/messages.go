@@ -358,7 +358,7 @@ var locales = map[domain.Lang]texts{
 			"• /saved — сохранённые заведения «Хочу попробовать»\n" +
 			"• /me — твой профиль, оценки и значок первооткрывателя\n" +
 			"• /add — добавить новое заведение\n" +
-			"• /lang — сменить язык (RU / EN / KA)\n" +
+			"• /lang — сменить язык (RU / EN / GE)\n" +
 			"• /privacy — политика данных и удаление аккаунта\n" +
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
@@ -633,7 +633,7 @@ var locales = map[domain.Lang]texts{
 			"• /saved — your saved \"Want to try\" places\n" +
 			"• /me — your profile, ratings, and pioneer badge\n" +
 			"• /add — add a new shawarma spot\n" +
-			"• /lang — switch language (RU / EN / KA)\n" +
+			"• /lang — switch language (RU / EN / GE)\n" +
 			"• /privacy — privacy policy and data deletion\n" +
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
@@ -908,7 +908,7 @@ var locales = map[domain.Lang]texts{
 			"• /saved — შენახული ობიექტები «მინდა გავსინჯო»\n" +
 			"• /me — შენი პროფილი, შეფასებები და პირველაღმომჩენის ნიშანი\n" +
 			"• /add — ახალი ობიექტის დამატება\n" +
-			"• /lang — ენის შეცვლა (RU / EN / KA)\n" +
+			"• /lang — ენის შეცვლა (RU / EN / GE)\n" +
 			"• /privacy — მონაცემთა პოლიტიკა და წაშლა\n" +
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
