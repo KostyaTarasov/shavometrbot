@@ -136,7 +136,7 @@ func TestLangViewAndMenu(t *testing.T) {
 }
 
 func TestSearchView(t *testing.T) {
-	empty := searchView(domain.LangRU, "<b>Мимино</b>", nil, nil)
+	empty := searchViews(domain.LangRU, "<b>Мимино</b>", nil, nil)[0]
 	if strings.Contains(empty.text, "<b>Мимино</b>") || !strings.Contains(empty.text, "&lt;b&gt;Мимино&lt;/b&gt;") {
 		t.Fatalf("запрос не экранирован: %s", empty.text)
 	}
@@ -145,11 +145,11 @@ func TestSearchView(t *testing.T) {
 		t.Fatalf("неожиданные кнопки пустого поиска: %+v", emptyRows)
 	}
 
-	found := searchView(domain.LangKA, "შაურმა", []domain.Place{
+	found := searchViews(domain.LangKA, "შაურმა", []domain.Place{
 		{ID: 5, Name: "გლდანის შაურმა", CityName: "თბილისი", Rating: domain.Rating{Score: 48, Count: 12}},
 	}, []domain.Dish{
 		{ID: 9, PlaceID: 5, PlaceName: "გლდანის შაურმა", CityName: "თბილისი", Name: "საფირმო შაურმა"},
-	})
+	})[0]
 	rows := found.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	if len(rows) != 2 || rows[0][0].CallbackData != "p:5" || rows[1][0].CallbackData != "d:9" {
 		t.Fatalf("неожиданные кнопки результатов поиска: %+v", rows)
@@ -199,11 +199,11 @@ func TestFewRatingsLabelInLists(t *testing.T) {
 		t.Fatalf("для 0 оценок ожидалась пометка пока без оценок: %s", city.text)
 	}
 
-	found := searchView(domain.LangEN, "shawarma", []domain.Place{
+	found := searchViews(domain.LangEN, "shawarma", []domain.Place{
 		{ID: 2, Name: "New Spot", CityName: "Tbilisi", Rating: domain.Rating{Score: 50, Count: 2}},
 	}, []domain.Dish{
 		{ID: 7, PlaceID: 2, PlaceName: "New Spot", CityName: "Tbilisi", Name: "Cheese", Rating: domain.Rating{Score: 49, Count: 1}},
-	})
+	})[0]
 	if !strings.Contains(found.text, "★5.0 (2 · few ratings)") || !strings.Contains(found.text, "★4.9 (1 · few ratings)") {
 		t.Fatalf("в поиске EN ожидалась пометка few ratings: %s", found.text)
 	}
@@ -395,5 +395,33 @@ func TestPlaceReminderViews(t *testing.T) {
 		if !strings.Contains(dueView.text, "&lt;Шаурма&gt;") || !hasCallbackButton(dueView.markup, "rp:14") || !hasCallbackButton(dueView.markup, "p:14") {
 			t.Fatalf("%s: неожиданный вид напоминания: %+v", lang, dueView)
 		}
+	}
+}
+
+func TestSearchViewsKeepsRowsAndButtons(t *testing.T) {
+	var places []domain.Place
+	var dishes []domain.Dish
+	for i := int64(1); i <= 10; i++ {
+		placeName := strings.Repeat("а", 100)
+		dishName := strings.Repeat("б", 100)
+		rating := domain.Rating{Score: 48, Count: 2}
+		price := domain.Money{Minor: 29050, Currency: "RUB", Digits: 2}
+		places = append(places, domain.Place{ID: i, Name: placeName, CityName: "Нижний Новгород", Rating: rating})
+		dishes = append(dishes, domain.Dish{ID: i, Name: dishName, PlaceName: placeName, CityName: "Нижний Новгород", Rating: rating, Price: &price})
+	}
+	messages := searchViews(domain.LangRU, "Шаурма", places, dishes)
+	var buttons int
+	for _, message := range messages {
+		if searchTextLength(message.text) > 4096 {
+			t.Fatal("текст страницы превышает лимит")
+		}
+		rows := message.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+		if strings.Count(message.text, "\n• ") != len(rows) {
+			t.Fatalf("строки не совпадают с кнопками: %s", message.text)
+		}
+		buttons += len(rows)
+	}
+	if len(messages) != 2 || buttons != 20 {
+		t.Fatalf("ожидалось два сообщения со всеми двадцатью результатами: %d, %d", len(messages), buttons)
 	}
 }

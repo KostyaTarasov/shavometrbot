@@ -761,7 +761,9 @@ func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	}
 	h.logger.InfoContext(ctx, "поиск по названию", "event", "catalog_search", "user_id", userID, "places_count", len(places), "dishes_count", len(dishes))
 	h.recordEvent(ctx, userID, domain.EventCatalogSearch, "", len(places) == 0 && len(dishes) == 0)
-	h.send(ctx, b, userID, searchView(lang, query, places, dishes))
+	for _, v := range searchViews(lang, query, places, dishes) {
+		h.send(ctx, b, userID, v)
+	}
 }
 
 func (h *Handler) startNearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {

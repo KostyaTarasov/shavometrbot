@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
@@ -267,38 +268,68 @@ func topAuthorsView(lang domain.Lang, c domain.City, authors []domain.TopAuthor)
 	}
 }
 
-func searchView(lang domain.Lang, query string, places []domain.Place, dishes []domain.Dish) view {
+func searchViews(lang domain.Lang, query string, places []domain.Place, dishes []domain.Dish) []view {
 	t := tr(lang)
 	escapedQuery := html.EscapeString(query)
 	if len(places) == 0 && len(dishes) == 0 {
-		return view{
+		return []view{{
 			text:   fmt.Sprintf(t.searchEmptyText, escapedQuery),
 			markup: inline(button(t.btnAdd, "ap")),
-		}
+		}}
 	}
-	lines := []string{fmt.Sprintf(t.searchTitle, escapedQuery)}
+	title := fmt.Sprintf(t.searchTitle, escapedQuery)
+	lines := []string{title}
+	size := searchTextLength(title)
+	var messages []view
 	var rows [][]models.InlineKeyboardButton
+	lastHeading := ""
+	add := func(heading, line, label, data string) {
+		n := searchTextLength(line) + 1
+		if lastHeading != heading {
+			n += searchTextLength(heading) + 1
+		}
+		if size+n > 4096 && len(rows) > 0 {
+			messages = append(messages, view{text: strings.Join(lines, "\n"), markup: inline(rows...)})
+			lines, rows, size, lastHeading = []string{title}, nil, searchTextLength(title), ""
+		}
+		if lastHeading != heading {
+			lines = append(lines, heading)
+			size += searchTextLength(heading) + 1
+			lastHeading = heading
+		}
+		lines = append(lines, line)
+		size += searchTextLength(line) + 1
+		rows = append(rows, button(label, data))
+	}
 	if len(places) > 0 {
-		lines = append(lines, t.searchPlacesTitle)
 		for _, p := range places {
-			line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(p.Name), html.EscapeString(p.CityName))
+			city := html.EscapeString(truncateUTF8Bytes(p.CityName, 600))
+			line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(p.Name), city)
 			label := btnPlacePrefix + p.Name + " · " + p.CityName
 			if p.Rating.Count > 0 {
-				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), ratingBadge(lang, p.Rating))
+				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), city, ratingBadge(lang, p.Rating))
 				label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
 			}
-			lines = append(lines, line)
-			rows = append(rows, button(label, "p:"+strconv.FormatInt(p.ID, 10)))
+			add(t.searchPlacesTitle, line, label, "p:"+strconv.FormatInt(p.ID, 10))
 		}
 	}
 	if len(dishes) > 0 {
-		lines = append(lines, t.dishesTitle)
 		for _, d := range dishes {
-			lines = append(lines, fmt.Sprintf(searchDishLine, html.EscapeString(dishLineSummary(lang, d)), html.EscapeString(d.PlaceName), html.EscapeString(d.CityName)))
-			rows = append(rows, button(btnDishPrefix+dishSummary(d)+" · "+d.PlaceName, "d:"+strconv.FormatInt(d.ID, 10)))
+			line := fmt.Sprintf(searchDishLine, html.EscapeString(dishLineSummary(lang, d)), html.EscapeString(d.PlaceName), html.EscapeString(truncateUTF8Bytes(d.CityName, 600)))
+			add(t.dishesTitle, line, btnDishPrefix+dishSummary(d)+" · "+d.PlaceName, "d:"+strconv.FormatInt(d.ID, 10))
 		}
 	}
-	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+	return append(messages, view{text: strings.Join(lines, "\n"), markup: inline(rows...)})
+}
+
+var searchTitleTags = strings.NewReplacer("<b>", "", "</b>", "")
+
+func searchTextLength(s string) int {
+	n := 0
+	for _, r := range html.UnescapeString(searchTitleTags.Replace(s)) {
+		n += utf16.RuneLen(r)
+	}
+	return n
 }
 
 func savedPlacesView(lang domain.Lang, places []domain.Place) view {
