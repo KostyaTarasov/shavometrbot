@@ -518,6 +518,17 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || len(sim) == 0 || sim[0].Name != "OSM Шаурма" {
 		t.Fatalf("поиск дублей рядом: %+v, %v", sim, err)
 	}
+	const pioneer = 1 << domain.BadgePioneer
+	const photo = 1 << domain.BadgePhoto
+	if got, err := s.ClaimBadgeNotifications(ctx, 2, pioneer); err != nil || got != pioneer {
+		t.Fatalf("первое уведомление: %d, %v", got, err)
+	}
+	if got, err := s.ClaimBadgeNotifications(ctx, 2, pioneer|photo); err != nil || got != photo {
+		t.Fatalf("только новый бейдж: %d, %v", got, err)
+	}
+	if got, err := s.ClaimBadgeNotifications(ctx, 2, pioneer|photo); err != nil || got != 0 {
+		t.Fatalf("уведомление не должно повторяться: %d, %v", got, err)
+	}
 	if err := s.DeleteUser(ctx, 2); err != nil {
 		t.Fatal(err)
 	}

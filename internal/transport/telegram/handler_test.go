@@ -143,6 +143,7 @@ type stubUsers struct {
 	deletedID         int64
 	publicName        bool
 	profileFn         func() domain.AuthorProfile
+	notifiedBadges    []domain.Badge
 	events            []recordedEvent
 	stats             domain.UserStats
 }
@@ -245,6 +246,12 @@ func (s *stubUsers) Profile(context.Context, int64) (domain.AuthorProfile, error
 		return s.profileFn(), nil
 	}
 	return domain.AuthorProfile{RatingsCount: 3, PioneeredCount: 1, SavedCount: 1, PublicName: s.publicName}, nil
+}
+
+func (s *stubUsers) ClaimBadgeNotifications(_ context.Context, _ int64, badges []domain.Badge) ([]domain.Badge, error) {
+	unlocked := domain.NewBadges(s.notifiedBadges, badges)
+	s.notifiedBadges = append(s.notifiedBadges, unlocked...)
+	return unlocked, nil
 }
 
 func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
@@ -1903,6 +1910,23 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		for _, c := range repeatCalls {
 			if txt, _ := c.body["text"].(string); strings.Contains(txt, "🎉") {
 				t.Fatalf("повторное сохранение без нового бейджа не должно отправлять поздравление: %+v", repeatCalls)
+			}
+		}
+		users.profileFn = func() domain.AuthorProfile {
+			if cat.placeScores[5] > 0 {
+				return domain.AuthorProfile{RatingsCount: 1, PioneeredCount: 1}
+			}
+			return domain.AuthorProfile{}
+		}
+		beforeRegain := len(fb.listCalls())
+		for _, data := range []string{"xp:5", "sp:5:5"} {
+			h.Handle(t.Context(), fb.bot, &models.Update{
+				CallbackQuery: &models.CallbackQuery{ID: data, From: models.User{ID: 10}, Data: data},
+			})
+		}
+		for _, c := range fb.listCalls()[beforeRegain:] {
+			if txt, _ := c.body["text"].(string); strings.Contains(txt, "🎉") {
+				t.Fatal("повторное получение бейджа не должно отправлять поздравление")
 			}
 		}
 	})

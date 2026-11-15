@@ -63,6 +63,7 @@ type Repository interface {
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error
 	DeleteUser(ctx context.Context, userID int64) error
 	AuthorProfile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
+	ClaimBadgeNotifications(ctx context.Context, userID int64, mask int16) (int16, error)
 	TogglePublicName(ctx context.Context, userID int64) (bool, error)
 	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool, now time.Time) error
 	DeleteHistoryBefore(ctx context.Context, before time.Time) error
@@ -245,6 +246,32 @@ func (s *Service) TogglePublicName(ctx context.Context, userID int64) (bool, err
 		return false, fmt.Errorf("переключение публичного имени: %w", err)
 	}
 	return enabled, nil
+}
+
+func (s *Service) ClaimBadgeNotifications(ctx context.Context, userID int64, badges []domain.Badge) ([]domain.Badge, error) {
+	if userID <= 0 {
+		return nil, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	var mask int16
+	for _, badge := range badges {
+		if badge < domain.BadgeCount {
+			mask |= 1 << badge
+		}
+	}
+	if mask == 0 {
+		return nil, nil
+	}
+	claimed, err := s.repo.ClaimBadgeNotifications(ctx, userID, mask)
+	if err != nil {
+		return nil, err
+	}
+	var out []domain.Badge
+	for badge := domain.Badge(0); badge < domain.BadgeCount; badge++ {
+		if claimed&(1<<badge) != 0 {
+			out = append(out, badge)
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, error) {

@@ -44,6 +44,7 @@ type Users interface {
 	ClearNearby(userID int64)
 	Delete(ctx context.Context, userID int64) error
 	Profile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
+	ClaimBadgeNotifications(ctx context.Context, userID int64, badges []domain.Badge) ([]domain.Badge, error)
 	TogglePublicName(ctx context.Context, userID int64) (bool, error)
 	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool) error
 	PurgeHistory(ctx context.Context) error
@@ -1035,7 +1036,15 @@ func (h *Handler) notifyNewBadges(ctx context.Context, b *bot.Bot, userID int64,
 	if !afterOK {
 		return
 	}
-	unlocked := domain.NewBadges(before, after)
+	candidates := domain.NewBadges(before, after)
+	if len(candidates) == 0 {
+		return
+	}
+	unlocked, err := h.users.ClaimBadgeNotifications(ctx, userID, candidates)
+	if err != nil {
+		h.logger.WarnContext(ctx, "не удалось учесть уведомление о бейдже", "event", "badge_notification_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		return
+	}
 	if len(unlocked) == 0 {
 		return
 	}

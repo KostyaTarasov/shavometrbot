@@ -35,6 +35,10 @@ type fakeRepo struct {
 	purgedBefore time.Time
 }
 
+func (f *fakeRepo) ClaimBadgeNotifications(_ context.Context, _ int64, mask int16) (int16, error) {
+	return mask, nil
+}
+
 func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *time.Time, error) {
 	return f.widgetStatus, f.widgetAt, nil
 }

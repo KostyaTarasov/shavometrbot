@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN badge_notifications SMALLINT NOT NULL DEFAULT 0;

@@ -207,3 +207,21 @@ func (s *Store) TogglePublicName(ctx context.Context, userID int64) (bool, error
 	err := s.pool.QueryRow(ctx, `UPDATE users SET public_name = NOT public_name WHERE telegram_id = $1 RETURNING public_name`, userID).Scan(&enabled)
 	return enabled, notFound(err)
 }
+
+func (s *Store) ClaimBadgeNotifications(ctx context.Context, userID int64, mask int16) (int16, error) {
+	var claimed int16
+	err := s.pool.QueryRow(ctx, `WITH previous AS (
+			SELECT badge_notifications FROM users WHERE telegram_id = $1 FOR UPDATE
+		)
+		UPDATE users u SET badge_notifications = previous.badge_notifications | $2::smallint
+		FROM previous
+		WHERE u.telegram_id = $1 AND previous.badge_notifications & $2::smallint <> $2::smallint
+		RETURNING $2::smallint & ~previous.badge_notifications`, userID, mask).Scan(&claimed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("учёт уведомлений о бейджах: %w", err)
+	}
+	return claimed, nil
+}
