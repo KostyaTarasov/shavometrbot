@@ -183,7 +183,18 @@ func TestUserStats(t *testing.T) {
 		t.Fatalf("отчёт: %+v, ожидался %+v", got, want)
 	}
 
-	if err := s.DeleteEventsBefore(ctx, weekStart); err != nil {
+	for _, report := range []struct {
+		userID int64
+		at     time.Time
+	}{
+		{80001, weekStart.Add(-time.Second)},
+		{80002, weekStart},
+	} {
+		if _, err := s.ReportPlace(ctx, report.userID, place, domain.ReportWrongInfo, report.at.Add(-24*time.Hour), report.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DeleteHistoryBefore(ctx, weekStart); err != nil {
 		t.Fatal(err)
 	}
 	afterPurge, err := s.Stats(ctx, today, weekStart.AddDate(0, 0, -1), previousStart)
@@ -192,5 +203,12 @@ func TestUserStats(t *testing.T) {
 	}
 	if afterPurge.Searches7 != want.Searches7 || afterPurge.WidgetsSent7 != want.WidgetsSent7 || afterPurge.DeepLinks7 != want.DeepLinks7 {
 		t.Fatalf("очистка должна удалить только события раньше границы: %+v", afterPurge)
+	}
+	if afterPurge.PreviousActive7 != 0 || afterPurge.Active7 != want.Active7 {
+		t.Fatalf("очистка должна удалить только дни активности раньше границы: %+v", afterPurge)
+	}
+	var reporters []int64
+	if err := s.pool.QueryRow(ctx, `SELECT coalesce(array_agg(user_id ORDER BY user_id), '{}') FROM reports WHERE target_kind = 'place' AND target_id = $1`, place).Scan(&reporters); err != nil || !reflect.DeepEqual(reporters, []int64{80002}) {
+		t.Fatalf("очистка должна удалить только жалобы раньше границы: %v, %v", reporters, err)
 	}
 }

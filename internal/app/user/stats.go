@@ -69,9 +69,9 @@ func (s *Service) RecordEvent(ctx context.Context, userID int64, event, detail s
 	return nil
 }
 
-func (s *Service) PurgeEvents(ctx context.Context) error {
-	if err := s.repo.DeleteEventsBefore(ctx, s.now().Add(-eventRetention)); err != nil {
-		return fmt.Errorf("очистка старых событий аналитики: %w", err)
+func (s *Service) PurgeHistory(ctx context.Context) error {
+	if err := s.repo.DeleteHistoryBefore(ctx, s.now().Add(-historyRetention)); err != nil {
+		return fmt.Errorf("очистка старых событий, дней активности и жалоб: %w", err)
 	}
 	return nil
 }

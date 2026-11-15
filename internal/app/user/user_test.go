@@ -53,7 +53,7 @@ func (f *fakeRepo) RecordEvent(_ context.Context, userID int64, event, detail st
 	return nil
 }
 
-func (f *fakeRepo) DeleteEventsBefore(_ context.Context, before time.Time) error {
+func (f *fakeRepo) DeleteHistoryBefore(_ context.Context, before time.Time) error {
 	f.purgedBefore = before
 	return f.eventErr
 }
@@ -363,20 +363,20 @@ func TestRecordEvent(t *testing.T) {
 	}
 }
 
-func TestPurgeEvents(t *testing.T) {
+func TestPurgeHistory(t *testing.T) {
 	now := time.Date(2026, 11, 15, 13, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
 		name    string
 		repoErr error
 	}{
-		{name: "удаляет события старше 30 дней"},
+		{name: "удаляет историю старше 30 дней"},
 		{name: "возвращает ошибку хранилища", repoErr: errors.New("db down")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &fakeRepo{eventErr: tc.repoErr}
 			svc := New(repo, nil)
 			svc.now = func() time.Time { return now }
-			err := svc.PurgeEvents(t.Context())
+			err := svc.PurgeHistory(t.Context())
 			if !errors.Is(err, tc.repoErr) {
 				t.Fatalf("ошибка очистки: %v", err)
 			}

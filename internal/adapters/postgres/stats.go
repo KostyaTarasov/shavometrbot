@@ -13,8 +13,13 @@ func (s *Store) RecordEvent(ctx context.Context, userID int64, event, detail str
 	return err
 }
 
-func (s *Store) DeleteEventsBefore(ctx context.Context, before time.Time) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM analytics_events WHERE created_at < $1`, before)
+func (s *Store) DeleteHistoryBefore(ctx context.Context, before time.Time) error {
+	_, err := s.pool.Exec(ctx, `WITH events AS (
+			DELETE FROM analytics_events WHERE created_at < $1
+		), activity AS (
+			DELETE FROM user_activity WHERE day < $2::date
+		)
+		DELETE FROM reports WHERE created_at < $1`, before, before)
 	return err
 }
 
