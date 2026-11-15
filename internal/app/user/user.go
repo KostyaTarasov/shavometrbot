@@ -290,9 +290,6 @@ func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, 
 		if checkedAt != nil && now.Sub(*checkedAt) < widgetRecheckInterval {
 			return false, false, nil
 		}
-		if err := s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, &now); err != nil {
-			return false, false, err
-		}
 		return true, true, nil
 	default:
 		if checkedAt != nil && now.Sub(*checkedAt) >= widgetProbeTimeout {
@@ -301,13 +298,20 @@ func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, 
 			}
 			return false, false, nil
 		}
-		if checkedAt == nil {
-			if err := s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, &now); err != nil {
-				return false, false, err
-			}
-		}
 		return true, true, nil
 	}
+}
+
+func (s *Service) RecordWidgetProbe(ctx context.Context, userID int64) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	status, checkedAt, err := s.repo.WidgetState(ctx, userID)
+	if err != nil || status == domain.WidgetSupported || status == domain.WidgetUnknown && checkedAt != nil {
+		return err
+	}
+	now := s.now()
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, &now)
 }
 
 func (s *Service) MarkWidgetSupported(ctx context.Context, userID int64) error {

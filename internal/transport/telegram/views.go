@@ -144,26 +144,68 @@ func placeLocationKeyboard(lang domain.Lang) *models.ReplyKeyboardMarkup {
 }
 
 func placeList(lang domain.Lang, title string, places []domain.Place, withDistance bool) (string, [][]models.InlineKeyboardButton) {
+	return listTextRows(lang, title, listWidgetData{Tab: "p", Items: placeListRows(lang, places, withDistance)})
+}
+
+func listTextRows(lang domain.Lang, title string, data listWidgetData) (string, [][]models.InlineKeyboardButton) {
 	t := tr(lang)
 	lines := []string{title, ""}
 	var rows [][]models.InlineKeyboardButton
-	for i, p := range places {
-		line := fmt.Sprintf(t.placeLineUnrated, i+1, html.EscapeString(p.Name))
-		label := p.Name
-		if p.Rating.Count > 0 {
-			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(p.Name), ratingBadge(lang, p.Rating))
-			label = fmt.Sprintf("%s ★%s", p.Name, p.Rating.Score)
+	for i, item := range data.Items {
+		name := item.Name
+		if item.osmMenuUnknown {
+			name = strings.TrimPrefix(name, osmUncertainIcon)
 		}
-		if withDistance {
-			line += fmt.Sprintf(distanceSuffix, distance(lang, p.Distance))
+		index := data.Page*catalog.ListPageSize + i + 1
+		line := fmt.Sprintf(t.placeLineUnrated, index, html.EscapeString(name))
+		label := name
+		if item.Count > 0 {
+			score := domain.Score(item.Avg)
+			line = fmt.Sprintf(placeLineRated, index, html.EscapeString(name), ratingBadge(lang, domain.Rating{Score: score, Count: item.Count}))
+			label = fmt.Sprintf("%s ★%s", name, score)
 		}
-		if p.NeedsShawarmaConfirmation() {
+		if item.Sub != "" {
+			line += listSubSep + html.EscapeString(item.Sub)
+		}
+		if item.osmMenuUnknown {
 			line += listSubSep + t.osmShawarmaUncertain
 		}
 		lines = append(lines, line)
-		rows = append(rows, button(label, "p:"+strconv.FormatInt(p.ID, 10)))
+		rows = append(rows, button(label, data.Tab+":"+strconv.FormatInt(item.ID, 10)))
+	}
+	if len(data.Items) == 0 {
+		lines = append(lines, t.wListEmpty)
 	}
 	return strings.Join(lines, "\n"), rows
+}
+
+func listControls(lang domain.Lang, data listWidgetData) [][]models.InlineKeyboardButton {
+	t := tr(lang)
+	callback := func(tab string, sort, page int) string {
+		return fmt.Sprintf("l:%s:%s:%s:%d:%d", data.Mode, data.Ref, tab, sort, page)
+	}
+	places, dishes := t.wTabPlaces, t.wTabDishes
+	if data.Tab == "p" {
+		places = "✓ " + places
+	} else {
+		dishes = "✓ " + dishes
+	}
+	sorts := listSortLabels(t, data.Mode)
+	rows := [][]models.InlineKeyboardButton{{
+		{Text: places, CallbackData: callback("p", data.Sort, 0)},
+		{Text: dishes, CallbackData: callback("d", data.Sort, 0)},
+	}, button(sorts[data.Sort], callback(data.Tab, 1-data.Sort, 0))}
+	var nav []models.InlineKeyboardButton
+	if data.Page > 0 {
+		nav = append(nav, models.InlineKeyboardButton{Text: "‹", CallbackData: callback(data.Tab, data.Sort, data.Page-1)})
+	}
+	if (data.Page+1)*catalog.ListPageSize < data.Total && data.Page < maxListPage {
+		nav = append(nav, models.InlineKeyboardButton{Text: "›", CallbackData: callback(data.Tab, data.Sort, data.Page+1)})
+	}
+	if len(nav) > 0 {
+		rows = append(rows, nav)
+	}
+	return rows
 }
 
 func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, extended bool) view {
@@ -175,16 +217,23 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 	if extended {
 		title = t.nearbyExtTitle
 	}
-	text, rows := placeList(lang, title, places, true)
+	widget := nearbyListWidget(lang, ref, places, total, extended)
+	page := places
+	if ref != "" {
+		page = places[:min(len(places), catalog.ListPageSize)]
+	}
+	text, rows := placeList(lang, title, page, true)
 	if unrated := countUnrated(places); unrated > 0 {
 		text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 	}
 	addRow := button(t.btnAdd, "ap")
-	v := view{text: text, markup: inline(append(rows, addRow)...)}
+	v := view{text: text}
 	if ref != "" {
+		rows = append(rows, listControls(lang, listWidgetData{Mode: widget.list.mode, Ref: ref, Tab: "p", Total: total})...)
 		v.widgetMarkup = inline(button(t.btnShowList, "nt:"+ref), addRow)
-		v.widget = nearbyListWidget(lang, ref, places, total, extended)
+		v.widget = widget
 	}
+	v.markup = inline(append(rows, addRow)...)
 	return v
 }
 
@@ -240,20 +289,28 @@ func cityView(lang domain.Lang, botUsername string, c domain.City, places []doma
 	if len(places) == 0 {
 		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnUseCity, "usec:"+strconv.FormatInt(c.ID, 10)), button(t.btnAllCities, "cities"))}
 	}
-	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places, false)
-	share := shareButton(lang, botUsername, string(domain.DeepLinkCity), c.ID, fmt.Sprintf(shareCityText, c.Name))
-	footer := []models.InlineKeyboardButton{
-		{Text: t.btnUseCity, CallbackData: "usec:" + strconv.FormatInt(c.ID, 10)},
-		{Text: t.btnAllCities, CallbackData: "cities"},
-		share,
-	}
-	authors := button(t.btnTopAuthors, "ta:"+strconv.FormatInt(c.ID, 10))
+	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places[:min(len(places), catalog.ListPageSize)], false)
+	ref := strconv.FormatInt(c.ID, 10)
+	rows = append(rows, listControls(lang, listWidgetData{Mode: "c", Ref: ref, Tab: "p", Total: total})...)
+	footer, authors := cityListFooter(lang, botUsername, c)
 	return view{
 		text:         text,
 		markup:       inline(append(rows, footer, authors)...),
-		widgetMarkup: inline(button(t.btnShowList, "ct:"+strconv.FormatInt(c.ID, 10)), footer, authors),
+		widgetMarkup: inline(button(t.btnShowList, "ct:"+ref), footer, authors),
 		widget:       cityListWidget(lang, c, places, total),
 	}
+}
+
+func cityListFooter(lang domain.Lang, botUsername string, c domain.City) ([]models.InlineKeyboardButton, []models.InlineKeyboardButton) {
+	t := tr(lang)
+	ref := strconv.FormatInt(c.ID, 10)
+	share := shareButton(lang, botUsername, string(domain.DeepLinkCity), c.ID, fmt.Sprintf(shareCityText, c.Name))
+	footer := []models.InlineKeyboardButton{
+		{Text: t.btnUseCity, CallbackData: "usec:" + ref},
+		{Text: t.btnAllCities, CallbackData: "cities"},
+		share,
+	}
+	return footer, button(t.btnTopAuthors, "ta:"+ref)
 }
 
 func topAuthorsView(lang domain.Lang, c domain.City, authors []domain.TopAuthor) view {

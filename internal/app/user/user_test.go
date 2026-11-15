@@ -262,8 +262,16 @@ func TestWidgetLifecycle(t *testing.T) {
 	svc.now = func() time.Time { return now }
 
 	use, probe, err := svc.PrepareWidget(t.Context(), 1)
-	if err != nil || !use || !probe || repo.widgetStatus != domain.WidgetUnknown || repo.widgetAt == nil {
+	if err != nil || !use || !probe || repo.widgetStatus != domain.WidgetUnknown || repo.widgetAt != nil {
 		t.Fatalf("первая проверка виджета: use=%v probe=%v status=%d err=%v", use, probe, repo.widgetStatus, err)
+	}
+	now = now.Add(11 * time.Second)
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || !use || !probe || repo.widgetAt != nil {
+		t.Fatalf("неотправленная проба не должна отключать виджет: use=%v probe=%v err=%v", use, probe, err)
+	}
+	if err := svc.RecordWidgetProbe(t.Context(), 1); err != nil {
+		t.Fatal(err)
 	}
 	now = now.Add(11 * time.Second)
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
@@ -277,7 +285,7 @@ func TestWidgetLifecycle(t *testing.T) {
 	}
 	now = now.Add(30 * 24 * time.Hour)
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
-	if err != nil || !use || !probe || repo.widgetStatus != domain.WidgetUnknown {
+	if err != nil || !use || !probe || repo.widgetStatus != domain.WidgetUnsupported {
 		t.Fatalf("перепроверка через 30 дней: use=%v probe=%v status=%d err=%v", use, probe, repo.widgetStatus, err)
 	}
 	if err := svc.MarkWidgetSupported(t.Context(), 1); err != nil {

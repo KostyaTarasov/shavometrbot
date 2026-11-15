@@ -4,7 +4,9 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"html"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,10 +21,13 @@ import (
 //go:embed list_widget.html
 var listWidgetHTML string
 
+var errNearbyExpired = errors.New("поиск рядом устарел")
+
 const (
 	listWidgetWidth   = 360
 	listWidgetHeight  = 0
 	maxListTitleBytes = 90
+	maxListPage       = 10000
 )
 
 type listWidgetSpec struct {
@@ -180,17 +185,21 @@ func dishListRows(lang domain.Lang, dishes []domain.Dish, withDistance bool) []l
 	return out
 }
 
+func listSortLabels(t texts, mode string) [2]string {
+	if mode == "c" {
+		return [2]string{t.wSortRating, t.wSortReviews}
+	}
+	return [2]string{t.wSortNear, t.wSortRating}
+}
+
 func buildListChatData(spec listWidgetSpec, probe bool) string {
 	t := tr(spec.lang)
-	sort0, sort1 := t.wSortRating, t.wSortReviews
-	if spec.mode == "n" || spec.mode == "nx" {
-		sort0, sort1 = t.wSortNear, t.wSortRating
-	}
+	sorts := listSortLabels(t, spec.mode)
 	ui := [10]string{
 		t.wTabPlaces,
 		t.wTabDishes,
-		sort0,
-		sort1,
+		sorts[0],
+		sorts[1],
 		t.wListEmpty,
 		t.wLoading,
 		t.wOpening,
@@ -322,7 +331,7 @@ func parseListControls(tabStr, sortStr, pageStr string) (string, int, int, bool)
 		return "", 0, 0, false
 	}
 	page, err := strconv.Atoi(pageStr)
-	if err != nil || page < 0 || page > 10000 {
+	if err != nil || page < 0 || page > maxListPage {
 		return "", 0, 0, false
 	}
 	return tabStr, sort, page, true
@@ -345,6 +354,19 @@ func parseOpenWidgetQuery(data string) (string, int64, bool) {
 }
 
 func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, lang domain.Lang, lq listQuery) {
+	data, err := h.loadListPage(ctx, q.From.ID, lang, lq)
+	if err != nil {
+		text := h.widgetErrorText(lang, err)
+		if errors.Is(err, errNearbyExpired) {
+			text = tr(lang).nearbyExpiredText
+		}
+		h.answerWidget(ctx, b, q.ID, buildListErrorData(text))
+		return
+	}
+	h.answerWidget(ctx, b, q.ID, marshalListWidgetData(data))
+}
+
+func (h *Handler) loadListPage(ctx context.Context, userID int64, lang domain.Lang, lq listQuery) (listWidgetData, error) {
 	var rows []listWidgetRow
 	var safePage, total int
 	var err error
@@ -353,10 +375,9 @@ func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.Wi
 	var point domain.Point
 	if lq.mode != "c" {
 		var ok bool
-		point, ok = h.users.NearbyPoint(q.From.ID, lq.ref)
+		point, ok = h.users.NearbyPoint(userID, lq.ref)
 		if !ok {
-			h.answerWidget(ctx, b, q.ID, buildListErrorData(tr(lang).nearbyExpiredText))
-			return
+			return listWidgetData{}, errNearbyExpired
 		}
 	}
 	switch {
@@ -377,11 +398,7 @@ func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.Wi
 		dishes, safePage, total, err = h.catalog.NearbyDishesPage(ctx, point, extended, secondary, lq.page)
 		rows = dishListRows(lang, dishes, true)
 	}
-	if err != nil {
-		h.answerWidget(ctx, b, q.ID, buildListErrorData(h.widgetErrorText(lang, err)))
-		return
-	}
-	resp := marshalListWidgetData(listWidgetData{
+	return listWidgetData{
 		Mode:  lq.mode,
 		Ref:   lq.ref,
 		Tab:   lq.tab,
@@ -389,8 +406,47 @@ func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.Wi
 		Page:  safePage,
 		Total: total,
 		Items: rows,
-	})
-	h.answerWidget(ctx, b, q.ID, resp)
+	}, err
+}
+
+func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, lq listQuery) {
+	t := tr(lang)
+	data, err := h.loadListPage(ctx, userID, lang, lq)
+	if errors.Is(err, errNearbyExpired) {
+		h.send(ctx, b, userID, view{text: t.nearbyExpiredText})
+		return
+	}
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	title := t.nearbyTitle
+	footer := [][]models.InlineKeyboardButton{button(t.btnAdd, "ap")}
+	mapKey := "nearby"
+	switch lq.mode {
+	case "c":
+		city, err := h.catalog.City(ctx, lq.city)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		title = fmt.Sprintf(t.cityTitle, html.EscapeString(city.Name))
+		cityButtons, authors := cityListFooter(lang, h.username, city)
+		footer = [][]models.InlineKeyboardButton{cityButtons, authors}
+		mapKey = ""
+		if city.HasMapPlaces {
+			mapKey = "city"
+		}
+	case "nx":
+		title = t.nearbyExtTitle
+	}
+	text, rows := listTextRows(lang, title, data)
+	rows = append(rows, listControls(lang, data)...)
+	v := view{text: text, markup: inline(append(rows, footer...)...)}
+	if mapKey != "" {
+		h.addMapButton(&v, lang, mapKey, lq.ref)
+	}
+	h.send(ctx, b, userID, v)
 }
 
 func (h *Handler) onListWidgetOpen(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, userID int64, lang domain.Lang, kind string, id int64) {

@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -210,6 +211,10 @@ func (s *stubUsers) Delete(_ context.Context, userID int64) error {
 
 func (s *stubUsers) PrepareWidget(context.Context, int64) (bool, bool, error) {
 	return s.useWidget, s.probe, nil
+}
+
+func (s *stubUsers) RecordWidgetProbe(context.Context, int64) error {
+	return nil
 }
 
 func (s *stubUsers) ResetWidgetProbe(context.Context, int64) error {
@@ -658,7 +663,8 @@ func (c *stubCatalog) CityTop(_ context.Context, cityID int64) (domain.City, []d
 }
 
 func (c *stubCatalog) CityPlacesPage(_ context.Context, _ int64, _ bool, page int) ([]domain.Place, int, int, error) {
-	return c.places, page, len(c.places), nil
+	start := min(page*catalog.ListPageSize, len(c.places))
+	return c.places[start:min(start+catalog.ListPageSize, len(c.places))], page, len(c.places), nil
 }
 
 func (c *stubCatalog) CityDishesPage(_ context.Context, _ int64, _ bool, page int) ([]domain.Dish, int, int, error) {
@@ -1581,12 +1587,48 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 		!strings.Contains(markup, "p:5") || !strings.Contains(markup, `lang=ru\u0026`+mapRef) {
 		t.Fatalf("ожидался текстовый список с кнопкой заведения: %+v", textCall)
 	}
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "nearby_other_user", From: models.User{ID: 11}, Data: data},
-	})
-	calls = fb.listCalls()
-	if last := calls[len(calls)-1]; last.body["text"] != tr(domain.LangRU).nearbyExpiredText {
-		t.Fatalf("чужая ссылка должна считаться недействительной: %+v", last)
+	for _, callback := range []string{data, "l:n:ABCDEFGHIJKLMNOPQRSTUVWXYZ:d:0:0"} {
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "nearby_other_user", From: models.User{ID: 11}, Data: callback},
+		})
+		calls = fb.listCalls()
+		if last := calls[len(calls)-1]; last.body["text"] != tr(domain.LangRU).nearbyExpiredText {
+			t.Fatalf("чужая ссылка должна считаться недействительной: %+v", last)
+		}
+	}
+}
+
+func TestHandlerTextCatalogTabsAndPages(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{dishes: []domain.Dish{{ID: 101, Name: "Сырная шаурма", PlaceName: "Кафе & гриль"}}}
+	for id := int64(1); id <= 21; id++ {
+		cat.places = append(cat.places, domain.Place{ID: id, Name: fmt.Sprintf("Кафе %d", id)})
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithUsername("shavometrbot")
+	click := func(data string) apiCall {
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "catalog_text", From: models.User{ID: 10}, Data: data},
+		})
+		calls := fb.listCalls()
+		return calls[len(calls)-1]
+	}
+	first := click("c:1")
+	markup := fmt.Sprint(first.body["reply_markup"])
+	if first.method != "sendMessage" || !strings.Contains(markup, "l:c:1:p:0:1") || !strings.Contains(markup, "l:c:1:d:0:0") || strings.Contains(markup, "p:6") {
+		t.Fatalf("ожидалась первая текстовая страница с переключателями: %+v", first)
+	}
+	last := click("l:c:1:p:0:4")
+	markup = fmt.Sprint(last.body["reply_markup"])
+	if last.method != "sendMessage" || !strings.Contains(markup, "p:21") || !strings.Contains(markup, "l:c:1:p:0:3") ||
+		strings.Contains(markup, "l:c:1:p:0:5") || !strings.Contains(fmt.Sprint(last.body["text"]), "21. Кафе 21") {
+		t.Fatalf("21-е заведение должно быть доступно на последней странице: %+v", last)
+	}
+	dishes := click("l:c:1:d:1:0")
+	markup = fmt.Sprint(dishes.body["reply_markup"])
+	if dishes.method != "sendMessage" || !strings.Contains(fmt.Sprint(dishes.body["text"]), "Кафе &amp; гриль") ||
+		!strings.Contains(markup, "d:101") || !strings.Contains(markup, "l:c:1:d:0:0") || !strings.Contains(markup, "usec:1") {
+		t.Fatalf("ожидалась текстовая вкладка блюд с сортировкой и кнопками: %+v", dishes)
 	}
 }
 

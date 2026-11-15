@@ -34,6 +34,7 @@ type Users interface {
 	ResolveLang(ctx context.Context, userID int64, languageCode string) domain.Lang
 	SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error)
 	PrepareWidget(ctx context.Context, userID int64) (bool, bool, error)
+	RecordWidgetProbe(ctx context.Context, userID int64) error
 	MarkWidgetSupported(ctx context.Context, userID int64) error
 	MarkWidgetUnsupported(ctx context.Context, userID int64) error
 	ResetWidgetProbe(ctx context.Context, userID int64) error
@@ -452,6 +453,10 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.applyPlaceComparison(ctx, b, userID, lang, id, loserID, version)
 	case "mys":
 		h.savedPlaces(ctx, b, userID, lang)
+	case "l":
+		if query, ok := parseListWidgetQuery(data); ok {
+			h.onListTextPage(ctx, b, userID, lang, query)
+		}
 	case "c", "ct":
 		if err := h.showCityErr(ctx, b, userID, lang, id, action == "ct"); err != nil {
 			h.fail(ctx, b, userID, lang, err)
@@ -788,8 +793,10 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	}
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
 	total := len(places)
-	if !textOnly && len(places) > 0 {
-		ref = h.users.SaveNearby(userID, p)
+	if len(places) > 0 {
+		if !textOnly {
+			ref = h.users.SaveNearby(userID, p)
+		}
 		if len(places) >= catalog.ListLimit {
 			if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, extended, false, 0); pErr == nil && cnt > total {
 				total = cnt
@@ -1380,7 +1387,7 @@ func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lan
 		return err
 	}
 	total := len(places)
-	if !textOnly && len(places) >= catalog.ListLimit {
+	if len(places) >= catalog.ListLimit {
 		if _, _, cnt, pErr := h.catalog.CityPlacesPage(ctx, id, false, 0); pErr == nil && cnt > total {
 			total = cnt
 		}
@@ -1621,6 +1628,11 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 				ReplyMarkup:  replyMarkup,
 			}
 			if _, err := b.SendWidget(ctx, wParams); err == nil {
+				if probe {
+					if err := h.users.RecordWidgetProbe(ctx, chatID); err != nil {
+						h.logger.WarnContext(ctx, "не удалось записать отправку пробы виджета", "event", "widget_state_failed", "user_id", chatID, "error_kind", ErrorKind(err))
+					}
+				}
 				h.logger.InfoContext(ctx, "виджет отправлен", "event", "widget_sent", "user_id", chatID)
 				h.recordEvent(ctx, chatID, domain.EventWidgetSent, "", false)
 				return
