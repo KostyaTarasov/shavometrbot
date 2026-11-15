@@ -39,8 +39,6 @@ func New(base string) *Client {
 }
 
 type place struct {
-	Lat         string            `json:"lat"`
-	Lon         string            `json:"lon"`
 	OSMType     string            `json:"osm_type"`
 	OSMID       int64             `json:"osm_id"`
 	Name        string            `json:"name"`
