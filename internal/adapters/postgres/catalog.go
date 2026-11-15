@@ -13,7 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-const metersPerDegree = 111320.0
+const nearbyPointFilter = `p.lat BETWEEN $1 - $3 AND $1 + $3
+	AND (p.lon BETWEEN $2 - $4 AND $2 + $4
+		OR ($2 - $4 <= -180 AND p.lon BETWEEN $2 - $4 + 360 AND 180)
+		OR ($2 + $4 >= 180 AND p.lon BETWEEN -180 AND $2 + $4 - 360))`
 
 const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
 	coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
@@ -111,15 +114,24 @@ func (s *Store) Place(ctx context.Context, id int64) (domain.Place, error) {
 	return places[0], nil
 }
 
+func nearbyBounds(lat float64, radiusM int) (float64, float64) {
+	angularRadius := float64(radiusM) / 6371000
+	dLat := angularRadius * 180 / math.Pi
+	if math.Abs(lat)+dLat >= 90 {
+		return dLat, 180
+	}
+	ratio := math.Sin(angularRadius) / math.Cos(lat*math.Pi/180)
+	return dLat, math.Asin(math.Min(ratio, 1)) * 180 / math.Pi
+}
+
 func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM int, prior domain.RankPrior, limit int) ([]domain.Place, error) {
-	dLat := float64(radiusM) / metersPerDegree
-	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
+	dLat, dLon := nearbyBounds(p.Lat, radiusM)
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, round(d.m)::int `+placeJoins+`
 		CROSS JOIN LATERAL (SELECT 6371000 * 2 * asin(sqrt(
 			power(sin(radians(p.lat - $1) / 2), 2) +
 			cos(radians($1)) * cos(radians(p.lat)) * power(sin(radians(p.lon - $2) / 2), 2)
 		)) AS m) d
-		WHERE p.hidden_at IS NULL AND p.lat BETWEEN $1 - $3 AND $1 + $3 AND p.lon BETWEEN $2 - $4 AND $2 + $4
+		WHERE p.hidden_at IS NULL AND `+nearbyPointFilter+`
 			AND d.m <= $5
 		GROUP BY p.id, c.name, d.m
 		ORDER BY d.m ASC, count(r.score) = 0, `+bayesianOrder(7, 8)+`, count(r.score) DESC, p.name, p.id
@@ -131,14 +143,13 @@ func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM int, prior d
 }
 
 func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
-	dLat := float64(radiusM) / metersPerDegree
-	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
+	dLat, dLon := nearbyBounds(p.Lat, radiusM)
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, round(d.m)::int, count(*) OVER() `+placeJoins+`
 		CROSS JOIN LATERAL (SELECT 6371000 * 2 * asin(sqrt(
 			power(sin(radians(p.lat - $1) / 2), 2) +
 			cos(radians($1)) * cos(radians(p.lat)) * power(sin(radians(p.lon - $2) / 2), 2)
 		)) AS m) d
-		WHERE p.hidden_at IS NULL AND p.lat BETWEEN $1 - $3 AND $1 + $3 AND p.lon BETWEEN $2 - $4 AND $2 + $4
+		WHERE p.hidden_at IS NULL AND `+nearbyPointFilter+`
 			AND d.m <= $5
 		GROUP BY p.id, c.name, d.m
 		ORDER BY CASE WHEN NOT $6 THEN d.m END ASC NULLS LAST,
@@ -151,8 +162,7 @@ func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating b
 }
 
 func (s *Store) NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error) {
-	dLat := float64(radiusM) / metersPerDegree
-	dLon := dLat / math.Max(math.Cos(p.Lat*math.Pi/180), 0.01)
+	dLat, dLon := nearbyBounds(p.Lat, radiusM)
 	rows, err := s.pool.Query(ctx, `SELECT `+dishColumns+`,
 			round(dist.m)::int, count(*) OVER()
 		FROM dishes d
@@ -165,7 +175,7 @@ func (s *Store) NearbyDishesPage(ctx context.Context, p domain.Point, byRating b
 		LEFT JOIN LATERAL (SELECT currency_minor FROM countries WHERE currency = d.currency LIMIT 1) co ON true
 		LEFT JOIN dish_ratings r ON r.dish_id = d.id
 		WHERE d.hidden_at IS NULL AND p.hidden_at IS NULL
-			AND p.lat BETWEEN $1 - $3 AND $1 + $3 AND p.lon BETWEEN $2 - $4 AND $2 + $4
+			AND `+nearbyPointFilter+`
 			AND dist.m <= $5
 		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor, dist.m
 		ORDER BY CASE WHEN NOT $6 THEN dist.m END ASC NULLS LAST,

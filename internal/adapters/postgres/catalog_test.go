@@ -668,3 +668,48 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("оценка после завершения суточного окна: %v", err)
 	}
 }
+
+func TestNearbyAcrossAntimeridian(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL не задан")
+	}
+	ctx := t.Context()
+	s, err := Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now()
+	const uid = 59001
+	if _, _, err := s.UpsertUser(ctx, domain.User{ID: uid}, domain.LangRU, "", now); err != nil {
+		t.Fatal(err)
+	}
+	city, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 59001, CountryCode: "RU", Name: "Антимеридиан"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior := domain.RankPrior{}
+	for _, lon := range []float64{179.99, -179.99} {
+		point := domain.Point{Lat: 66, Lon: lon}
+		placeID, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Рядом через меридиан", Point: &point}, uid, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.AddDish(ctx, domain.Dish{PlaceID: placeID, Name: "Шаурма"}, uid, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, lon := range []float64{179.99, -179.99} {
+		point := domain.Point{Lat: 66, Lon: lon}
+		if places, err := s.Nearby(ctx, point, 3000, prior, 10); err != nil || len(places) != 2 || places[1].Distance < 800 || places[1].Distance > 1000 {
+			t.Fatalf("точки рядом с %.2f: %+v, %v", lon, places, err)
+		}
+		if places, total, err := s.NearbyPlacesPage(ctx, point, false, 3000, prior, 0, 10); err != nil || len(places) != 2 || total != 2 {
+			t.Fatalf("страница заведений рядом с %.2f: %+v, %d, %v", lon, places, total, err)
+		}
+		if dishes, total, err := s.NearbyDishesPage(ctx, point, false, 3000, prior, 0, 10); err != nil || len(dishes) != 2 || total != 2 {
+			t.Fatalf("страница блюд рядом с %.2f: %+v, %d, %v", lon, dishes, total, err)
+		}
+	}
+}
