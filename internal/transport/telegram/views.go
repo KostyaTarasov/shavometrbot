@@ -208,6 +208,11 @@ func listControls(lang domain.Lang, data listWidgetData) [][]models.InlineKeyboa
 	return rows
 }
 
+func nearbyExpiredView(lang domain.Lang) view {
+	t := tr(lang)
+	return view{text: t.nearbyExpiredText, markup: inline(button(t.btnRetryNearby, "nearby"))}
+}
+
 func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, extended bool) view {
 	t := tr(lang)
 	if len(places) == 0 {
@@ -327,7 +332,7 @@ func topAuthorsView(lang domain.Lang, c domain.City, authors []domain.TopAuthor)
 		text: strings.Join(lines, "\n"),
 		markup: inline([]models.InlineKeyboardButton{
 			{Text: t.btnProfile, CallbackData: "me"},
-			{Text: t.btnBack, CallbackData: "c:" + strconv.FormatInt(c.ID, 10)},
+			{Text: t.btnBackCityTop, CallbackData: "c:" + strconv.FormatInt(c.ID, 10)},
 		}),
 	}
 }

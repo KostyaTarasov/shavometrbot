@@ -355,12 +355,25 @@ func parseOpenWidgetQuery(data string) (string, int64, bool) {
 
 func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, lang domain.Lang, lq listQuery) {
 	data, err := h.loadListPage(ctx, q.From.ID, lang, lq)
-	if err != nil {
-		text := h.widgetErrorText(lang, err)
-		if errors.Is(err, errNearbyExpired) {
-			text = tr(lang).nearbyExpiredText
+	if errors.Is(err, errNearbyExpired) {
+		v := nearbyExpiredView(lang)
+		h.answerWidget(ctx, b, q.ID, buildListErrorData(v.text))
+		if q.Chat != nil && q.Chat.Type == models.ChatTypePrivate && q.Chat.ID == q.From.ID {
+			if q.MessageID > 0 {
+				_, editErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
+					ChatID: q.Chat.ID, MessageID: q.MessageID, ReplyMarkup: v.markup,
+				})
+				if editErr == nil || listMessageNotModified(editErr) {
+					return
+				}
+				h.logger.WarnContext(ctx, "не удалось обновить кнопки поиска рядом", ErrorAttrs(editErr, "event", "nearby_retry_edit_failed")...)
+			}
+			h.sendText(ctx, b, q.From.ID, v)
 		}
-		h.answerWidget(ctx, b, q.ID, buildListErrorData(text))
+		return
+	}
+	if err != nil {
+		h.answerWidget(ctx, b, q.ID, buildListErrorData(h.widgetErrorText(lang, err)))
 		return
 	}
 	h.answerWidget(ctx, b, q.ID, marshalListWidgetData(data))
@@ -409,11 +422,12 @@ func (h *Handler) loadListPage(ctx context.Context, userID int64, lang domain.La
 	}, err
 }
 
-func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, lq listQuery) {
+func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang, lq listQuery) {
 	t := tr(lang)
+	userID := q.From.ID
 	data, err := h.loadListPage(ctx, userID, lang, lq)
 	if errors.Is(err, errNearbyExpired) {
-		h.send(ctx, b, userID, view{text: t.nearbyExpiredText})
+		h.updateListText(ctx, b, q, nearbyExpiredView(lang))
 		return
 	}
 	if err != nil {
@@ -446,7 +460,33 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, userID int64, 
 	if mapKey != "" {
 		h.addMapButton(&v, lang, mapKey, lq.ref)
 	}
-	h.send(ctx, b, userID, v)
+	h.updateListText(ctx, b, q, v)
+}
+
+func (h *Handler) updateListText(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, v view) {
+	userID := q.From.ID
+	if m := q.Message.Message; m != nil && m.ID > 0 && m.Chat.ID == userID && m.Chat.Type == models.ChatTypePrivate && m.Widget == nil && m.Text != "" {
+		_, err := b.EditMessageText(ctx, &bot.EditMessageTextParams{
+			ChatID:             userID,
+			MessageID:          m.ID,
+			Text:               v.text,
+			ParseMode:          models.ParseModeHTML,
+			LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: bot.True()},
+			ReplyMarkup:        v.markup,
+		})
+		if err == nil || listMessageNotModified(err) {
+			return
+		}
+		h.logger.WarnContext(ctx, "не удалось обновить текстовую выдачу", ErrorAttrs(err, "event", "list_text_edit_failed", "user_id", userID)...)
+		if !errors.Is(err, bot.ErrorBadRequest) && !errors.Is(err, bot.ErrorNotFound) {
+			return
+		}
+	}
+	h.sendText(ctx, b, userID, v)
+}
+
+func listMessageNotModified(err error) bool {
+	return errors.Is(err, bot.ErrorBadRequest) && strings.Contains(strings.ToLower(TelegramError(err)), "message is not modified")
 }
 
 func (h *Handler) onListWidgetOpen(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, userID int64, lang domain.Lang, kind string, id int64) {

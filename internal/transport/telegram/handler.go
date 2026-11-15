@@ -197,6 +197,12 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 			h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", q.From.ID)...)
 		}
 		if ok {
+			if strings.HasPrefix(q.Data, "l:") {
+				if query, valid := parseListWidgetQuery(q.Data); valid {
+					h.onListTextPage(ctx, b, q, lang, query)
+				}
+				return
+			}
 			h.onCallback(ctx, b, q.From.ID, lang, q.Data)
 		}
 	case update.WidgetQuery != nil:
@@ -453,10 +459,6 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.applyPlaceComparison(ctx, b, userID, lang, id, loserID, version)
 	case "mys":
 		h.savedPlaces(ctx, b, userID, lang)
-	case "l":
-		if query, ok := parseListWidgetQuery(data); ok {
-			h.onListTextPage(ctx, b, userID, lang, query)
-		}
 	case "c", "ct":
 		if err := h.showCityErr(ctx, b, userID, lang, id, action == "ct"); err != nil {
 			h.fail(ctx, b, userID, lang, err)
@@ -464,10 +466,12 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	case "nt":
 		point, ok := h.users.NearbyPoint(userID, arg)
 		if !ok {
-			h.send(ctx, b, userID, view{text: t.nearbyExpiredText})
+			h.send(ctx, b, userID, nearbyExpiredView(lang))
 			return
 		}
 		h.nearby(ctx, b, userID, lang, point, arg)
+	case "nearby":
+		h.startNearby(ctx, b, userID, lang)
 	case "ta":
 		city, authors, err := h.catalog.CityTopAuthors(ctx, id)
 		if err != nil {

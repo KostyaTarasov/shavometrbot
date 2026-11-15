@@ -140,6 +140,7 @@ type texts struct {
 	searchEmptyText         string
 	searchPlaceUnrated      string
 	btnNearby               string
+	btnRetryNearby          string
 	btnCities               string
 	btnChooseCity           string
 	chooseCityText          string
@@ -178,6 +179,7 @@ type texts struct {
 	btnMore                 string
 	btnGoogleReviews        string
 	btnBack                 string
+	btnBackCityTop          string
 	btnBackCard             string
 	btnBackDishCard         string
 	btnCancel               string
@@ -395,6 +397,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — пока без оценок",
 
 		btnNearby:              "📍 Рядом со мной",
+		btnRetryNearby:         "📍 Повторить поиск",
 		btnCities:              "🏙 Города",
 		btnChooseCity:          "🏙 Выбрать город",
 		chooseCityText:         "Выбери город из списка ниже.",
@@ -433,6 +436,7 @@ var locales = map[domain.Lang]texts{
 		btnMore:                "⋯ Ещё",
 		btnGoogleReviews:       "⭐ Отзывы в Google Картах",
 		btnBack:                "← К заведению",
+		btnBackCityTop:         "← К топу города",
 		btnBackCard:            "← К карточке",
 		btnBackDishCard:        "← К блюду",
 		btnCancel:              "✖️ Отмена",
@@ -611,7 +615,7 @@ var locales = map[domain.Lang]texts{
 		noPlaceCityMatchesText: "Город не найден. Попробуй другое название.",
 		placeLocationStepText:  "Чтобы добавить точку, сначала выбери город и открой шаг с адресом.",
 		placeDraftExpiredText:  "Черновик истёк. Начни добавление заново.",
-		nearbyExpiredText:      "Поиск истёк. Нажми «Рядом со мной» и отправь точку снова.",
+		nearbyExpiredText:      "Поиск истёк. Начни новый поиск и отправь геопозицию ещё раз.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nУкажи публичный адрес заведения или выбери его точку через 📎 → Геопозиция. Можно продолжить без адреса.",
 		publishPlaceText:       "Опубликовать «%s» в городе <b>%s</b>? Адрес и точка заведения будут видны всем.",
 		askNearbyText:          "Точка нужна для поиска заведений рядом. Бот использует её на своём сервере и удаляет из памяти в течение 10 минут. Для поиска без геопозиции выбери город.",
@@ -670,6 +674,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — no ratings yet",
 
 		btnNearby:              "📍 Nearby",
+		btnRetryNearby:         "📍 Search again",
 		btnCities:              "🏙 Cities",
 		btnChooseCity:          "🏙 Choose city",
 		chooseCityText:         "Choose a city from the list below.",
@@ -708,6 +713,7 @@ var locales = map[domain.Lang]texts{
 		btnMore:                "⋯ More",
 		btnGoogleReviews:       "⭐ Google Maps reviews",
 		btnBack:                "← Back to place",
+		btnBackCityTop:         "← Back to city ranking",
 		btnBackCard:            "← To card",
 		btnBackDishCard:        "← To dish",
 		btnCancel:              "✖️ Cancel",
@@ -886,7 +892,7 @@ var locales = map[domain.Lang]texts{
 		noPlaceCityMatchesText: "City not found. Try another name.",
 		placeLocationStepText:  "To add a pin, select the city first and open the address step.",
 		placeDraftExpiredText:  "The draft expired. Start adding the place again.",
-		nearbyExpiredText:      "The search expired. Tap Nearby and share your location again.",
+		nearbyExpiredText:      "The search expired. Start a new search and share your location again.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nEnter the place’s public address or pin the place via 📎 → Location. You can skip the address.",
 		publishPlaceText:       "Publish “%s” in <b>%s</b>? The place’s address and pin will be visible to everyone.",
 		askNearbyText:          "The bot uses your location on its own server to find places nearby and clears it from memory within 10 minutes. To search without sharing location, choose a city.",
@@ -945,6 +951,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
 
 		btnNearby:              "📍 ჩემთან ახლოს",
+		btnRetryNearby:         "📍 ხელახლა ძიება",
 		btnCities:              "🏙 ქალაქები",
 		btnChooseCity:          "🏙 ქალაქის არჩევა",
 		chooseCityText:         "აირჩიე ქალაქი ქვემოთ მოცემული სიიდან.",
@@ -983,6 +990,7 @@ var locales = map[domain.Lang]texts{
 		btnMore:                "⋯ მეტი",
 		btnGoogleReviews:       "⭐ Google Maps მიმოხილვები",
 		btnBack:                "← ობიექტზე",
+		btnBackCityTop:         "← ქალაქის რეიტინგზე",
 		btnBackCard:            "← ბარათზე",
 		btnBackDishCard:        "← კერძზე",
 		btnCancel:              "✖️ გაუქმება",
@@ -1161,7 +1169,7 @@ var locales = map[domain.Lang]texts{
 		noPlaceCityMatchesText: "ქალაქი ვერ მოიძებნა. სცადე სხვა სახელი.",
 		placeLocationStepText:  "წერტილის დასამატებლად ჯერ აირჩიე ქალაქი და გადადი მისამართის ეტაპზე.",
 		placeDraftExpiredText:  "მონახაზის ვადა ამოიწურა. თავიდან დაიწყე დამატება.",
-		nearbyExpiredText:      "ძიების ვადა ამოიწურა. დააჭირე «ჩემთან ახლოს» და ხელახლა გააგზავნე მდებარეობა.",
+		nearbyExpiredText:      "ძიების ვადა ამოიწურა. დაიწყე ახალი ძიება და ხელახლა გააგზავნე მდებარეობა.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nმიუთითე ობიექტის საჯარო მისამართი ან მონიშნე ის რუკაზე 📎 → მდებარეობა. შეგიძლია მისამართის გამოტოვება.",
 		publishPlaceText:       "გამოვაქვეყნოთ «%s» ქალაქში <b>%s</b>? ობიექტის მისამართი და მდებარეობა ყველასთვის ხილული იქნება.",
 		askNearbyText:          "ბოტი მდებარეობას საკუთარ სერვერზე იყენებს ახლომდებარე ობიექტების მოსაძებნად და 10 წუთში შლის მეხსიერებიდან. მდებარეობის გარეშე მოსაძებნად აირჩიე ქალაქი.",

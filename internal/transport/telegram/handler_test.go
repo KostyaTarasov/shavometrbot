@@ -36,6 +36,7 @@ type fakeBotServer struct {
 	rejectTgTime    bool
 	widgetErrStatus int
 	widgetErrDesc   string
+	editTextErrDesc string
 	bot             *bot.Bot
 }
 
@@ -65,12 +66,20 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			rejectTg := fb.rejectTgTime
 			wStatus := fb.widgetErrStatus
 			wDesc := fb.widgetErrDesc
+			editTextErr := fb.editTextErrDesc
 			fb.mu.Unlock()
 			if method == "sendWidget" && wStatus != 0 {
 				return &http.Response{
 					StatusCode: wStatus,
 					Header:     http.Header{"Content-Type": []string{"application/json"}},
 					Body:       io.NopCloser(bytes.NewBufferString(`{"ok":false,"error_code":` + jsonNumber(wStatus) + `,"description":` + jsonQuote(wDesc) + `}`)),
+				}, nil
+			}
+			if method == "editMessageText" && editTextErr != "" {
+				return &http.Response{
+					StatusCode: http.StatusBadRequest,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       io.NopCloser(strings.NewReader(`{"ok":false,"error_code":400,"description":` + jsonQuote(editTextErr) + `}`)),
 				}, nil
 			}
 			if rejectTg {
@@ -1592,9 +1601,43 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 			CallbackQuery: &models.CallbackQuery{ID: "nearby_other_user", From: models.User{ID: 11}, Data: callback},
 		})
 		calls = fb.listCalls()
-		if last := calls[len(calls)-1]; last.body["text"] != tr(domain.LangRU).nearbyExpiredText {
-			t.Fatalf("чужая ссылка должна считаться недействительной: %+v", last)
+		if last := calls[len(calls)-1]; last.body["text"] != tr(domain.LangRU).nearbyExpiredText || !strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"callback_data":"nearby"`) {
+			t.Fatalf("чужая ссылка должна предлагать новый поиск: %+v", last)
 		}
+	}
+}
+
+func TestHandlerExpiredNearbyOffersNewLocation(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	chat := models.Chat{ID: 10, Type: models.ChatTypePrivate}
+	data := "l:n:ABCDEFGHIJKLMNOPQRSTUVWXYZ:p:0:1"
+	from := models.User{ID: chat.ID}
+	h.Handle(t.Context(), fb.bot, &models.Update{WidgetQuery: &models.WidgetQuery{
+		ID: "nearby_expired_widget", From: from, Chat: &chat, MessageID: 42, Data: data,
+	}})
+	calls := fb.listCalls()
+	if len(calls) != 2 || calls[0].method != "answerWidgetQuery" || calls[1].method != "editMessageReplyMarkup" ||
+		calls[1].body["message_id"] != "42" || !strings.Contains(fmt.Sprint(calls[1].body["reply_markup"]), `"callback_data":"nearby"`) {
+		t.Fatalf("повтор поиска должен появиться под истёкшим виджетом: %+v", calls)
+	}
+	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{
+		ID: "nearby_expired_text", From: from, Data: data,
+		Message: models.MaybeInaccessibleMessage{Message: &models.Message{ID: 43, Chat: chat, Text: "Рядом"}},
+	}})
+	calls = fb.listCalls()
+	if last := calls[len(calls)-1]; last.method != "editMessageText" || last.body["message_id"] != "43" ||
+		last.body["text"] != tr(domain.LangRU).nearbyExpiredText || !strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"callback_data":"nearby"`) {
+		t.Fatalf("истёкший текстовый список должен обновиться на месте: %+v", last)
+	}
+	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{
+		ID: "nearby_restart", From: from, Data: "nearby",
+	}})
+	calls = fb.listCalls()
+	if last := calls[len(calls)-1]; users.dialog.Step != domain.StepNearby || last.method != "sendMessage" ||
+		!strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"request_location":true`) {
+		t.Fatalf("повтор должен запросить свежую геопозицию: %+v", last)
 	}
 }
 
@@ -1606,9 +1649,11 @@ func TestHandlerTextCatalogTabsAndPages(t *testing.T) {
 		cat.places = append(cat.places, domain.Place{ID: id, Name: fmt.Sprintf("Кафе %d", id)})
 	}
 	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithUsername("shavometrbot")
+	message := &models.Message{ID: 42, Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, Text: "Топ города"}
 	click := func(data string) apiCall {
 		h.Handle(t.Context(), fb.bot, &models.Update{
-			CallbackQuery: &models.CallbackQuery{ID: "catalog_text", From: models.User{ID: 10}, Data: data},
+			CallbackQuery: &models.CallbackQuery{ID: "catalog_text", From: models.User{ID: 10}, Data: data,
+				Message: models.MaybeInaccessibleMessage{Message: message}},
 		})
 		calls := fb.listCalls()
 		return calls[len(calls)-1]
@@ -1620,15 +1665,28 @@ func TestHandlerTextCatalogTabsAndPages(t *testing.T) {
 	}
 	last := click("l:c:1:p:0:4")
 	markup = fmt.Sprint(last.body["reply_markup"])
-	if last.method != "sendMessage" || !strings.Contains(markup, "p:21") || !strings.Contains(markup, "l:c:1:p:0:3") ||
+	if last.method != "editMessageText" || last.body["message_id"] != "42" || !strings.Contains(markup, "p:21") || !strings.Contains(markup, "l:c:1:p:0:3") ||
 		strings.Contains(markup, "l:c:1:p:0:5") || !strings.Contains(fmt.Sprint(last.body["text"]), "21. Кафе 21") {
 		t.Fatalf("21-е заведение должно быть доступно на последней странице: %+v", last)
 	}
 	dishes := click("l:c:1:d:1:0")
 	markup = fmt.Sprint(dishes.body["reply_markup"])
-	if dishes.method != "sendMessage" || !strings.Contains(fmt.Sprint(dishes.body["text"]), "Кафе &amp; гриль") ||
+	if dishes.method != "editMessageText" || dishes.body["message_id"] != "42" || !strings.Contains(fmt.Sprint(dishes.body["text"]), "Кафе &amp; гриль") ||
 		!strings.Contains(markup, "d:101") || !strings.Contains(markup, "l:c:1:d:0:0") || !strings.Contains(markup, "usec:1") {
 		t.Fatalf("ожидалась текстовая вкладка блюд с сортировкой и кнопками: %+v", dishes)
+	}
+	fb.editTextErrDesc = "Bad Request: message is not modified"
+	if same := click("l:c:1:d:1:0"); same.method != "editMessageText" {
+		t.Fatalf("повторное нажатие не должно создавать сообщение: %+v", same)
+	}
+	fb.editTextErrDesc = "Bad Request: message can't be edited"
+	if fallback := click("l:c:1:d:0:0"); fallback.method != "sendMessage" {
+		t.Fatalf("недоступное редактирование должно открыть новый список: %+v", fallback)
+	}
+	fb.editTextErrDesc = ""
+	message = &models.Message{ID: 44, Chat: message.Chat, Widget: &models.Widget{}, Caption: "Топ города"}
+	if fallback := click("l:c:1:d:0:0"); fallback.method != "sendMessage" {
+		t.Fatalf("обычные кнопки под пробным виджетом должны открыть текстовое сообщение: %+v", fallback)
 	}
 }
 
@@ -1890,7 +1948,9 @@ func TestHandlerCityTopAuthors(t *testing.T) {
 			calls := fb.listCalls()
 			last := calls[len(calls)-1]
 			text, _ := last.body["text"].(string)
-			if !strings.Contains(text, tt.want) || !strings.Contains(text, tr(domain.LangRU).topAuthorsHint) || !strings.Contains(fmt.Sprintf("%+v", last), `"c:1"`) {
+			markup := fmt.Sprint(last.body["reply_markup"])
+			if !strings.Contains(text, tt.want) || !strings.Contains(text, tr(domain.LangRU).topAuthorsHint) ||
+				!strings.Contains(markup, `"c:1"`) || !strings.Contains(markup, tr(domain.LangRU).btnBackCityTop) {
 				t.Fatalf("неожиданный экран авторов города: %+v", last)
 			}
 		})
