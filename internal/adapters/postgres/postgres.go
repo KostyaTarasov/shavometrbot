@@ -81,13 +81,7 @@ func (s *Store) UserLang(ctx context.Context, userID int64) (domain.Lang, bool, 
 
 func (s *Store) SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE users SET lang = $2, lang_manual = TRUE WHERE telegram_id = $1`, userID, string(lang))
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
+	return affected(tag, err)
 }
 
 func (s *Store) WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, error) {
@@ -105,13 +99,7 @@ func (s *Store) WidgetState(ctx context.Context, userID int64) (domain.WidgetSta
 
 func (s *Store) SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE users SET widget_status = $2, widget_checked_at = $3 WHERE telegram_id = $1`, userID, int16(status), checkedAt)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
+	return affected(tag, err)
 }
 
 func (s *Store) Dialog(ctx context.Context, userID int64) (domain.Dialog, error) {
