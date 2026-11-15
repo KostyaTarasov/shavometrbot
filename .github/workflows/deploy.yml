@@ -91,7 +91,7 @@ jobs:
     needs: [checks, image]
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: read

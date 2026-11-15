@@ -58,6 +58,7 @@ func run(logger *slog.Logger) error {
 	b, err := bot.New(
 		token,
 		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "widget_query", "inline_query", "chosen_inline_result"}),
+		bot.WithUpdatesChannelCap(0),
 		bot.WithNotAsyncHandlers(),
 		bot.WithDefaultHandler(dispatcher.Handle),
 		bot.WithErrorsHandler(func(err error) {

@@ -37,6 +37,7 @@ services:
     image: ghcr.io/kostyatarasov/shavometrbot:${APP_REVISION:-local}
     build: .
     restart: unless-stopped
+    stop_grace_period: 17m
     mem_limit: 64m
     logging:
       driver: json-file
