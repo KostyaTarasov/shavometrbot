@@ -391,9 +391,7 @@ func (s *Store) RatePlace(ctx context.Context, placeID, userID int64, score doma
 				(SELECT count(*) FROM dish_ratings WHERE user_id = $2 AND created_at >= $5)
 			) < $6::int
 		ON CONFLICT (place_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
-		RETURNING place_id
-	), cleared AS (
-		DELETE FROM rating_reminders WHERE user_id = $2 AND place_id IN (SELECT place_id FROM saved)
+		RETURNING 1
 	)
 	SELECT EXISTS (SELECT 1 FROM target), EXISTS (SELECT 1 FROM saved)`,
 		placeID, userID, score, now, since, dailyLimit)
