@@ -10,6 +10,7 @@ var (
 	ErrUnsupportedCountry = errors.New("страна пока не поддерживается")
 	ErrGeoUnavailable     = errors.New("геокодер недоступен")
 	ErrRateLimit          = errors.New("превышен дневной лимит оценок")
+	ErrContributionLimit  = errors.New("превышен дневной лимит добавлений и жалоб")
 	ErrScoreRange         = errors.New("оценка должна быть числом от 1 до 5")
 	ErrPriceFormat        = errors.New("цена должна быть числом, например 290 или 12.50")
 	ErrNameEmpty          = errors.New("пустое название")

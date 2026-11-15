@@ -335,6 +335,10 @@ func TestCatalogQueries(t *testing.T) {
 	if _, _, err := s.UpsertUser(ctx, domain.User{ID: 3, FirstName: "Нино"}, domain.LangRU, "", now); err != nil {
 		t.Fatal(err)
 	}
+	contributionsBefore, err := s.DailyContributions(ctx, 1, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
 	closingPlace, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Под закрытие", Address: "Тверская, 5"}, 1, now)
 	if err != nil {
 		t.Fatal(err)
@@ -356,6 +360,15 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if _, err := s.Place(ctx, closingPlace); err != nil {
 		t.Fatalf("жалобы не должны скрывать заведение без модератора: %v", err)
+	}
+	if count, err := s.DailyContributions(ctx, 1, now.Add(-time.Hour)); err != nil || count != contributionsBefore+4 {
+		t.Fatalf("заведение, блюдо и две жалобы должны дать +4 к суточному счётчику: было %d, стало %d, %v", contributionsBefore, count, err)
+	}
+	if count, err := s.DailyContributions(ctx, 3, now.Add(-time.Hour)); err != nil || count != 1 {
+		t.Fatalf("у пользователя 3 одна жалоба за сутки: %d, %v", count, err)
+	}
+	if count, err := s.DailyContributions(ctx, 3, now.Add(time.Hour)); err != nil || count != 0 {
+		t.Fatalf("жалоба вне окна не считается: %d, %v", count, err)
 	}
 	if err := s.UnhidePlace(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("объединённый дубль не должен восстанавливаться UnhidePlace: %v", err)

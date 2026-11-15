@@ -31,6 +31,7 @@ type fakeRepo struct {
 	merged        [2]int64
 	upsertCityID  int64
 	dailyRatings  int
+	contributions int
 	reports       []string
 	review        string
 	photo         string
@@ -181,6 +182,11 @@ func (f *fakeRepo) TopRatedPlaces(_ context.Context, preferredCityID int64, prio
 func (f *fakeRepo) DailyRatings(_ context.Context, _ int64, since time.Time) (int, error) {
 	f.lastSince = since
 	return f.dailyRatings, nil
+}
+
+func (f *fakeRepo) DailyContributions(_ context.Context, _ int64, since time.Time) (int, error) {
+	f.lastSince = since
+	return f.contributions, nil
 }
 
 func (f *fakeRepo) ReportPlace(_ context.Context, _, _ int64, reason domain.ReportReason, _ time.Time) error {
@@ -407,6 +413,46 @@ func TestRollingRatingLimitWindow(t *testing.T) {
 			}
 			if !repo.lastSince.Equal(wantSince) {
 				t.Fatalf("%s: получено since=%s, ожидалось %s", tt.name, repo.lastSince, wantSince)
+			}
+		})
+	}
+}
+
+func TestContributionLimit(t *testing.T) {
+	fixedNow := time.Date(2026, time.November, 15, 13, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		call func(*Service) error
+	}{
+		{"AddPlace", func(s *Service) error { _, err := s.AddPlace(t.Context(), 1, 7, "Шаурма", "", nil); return err }},
+		{"AddDish", func(s *Service) error { _, err := s.AddDish(t.Context(), 1, 1, "Классика", "12"); return err }},
+		{"ReportPlace", func(s *Service) error {
+			_, err := s.ReportPlace(t.Context(), 1, 1, domain.ReportDuplicate)
+			return err
+		}},
+		{"ReportDish", func(s *Service) error {
+			_, err := s.ReportDish(t.Context(), 1, 2, domain.ReportWrongInfo)
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{contributions: dailyContributionLimit - 1}
+			svc := New(repo)
+			svc.now = func() time.Time { return fixedNow }
+			if err := tt.call(svc); err != nil {
+				t.Fatalf("последнее действие в пределах лимита: %v", err)
+			}
+			if !repo.lastSince.Equal(fixedNow.Add(-24 * time.Hour)) {
+				t.Fatalf("окно лимита должно быть скользящими сутками: %s", repo.lastSince)
+			}
+			written := len(repo.places) + len(repo.dishes) + len(repo.reports)
+			repo.contributions = dailyContributionLimit
+			if err := tt.call(svc); !errors.Is(err, domain.ErrContributionLimit) {
+				t.Fatalf("ожидался суточный лимит добавлений и жалоб: %v", err)
+			}
+			if got := len(repo.places) + len(repo.dishes) + len(repo.reports); got != written {
+				t.Fatalf("сверх лимита ничего не должно сохраняться: было %d, стало %d", written, got)
 			}
 		})
 	}

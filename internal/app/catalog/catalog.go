@@ -12,28 +12,29 @@ import (
 )
 
 const (
-	ListPageSize                       = 5
-	ListLimit                          = 20
-	MinTrustedRatings                  = 3
-	bayesianPriorScore    domain.Score = 40
-	maxNameLen                         = 100
-	maxAddressLen                      = 200
-	maxReviewLen                       = 300
-	maxPhotoIDLen                      = 256
-	nearbyRadiusM                      = 3000
-	nearbyExtendedRadiusM              = 10000
-	duplicateRadiusM                   = 150
-	searchLimit                        = 10
-	inlineLimit                        = 15
-	similarLimit                       = 5
-	reviewLimit                        = 3
-	topAuthorsLimit                    = 10
-	reminderDelay                      = 2 * time.Hour
-	reminderQuietFromHour              = 22
-	reminderQuietToHour                = 10
-	reminderBatchLimit                 = 30
-	dailyRatingLimit                   = 20
-	ratingLimitWindow                  = 24 * time.Hour
+	ListPageSize                        = 5
+	ListLimit                           = 20
+	MinTrustedRatings                   = 3
+	bayesianPriorScore     domain.Score = 40
+	maxNameLen                          = 100
+	maxAddressLen                       = 200
+	maxReviewLen                        = 300
+	maxPhotoIDLen                       = 256
+	nearbyRadiusM                       = 3000
+	nearbyExtendedRadiusM               = 10000
+	duplicateRadiusM                    = 150
+	searchLimit                         = 10
+	inlineLimit                         = 15
+	similarLimit                        = 5
+	reviewLimit                         = 3
+	topAuthorsLimit                     = 10
+	reminderDelay                       = 2 * time.Hour
+	reminderQuietFromHour               = 22
+	reminderQuietToHour                 = 10
+	reminderBatchLimit                  = 30
+	dailyRatingLimit                    = 20
+	dailyContributionLimit              = 30
+	ratingLimitWindow                   = 24 * time.Hour
 )
 
 func defaultPrior() domain.RankPrior {
@@ -91,6 +92,7 @@ type Repository interface {
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
 	CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
+	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, now time.Time) error
 	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) error
 }
@@ -254,6 +256,9 @@ func (s *Service) AddPlace(ctx context.Context, userID, cityID int64, name, addr
 	if err != nil {
 		return 0, err
 	}
+	if err := s.canContribute(ctx, userID); err != nil {
+		return 0, err
+	}
 	return s.repo.AddPlace(ctx, domain.Place{CityID: cityID, Name: name, Address: address, Point: p}, userID, s.now())
 }
 
@@ -360,6 +365,9 @@ func (s *Service) AddDish(ctx context.Context, userID, placeID int64, name, pric
 		}
 		d.Price = &m
 	}
+	if err := s.canContribute(ctx, userID); err != nil {
+		return 0, err
+	}
 	return s.repo.AddDish(ctx, d, userID, s.now())
 }
 
@@ -383,6 +391,17 @@ func (s *Service) UpdateDishPrice(ctx context.Context, userID, dishID int64, pri
 		return err
 	}
 	return s.repo.UpdateDishPrice(ctx, d.ID, m, userID, s.now())
+}
+
+func (s *Service) canContribute(ctx context.Context, userID int64) error {
+	count, err := s.repo.DailyContributions(ctx, userID, s.now().Add(-ratingLimitWindow))
+	if err != nil {
+		return fmt.Errorf("подсчёт добавлений и жалоб за сутки: %w", err)
+	}
+	if count >= dailyContributionLimit {
+		return domain.ErrContributionLimit
+	}
+	return nil
 }
 
 func (s *Service) CanRate(ctx context.Context, userID int64) error {
@@ -423,6 +442,9 @@ func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64, reason
 	if err != nil {
 		return domain.Place{}, err
 	}
+	if err := s.canContribute(ctx, userID); err != nil {
+		return domain.Place{}, err
+	}
 	if err := s.repo.ReportPlace(ctx, userID, p.ID, reason, s.now()); err != nil {
 		return domain.Place{}, err
 	}
@@ -438,6 +460,9 @@ func (s *Service) ReportDish(ctx context.Context, userID, dishID int64, reason d
 	}
 	d, err := s.repo.Dish(ctx, dishID)
 	if err != nil {
+		return domain.Dish{}, err
+	}
+	if err := s.canContribute(ctx, userID); err != nil {
 		return domain.Dish{}, err
 	}
 	if err := s.repo.ReportDish(ctx, userID, d.ID, reason, s.now()); err != nil {

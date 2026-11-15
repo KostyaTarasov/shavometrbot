@@ -652,6 +652,15 @@ func (s *Store) DailyRatings(ctx context.Context, userID int64, since time.Time)
 	return count, err
 }
 
+func (s *Store) DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error) {
+	var count int
+	err := s.pool.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM places WHERE created_by = $1 AND created_at >= $2) +
+		(SELECT count(*) FROM dishes WHERE created_by = $1 AND created_at >= $2) +
+		(SELECT count(*) FROM reports WHERE user_id = $1 AND created_at >= $2)`, userID, since).Scan(&count)
+	return count, err
+}
+
 func (s *Store) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, now time.Time) error {
 	tag, err := s.pool.Exec(ctx, `INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
   SELECT $1, 'place', id, $3, $4 FROM places WHERE id = $2 AND hidden_at IS NULL

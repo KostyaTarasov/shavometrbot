@@ -198,6 +198,7 @@ type texts struct {
 	askRateText            string
 	askReviewText          string
 	rateLimitText          string
+	contributionLimitText  string
 	askMergeTargetText     string
 	mergeNoTargetsText     string
 	rateSavedText          string
@@ -423,6 +424,7 @@ var locales = map[domain.Lang]texts{
 		askRateText:            "Оцени «%s» от 1 до 5",
 		askReviewText:          "💬 Напиши короткий отзыв (до 300 символов) или пришли фото шаурмы",
 		rateLimitText:          "⏳ Достигнут лимит оценок за 24 часа. Попробуй позже",
+		contributionLimitText:  "⏳ Достигнут лимит добавлений и жалоб за 24 часа. Попробуй позже",
 		askMergeTargetText:     "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
 		mergeNoTargetsText:     "В этом городе пока нет других заведений для объединения",
 		rateSavedText:          "✅ Оценка %s сохранена",
@@ -666,6 +668,7 @@ var locales = map[domain.Lang]texts{
 		askRateText:            "Rate \"%s\" from 1 to 5",
 		askReviewText:          "💬 Write a short review (up to 300 characters) or send a photo of the shawarma",
 		rateLimitText:          "⏳ 24-hour rating limit reached. Please try again later",
+		contributionLimitText:  "⏳ 24-hour limit for new entries and reports reached. Please try again later",
 		askMergeTargetText:     "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
 		mergeNoTargetsText:     "No other places in this city to merge with",
 		rateSavedText:          "✅ Rating %s saved",
@@ -909,6 +912,7 @@ var locales = map[domain.Lang]texts{
 		askRateText:            "შეაფასე «%s» 1-დან 5-მდე",
 		askReviewText:          "💬 დაწერე მოკლე მიმოხილვა (300 სიმბოლომდე) ან გამოაგზავნე შაურმის ფოტო",
 		rateLimitText:          "⏳ 24 საათის შეფასებების ლიმიტი ამოიწურა. სცადე მოგვიანებით",
+		contributionLimitText:  "⏳ 24 საათის დამატებებისა და საჩივრების ლიმიტი ამოიწურა. სცადე მოგვიანებით",
 		askMergeTargetText:     "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
 		mergeNoTargetsText:     "ამ ქალაქში გასაერთიანებელი სხვა ობიექტები არ არის",
 		rateSavedText:          "✅ შეფასება %s შენახულია",
