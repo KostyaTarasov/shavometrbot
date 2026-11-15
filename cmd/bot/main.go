@@ -5,14 +5,21 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/adapters/postgres"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
+	"github.com/KostyaTarasov/shavometrbot/internal/transport/mapweb"
 	"github.com/KostyaTarasov/shavometrbot/internal/transport/telegram"
+	mapassets "github.com/KostyaTarasov/shavometrbot/web/map"
 	"github.com/go-telegram/bot"
 )
 
@@ -43,6 +50,16 @@ func run(logger *slog.Logger) error {
 		logger.Error("неверный формат TELEGRAM_BOT_USERNAME", "event", "config_invalid")
 		return err
 	}
+	var mapURL *url.URL
+	if raw := strings.TrimSpace(os.Getenv("MAP_PUBLIC_URL")); raw != "" {
+		mapURL, err = url.Parse(raw)
+		if err != nil || mapURL.Scheme != "https" || mapURL.Hostname() == "" || mapURL.User != nil || mapURL.RawQuery != "" || mapURL.ForceQuery || mapURL.Fragment != "" || mapURL.RawPath != "" {
+			const message = "MAP_PUBLIC_URL должен быть HTTPS-адресом карты без параметров и фрагмента"
+			logger.Error(message, "event", "config_invalid")
+			return errors.New(message)
+		}
+		mapURL.Path = strings.TrimRight(mapURL.Path, "/") + "/"
+	}
 
 	store, err := postgres.Open(ctx, dbURL)
 	if err != nil {
@@ -52,7 +69,11 @@ func run(logger *slog.Logger) error {
 	defer store.Close()
 
 	cat := catalog.New(store)
-	handler := telegram.New(user.New(store, adminIDs), cat, logger).WithUsername(botUsername)
+	users := user.New(store, adminIDs)
+	handler := telegram.New(users, cat, logger).WithUsername(botUsername)
+	if mapURL != nil {
+		handler.WithMapURL(mapURL.String())
+	}
 	dispatcher := telegram.NewDispatcher(handler.Handle, logger)
 	defer dispatcher.Stop()
 	b, err := bot.New(
@@ -68,6 +89,34 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		logger.Error("не удалось запустить бота", telegram.ErrorAttrs(err, "event", "telegram_start_failed")...)
 		return fmt.Errorf("инициализация Telegram: %w", err)
+	}
+	if mapURL != nil {
+		listener, listenErr := net.Listen("tcp", ":8080")
+		if listenErr != nil {
+			logger.Error("не удалось запустить карту", "event", "map_start_failed", "error", listenErr)
+			return fmt.Errorf("порт карты: %w", listenErr)
+		}
+		mapHandler := mapweb.New(mapassets.FS, cat, users.NearbyPoint, botUsername, token)
+		server := &http.Server{
+			Handler:           http.StripPrefix(strings.TrimSuffix(mapURL.Path, "/"), mapHandler),
+			ReadHeaderTimeout: 5 * time.Second,
+			WriteTimeout:      10 * time.Second,
+			IdleTimeout:       30 * time.Second,
+			MaxHeaderBytes:    16 << 10,
+		}
+		go func() {
+			if serveErr := server.Serve(listener); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+				logger.Error("карта перестала отвечать", "event", "map_serve_failed", "error", serveErr)
+				stop()
+			}
+		}()
+		defer func() {
+			shutdownContext, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if shutdownErr := server.Shutdown(shutdownContext); shutdownErr != nil {
+				logger.Warn("не удалось завершить работу карты", "event", "map_shutdown_failed", "error", shutdownErr)
+			}
+		}()
 	}
 	logger.Info("бот запущен", "event", "service_started")
 	handler.SetupProfile(ctx, b)

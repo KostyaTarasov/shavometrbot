@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Шавометр</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js?65" async></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="title">Шаурма на карте</h1>
+      <p id="summary" hidden></p>
+    </header>
+    <p id="status" class="status" role="status"></p>
+    <section id="places" hidden>
+      <div id="stage" class="stage" hidden>
+        <div id="map" class="map" role="region"></div>
+        <button id="locate" class="locate" type="button" hidden aria-describedby="location-note"></button>
+        <p id="location-note" class="visually-hidden"></p>
+      </div>
+      <p id="location-status" class="location-status" role="status" hidden></p>
+      <article id="selected" class="selected" aria-labelledby="place-name" hidden>
+        <h2 id="place-name" tabindex="-1"></h2>
+        <p id="place-address" class="place-address" hidden></p>
+        <p id="place-stats" class="place-stats"></p>
+        <p id="place-status" class="place-status" hidden></p>
+        <div class="actions">
+          <a id="route" class="primary" target="_blank" rel="noreferrer"></a>
+          <a id="card" target="_blank" rel="noreferrer"></a>
+        </div>
+      </article>
+      <details id="list" open>
+        <summary></summary>
+        <ul></ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

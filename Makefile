@@ -1,7 +1,7 @@
 .PHONY: fmt vet lint test run migrate
 
 fmt:
-	gofmt -w cmd internal
+	gofmt -w cmd internal web
 
 vet:
 	go vet ./...

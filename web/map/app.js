@@ -1,0 +1,358 @@
+(() => {
+  'use strict'
+
+  const $ = id => document.getElementById(id)
+  const telegram = () => window.Telegram?.WebApp
+  const query = new URLSearchParams(location.search)
+  const nearby = query.get('nearby')
+  const city = query.get('city')
+  const language = (query.get('lang') || telegram()?.initDataUnsafe?.user?.language_code || navigator.language).split('-')[0]
+  const lang = ['ru', 'en', 'ka'].includes(language) ? language : 'en'
+  const text = {
+    ru: {
+      title: 'Шаурма на карте', list: 'Список заведений', locate: 'Показать меня',
+      locationNote: 'Твоя точка появится на карте и останется на этом устройстве.',
+      loading: 'Загружаю заведения…', mapLoading: 'Загружаю карту…',
+      mapError: 'Карта не загрузилась. Заведения и маршруты доступны в списке.',
+      denied: 'Не удалось получить геопозицию. Проверь доступ в настройках устройства.',
+      outside: 'Ты за пределами видимой области карты.', here: 'Ты здесь',
+      empty: 'В этой выдаче нет заведений с точкой на карте.',
+      expired: 'Поиск устарел. Вернись в бот и снова нажми «Рядом со мной».',
+      unauthorized: 'Открой эту карту из поиска «Рядом со мной» в боте.',
+      unavailable: 'Не удалось загрузить заведения. Попробуй открыть карту ещё раз.',
+      cityMissing: 'Город не найден. Выбери другой город в боте.',
+      missing: 'Открой карту из списка города или поиска «Рядом со мной» в боте.',
+      route: 'Пешком', card: 'Карточка в боте', unrated: 'Пока без оценок',
+      uncertain: 'Шаурма под вопросом', straight: 'по прямой', metres: 'м', kilometres: 'км',
+    },
+    en: {
+      title: 'Shawarma map', list: 'List of places', locate: 'Show my location',
+      locationNote: 'Your position appears on the map and stays on this device.',
+      loading: 'Loading places…', mapLoading: 'Loading the map…',
+      mapError: 'The map could not load. Places and directions are available in the list.',
+      denied: 'Your location could not be found. Check permissions in your device settings.',
+      outside: 'You are outside the area shown on the map.', here: 'You are here',
+      empty: 'There are no places with a map pin in these results.',
+      expired: 'This search has expired. Run “Nearby” again in the bot.',
+      unauthorized: 'Open this map from “Nearby” in the bot.',
+      unavailable: 'Places could not load. Try opening the map again.',
+      cityMissing: 'City not found. Choose another city in the bot.',
+      missing: 'Open the map from a city list or “Nearby” in the bot.',
+      route: 'Walking directions', card: 'Open in the bot', unrated: 'Not yet rated',
+      uncertain: 'Shawarma unconfirmed', straight: 'straight-line distance', metres: 'm', kilometres: 'km',
+    },
+    ka: {
+      title: 'შაურმა რუკაზე', list: 'ობიექტების სია', locate: 'ჩემი მდებარეობა',
+      locationNote: 'შენი მდებარეობა რუკაზე გამოჩნდება და ამ მოწყობილობაზე დარჩება.',
+      loading: 'ობიექტები იტვირთება…', mapLoading: 'რუკა იტვირთება…',
+      mapError: 'რუკა ვერ ჩაიტვირთა. ობიექტები და მარშრუტები სიაშია.',
+      denied: 'მდებარეობა ვერ მოიძებნა. შეამოწმე ნებართვა მოწყობილობის პარამეტრებში.',
+      outside: 'შენ რუკის ხილული ნაწილის გარეთ ხარ.', here: 'შენ აქ ხარ',
+      empty: 'ამ შედეგებში რუკაზე მონიშნული ობიექტები არ არის.',
+      expired: 'ძიების ვადა ამოიწურა. ბოტში ისევ აირჩიე „ჩემთან ახლოს“.',
+      unauthorized: 'რუკა ბოტში „ჩემთან ახლოს“ ძიებიდან გახსენი.',
+      unavailable: 'ობიექტები ვერ ჩაიტვირთა. რუკა ხელახლა გახსენი.',
+      cityMissing: 'ქალაქი ვერ მოიძებნა. ბოტში სხვა ქალაქი აირჩიე.',
+      missing: 'რუკა ბოტში ქალაქის სიიდან ან „ჩემთან ახლოს“ ძიებიდან გახსენი.',
+      route: 'ფეხით მარშრუტი', card: 'ბოტში გახსნა', unrated: 'ჯერ შეფასება არ აქვს',
+      uncertain: 'უცნობია, აქვთ თუ არა შაურმა', straight: 'პირდაპირი მანძილი', metres: 'მ', kilometres: 'კმ',
+    },
+  }[lang]
+
+  const score = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const count = new Intl.NumberFormat(lang)
+  const kilometres = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 })
+  const formatDistance = m => m < 1000
+    ? count.format(m) + ' ' + text.metres
+    : kilometres.format(m / 1000) + ' ' + text.kilometres
+  const list = $('list')
+  const status = $('status')
+  const stage = $('stage')
+  const locate = $('locate')
+  const buttons = new Map()
+  let map
+  let position
+  let chosen
+  let botUsername = ''
+  let interactedWithList = false
+
+  document.documentElement.lang = lang
+  document.title = text.title
+  $('title').textContent = text.title
+  $('map').setAttribute('aria-label', text.title)
+  $('route').textContent = text.route
+  $('card').textContent = text.card
+  locate.textContent = text.locate
+  $('location-note').textContent = text.locationNote
+  list.addEventListener('pointerdown', () => { interactedWithList = true })
+  list.addEventListener('keydown', () => { interactedWithList = true })
+
+  function connectTelegram() {
+    const app = telegram()
+    if (!app) return
+    const syncTheme = () => {
+      if (app.colorScheme === 'dark' || app.colorScheme === 'light') {
+        document.documentElement.dataset.theme = app.colorScheme
+      }
+    }
+    syncTheme()
+    app.onEvent?.('themeChanged', syncTheme)
+    app.ready?.()
+    app.expand?.()
+  }
+
+  if (telegram()) connectTelegram()
+  else document.querySelector('script[src^="https://telegram.org/"]').addEventListener('load', connectTelegram, { once: true })
+
+  function setStatus(value) {
+    status.textContent = value
+    status.hidden = !value
+  }
+
+  function setLocationStatus(value) {
+    $('location-status').textContent = value
+    $('location-status').hidden = !value
+  }
+
+  function coordinate(lat, lon) {
+    return Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lon) && Math.abs(lon) <= 180
+  }
+
+  function rating(place) {
+    return place.count > 0 && Number.isInteger(place.score) && place.score >= 10 && place.score <= 50
+      ? '★ ' + score.format(place.score / 10)
+      : ''
+  }
+
+  function select(place, focus = false) {
+    chosen = place
+    for (const [id, elements] of buttons) {
+      for (const button of elements) button.setAttribute('aria-pressed', String(id === place.id))
+    }
+    $('selected').hidden = false
+    $('place-name').textContent = place.name
+    $('place-address').textContent = place.address || ''
+    $('place-address').hidden = !place.address
+    const scoreDisplay = rating(place)
+    const values = [scoreDisplay ? scoreDisplay + ' (' + count.format(place.count) + ')' : text.unrated]
+    if (Number.isFinite(place.distance_m)) values.push(formatDistance(place.distance_m) + ' ' + text.straight)
+    $('place-stats').textContent = values.join(' · ')
+    $('place-status').hidden = !place.uncertain
+    $('place-status').textContent = place.uncertain ? text.uncertain : ''
+    const route = new URL('https://www.google.com/maps/dir/')
+    route.search = new URLSearchParams({ api: '1', destination: place.lat + ',' + place.lon, travelmode: 'walking' })
+    $('route').href = route
+    $('card').hidden = !botUsername
+    if (botUsername) $('card').href = 'https://t.me/' + botUsername + '?start=p_' + place.id
+    if (focus) $('place-name').focus({ preventScroll: false })
+  }
+
+  for (const [id, method] of [['route', 'openLink'], ['card', 'openTelegramLink']]) {
+    $(id).addEventListener('click', event => {
+      const app = telegram()
+      if (!app?.initData || typeof app[method] !== 'function') return
+      app[method]($(id).href)
+      event.preventDefault()
+    })
+  }
+
+  function visibleList(places) {
+    list.querySelector('summary').textContent = text.list + ' (' + count.format(places.length) + ')'
+    const items = list.querySelector('ul')
+    for (const place of places) {
+      const li = document.createElement('li')
+      const button = document.createElement('button')
+      const name = document.createElement('span')
+      const range = document.createElement('span')
+      button.type = 'button'
+      name.className = 'list-name'
+      name.textContent = place.name
+      range.className = 'range'
+      const parts = [rating(place), Number.isFinite(place.distance_m) ? formatDistance(place.distance_m) : '']
+      range.textContent = parts.filter(Boolean).join(' · ')
+      button.append(name, range)
+      button.addEventListener('click', () => {
+        select(place, true)
+        if (map && !map.getBounds().contains([place.lon, place.lat])) map.jumpTo({ center: [place.lon, place.lat] })
+      })
+      buttons.set(place.id, [button])
+      li.append(button)
+      items.append(li)
+    }
+  }
+
+  function loadResource(node) {
+    return new Promise((resolve, reject) => {
+      node.crossOrigin = 'anonymous'
+      node.addEventListener('load', resolve, { once: true })
+      node.addEventListener('error', reject, { once: true })
+      document.head.append(node)
+    })
+  }
+
+  async function loadMap(places) {
+    let stopped = false
+    let timer
+    const failMap = () => {
+      if (stopped) return
+      stopped = true
+      clearTimeout(timer)
+      map?.remove()
+      map = undefined
+      stage.hidden = true
+      locate.hidden = true
+      setLocationStatus('')
+      list.open = true
+      setStatus(text.mapError)
+    }
+    timer = setTimeout(failMap, 12000)
+
+    try {
+      const base = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/'
+      const script = document.createElement('script')
+      script.src = base + 'maplibre-gl.js'
+      script.integrity = 'sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL'
+      const css = document.createElement('link')
+      css.rel = 'stylesheet'
+      css.href = base + 'maplibre-gl.css'
+      css.integrity = 'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK'
+      await Promise.all([loadResource(script), loadResource(css)])
+      if (stopped) return
+
+      const gl = window.maplibregl
+      const dark = document.documentElement.dataset.theme === 'dark' ||
+        (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
+      stage.hidden = false
+      const bounds = new gl.LngLatBounds()
+      for (const place of places) bounds.extend([place.lon, place.lat])
+      map = new gl.Map({
+        container: 'map',
+        style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'),
+        bounds,
+        fitBoundsOptions: { padding: 56, maxZoom: 16 },
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        attributionControl: false,
+      })
+      map.touchZoomRotate.disableRotation()
+      map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
+      map.addControl(new gl.AttributionControl({ compact: false }), 'bottom-left')
+      map.on('webglcontextlost', failMap)
+
+      for (const place of places) {
+        const pin = document.createElement('button')
+        pin.type = 'button'
+        pin.className = 'pin'
+        pin.textContent = rating(place) || (place.uncertain ? '?' : '●')
+        pin.setAttribute('aria-label', place.name + (place.uncertain ? ', ' + text.uncertain : ''))
+        pin.addEventListener('click', () => select(place))
+        buttons.get(place.id).push(pin)
+        new gl.Marker({ element: pin }).setLngLat([place.lon, place.lat]).addTo(map)
+      }
+      select(chosen)
+
+      const showMap = event => {
+        if (event.sourceId !== 'openmaptiles' || !event.coord) return
+        map.off('sourcedata', showMap)
+        clearTimeout(timer)
+        stage.classList.add('ready')
+        locate.hidden = false
+        if (!interactedWithList) list.open = false
+        setStatus('')
+        map.resize()
+      }
+      map.on('sourcedata', showMap)
+    } catch {
+      failMap()
+    }
+  }
+
+  locate.addEventListener('click', () => {
+    const activeMap = map
+    locate.disabled = true
+    setLocationStatus('')
+    const done = value => {
+      locate.disabled = false
+      if (activeMap !== map || !map) return
+      if (!value || !coordinate(value.latitude, value.longitude)) {
+        setLocationStatus(text.denied)
+        return
+      }
+      const point = [value.longitude, value.latitude]
+      if (!map.getBounds().contains(point)) {
+        position?.remove()
+        setLocationStatus(text.outside)
+        return
+      }
+      if (!position) {
+        const element = document.createElement('div')
+        element.className = 'position'
+        element.title = text.here
+        element.setAttribute('role', 'img')
+        element.setAttribute('aria-label', text.here)
+        position = new window.maplibregl.Marker({ element })
+      }
+      position.setLngLat(point).addTo(map)
+      setLocationStatus(text.here)
+    }
+    const manager = telegram()?.LocationManager
+    if (telegram()?.isVersionAtLeast?.('8.0') && manager) {
+      manager.init(() => manager.isLocationAvailable
+        ? manager.getLocation(done)
+        : done(null))
+    } else if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(result => done(result.coords), () => done(null), { timeout: 8000 })
+    } else done(null)
+  })
+
+  async function loadPlaces() {
+    if (Boolean(city) === Boolean(nearby)) {
+      setStatus(text.missing)
+      return
+    }
+    setStatus(text.loading)
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000)
+    try {
+      const endpoint = new URL('./api/places', location.href)
+      endpoint.search = nearby ? new URLSearchParams({ nearby }) : new URLSearchParams({ city })
+      const launch = new URLSearchParams(location.hash.slice(1))
+      const initData = telegram()?.initData || launch.get('tgWebAppData') || ''
+      const response = await fetch(endpoint, {
+        mode: 'same-origin',
+        cache: 'no-store',
+        credentials: 'omit',
+        headers: nearby ? { 'X-Telegram-Init-Data': initData } : {},
+        signal: controller.signal,
+      })
+      if (!response.ok) {
+        setStatus(({ 401: text.unauthorized, 404: text.cityMissing, 410: text.expired })[response.status] || text.unavailable)
+        return
+      }
+      const data = await response.json()
+      const places = data.places.filter(place => Number.isSafeInteger(place.id) && place.id > 0 &&
+        typeof place.name === 'string' && coordinate(place.lat, place.lon))
+      if (!places.length) {
+        setStatus(text.empty)
+        return
+      }
+      if (typeof data.city === 'string' && data.city) {
+        $('summary').textContent = data.city
+        $('summary').hidden = false
+      }
+      if (typeof data.bot_username === 'string' && /^[a-z0-9_]{5,32}$/i.test(data.bot_username)) botUsername = data.bot_username
+      visibleList(places)
+      select(places[0])
+      $('places').hidden = false
+      setStatus(text.mapLoading)
+      loadMap(places)
+    } catch {
+      setStatus(text.unavailable)
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  loadPlaces()
+})()
