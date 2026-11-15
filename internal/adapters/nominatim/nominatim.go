@@ -16,29 +16,18 @@ import (
 )
 
 const (
-	DefaultBaseURL  = "https://nominatim.openstreetmap.org"
-	userAgent       = "shavometrbot/1.0 (+https://t.me/shavometrbot)"
-	minInterval     = 1100 * time.Millisecond
-	cacheTTL        = 24 * time.Hour
-	maxCacheEntries = 512
+	DefaultBaseURL = "https://nominatim.openstreetmap.org"
+	userAgent      = "shavometrbot/1.0 (+https://t.me/shavometrbot)"
+	minInterval    = 1100 * time.Millisecond
 )
-
-type cachedCity struct {
-	city      domain.GeoCity
-	expiresAt time.Time
-}
 
 type Client struct {
 	base     string
 	http     *http.Client
 	interval time.Duration
-	now      func() time.Time
 
 	mu   sync.Mutex
 	last time.Time
-
-	cacheMu sync.Mutex
-	cache   map[string]cachedCity
 }
 
 func New(base string) *Client {
@@ -46,8 +35,6 @@ func New(base string) *Client {
 		base:     strings.TrimRight(base, "/"),
 		http:     &http.Client{Timeout: 10 * time.Second},
 		interval: minInterval,
-		now:      time.Now,
-		cache:    make(map[string]cachedCity),
 	}
 }
 
@@ -67,14 +54,9 @@ type place struct {
 }
 
 func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, error) {
-	lat, lon := roundCoord(p.Lat), roundCoord(p.Lon)
-	key := lat + "," + lon
-	if cached, ok := c.loadCached(key); ok {
-		return cached, nil
-	}
 	q := url.Values{
 		"format": {"jsonv2"}, "zoom": {"10"}, "addressdetails": {"1"}, "namedetails": {"1"},
-		"lat": {lat}, "lon": {lon},
+		"lat": {roundCoord(p.Lat)}, "lon": {roundCoord(p.Lon)},
 	}
 	var r place
 	if err := c.get(ctx, "/reverse", q, &r); err != nil {
@@ -93,45 +75,7 @@ func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, e
 			}
 		}
 	}
-	c.storeCached(key, city)
 	return city, nil
-}
-
-func (c *Client) loadCached(key string) (domain.GeoCity, bool) {
-	c.cacheMu.Lock()
-	defer c.cacheMu.Unlock()
-	entry, ok := c.cache[key]
-	if !ok {
-		return domain.GeoCity{}, false
-	}
-	if !c.now().Before(entry.expiresAt) {
-		delete(c.cache, key)
-		return domain.GeoCity{}, false
-	}
-	return entry.city, true
-}
-
-func (c *Client) storeCached(key string, city domain.GeoCity) {
-	now := c.now()
-	c.cacheMu.Lock()
-	defer c.cacheMu.Unlock()
-	if _, exists := c.cache[key]; !exists && len(c.cache) >= maxCacheEntries {
-		var oldestKey string
-		var oldestExp time.Time
-		for k, v := range c.cache {
-			if !now.Before(v.expiresAt) {
-				delete(c.cache, k)
-				continue
-			}
-			if oldestKey == "" || v.expiresAt.Before(oldestExp) {
-				oldestKey, oldestExp = k, v.expiresAt
-			}
-		}
-		if len(c.cache) >= maxCacheEntries && oldestKey != "" {
-			delete(c.cache, oldestKey)
-		}
-	}
-	c.cache[key] = cachedCity{city: city, expiresAt: now.Add(cacheTTL)}
 }
 
 func roundCoord(v float64) string {
@@ -140,45 +84,6 @@ func roundCoord(v float64) string {
 		return "0.00"
 	}
 	return strconv.FormatFloat(r, 'f', 2, 64)
-}
-
-func (c *Client) Search(ctx context.Context, query string, bias domain.GeoBias) (domain.Point, error) {
-	cc := strings.ToLower(strings.TrimSpace(bias.CountryCode))
-	biased := cc != "" || bias.Bounds != nil
-	q := url.Values{"format": {"jsonv2"}, "limit": {"1"}, "q": {query}}
-	if cc != "" {
-		q.Set("countrycodes", cc)
-	}
-	if bias.Bounds != nil {
-		q.Set("viewbox", formatViewbox(*bias.Bounds))
-	}
-	var rs []place
-	if err := c.get(ctx, "/search", q, &rs); err != nil {
-		return domain.Point{}, err
-	}
-	if len(rs) == 0 && biased {
-		if err := c.get(ctx, "/search", url.Values{"format": {"jsonv2"}, "limit": {"1"}, "q": {query}}, &rs); err != nil {
-			return domain.Point{}, err
-		}
-	}
-	if len(rs) == 0 {
-		return domain.Point{}, fmt.Errorf("%w: адрес", domain.ErrNotFound)
-	}
-	lat, errLat := strconv.ParseFloat(rs[0].Lat, 64)
-	lon, errLon := strconv.ParseFloat(rs[0].Lon, 64)
-	if errLat != nil || errLon != nil {
-		return domain.Point{}, fmt.Errorf("координаты в ответе nominatim: %q %q", rs[0].Lat, rs[0].Lon)
-	}
-	return domain.Point{Lat: lat, Lon: lon}, nil
-}
-
-func formatViewbox(b domain.GeoBounds) string {
-	return strings.Join([]string{
-		strconv.FormatFloat(b.MinLon, 'f', 4, 64),
-		strconv.FormatFloat(b.MaxLat, 'f', 4, 64),
-		strconv.FormatFloat(b.MaxLon, 'f', 4, 64),
-		strconv.FormatFloat(b.MinLat, 'f', 4, 64),
-	}, ",")
 }
 
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {

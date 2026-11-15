@@ -8,7 +8,6 @@ import (
 var (
 	ErrNotFound           = errors.New("не найдено")
 	ErrUnsupportedCountry = errors.New("страна пока не поддерживается")
-	ErrGeoUnavailable     = errors.New("геокодер недоступен")
 	ErrRateLimit          = errors.New("превышен дневной лимит оценок")
 	ErrContributionLimit  = errors.New("превышен дневной лимит добавлений и жалоб")
 	ErrScoreRange         = errors.New("оценка должна быть числом от 1 до 5")
@@ -36,15 +35,6 @@ const (
 )
 
 type Point struct{ Lat, Lon float64 }
-
-type GeoBounds struct {
-	MinLat, MinLon, MaxLat, MaxLon float64
-}
-
-type GeoBias struct {
-	CountryCode string
-	Bounds      *GeoBounds
-}
 
 type Country struct {
 	Code     string
