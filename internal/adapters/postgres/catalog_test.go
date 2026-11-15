@@ -303,6 +303,18 @@ func TestCatalogQueries(t *testing.T) {
 	if due, err := s.TakeDueRatingReminders(ctx, now.Add(2*time.Hour), 10); err != nil || len(due) != 0 {
 		t.Fatalf("напоминание выдано повторно: %+v, %v", due, err)
 	}
+	if err := s.SetRatingReminder(ctx, 1, far, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RatePlace(ctx, far, 1, 46, since, 20, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeletePlaceRating(ctx, far, 1); err != nil {
+		t.Fatal(err)
+	}
+	if due, err := s.TakeDueRatingReminders(ctx, now.Add(2*time.Hour), 10); err != nil || len(due) != 0 {
+		t.Fatalf("напоминание не должно возвращаться после удаления оценки: %+v, %v", due, err)
+	}
 	cities, err := s.Cities(ctx, "", 20)
 	if err != nil || len(cities) != 1 || cities[0].Places != 3 || cities[0].Rating != (domain.Rating{Score: 43, Count: 2}) {
 		t.Fatalf("города: %+v, %v", cities, err)

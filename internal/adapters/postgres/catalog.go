@@ -1000,6 +1000,11 @@ func (s *Store) rate(ctx context.Context, t ratingTable, target string, id, user
 	if !saved {
 		return domain.ErrRateLimit
 	}
+	if t == placeRatings {
+		if _, err := tx.Exec(ctx, `DELETE FROM rating_reminders WHERE user_id = $1 AND place_id = $2`, userID, id); err != nil {
+			return fmt.Errorf("отмена напоминания после оценки: %w", err)
+		}
+	}
 	return tx.Commit(ctx)
 }
 
