@@ -347,21 +347,22 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created, err := s.ReportDish(ctx, 1, closingDish, domain.ReportWrongInfo, now); err != nil || !created {
-		t.Fatalf("жалоба на блюдо: created=%v, %v", created, err)
+	daySince := now.Add(-24 * time.Hour)
+	if fresh, err := s.ReportDish(ctx, 1, closingDish, domain.ReportWrongInfo, daySince, now); err != nil || !fresh {
+		t.Fatalf("жалоба на блюдо: fresh=%v, %v", fresh, err)
 	}
-	if created, err := s.ReportDish(ctx, 1, closingDish, domain.ReportDuplicate, now.Add(time.Minute)); err != nil || created {
-		t.Fatalf("повторная жалоба на блюдо не должна считаться новой: created=%v, %v", created, err)
+	if fresh, err := s.ReportDish(ctx, 1, closingDish, domain.ReportDuplicate, daySince, now.Add(time.Minute)); err != nil || fresh {
+		t.Fatalf("повторная жалоба на блюдо в течение суток не должна считаться новой: fresh=%v, %v", fresh, err)
 	}
 	for _, id := range []int64{1, 2, 3} {
-		if created, err := s.ReportPlace(ctx, id, closingPlace, domain.ReportClosed, now); err != nil || !created {
-			t.Fatalf("жалоба на заведение от %d: created=%v, %v", id, created, err)
+		if fresh, err := s.ReportPlace(ctx, id, closingPlace, domain.ReportClosed, daySince, now); err != nil || !fresh {
+			t.Fatalf("жалоба на заведение от %d: fresh=%v, %v", id, fresh, err)
 		}
 	}
-	if created, err := s.ReportPlace(ctx, 3, closingPlace, domain.ReportDuplicate, now); err != nil || created {
-		t.Fatalf("повторная жалоба на заведение не должна считаться новой: created=%v, %v", created, err)
+	if fresh, err := s.ReportPlace(ctx, 3, closingPlace, domain.ReportDuplicate, daySince, now); err != nil || fresh {
+		t.Fatalf("повторная жалоба на заведение в течение суток не должна считаться новой: fresh=%v, %v", fresh, err)
 	}
-	if _, err := s.ReportPlace(ctx, 3, 999, domain.ReportClosed, now); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := s.ReportPlace(ctx, 3, 999, domain.ReportClosed, daySince, now); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("жалоба на несуществующее заведение: %v", err)
 	}
 	if _, err := s.Place(ctx, closingPlace); err != nil {
@@ -375,6 +376,10 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if count, err := s.DailyContributions(ctx, 3, now.Add(time.Hour)); err != nil || count != 0 {
 		t.Fatalf("жалоба вне окна не считается: %d, %v", count, err)
+	}
+	nextDay := now.Add(25 * time.Hour)
+	if fresh, err := s.ReportPlace(ctx, 2, closingPlace, domain.ReportDuplicate, nextDay.Add(-24*time.Hour), nextDay); err != nil || !fresh {
+		t.Fatalf("жалоба старше суток при повторе должна снова считаться новой: fresh=%v, %v", fresh, err)
 	}
 	if err := s.UnhidePlace(ctx, dupPlace); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("объединённый дубль не должен восстанавливаться UnhidePlace: %v", err)

@@ -93,8 +93,8 @@ type Repository interface {
 	CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
-	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, now time.Time) (bool, error)
-	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) (bool, error)
+	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, since, now time.Time) (bool, error)
+	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, since, now time.Time) (bool, error)
 }
 
 type Service struct {
@@ -445,11 +445,12 @@ func (s *Service) ReportPlace(ctx context.Context, userID, placeID int64, reason
 	if err := s.canContribute(ctx, userID); err != nil {
 		return domain.Place{}, false, err
 	}
-	created, err := s.repo.ReportPlace(ctx, userID, p.ID, reason, s.now())
+	now := s.now()
+	fresh, err := s.repo.ReportPlace(ctx, userID, p.ID, reason, now.Add(-ratingLimitWindow), now)
 	if err != nil {
 		return domain.Place{}, false, err
 	}
-	return p, created, nil
+	return p, fresh, nil
 }
 
 func (s *Service) ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason) (domain.Dish, bool, error) {
@@ -466,11 +467,12 @@ func (s *Service) ReportDish(ctx context.Context, userID, dishID int64, reason d
 	if err := s.canContribute(ctx, userID); err != nil {
 		return domain.Dish{}, false, err
 	}
-	created, err := s.repo.ReportDish(ctx, userID, d.ID, reason, s.now())
+	now := s.now()
+	fresh, err := s.repo.ReportDish(ctx, userID, d.ID, reason, now.Add(-ratingLimitWindow), now)
 	if err != nil {
 		return domain.Dish{}, false, err
 	}
-	return d, created, nil
+	return d, fresh, nil
 }
 
 func validateReportReason(reason domain.ReportReason, place bool) error {

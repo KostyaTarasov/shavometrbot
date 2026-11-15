@@ -33,6 +33,7 @@ type fakeRepo struct {
 	dailyRatings  int
 	contributions int
 	reportExists  bool
+	reportSince   time.Time
 	reports       []string
 	review        string
 	photo         string
@@ -190,13 +191,15 @@ func (f *fakeRepo) DailyContributions(_ context.Context, _ int64, since time.Tim
 	return f.contributions, nil
 }
 
-func (f *fakeRepo) ReportPlace(_ context.Context, _, _ int64, reason domain.ReportReason, _ time.Time) (bool, error) {
+func (f *fakeRepo) ReportPlace(_ context.Context, _, _ int64, reason domain.ReportReason, since, _ time.Time) (bool, error) {
 	f.reports = append(f.reports, "place:"+string(reason))
+	f.reportSince = since
 	return !f.reportExists, nil
 }
 
-func (f *fakeRepo) ReportDish(_ context.Context, _, _ int64, reason domain.ReportReason, _ time.Time) (bool, error) {
+func (f *fakeRepo) ReportDish(_ context.Context, _, _ int64, reason domain.ReportReason, since, _ time.Time) (bool, error) {
 	f.reports = append(f.reports, "dish:"+string(reason))
+	f.reportSince = since
 	return !f.reportExists, nil
 }
 
@@ -446,6 +449,9 @@ func TestContributionLimit(t *testing.T) {
 			}
 			if !repo.lastSince.Equal(fixedNow.Add(-24 * time.Hour)) {
 				t.Fatalf("окно лимита должно быть скользящими сутками: %s", repo.lastSince)
+			}
+			if len(repo.reports) > 0 && !repo.reportSince.Equal(fixedNow.Add(-24*time.Hour)) {
+				t.Fatalf("повторная жалоба должна считаться новой после суток: %s", repo.reportSince)
 			}
 			written := len(repo.places) + len(repo.dishes) + len(repo.reports)
 			repo.contributions = dailyContributionLimit

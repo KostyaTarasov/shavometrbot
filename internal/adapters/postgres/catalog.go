@@ -661,28 +661,34 @@ func (s *Store) DailyContributions(ctx context.Context, userID int64, since time
 	return count, err
 }
 
-func (s *Store) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, now time.Time) (bool, error) {
-	var created bool
-	err := s.pool.QueryRow(ctx, `INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
-		SELECT $1, 'place', id, $3, $4 FROM places WHERE id = $2 AND hidden_at IS NULL
+func (s *Store) ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, since, now time.Time) (bool, error) {
+	var fresh bool
+	err := s.pool.QueryRow(ctx, `WITH prev AS (
+			SELECT created_at FROM reports WHERE user_id = $1 AND target_kind = 'place' AND target_id = $2
+		)
+		INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
+		SELECT $1, 'place', id, $3, $5 FROM places WHERE id = $2 AND hidden_at IS NULL
 		ON CONFLICT (user_id, target_kind, target_id) DO UPDATE SET reason = EXCLUDED.reason, created_at = EXCLUDED.created_at
-		RETURNING (xmax = 0)`, userID, placeID, string(reason), now).Scan(&created)
+		RETURNING NOT EXISTS (SELECT 1 FROM prev WHERE created_at >= $4)`, userID, placeID, string(reason), since, now).Scan(&fresh)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, domain.ErrNotFound
 	}
 	if err != nil {
 		return false, fmt.Errorf("сохранение жалобы на заведение: %w", err)
 	}
-	return created, nil
+	return fresh, nil
 }
 
-func (s *Store) ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, now time.Time) (bool, error) {
-	var created bool
-	err := s.pool.QueryRow(ctx, `INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
-		VALUES ($1, 'dish', $2, $3, $4)
+func (s *Store) ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, since, now time.Time) (bool, error) {
+	var fresh bool
+	err := s.pool.QueryRow(ctx, `WITH prev AS (
+			SELECT created_at FROM reports WHERE user_id = $1 AND target_kind = 'dish' AND target_id = $2
+		)
+		INSERT INTO reports (user_id, target_kind, target_id, reason, created_at)
+		VALUES ($1, 'dish', $2, $3, $5)
 		ON CONFLICT (user_id, target_kind, target_id) DO UPDATE SET reason = EXCLUDED.reason, created_at = EXCLUDED.created_at
-		RETURNING (xmax = 0)`, userID, dishID, string(reason), now).Scan(&created)
-	return created, err
+		RETURNING NOT EXISTS (SELECT 1 FROM prev WHERE created_at >= $4)`, userID, dishID, string(reason), since, now).Scan(&fresh)
+	return fresh, err
 }
 
 func (s *Store) SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) error {

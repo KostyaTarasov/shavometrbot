@@ -853,28 +853,28 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 
 func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reason domain.ReportReason) {
 	if place {
-		p, created, err := h.catalog.ReportPlace(ctx, userID, id, reason)
+		p, fresh, err := h.catalog.ReportPlace(ctx, userID, id, reason)
 		if err != nil {
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", "place", "target_id", p.ID, "reason", string(reason), "is_new", created)
+		h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", "place", "target_id", p.ID, "reason", string(reason), "is_new", fresh)
 		h.send(ctx, b, userID, view{text: tr(lang).reportSavedText})
-		if created {
+		if fresh {
 			h.notifyAdmins(ctx, b, true, p.ID, func(at texts) string {
 				return fmt.Sprintf(at.modReportPlaceText, html.EscapeString(p.Name), html.EscapeString(p.CityName), html.EscapeString(reportReasonLabel(at, reason)))
 			})
 		}
 		return
 	}
-	d, created, err := h.catalog.ReportDish(ctx, userID, id, reason)
+	d, fresh, err := h.catalog.ReportDish(ctx, userID, id, reason)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", "dish", "target_id", d.ID, "reason", string(reason), "is_new", created)
+	h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", "dish", "target_id", d.ID, "reason", string(reason), "is_new", fresh)
 	h.send(ctx, b, userID, view{text: tr(lang).reportSavedText})
-	if created {
+	if fresh {
 		h.notifyAdmins(ctx, b, false, d.ID, func(at texts) string {
 			return fmt.Sprintf(at.modReportDishText, html.EscapeString(d.Name), html.EscapeString(d.PlaceName), html.EscapeString(reportReasonLabel(at, reason)))
 		})
