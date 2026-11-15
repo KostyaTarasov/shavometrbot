@@ -9,7 +9,7 @@ var (
 	ErrNotFound           = errors.New("не найдено")
 	ErrUnsupportedCountry = errors.New("страна пока не поддерживается")
 	ErrRateLimit          = errors.New("превышен дневной лимит оценок")
-	ErrContributionLimit  = errors.New("превышен дневной лимит добавлений и жалоб")
+	ErrContributionLimit  = errors.New("превышен суточный лимит добавлений, правок и жалоб")
 	ErrScoreRange         = errors.New("оценка должна быть числом от 1 до 5")
 	ErrPriceFormat        = errors.New("цена должна быть числом, например 290 или 12.50")
 	ErrNameEmpty          = errors.New("пустое название")

@@ -1353,7 +1353,7 @@ func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, lang domai
 		h.logger.InfoContext(ctx, "превышен лимит оценок", "event", "rating_rate_limited", "user_id", userID)
 		text = t.rateLimitText
 	case errors.Is(err, domain.ErrContributionLimit):
-		h.logger.InfoContext(ctx, "превышен лимит добавлений и жалоб", "event", "contribution_rate_limited", "user_id", userID)
+		h.logger.InfoContext(ctx, "превышен лимит добавлений, правок и жалоб", "event", "contribution_rate_limited", "user_id", userID)
 		text = t.contributionLimitText
 	default:
 		h.logger.ErrorContext(ctx, "ошибка обработки", "event", "catalog_failed", "user_id", userID, "error_kind", ErrorKind(err))

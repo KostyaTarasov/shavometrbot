@@ -639,6 +639,7 @@ func (s *Store) DailyContributions(ctx context.Context, userID int64, since time
 	err := s.pool.QueryRow(ctx, `SELECT
 		(SELECT count(*) FROM places WHERE created_by = $1 AND created_at >= $2) +
 		(SELECT count(*) FROM dishes WHERE created_by = $1 AND created_at >= $2) +
+		(SELECT count(*) FROM dishes WHERE price_updated_by = $1 AND price_updated_at >= $2 AND price_updated_at > created_at) +
 		(SELECT count(*) FROM reports WHERE user_id = $1 AND created_at >= $2)`, userID, since).Scan(&count)
 	return count, err
 }

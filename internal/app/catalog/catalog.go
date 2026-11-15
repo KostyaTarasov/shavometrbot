@@ -390,6 +390,9 @@ func (s *Service) UpdateDishPrice(ctx context.Context, userID, dishID int64, pri
 	if err != nil {
 		return err
 	}
+	if err := s.canContribute(ctx, userID); err != nil {
+		return err
+	}
 	return s.repo.UpdateDishPrice(ctx, d.ID, m, userID, s.now())
 }
 

@@ -218,8 +218,18 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	newPrice := domain.Money{Minor: 31000, Currency: "RUB", Digits: 2}
 	later := now.Add(2 * time.Hour)
+	priceEditorBefore, err := s.DailyContributions(ctx, 2, now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := s.UpdateDishPrice(ctx, dish, newPrice, 2, later); err != nil {
 		t.Fatal(err)
+	}
+	if count, err := s.DailyContributions(ctx, 2, now); err != nil || count != priceEditorBefore+1 {
+		t.Fatalf("смена цены должна учитываться в суточном лимите: было %d, стало %d, %v", priceEditorBefore, count, err)
+	}
+	if count, err := s.DailyContributions(ctx, 1, now.Add(-time.Hour)); err != nil || count < 1 {
+		t.Fatalf("цена при добавлении блюда не должна считаться второй раз: %d, %v", count, err)
 	}
 	d, err = s.Dish(ctx, dish)
 	if err != nil || d.Price == nil || d.Price.String() != "310 ₽" || d.PriceUpdatedAt == nil || !d.PriceUpdatedAt.Equal(later) {

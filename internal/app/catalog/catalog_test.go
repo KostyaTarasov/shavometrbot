@@ -35,6 +35,7 @@ type fakeRepo struct {
 	reportExists  bool
 	reportSince   time.Time
 	reviewSince   time.Time
+	priceUpdates  int
 	reports       []string
 	review        string
 	photo         string
@@ -76,6 +77,7 @@ func (f *fakeRepo) AddDish(_ context.Context, d domain.Dish, _ int64, _ time.Tim
 func (f *fakeRepo) UpdateDishPrice(_ context.Context, _ int64, price domain.Money, userID int64, _ time.Time) error {
 	f.updatedPrice = &price
 	f.updatedBy = userID
+	f.priceUpdates++
 	return nil
 }
 
@@ -439,6 +441,7 @@ func TestContributionLimit(t *testing.T) {
 			_, _, err := s.ReportDish(t.Context(), 1, 2, domain.ReportWrongInfo)
 			return err
 		}},
+		{"UpdateDishPrice", func(s *Service) error { return s.UpdateDishPrice(t.Context(), 1, 2, "15") }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -454,12 +457,12 @@ func TestContributionLimit(t *testing.T) {
 			if len(repo.reports) > 0 && !repo.reportSince.Equal(fixedNow.Add(-24*time.Hour)) {
 				t.Fatalf("повторная жалоба должна считаться новой после суток: %s", repo.reportSince)
 			}
-			written := len(repo.places) + len(repo.dishes) + len(repo.reports)
+			written := len(repo.places) + len(repo.dishes) + len(repo.reports) + repo.priceUpdates
 			repo.contributions = dailyContributionLimit
 			if err := tt.call(svc); !errors.Is(err, domain.ErrContributionLimit) {
 				t.Fatalf("ожидался суточный лимит добавлений и жалоб: %v", err)
 			}
-			if got := len(repo.places) + len(repo.dishes) + len(repo.reports); got != written {
+			if got := len(repo.places) + len(repo.dishes) + len(repo.reports) + repo.priceUpdates; got != written {
 				t.Fatalf("сверх лимита ничего не должно сохраняться: было %d, стало %d", written, got)
 			}
 		})
