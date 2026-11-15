@@ -1,2 +1,7 @@
-.env
-.git
+**
+!go.mod
+!go.sum
+!cmd/**/*.go
+!internal/**/*.go
+!internal/transport/telegram/widget.html
+!internal/transport/telegram/list_widget.html
