@@ -389,7 +389,7 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("сохранение блюда в скрытом заведении: %v", err)
 	}
 
-	if count, err := s.DailyRatings(ctx, 2, now.Add(-time.Hour)); err != nil || count != 2 {
+	if count, err := s.DailyRatings(ctx, 2, now.Add(-time.Hour)); err != nil || count != 3 {
 		t.Fatalf("число оценок за день: %d, %v", count, err)
 	}
 	if _, _, err := s.UpsertUser(ctx, domain.User{ID: 3, FirstName: "Нино"}, domain.LangRU, "", now); err != nil {
@@ -635,5 +635,24 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if err := s.RatePlace(ctx, proven, 16, 49, since, 3, now); !errors.Is(err, domain.ErrRateLimit) {
 		t.Fatalf("ожидался дневной лимит после исчерпания лимита сегодня: %v", err)
+	}
+	if err := s.DeletePlaceRating(ctx, lowRated, 16); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteDishRating(ctx, dishProven, 16); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := s.DailyRatings(ctx, 16, now.Add(-24*time.Hour)); err != nil || count != 3 {
+		t.Fatalf("удалённые оценки должны остаться в лимите до конца окна: %d, %v", count, err)
+	}
+	if err := s.RatePlace(ctx, lowRated, 16, 47, now.Add(-24*time.Hour), 3, now); !errors.Is(err, domain.ErrRateLimit) {
+		t.Fatalf("удаление оценок не должно освобождать место в лимите: %v", err)
+	}
+	if err := s.RateDish(ctx, dishProven, 16, 47, now.Add(-24*time.Hour), 3, now); !errors.Is(err, domain.ErrRateLimit) {
+		t.Fatalf("у блюд должен действовать тот же лимит: %v", err)
+	}
+	tomorrow := now.Add(24*time.Hour + time.Microsecond)
+	if err := s.RateDish(ctx, dishProven, 16, 47, tomorrow.Add(-24*time.Hour), 3, tomorrow); err != nil {
+		t.Fatalf("оценка после завершения суточного окна: %v", err)
 	}
 }

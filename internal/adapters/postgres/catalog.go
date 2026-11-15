@@ -387,43 +387,13 @@ func (s *Store) Dish(ctx context.Context, id int64) (domain.Dish, error) {
 }
 
 func (s *Store) RatePlace(ctx context.Context, placeID, userID int64, score domain.Score, since time.Time, dailyLimit int, now time.Time) error {
-	return s.rate(ctx, `WITH target AS (
-		SELECT id FROM places WHERE id = $1 AND hidden_at IS NULL
-	), saved AS (
-		INSERT INTO place_ratings (place_id, user_id, score, created_at, updated_at)
-		SELECT t.id, $2, $3, $4, $4
-		FROM target t
-		WHERE $6::int <= 0
-			OR EXISTS (SELECT 1 FROM place_ratings WHERE place_id = $1 AND user_id = $2)
-			OR (
-				(SELECT count(*) FROM place_ratings WHERE user_id = $2 AND created_at >= $5) +
-				(SELECT count(*) FROM dish_ratings WHERE user_id = $2 AND created_at >= $5)
-			) < $6::int
-		ON CONFLICT (place_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
-		RETURNING 1
-	)
-	SELECT EXISTS (SELECT 1 FROM target), EXISTS (SELECT 1 FROM saved)`,
+	return s.rate(ctx, placeRatings, `SELECT id FROM places WHERE id = $1 AND hidden_at IS NULL FOR SHARE`,
 		placeID, userID, score, now, since, dailyLimit)
 }
 
 func (s *Store) RateDish(ctx context.Context, dishID, userID int64, score domain.Score, since time.Time, dailyLimit int, now time.Time) error {
-	return s.rate(ctx, `WITH target AS (
-		SELECT d.id FROM dishes d JOIN places p ON p.id = d.place_id
-		WHERE d.id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-	), saved AS (
-		INSERT INTO dish_ratings (dish_id, user_id, score, created_at, updated_at)
-		SELECT t.id, $2, $3, $4, $4
-		FROM target t
-		WHERE $6::int <= 0
-			OR EXISTS (SELECT 1 FROM dish_ratings WHERE dish_id = $1 AND user_id = $2)
-			OR (
-				(SELECT count(*) FROM place_ratings WHERE user_id = $2 AND created_at >= $5) +
-				(SELECT count(*) FROM dish_ratings WHERE user_id = $2 AND created_at >= $5)
-			) < $6::int
-		ON CONFLICT (dish_id, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
-		RETURNING 1
-	)
-	SELECT EXISTS (SELECT 1 FROM target), EXISTS (SELECT 1 FROM saved)`,
+	return s.rate(ctx, dishRatings, `SELECT d.id FROM dishes d JOIN places p ON p.id = d.place_id
+		WHERE d.id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL FOR SHARE OF p`,
 		dishID, userID, score, now, since, dailyLimit)
 }
 
@@ -641,11 +611,12 @@ func ilikePattern(s string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s) + "%"
 }
 
+const ratingCreatedEvent = "'rating_created'"
+
 func (s *Store) DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error) {
 	var count int
-	err := s.pool.QueryRow(ctx, `SELECT
-		(SELECT count(*) FROM place_ratings WHERE user_id = $1 AND created_at >= $2) +
-		(SELECT count(*) FROM dish_ratings WHERE user_id = $1 AND created_at >= $2)`, userID, since).Scan(&count)
+	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM analytics_events
+		WHERE event = `+ratingCreatedEvent+` AND user_id = $1 AND created_at >= $2`, userID, since).Scan(&count)
 	return count, err
 }
 
@@ -994,7 +965,7 @@ func scanReviews(rows pgx.Rows) ([]domain.Review, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score domain.Score, now, since time.Time, dailyLimit int) error {
+func (s *Store) rate(ctx context.Context, t ratingTable, target string, id, userID int64, score domain.Score, now, since time.Time, dailyLimit int) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -1005,8 +976,23 @@ func (s *Store) rate(ctx context.Context, sql string, id, userID int64, score do
 		return err
 	}
 	var targetExists, saved bool
-	if err := tx.QueryRow(ctx, sql, id, userID, score, now, since, dailyLimit).Scan(&targetExists, &saved); err != nil {
-		return err
+	err = tx.QueryRow(ctx, t.sql(`WITH target AS (`+target+`), saved AS (
+		INSERT INTO %[1]s (%[2]s, user_id, score, created_at, updated_at)
+		SELECT id, $2, $3, $4, $4 FROM target
+		WHERE $6::int <= 0
+			OR EXISTS (SELECT 1 FROM %[1]s WHERE %[2]s = target.id AND user_id = $2 FOR UPDATE)
+			OR (SELECT count(*) FROM analytics_events
+				WHERE event = `+ratingCreatedEvent+` AND user_id = $2 AND created_at >= $5) < $6::int
+		ON CONFLICT (%[2]s, user_id) DO UPDATE SET score = EXCLUDED.score, updated_at = EXCLUDED.updated_at
+		RETURNING xmax = 0 AS created
+	), logged AS (
+		INSERT INTO analytics_events (user_id, event, created_at)
+		SELECT $2, `+ratingCreatedEvent+`, $4 FROM saved WHERE created
+	)
+	SELECT EXISTS (SELECT 1 FROM target), EXISTS (SELECT 1 FROM saved)`),
+		id, userID, score, now, since, dailyLimit).Scan(&targetExists, &saved)
+	if err != nil {
+		return fmt.Errorf("сохранение оценки и учёт лимита: %w", err)
 	}
 	if !targetExists {
 		return domain.ErrNotFound
