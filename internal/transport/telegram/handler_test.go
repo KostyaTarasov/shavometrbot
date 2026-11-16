@@ -848,6 +848,31 @@ func TestBestOpensRememberedCity(t *testing.T) {
 	}
 }
 
+func TestLoadNearbyViewRemembersCityOnlyForFirstSearch(t *testing.T) {
+	tests := []struct {
+		name      string
+		preferred int64
+		ref       string
+		want      int64
+	}{
+		{"новый поиск без города", 0, "", 1},
+		{"листание", 0, "ref", 0},
+		{"город уже выбран", 2, "", 2},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &stubCatalog{places: []domain.Place{{ID: 1, Name: "Шаурма", CityID: 1}}, preferred: tc.preferred}
+			h := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			if _, err := h.loadNearbyView(t.Context(), 10, domain.LangRU, domain.Point{Lat: 41.7, Lon: 44.8}, tc.ref, true); err != nil {
+				t.Fatal(err)
+			}
+			if cat.preferred != tc.want {
+				t.Fatalf("город = %d, ожидался %d", cat.preferred, tc.want)
+			}
+		})
+	}
+}
+
 func TestPlaceAddressAndMap(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{

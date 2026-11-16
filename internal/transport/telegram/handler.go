@@ -185,8 +185,6 @@ func (h *Handler) SetupProfile(ctx context.Context, b *bot.Bot) {
 	}
 }
 
-// syncName ставит имя только при отличии: setMyName быстро упирается в лимит Telegram (часы), а каждый деплой перезапускает бота.
-// Пустое want убирает локализацию, если она отличается от имени по умолчанию.
 func (h *Handler) syncName(ctx context.Context, b *bot.Bot, code, want string) {
 	if cur, err := b.GetMyName(ctx, &bot.GetMyNameParams{LanguageCode: code}); err == nil {
 		if want != "" && cur.Name == want {
@@ -882,8 +880,8 @@ func (h *Handler) loadNearbyView(ctx context.Context, userID int64, lang domain.
 		return view{}, err
 	}
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
-	h.rememberCity(ctx, userID, dominantCity(places))
 	if ref == "" {
+		h.rememberCity(ctx, userID, dominantCity(places))
 		ref = h.users.SaveNearby(userID, p)
 	}
 	total := len(places)
@@ -931,7 +929,6 @@ func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	h.send(ctx, b, userID, citiesView(lang, cities))
 }
 
-// best открывает топ текущего города, а без города — список городов.
 func (h *Handler) best(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
 	city, err := h.catalog.PreferredCity(ctx, userID)
 	if err != nil {
@@ -947,9 +944,16 @@ func (h *Handler) best(ctx context.Context, b *bot.Bot, userID int64, lang domai
 	}
 }
 
-// rememberCity запоминает текущий город пользователя; сбой не мешает показать результат.
 func (h *Handler) rememberCity(ctx context.Context, userID, cityID int64) {
 	if cityID <= 0 {
+		return
+	}
+	current, err := h.catalog.PreferredCity(ctx, userID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "не удалось прочитать город", ErrorAttrs(err, "event", "city_read_failed")...)
+		return
+	}
+	if current.ID != 0 {
 		return
 	}
 	if err := h.catalog.SetPreferredCity(ctx, userID, cityID); err != nil {
@@ -957,7 +961,6 @@ func (h *Handler) rememberCity(ctx context.Context, userID, cityID int64) {
 	}
 }
 
-// dominantCity возвращает город, к которому относится больше всего найденных мест; 0, если мест нет.
 func dominantCity(places []domain.Place) int64 {
 	count := map[int64]int{}
 	var best int64

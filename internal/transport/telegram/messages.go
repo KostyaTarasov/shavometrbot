@@ -380,7 +380,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — политика данных и удаление аккаунта\n" +
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
-		privacyText:        "🔒 <b>Политика данных Шавометра</b>\n\nБот хранит Telegram ID, имя, язык, выбранный город, оценки, отзывы, фото и жалобы. Геопозиция для «Рядом» хранится в памяти сервера до 10 минут, /cancel очищает её сразу. Данные не продаются и не передаются рекламным сетям.\n\n/delete_me удаляет профиль, оценки и отзывы из рабочей базы. Запросы о доступе и исправлении данных — на k.a.tarasov@yandex.ru.",
+		privacyText:        "🔒 <b>Политика данных Шавометра</b>\n\nБот хранит Telegram ID, имя, язык, выбранный город, оценки, отзывы, фото и жалобы. Геопозиция для «Рядом» хранится в памяти сервера до 10 минут, /cancel очищает её сразу. Город, найденный по первому поиску «Рядом», запоминается как текущий; его можно сменить в списке городов. Координаты при этом не сохраняются. Данные не продаются и не передаются рекламным сетям.\n\n/delete_me удаляет профиль, оценки и отзывы из рабочей базы. Запросы о доступе и исправлении данных — на k.a.tarasov@yandex.ru.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
 		cmdPrivacyDesc:     "Политика данных и удаление аккаунта",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
@@ -663,7 +663,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — privacy policy and data deletion\n" +
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
-		privacyText:        "🔒 <b>Shavometr Privacy Policy</b>\n\nThe bot stores your Telegram ID, name, language, chosen city, ratings, reviews, photos and reports. Your location for Nearby stays in server memory for up to 10 minutes, and /cancel clears it at once. Data is not sold or passed to ad networks.\n\n/delete_me removes your profile, ratings and reviews from the live database. To request access to or correction of your data, write to k.a.tarasov@yandex.ru.",
+		privacyText:        "🔒 <b>Shavometr Privacy Policy</b>\n\nThe bot stores your Telegram ID, name, language, chosen city, ratings, reviews, photos and reports. Your location for Nearby stays in server memory for up to 10 minutes, and /cancel clears it at once. The city found by your first Nearby search is remembered as your current one; you can change it in the city list. Coordinates are not saved. Data is not sold or passed to ad networks.\n\n/delete_me removes your profile, ratings and reviews from the live database. To request access to or correction of your data, write to k.a.tarasov@yandex.ru.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
 		cmdPrivacyDesc:     "Privacy policy and account deletion",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
@@ -947,7 +947,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — მონაცემთა პოლიტიკა და წაშლა\n" +
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
-		privacyText:        "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\nბოტი ინახავს Telegram ID-ს, სახელს, ენას, არჩეულ ქალაქს, შეფასებებს, მიმოხილვებს, ფოტოებსა და საჩივრებს. „ახლოს“ ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება, /cancel მას მაშინვე შლის. მონაცემები არ იყიდება და სარეკლამო ქსელებს არ გადაეცემა.\n\n/delete_me პროფილს, შეფასებებსა და მიმოხილვებს სამუშაო ბაზიდან შლის. მონაცემებზე წვდომის ან მათი გასწორების მოთხოვნისთვის მოგვწერეთ k.a.tarasov@yandex.ru-ზე.",
+		privacyText:        "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\nბოტი ინახავს Telegram ID-ს, სახელს, ენას, არჩეულ ქალაქს, შეფასებებს, მიმოხილვებს, ფოტოებსა და საჩივრებს. „ახლოს“ ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება, /cancel მას მაშინვე შლის. პირველი „ახლოს“ ძიებით ნაპოვნი ქალაქი მიმდინარედ ინახება; მისი შეცვლა ქალაქების სიაში შეიძლება. კოორდინატები არ ინახება. მონაცემები არ იყიდება და სარეკლამო ქსელებს არ გადაეცემა.\n\n/delete_me პროფილს, შეფასებებსა და მიმოხილვებს სამუშაო ბაზიდან შლის. მონაცემებზე წვდომის ან მათი გასწორების მოთხოვნისთვის მოგვწერეთ k.a.tarasov@yandex.ru-ზე.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
 		cmdPrivacyDesc:     "მონაცემთა პოლიტიკა და ანგარიშის წაშლა",
 		deletedMeText:      "✅ შენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
