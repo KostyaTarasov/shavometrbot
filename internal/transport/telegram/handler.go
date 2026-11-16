@@ -365,6 +365,9 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			return
 		}
 		if err := h.catalog.SetYandexReviewsURL(ctx, userID, d.TargetID, text); err != nil {
+			if !errors.Is(err, domain.ErrValidation) {
+				h.reset(ctx, userID)
+			}
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
