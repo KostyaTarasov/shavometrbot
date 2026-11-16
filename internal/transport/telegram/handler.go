@@ -209,7 +209,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 				h.onShowList(ctx, b, q, lang)
 				return
 			}
-			h.onCallback(ctx, b, q.From.ID, lang, q.Data)
+			h.onCallbackQuery(ctx, b, q, q.From.ID, lang, q.Data)
 		}
 	case update.WidgetQuery != nil:
 		h.onWidgetQuery(ctx, b, update.WidgetQuery)
@@ -438,6 +438,10 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 }
 
 func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, data string) {
+	h.onCallbackQuery(ctx, b, nil, userID, lang, data)
+}
+
+func (h *Handler) onCallbackQuery(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, userID int64, lang domain.Lang, data string) {
 	t := tr(lang)
 	action, arg, _ := strings.Cut(data, ":")
 	idText, extra, _ := strings.Cut(arg, ":")
@@ -604,15 +608,15 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		if err != nil || n < 1 || n > 5 {
 			return
 		}
-		h.saveScore(ctx, b, userID, lang, action == "sp", id, domain.Score(n*10), "button")
+		h.saveScore(ctx, b, q, userID, lang, action == "sp", id, domain.Score(n*10), "button")
 	case "rcm":
-		h.onRateCompare(ctx, b, userID, lang, id, extra)
+		h.onRateCompare(ctx, b, q, userID, lang, id, extra)
 	case "rps":
 		sc, err := strconv.Atoi(extra)
 		if err != nil || id <= 0 || domain.Score(sc) < domain.MinScore || domain.Score(sc) > domain.MaxScore {
 			return
 		}
-		h.saveScore(ctx, b, userID, lang, true, id, domain.Score(sc), "button")
+		h.saveScore(ctx, b, q, userID, lang, true, id, domain.Score(sc), "button")
 	case "rvp", "rvd":
 		step := domain.StepDishReview
 		if action == "rvp" {
@@ -1023,7 +1027,7 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 	h.send(ctx, b, userID, v)
 }
 
-func (h *Handler) onRateCompare(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, placeID int64, extra string) {
+func (h *Handler) onRateCompare(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, userID int64, lang domain.Lang, placeID int64, extra string) {
 	lowText, rest, ok := strings.Cut(extra, ":")
 	if !ok {
 		return
@@ -1069,7 +1073,7 @@ func (h *Handler) onRateCompare(ctx context.Context, b *bot.Bot, userID int64, l
 			return
 		}
 		if found {
-			h.send(ctx, b, userID, rateCompareStepView(lang, place.ID, place.Name, pivot, low, high, step))
+			h.updateRateText(ctx, b, q, userID, rateCompareStepView(lang, place.ID, place.Name, pivot, low, high, step), false)
 			return
 		}
 		if step == 0 {
@@ -1077,7 +1081,7 @@ func (h *Handler) onRateCompare(ctx context.Context, b *bot.Bot, userID int64, l
 			return
 		}
 	}
-	h.send(ctx, b, userID, rateCompareResultView(lang, place.ID, place.Name, low, high))
+	h.updateRateText(ctx, b, q, userID, rateCompareResultView(lang, place.ID, place.Name, low, high), false)
 }
 
 func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reason domain.ReportReason) {
@@ -1185,7 +1189,7 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	})
 }
 
-func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, score domain.Score, source string) {
+func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, userID int64, lang domain.Lang, place bool, id int64, score domain.Score, source string) {
 	beforeBadges, badgesOK := h.userBadges(ctx, userID)
 	rate := h.catalog.RateDish
 	target := "dish"
@@ -1206,8 +1210,39 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, userID int64, lang 
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", source)
 	h.recordEvent(ctx, userID, domain.EventRatingSaved, source, false)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, rateSavedView(lang, place, id, score))
+	h.updateRateText(ctx, b, q, userID, rateSavedView(lang, place, id, score), true)
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
+}
+
+func (h *Handler) updateRateText(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, userID int64, v view, alwaysDeliver bool) {
+	h.updateCallbackText(ctx, b, q, userID, v, alwaysDeliver, "не удалось обновить сообщение оценки", "rate_text_edit_failed")
+}
+
+func (h *Handler) updateCallbackText(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, userID int64, v view, alwaysDeliver bool, logMsg, logEvent string) {
+	if q != nil {
+		if m := q.Message.Message; m != nil && m.ID > 0 && m.Chat.ID == userID && m.Chat.Type == models.ChatTypePrivate && m.Widget == nil && m.Text != "" {
+			_, err := b.EditMessageText(ctx, &bot.EditMessageTextParams{
+				ChatID:             userID,
+				MessageID:          m.ID,
+				Text:               v.text,
+				ParseMode:          models.ParseModeHTML,
+				LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: bot.True()},
+				ReplyMarkup:        v.markup,
+			})
+			if err == nil || messageNotModified(err) {
+				return
+			}
+			h.logger.WarnContext(ctx, logMsg, ErrorAttrs(err, "event", logEvent, "user_id", userID)...)
+			if !alwaysDeliver && !errors.Is(err, bot.ErrorBadRequest) && !errors.Is(err, bot.ErrorNotFound) {
+				return
+			}
+		}
+	}
+	h.sendText(ctx, b, userID, v)
+}
+
+func messageNotModified(err error) bool {
+	return errors.Is(err, bot.ErrorBadRequest) && strings.Contains(strings.ToLower(TelegramError(err)), "message is not modified")
 }
 
 func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reviewText, photoID string) bool {

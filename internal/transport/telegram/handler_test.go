@@ -36,6 +36,7 @@ type fakeBotServer struct {
 	rejectTgTime    bool
 	widgetErrStatus int
 	widgetErrDesc   string
+	editTextStatus  int
 	editTextErrDesc string
 	bot             *bot.Bot
 }
@@ -66,6 +67,7 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			rejectTg := fb.rejectTgTime
 			wStatus := fb.widgetErrStatus
 			wDesc := fb.widgetErrDesc
+			editStatus := fb.editTextStatus
 			editTextErr := fb.editTextErrDesc
 			fb.mu.Unlock()
 			if method == "sendWidget" && wStatus != 0 {
@@ -76,10 +78,13 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 				}, nil
 			}
 			if method == "editMessageText" && editTextErr != "" {
+				if editStatus == 0 {
+					editStatus = http.StatusBadRequest
+				}
 				return &http.Response{
-					StatusCode: http.StatusBadRequest,
+					StatusCode: editStatus,
 					Header:     http.Header{"Content-Type": []string{"application/json"}},
-					Body:       io.NopCloser(strings.NewReader(`{"ok":false,"error_code":400,"description":` + jsonQuote(editTextErr) + `}`)),
+					Body:       io.NopCloser(strings.NewReader(`{"ok":false,"error_code":` + jsonNumber(editStatus) + `,"description":` + jsonQuote(editTextErr) + `}`)),
 				}, nil
 			}
 			if rejectTg {
@@ -2577,5 +2582,107 @@ func TestHandlerRateButtonsBackKeepsNearbyAndConfirmedWidgetHidesStars(t *testin
 	confirmedDishMarkup := fmt.Sprint(confirmedDish.body["reply_markup"])
 	if confirmedDish.method != "sendWidget" || strings.Contains(confirmedDishMarkup, "sd:7:") || !strings.Contains(confirmedDishMarkup, `"callback_data":"d:7"`) {
 		t.Fatalf("под подтверждённым виджетом блюда должна остаться только кнопка возврата к блюду: %+v", confirmedDish)
+	}
+}
+
+func TestHandlerTextRatingAndCompareEditInPlace(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{ID: 1, Name: "Южная", CityID: 1, CityName: "Тбилиси"},
+			{ID: 2, Name: "Северная", CityID: 1, CityName: "Тбилиси"},
+			{ID: 5, Name: "Новинка", CityID: 1, CityName: "Тбилиси"},
+		},
+		dishes:      []domain.Dish{{ID: 7, PlaceID: 5, PlaceName: "Новинка", CityID: 1, CityName: "Тбилиси", Name: "Классика"}},
+		placeScores: map[int64]domain.Score{1: 30, 2: 46},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	chat := models.Chat{ID: 10, Type: models.ChatTypePrivate}
+	textMsg := &models.Message{ID: 50, Chat: chat, Text: "Оцени «Новинка» от 1 до 5"}
+
+	tapOn := func(msg *models.Message, data string) []apiCall {
+		before := len(fb.listCalls())
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{
+				ID:      "cb_" + data,
+				From:    models.User{ID: 10},
+				Data:    data,
+				Message: models.MaybeInaccessibleMessage{Message: msg},
+			},
+		})
+		return fb.listCalls()[before:]
+	}
+
+	badgeStep := 0
+	users.profileFn = func() domain.AuthorProfile {
+		badgeStep++
+		if badgeStep == 1 {
+			return domain.AuthorProfile{}
+		}
+		return domain.AuthorProfile{RatingsCount: 1, PioneeredCount: 1}
+	}
+	placeCalls := tapOn(textMsg, "sp:5:5")
+	if len(placeCalls) != 3 || placeCalls[1].method != "editMessageText" || placeCalls[1].body["message_id"] != "50" ||
+		!strings.Contains(fmt.Sprint(placeCalls[1].body["text"]), "5.0") ||
+		placeCalls[2].method != "sendMessage" || !strings.Contains(fmt.Sprint(placeCalls[2].body["text"]), "🎉") {
+		t.Fatalf("текстовая оценка места должна обновить исходное сообщение и отдельно прислать новый бейдж: %+v", placeCalls)
+	}
+	users.profileFn = nil
+
+	dishMsg := &models.Message{ID: 51, Chat: chat, Text: "Оцени «Классика» от 1 до 5"}
+	dishCalls := tapOn(dishMsg, "sd:7:4")
+	if len(dishCalls) != 2 || dishCalls[1].method != "editMessageText" || dishCalls[1].body["message_id"] != "51" ||
+		!strings.Contains(fmt.Sprint(dishCalls[1].body["text"]), "4.0") {
+		t.Fatalf("текстовая оценка блюда должна обновиться в том же сообщении: %+v", dishCalls)
+	}
+
+	for _, stepData := range []string{"rcm:5:10:50:0", "rcm:5:31:50:1", "rcm:5:31:45:3", "rps:5:38"} {
+		stepCalls := tapOn(textMsg, stepData)
+		if len(stepCalls) != 2 || stepCalls[1].method != "editMessageText" || stepCalls[1].body["message_id"] != "50" {
+			t.Fatalf("шаг %s должен редактировать то же текстовое сообщение 50 без лишних отправок: %+v", stepData, stepCalls)
+		}
+	}
+	if cat.placeScores[5] != 38 {
+		t.Fatalf("ожидалось сохранение оценки 38 (★3.8): %+v", cat.placeScores)
+	}
+
+	widgetMsg := &models.Message{ID: 60, Chat: chat, Widget: &models.Widget{}, Caption: "Оцени «Новинка»"}
+	for _, wData := range []string{"rcm:5:10:50:0", "sp:5:4"} {
+		wCalls := tapOn(widgetMsg, wData)
+		if len(wCalls) != 2 || wCalls[1].method != "sendMessage" {
+			t.Fatalf("кнопка %s под виджетом должна отправлять новое текстовое сообщение: %+v", wData, wCalls)
+		}
+	}
+
+	fb.mu.Lock()
+	fb.editTextErrDesc = "Bad Request: message is not modified"
+	fb.mu.Unlock()
+	notModCalls := tapOn(textMsg, "sp:5:4")
+	if len(notModCalls) != 2 || notModCalls[1].method != "editMessageText" {
+		t.Fatalf("ответ message is not modified не должен порождать дубликат sendMessage: %+v", notModCalls)
+	}
+
+	fb.mu.Lock()
+	fb.editTextErrDesc = "Bad Request: message can't be edited"
+	fb.mu.Unlock()
+	for _, fData := range []string{"rcm:5:10:50:0", "sp:5:5"} {
+		fCalls := tapOn(textMsg, fData)
+		if len(fCalls) != 3 || fCalls[1].method != "editMessageText" || fCalls[2].method != "sendMessage" {
+			t.Fatalf("при невозможности редактирования (%s) ожидался фоллбэк на sendMessage: %+v", fData, fCalls)
+		}
+	}
+
+	fb.mu.Lock()
+	fb.editTextStatus = http.StatusInternalServerError
+	fb.editTextErrDesc = "Internal Server Error"
+	fb.mu.Unlock()
+	cmpTransient := tapOn(textMsg, "rcm:5:10:50:0")
+	if len(cmpTransient) != 2 || cmpTransient[1].method != "editMessageText" {
+		t.Fatalf("временная ошибка 500 на промежуточном шаге сравнения не должна спамить новым сообщением: %+v", cmpTransient)
+	}
+	saveTransient := tapOn(textMsg, "sp:5:3")
+	if len(saveTransient) != 3 || saveTransient[1].method != "editMessageText" || saveTransient[2].method != "sendMessage" || cat.placeScores[5] != 30 {
+		t.Fatalf("после записи оценки в базу сбой editMessageText (500) обязан доставить подтверждение через sendMessage: %+v", saveTransient)
 	}
 }

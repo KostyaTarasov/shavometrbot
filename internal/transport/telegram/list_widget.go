@@ -363,7 +363,7 @@ func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.Wi
 				_, editErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
 					ChatID: q.Chat.ID, MessageID: q.MessageID, ReplyMarkup: v.markup,
 				})
-				if editErr == nil || listMessageNotModified(editErr) {
+				if editErr == nil || messageNotModified(editErr) {
 					return
 				}
 				h.logger.WarnContext(ctx, "не удалось обновить кнопки поиска рядом", ErrorAttrs(editErr, "event", "nearby_retry_edit_failed")...)
@@ -463,29 +463,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 }
 
 func (h *Handler) updateListText(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, v view) {
-	userID := q.From.ID
-	if m := q.Message.Message; m != nil && m.ID > 0 && m.Chat.ID == userID && m.Chat.Type == models.ChatTypePrivate && m.Widget == nil && m.Text != "" {
-		_, err := b.EditMessageText(ctx, &bot.EditMessageTextParams{
-			ChatID:             userID,
-			MessageID:          m.ID,
-			Text:               v.text,
-			ParseMode:          models.ParseModeHTML,
-			LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: bot.True()},
-			ReplyMarkup:        v.markup,
-		})
-		if err == nil || listMessageNotModified(err) {
-			return
-		}
-		h.logger.WarnContext(ctx, "не удалось обновить текстовую выдачу", ErrorAttrs(err, "event", "list_text_edit_failed", "user_id", userID)...)
-		if !errors.Is(err, bot.ErrorBadRequest) && !errors.Is(err, bot.ErrorNotFound) {
-			return
-		}
-	}
-	h.sendText(ctx, b, userID, v)
-}
-
-func listMessageNotModified(err error) bool {
-	return errors.Is(err, bot.ErrorBadRequest) && strings.Contains(strings.ToLower(TelegramError(err)), "message is not modified")
+	h.updateCallbackText(ctx, b, q, q.From.ID, v, false, "не удалось обновить текстовую выдачу", "list_text_edit_failed")
 }
 
 func (h *Handler) onListWidgetOpen(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, userID int64, lang domain.Lang, kind string, id int64) {
