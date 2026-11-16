@@ -1815,6 +1815,9 @@ func TestHandlerNearbyReusesPointUntilRefreshOrCancel(t *testing.T) {
 		!strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"request_location":true`) {
 		t.Fatalf("обновление должно запросить точку: %+v", last)
 	}
+	if last := send(msg.btnNearby, nil); last.body["text"] != msg.askNearbyText {
+		t.Fatalf("после запроса обновления прежняя точка должна быть забыта: %+v", last)
+	}
 	send("", &models.Location{Latitude: 42, Longitude: 44})
 	if users.nearbyPoint.Lat != 42 {
 		t.Fatal("новая точка не заменила предыдущую")

@@ -904,6 +904,7 @@ func (h *Handler) startNearby(ctx context.Context, b *bot.Bot, userID int64, lan
 }
 
 func (h *Handler) requestNearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	h.users.ClearNearby(userID)
 	h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepNearby})
 	t := tr(lang)
 	h.send(ctx, b, userID, view{text: t.askNearbyText, markup: locationKeyboard(lang)})
