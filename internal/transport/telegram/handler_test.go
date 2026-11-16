@@ -1316,7 +1316,7 @@ func TestHandlerMergedPlaceButtonsUseTarget(t *testing.T) {
 	}
 	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
-	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "ad:9")
+	h.onCallback(t.Context(), fb.bot, &models.CallbackQuery{From: models.User{ID: 10}, Data: "ad:9"}, domain.LangRU)
 	if users.dialog.Step != domain.StepDishName || users.dialog.TargetID != 5 {
 		t.Fatalf("блюдо из старой карточки дубля должно добавляться в основное заведение: %+v", users.dialog)
 	}
@@ -1332,7 +1332,7 @@ func TestHandlerMergedPlaceButtonsUseTarget(t *testing.T) {
 		t.Fatalf("оценка из старого виджета дубля должна сохраняться для основного заведения: %+v", cat.placeScores)
 	}
 
-	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "sp:9:4")
+	h.onCallback(t.Context(), fb.bot, &models.CallbackQuery{From: models.User{ID: 10}, Data: "sp:9:4"}, domain.LangRU)
 	if _, stale := cat.placeScores[9]; stale || cat.placeScores[5] != 40 {
 		t.Fatalf("оценка кнопкой из старой карточки дубля должна сохраняться для основного заведения: %+v", cat.placeScores)
 	}
@@ -1344,12 +1344,12 @@ func TestHandlerMergedPlaceButtonsUseTarget(t *testing.T) {
 		t.Fatalf("закладка из старой карточки дубля должна ставиться на основное заведение: %+v", cat.saved)
 	}
 
-	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "xp:9")
+	h.onCallback(t.Context(), fb.bot, &models.CallbackQuery{From: models.User{ID: 10}, Data: "xp:9"}, domain.LangRU)
 	if _, left := cat.placeScores[5]; left {
 		t.Fatalf("удаление оценки из старой карточки дубля должно удалять оценку основного заведения: %+v", cat.placeScores)
 	}
 
-	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "rvp:9")
+	h.onCallback(t.Context(), fb.bot, &models.CallbackQuery{From: models.User{ID: 10}, Data: "rvp:9"}, domain.LangRU)
 	if users.dialog.Step != domain.StepPlaceReview {
 		t.Fatalf("из старой карточки должен открываться шаг отзыва: %+v", users.dialog)
 	}
@@ -1408,7 +1408,7 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 		t.Fatalf("ожидалось уведомление администратору 900 о жалобе с причиной: %+v", calls)
 	}
 
-	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "fgp:5:closed")
+	h.onCallback(t.Context(), fb.bot, &models.CallbackQuery{From: models.User{ID: 10}, Data: "fgp:5:closed"}, domain.LangRU)
 	calls = fb.listCalls()
 	if len(calls) != 6 || calls[5].body["chat_id"] != "10" {
 		t.Fatalf("повторная жалоба на ту же карточку не должна снова уведомлять администратора: %+v", calls)
@@ -1433,7 +1433,7 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 			Text: "Новое место",
 		},
 	})
-	h.onCallback(t.Context(), fb.bot, 10, domain.LangRU, "apf:"+users.dialog.DraftID)
+	h.onCallback(t.Context(), fb.bot, &models.CallbackQuery{From: models.User{ID: 10}, Data: "apf:" + users.dialog.DraftID}, domain.LangRU)
 	calls = fb.listCalls()
 	last := calls[len(calls)-1]
 	if last.body["chat_id"] != "900" || !strings.Contains(last.body["text"].(string), "Новое место") {
@@ -2583,6 +2583,16 @@ func TestHandlerRateButtonsBackKeepsNearbyAndConfirmedWidgetHidesStars(t *testin
 	if confirmedDish.method != "sendWidget" || strings.Contains(confirmedDishMarkup, "sd:7:") || !strings.Contains(confirmedDishMarkup, `"callback_data":"d:7"`) {
 		t.Fatalf("под подтверждённым виджетом блюда должна остаться только кнопка возврата к блюду: %+v", confirmedDish)
 	}
+
+	fb.mu.Lock()
+	fb.widgetErrStatus = http.StatusBadRequest
+	fb.widgetErrDesc = "Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED"
+	fb.mu.Unlock()
+	fallbackRate := tap("rp:5")
+	fallbackMarkup := fmt.Sprint(fallbackRate.body["reply_markup"])
+	if fallbackRate.method != "sendMessage" || !strings.Contains(fallbackMarkup, "sp:5:4") || !strings.Contains(fallbackMarkup, "⭐4") {
+		t.Fatalf("при ошибке отправки виджета текстовый фоллбэк обязан вернуть ряд звёзд 1–5: %+v", fallbackRate)
+	}
 }
 
 func TestHandlerTextRatingAndCompareEditInPlace(t *testing.T) {
@@ -2646,6 +2656,15 @@ func TestHandlerTextRatingAndCompareEditInPlace(t *testing.T) {
 	if cat.placeScores[5] != 38 {
 		t.Fatalf("ожидалось сохранение оценки 38 (★3.8): %+v", cat.placeScores)
 	}
+
+	delete(cat.placeScores, 1)
+	delete(cat.placeScores, 2)
+	noPivotCalls := tapOn(textMsg, "rcm:5:10:50:0")
+	noPivotMarkup := fmt.Sprint(noPivotCalls[1].body["reply_markup"])
+	if len(noPivotCalls) != 2 || noPivotCalls[1].method != "editMessageText" || strings.Contains(noPivotMarkup, "rcm:") || !strings.Contains(noPivotMarkup, "sp:5:1") {
+		t.Fatalf("если эталонов больше нет, шаг 0 должен на месте вернуть обычные звёзды без rcm: %+v", noPivotCalls)
+	}
+	cat.placeScores[1], cat.placeScores[2] = 30, 46
 
 	widgetMsg := &models.Message{ID: 60, Chat: chat, Widget: &models.Widget{}, Caption: "Оцени «Новинка»"}
 	for _, wData := range []string{"rcm:5:10:50:0", "sp:5:4"} {

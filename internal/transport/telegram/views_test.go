@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -752,8 +753,9 @@ func TestRateViewStarsPrimaryStyleBackAndWidgetMarkup(t *testing.T) {
 			if wRows[len(wRows)-1][0].CallbackData != tt.wantBack {
 				t.Fatalf("под виджетом нет возврата %s: %+v", tt.wantBack, wRows)
 			}
-			if tt.wantCompare && wRows[0][0].CallbackData != "rcm:5:10:50:0" {
-				t.Fatalf("под виджетом ожидалась кнопка сравнения: %+v", wRows)
+			wantCmp := fmt.Sprintf("rcm:%d:%d:%d:0", tt.id, domain.MinScore, domain.MaxScore)
+			if tt.wantCompare && wRows[0][0].CallbackData != wantCmp {
+				t.Fatalf("под виджетом ожидалась кнопка сравнения %s: %+v", wantCmp, wRows)
 			}
 		})
 	}

@@ -463,7 +463,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 }
 
 func (h *Handler) updateListText(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, v view) {
-	h.updateCallbackText(ctx, b, q, q.From.ID, v, false, "не удалось обновить текстовую выдачу", "list_text_edit_failed")
+	h.updateCallbackText(ctx, b, q, v, false, "не удалось обновить текстовую выдачу", "list_text_edit_failed")
 }
 
 func (h *Handler) onListWidgetOpen(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, userID int64, lang domain.Lang, kind string, id int64) {
