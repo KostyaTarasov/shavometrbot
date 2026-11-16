@@ -781,6 +781,34 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RateDish(ctx, dishProven, 16, 47, tomorrow.Add(-24*time.Hour), 3, tomorrow); err != nil {
 		t.Fatalf("оценка после завершения суточного окна: %v", err)
 	}
+
+	reviewsLink := "https://yandex.ru/maps/org/shawarma/123456789/reviews/"
+	if err := s.SetYandexReviewsURL(ctx, 16, proven, reviewsLink); err != nil {
+		t.Fatalf("сохранение ссылки на отзывы Яндекса: %v", err)
+	}
+	if place, err := s.Place(ctx, proven); err != nil || place.YandexReviewsURL != reviewsLink {
+		t.Fatalf("карточка должна отдавать ссылку на отзывы: %q, err=%v", place.YandexReviewsURL, err)
+	}
+	var updatedBy int64
+	if err := s.pool.QueryRow(ctx, `SELECT yandex_reviews_updated_by FROM places WHERE id = $1`, proven).Scan(&updatedBy); err != nil || updatedBy != 16 {
+		t.Fatalf("автор правки ссылки: %d, err=%v", updatedBy, err)
+	}
+	if err := s.SetYandexReviewsURL(ctx, 16, proven, ""); err != nil {
+		t.Fatalf("очистка ссылки: %v", err)
+	}
+	if place, err := s.Place(ctx, proven); err != nil || place.YandexReviewsURL != "" {
+		t.Fatalf("пустая строка должна убирать ссылку: %q, err=%v", place.YandexReviewsURL, err)
+	}
+	if err := s.SetYandexReviewsURL(ctx, 16, proven+100000, reviewsLink); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("ссылка для несуществующего заведения: %v", err)
+	}
+	if err := s.SetYandexReviewsURL(ctx, 16, closingPlace, reviewsLink); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("ссылка для скрытого заведения: %v", err)
+	}
+	var hiddenLink string
+	if err := s.pool.QueryRow(ctx, `SELECT yandex_reviews_url FROM places WHERE id = $1`, closingPlace).Scan(&hiddenLink); err != nil || hiddenLink != "" {
+		t.Fatalf("у скрытого заведения ссылка не должна меняться: %q, err=%v", hiddenLink, err)
+	}
 }
 
 func TestNearbyAcrossAntimeridian(t *testing.T) {
