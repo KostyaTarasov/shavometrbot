@@ -225,17 +225,13 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 	widget := nearbyListWidget(lang, ref, places, total, extended)
 	refreshRow := button(t.btnRefreshLocation, "nearby")
 	addRow := button(t.btnAdd, "ap")
-	if compact && ref != "" {
+	if compact {
 		text := fmt.Sprintf(t.nearbyMapSummaryFmt, title, total, plural(lang, total, t.placeWords))
 		if unrated := countUnrated(places); unrated > 0 {
 			text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 		}
-		return view{
-			text:         text,
-			markup:       inline(button(t.btnShowList, "nt:"+ref), refreshRow, addRow),
-			widgetMarkup: inline(button(t.btnShowList, "nt:"+ref), refreshRow, addRow),
-			widget:       widget,
-		}
+		rows := [][]models.InlineKeyboardButton{button(t.btnShowList, "nt:"+ref), refreshRow, addRow}
+		return view{text: text, markup: inline(rows...), widgetMarkup: inline(rows...), widget: widget}
 	}
 	page := places
 	if ref != "" {
@@ -314,10 +310,11 @@ func cityView(lang domain.Lang, botUsername string, c domain.City, places []doma
 	footer := cityListFooter(lang, botUsername, c)
 	widget := cityListWidget(lang, c, places, total)
 	if compact {
+		rows := append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)
 		return view{
 			text:         fmt.Sprintf(t.cityMapSummaryFmt, html.EscapeString(c.Name), total, plural(lang, total, t.placeWords)),
-			markup:       inline(append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)...),
-			widgetMarkup: inline(append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)...),
+			markup:       inline(rows...),
+			widgetMarkup: inline(rows...),
 			widget:       widget,
 		}
 	}
