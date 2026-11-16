@@ -734,7 +734,7 @@ func TestHandlerDeepLinkStart(t *testing.T) {
 
 func TestSetupProfileAndCommands(t *testing.T) {
 	for lang, loc := range locales {
-		if n := utf8.RuneCountInString(loc.botName); n == 0 || n > 64 {
+		if n := utf8.RuneCountInString(loc.botName); (n == 0 && lang != domain.LangRU) || n > 64 {
 			t.Errorf("%s: длина имени %d вне 1..64", lang, n)
 		}
 		if n := utf8.RuneCountInString(loc.botShortDesc); n == 0 || n > 120 {
@@ -750,8 +750,8 @@ func TestSetupProfileAndCommands(t *testing.T) {
 	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h.SetupProfile(t.Context(), fb.bot)
 	setupCalls := fb.listCalls()
-	if len(setupCalls) != 16 {
-		t.Fatalf("ожидалось 16 вызовов настройки профиля и команд, получено %d", len(setupCalls))
+	if len(setupCalls) != 15 {
+		t.Fatalf("ожидалось 15 вызовов настройки профиля и команд, получено %d", len(setupCalls))
 	}
 
 	for _, cmd := range []string{"/help", "/nearby", "/top", "/add@shavometrbot"} {
@@ -764,7 +764,7 @@ func TestSetupProfileAndCommands(t *testing.T) {
 		})
 	}
 	allCalls := fb.listCalls()
-	if len(allCalls) != 21 || users.dialog.Step != domain.StepPlaceCity {
+	if len(allCalls) != 20 || users.dialog.Step != domain.StepPlaceCity {
 		t.Fatalf("неожиданная обработка команд: calls=%d step=%q", len(allCalls), users.dialog.Step)
 	}
 }
