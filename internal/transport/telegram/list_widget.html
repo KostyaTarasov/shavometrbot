@@ -56,7 +56,7 @@ button { font-family: inherit; cursor: pointer; }
   <button type="button" class="tab on" id="tbp">🌯 Заведения</button>
   <button type="button" class="tab" id="tbd">🍽 Блюда</button>
 </div>
-<div class="pane" id="pp"><div class="emp hid" id="ep"></div></div>
+<div class="pane" id="pp"><button type="button" class="tab" id="flt"></button><div class="emp hid" id="ep"></div></div>
 <div class="pane off" id="pd"><div class="emp hid" id="ed"></div></div>
 <div class="ftr hid" id="ftr">
   <button type="button" class="pg dis" id="prv">‹</button>
@@ -207,9 +207,11 @@ button { font-family: inherit; cursor: pointer; }
     $("tbd").textContent = u[1] || "🍽";
     $("tbp").className = state.b === "d" ? "tab" : "tab on";
     $("tbd").className = state.b === "d" ? "tab on" : "tab";
-    $("srt").textContent = state.o === 1 ? (u[3] || "★") : (u[2] || "★");
+    $("srt").textContent = state.o & 1 ? (u[3] || "★") : (u[2] || "★");
     fitTitle();
     var isDish = state.b === "d";
+    $("flt").textContent = u[10] || "";
+    $("flt").className = state.o & 2 ? "tab on" : "tab";
     $("pp").className = isDish ? "pane off" : "pane";
     $("pd").className = isDish ? "pane" : "pane off";
     fillPane(pRows, "ep", !isDish);
@@ -278,7 +280,10 @@ button { font-family: inherit; cursor: pointer; }
     if (state.b !== "d") loadList("d", state.o, 0);
   });
   $("srt").addEventListener("click", function () {
-    loadList(state.b, state.o === 1 ? 0 : 1, 0);
+    loadList(state.b, state.o ^ 1, 0);
+  });
+  $("flt").addEventListener("click", function () {
+    loadList("p", state.o ^ 2, 0);
   });
   $("prv").addEventListener("click", function () {
     if (state.g > 0) loadList(state.b, state.o, state.g - 1);

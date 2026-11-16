@@ -10,17 +10,14 @@
   const lang = ['ru', 'en', 'ka'].includes(language) ? language : 'en'
   const text = {
     ru: {
-      title: 'Шаурма на карте', list: 'Список заведений',
+      title: 'Шаурма на карте', onlyConfirmed: 'Только с шаурмой в меню', list: 'Список заведений',
       listWithUnpinned: 'Список заведений ({total} · {unpinned} без метки)',
       unpinnedSummary: 'ещё {n} без метки — ниже в списке',
       unpinnedHeading: 'Без точки на карте', noPin: 'без метки',
       noPinNote: 'Точка на карте не указана — открой карточку в боте.',
-      locate: 'Показать меня',
-      locationNote: 'Твоя точка появится на карте и останется на этом устройстве.',
       loading: 'Загружаю заведения…', mapLoading: 'Загружаю карту…',
       mapError: 'Карта не загрузилась. Заведения и маршруты доступны в списке.',
-      denied: 'Не удалось получить геопозицию. Проверь доступ в настройках устройства.',
-      outside: 'Ты за пределами видимой области карты.', here: 'Ты здесь',
+      here: 'Ты здесь',
       empty: 'В этой выдаче нет заведений с точкой на карте.',
       expired: 'Поиск устарел. Вернись в бот и снова нажми «Рядом со мной».',
       unauthorized: 'Открой эту карту из поиска «Рядом со мной» в боте.',
@@ -28,20 +25,17 @@
       cityMissing: 'Город не найден. Выбери другой город в боте.',
       missing: 'Открой карту из списка города или поиска «Рядом со мной» в боте.',
       route: 'Пешком', card: 'Карточка в боте', unrated: 'Пока без оценок',
-      uncertain: 'Шаурма под вопросом', straight: 'по прямой', metres: 'м', kilometres: 'км',
+      uncertain: 'Неизвестно, есть ли шаурма в меню', straight: 'по прямой', metres: 'м', kilometres: 'км',
     },
     en: {
-      title: 'Shawarma map', list: 'List of places',
+      title: 'Shawarma map', onlyConfirmed: 'Only with shawarma on the menu', list: 'List of places',
       listWithUnpinned: 'List of places ({total} · {unpinned} without a pin)',
       unpinnedSummary: '{n} more without a pin in the list below',
       unpinnedHeading: 'Not on the map', noPin: 'no pin',
       noPinNote: 'No map pin yet — open the place card in the bot.',
-      locate: 'Show my location',
-      locationNote: 'Your position appears on the map and stays on this device.',
       loading: 'Loading places…', mapLoading: 'Loading the map…',
       mapError: 'The map could not load. Places and directions are available in the list.',
-      denied: 'Your location could not be found. Check permissions in your device settings.',
-      outside: 'You are outside the area shown on the map.', here: 'You are here',
+      here: 'You are here',
       empty: 'There are no places with a map pin in these results.',
       expired: 'This search has expired. Run “Nearby” again in the bot.',
       unauthorized: 'Open this map from “Nearby” in the bot.',
@@ -49,20 +43,17 @@
       cityMissing: 'City not found. Choose another city in the bot.',
       missing: 'Open the map from a city list or “Nearby” in the bot.',
       route: 'Walking directions', card: 'Open in the bot', unrated: 'Not yet rated',
-      uncertain: 'Shawarma unconfirmed', straight: 'straight-line distance', metres: 'm', kilometres: 'km',
+      uncertain: 'Unknown whether shawarma is on the menu', straight: 'straight-line distance', metres: 'm', kilometres: 'km',
     },
     ka: {
-      title: 'შაურმა რუკაზე', list: 'ობიექტების სია',
+      title: 'შაურმა რუკაზე', onlyConfirmed: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       listWithUnpinned: 'ობიექტების სია ({total} · {unpinned} ნიშნულის გარეშე)',
       unpinnedSummary: 'კიდევ {n} ნიშნულის გარეშე — ქვემოთ სიაში',
       unpinnedHeading: 'რუკაზე წერტილის გარეშე', noPin: 'ნიშნულის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის — გახსენი ბარათი ბოტში.',
-      locate: 'ჩემი მდებარეობა',
-      locationNote: 'შენი მდებარეობა რუკაზე გამოჩნდება და ამ მოწყობილობაზე დარჩება.',
       loading: 'ობიექტები იტვირთება…', mapLoading: 'რუკა იტვირთება…',
       mapError: 'რუკა ვერ ჩაიტვირთა. ობიექტები და მარშრუტები სიაშია.',
-      denied: 'მდებარეობა ვერ მოიძებნა. შეამოწმე ნებართვა მოწყობილობის პარამეტრებში.',
-      outside: 'შენ რუკის ხილული ნაწილის გარეთ ხარ.', here: 'შენ აქ ხარ',
+      here: 'შენ აქ ხარ',
       empty: 'ამ შედეგებში რუკაზე მონიშნული ობიექტები არ არის.',
       expired: 'ძიების ვადა ამოიწურა. ბოტში ისევ აირჩიე „ჩემთან ახლოს“.',
       unauthorized: 'რუკა ბოტში „ჩემთან ახლოს“ ძიებიდან გახსენი.',
@@ -70,7 +61,7 @@
       cityMissing: 'ქალაქი ვერ მოიძებნა. ბოტში სხვა ქალაქი აირჩიე.',
       missing: 'რუკა ბოტში ქალაქის სიიდან ან „ჩემთან ახლოს“ ძიებიდან გახსენი.',
       route: 'ფეხით მარშრუტი', card: 'ბოტში გახსნა', unrated: 'ჯერ შეფასება არ აქვს',
-      uncertain: 'უცნობია, აქვთ თუ არა შაურმა', straight: 'პირდაპირი მანძილი', metres: 'მ', kilometres: 'კმ',
+      uncertain: 'უცნობია, არის თუ არა შაურმა მენიუში', straight: 'პირდაპირი მანძილი', metres: 'მ', kilometres: 'კმ',
     },
   }[lang]
 
@@ -83,13 +74,16 @@
   const list = $('list')
   const status = $('status')
   const stage = $('stage')
-  const locate = $('locate')
+  const filter = $('filter')
   const buttons = new Map()
   let map
   let position
   let chosen
   let botUsername = ''
   let interactedWithList = false
+  let hideUncertain = false
+  let pinnedPlaces = []
+  let unpinnedPlaces = []
 
   document.documentElement.lang = lang
   document.title = text.title
@@ -97,8 +91,7 @@
   $('map').setAttribute('aria-label', text.title)
   $('route').textContent = text.route
   $('card').textContent = text.card
-  locate.textContent = text.locate
-  $('location-note').textContent = text.locationNote
+  filter.textContent = text.onlyConfirmed
   list.addEventListener('pointerdown', () => { interactedWithList = true })
   list.addEventListener('keydown', () => { interactedWithList = true })
 
@@ -218,11 +211,36 @@
     container.append(li)
   }
 
-  function visibleList(pinned, unpinned) {
-    const total = pinned.length + unpinned.length
-    list.querySelector('summary').textContent = pinned.length && unpinned.length
-      ? text.listWithUnpinned.replace('{total}', count.format(total)).replace('{unpinned}', count.format(unpinned.length))
+  function listTitle(pinnedCount, unpinnedCount) {
+    const total = pinnedCount + unpinnedCount
+    return pinnedCount && unpinnedCount
+      ? text.listWithUnpinned.replace('{total}', count.format(total)).replace('{unpinned}', count.format(unpinnedCount))
       : text.list + ' (' + count.format(total) + ')'
+  }
+
+  function applyFilter() {
+    const shown = place => !(hideUncertain && place.uncertain)
+    for (const place of pinnedPlaces.concat(unpinnedPlaces)) {
+      for (const element of buttons.get(place.id) || []) (element.closest('li') || element).hidden = !shown(place)
+    }
+    const pinnedCount = pinnedPlaces.filter(shown).length
+    const unpinnedCount = unpinnedPlaces.filter(shown).length
+    list.querySelector('summary').textContent = listTitle(pinnedCount, unpinnedCount)
+    $('unpinned').hidden = !unpinnedCount
+    filter.setAttribute('aria-pressed', String(hideUncertain))
+    if (chosen && !shown(chosen)) {
+      const next = pinnedPlaces.concat(unpinnedPlaces).find(shown)
+      if (next) select(next)
+    }
+  }
+
+  filter.addEventListener('click', () => {
+    hideUncertain = !hideUncertain
+    applyFilter()
+  })
+
+  function visibleList(pinned, unpinned) {
+    list.querySelector('summary').textContent = listTitle(pinned.length, unpinned.length)
     const pinnedItems = $('pinned-list')
     const unpinnedBox = $('unpinned')
     const unpinnedItems = $('unpinned-list')
@@ -254,7 +272,6 @@
       map?.remove()
       map = undefined
       stage.hidden = true
-      locate.hidden = true
       setLocationStatus('')
       list.open = true
       setStatus(text.mapError)
@@ -308,13 +325,14 @@
         new gl.Marker({ element: pin }).setLngLat([place.lon, place.lat]).addTo(map)
       }
       select(chosen)
+      applyFilter()
 
       const showMap = event => {
         if (event.sourceId !== 'openmaptiles' || !event.coord) return
         map.off('sourcedata', showMap)
         clearTimeout(timer)
         stage.classList.add('ready')
-        locate.hidden = false
+        showPosition()
         if (!interactedWithList) list.open = false
         setStatus('')
         map.resize()
@@ -325,23 +343,12 @@
     }
   }
 
-  locate.addEventListener('click', () => {
+  function showPosition() {
     const activeMap = map
-    locate.disabled = true
-    setLocationStatus('')
     const done = value => {
-      locate.disabled = false
-      if (activeMap !== map || !map) return
-      if (!value || !coordinate(value.latitude, value.longitude)) {
-        setLocationStatus(text.denied)
-        return
-      }
+      if (activeMap !== map || !map || !value || !coordinate(value.latitude, value.longitude)) return
       const point = [value.longitude, value.latitude]
-      if (!map.getBounds().contains(point)) {
-        position?.remove()
-        setLocationStatus(text.outside)
-        return
-      }
+      if (!map.getBounds().contains(point)) return
       if (!position) {
         const element = document.createElement('div')
         element.className = 'position'
@@ -360,8 +367,8 @@
         : done(null))
     } else if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(result => done(result.coords), () => done(null), { timeout: 8000 })
-    } else done(null)
-  })
+    }
+  }
 
   async function loadPlaces() {
     if (Boolean(city) === Boolean(nearby)) {
@@ -407,7 +414,10 @@
         $('summary').hidden = false
       }
       if (typeof data.bot_username === 'string' && /^[a-z0-9_]{5,32}$/i.test(data.bot_username)) botUsername = data.bot_username
+      pinnedPlaces = pinned
+      unpinnedPlaces = unpinned
       visibleList(pinned, unpinned)
+      filter.hidden = !pinned.concat(unpinned).some(place => place.uncertain)
       select(pinned[0] || unpinned[0])
       $('places').hidden = false
       if (!pinned.length) {

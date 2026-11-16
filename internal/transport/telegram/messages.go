@@ -34,7 +34,6 @@ const (
 	searchPlaceRated    = "• %s (%s) — %s"
 	searchDishLine      = "• %s — %s (%s)"
 	userRatingLine      = "• %s%s (%s) — ★%s"
-	topAuthorLine       = "%d. <b>%s</b>%s · ⭐ %d"
 	badgeLabelFmt       = "%s %s"
 	badgeIconsSuffixFmt = " %s"
 	distanceSuffix      = " · %s"
@@ -59,10 +58,10 @@ const (
 	sharePlaceText      = "🌯 %s (%s)"
 	sharePlaceRated     = "🌯 %s (%s) — ★%s"
 	shareDishText       = "🍽 %s — %s"
-	shareCityText       = "🏆 %s"
 	btnStylePrimary     = "primary"
 	btnStyleDanger      = "danger"
 	googleMapsSearchURL = "https://www.google.com/maps/search/?api=1&query="
+	yandexMapsSearchURL = "https://yandex.ru/maps/?text="
 	wCityHdrFmt         = "🏆 %s"
 	listSubSep          = " · "
 	osmUncertainIcon    = "📋 "
@@ -94,7 +93,6 @@ const googleMapsDirectionsURL = "https://www.google.com/maps/dir/?api=1&destinat
 var badgeIcons = [domain.BadgeCount]string{"🧭", "📸", "✍️", "🍽", "🗺", "📍"}
 
 type texts struct {
-	btnUseCity              string
 	preferredCitySavedText  string
 	cmdPrivacyDesc          string
 	publishPlaceText        string
@@ -144,23 +142,19 @@ type texts struct {
 	searchPlaceUnrated      string
 	btnNearby               string
 	btnRetryNearby          string
-	btnCities               string
+	btnTop                  string
 	btnChooseCity           string
 	chooseCityText          string
 	nearbyLoadingText       string
 	btnAdd                  string
 	btnLang                 string
 	btnProfile              string
-	btnTopAuthors           string
 	btnRateLater            string
 	btnCancelReminder       string
 	reminderSetText         string
 	reminderSetMorningText  string
 	reminderCancelledText   string
 	reminderText            string
-	topAuthorsTitle         string
-	topAuthorsEmpty         string
-	topAuthorsHint          string
 	btnDeleteRating         string
 	btnConfirmDeleteRating  string
 	askDeleteRatingText     string
@@ -189,12 +183,14 @@ type texts struct {
 	phYandexReviews         string
 	yandexUpdatedText       string
 	btnBack                 string
-	btnBackCityTop          string
 	btnBackCard             string
 	btnBackDishCard         string
 	btnCancel               string
 	btnAllCities            string
 	btnShowList             string
+	btnCollapseList         string
+	btnOnlyConfirmed        string
+	wOnlyConfirmed          string
 	btnShare                string
 	btnOpenInBot            string
 	inlineEmptyTitle        string
@@ -358,7 +354,6 @@ type texts struct {
 
 var locales = map[domain.Lang]texts{
 	domain.LangRU: {
-		btnUseCity:             "Выбрать город для поиска",
 		preferredCitySavedText: "Город для поиска и добавления — <b>%s</b>.",
 		welcomeText: "👋 Привет! Я <b>Шавометр</b> 🌯\n" +
 			"Покажу, где шаурма вкуснее\n\n" +
@@ -389,7 +384,7 @@ var locales = map[domain.Lang]texts{
 		botShortDesc:       "Шаурма рядом 🌯 Топ шаурмичных, оценки и цены блюд.",
 		botDesc:            "🌯 Где шаурма вкуснее?\nСпроси Шавометр\n\n📍 Найди шаурмичные рядом\n🍽 Узнай, что заказать\n❤️ Добавь любимое место\n⭐️ Поставь свою оценку",
 		cmdNearbyDesc:      "Шаурмичные рядом со мной",
-		cmdTopDesc:         "Города и топ заведений",
+		cmdTopDesc:         "Лучшие заведения города",
 		cmdSavedDesc:       "Сохранённые заведения",
 		cmdMeDesc:          "Мой профиль и оценки",
 		cmdAddDesc:         "Добавить заведение",
@@ -409,23 +404,19 @@ var locales = map[domain.Lang]texts{
 
 		btnNearby:              "📍 Рядом со мной",
 		btnRetryNearby:         "📍 Повторить поиск",
-		btnCities:              "🏙 Города",
+		btnTop:                 "🏆 Лучшие",
 		btnChooseCity:          "🏙 Выбрать город",
 		chooseCityText:         "Выбери город из списка ниже.",
 		nearbyLoadingText:      "Ищу заведения рядом…",
-		btnAdd:                 "➕ Добавить заведение",
+		btnAdd:                 "🌯 Новое место",
 		btnLang:                "🌐 Язык",
 		btnProfile:             "👤 Профиль",
-		btnTopAuthors:          "🏅 Авторы города",
 		btnRateLater:           "🔔 Оценить позже",
 		btnCancelReminder:      "🔕 Не напоминать",
 		reminderSetText:        "🔔 Напомню оценить «%s» через 2 часа. Пришлю одно сообщение.",
 		reminderSetMorningText: "🔔 Напомню оценить «%s» утром, чтобы не писать ночью. Пришлю одно сообщение.",
 		reminderCancelledText:  "🔕 Напоминание отменено",
 		reminderText:           "🌯 Как тебе «%s»? Поставь оценку, пока впечатление свежее.",
-		topAuthorsTitle:        "🏅 <b>Авторы города %s</b>",
-		topAuthorsEmpty:        "Пока здесь никого нет.",
-		topAuthorsHint:         "В список попадают те, кто включил показ имени в профиле. Число — оценки заведений и блюд в этом городе.",
 		btnDeleteRating:        "🗑 Удалить оценку",
 		btnConfirmDeleteRating: "🗑 Да, удалить",
 		askDeleteRatingText:    "🗑 Удалить твою оценку «%s» вместе с отзывом и фото?",
@@ -454,12 +445,14 @@ var locales = map[domain.Lang]texts{
 		phYandexReviews:        "https://yandex.ru/maps/org/…/reviews/",
 		yandexUpdatedText:      "Ссылка на отзывы Яндекс Карт обновлена.",
 		btnBack:                "← К заведению",
-		btnBackCityTop:         "← К топу города",
 		btnBackCard:            "← К карточке",
 		btnBackDishCard:        "← К блюду",
 		btnCancel:              "✖️ Отмена",
-		btnAllCities:           "Все города",
+		btnAllCities:           "🏙 Другой город",
 		btnShowList:            "Показать списком",
+		btnCollapseList:        "Свернуть список",
+		btnOnlyConfirmed:       "Только с шаурмой в меню",
+		wOnlyConfirmed:         "Только с шаурмой",
 		btnShare:               "Поделиться",
 		btnOpenInBot:           "🌯 Открыть в Шавометре",
 		inlineEmptyTitle:       "Ничего не нашлось — добавить заведение",
@@ -501,12 +494,12 @@ var locales = map[domain.Lang]texts{
 		askMergeTargetText:     "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
 		mergeNoTargetsText:     "В этом городе пока нет других заведений для объединения",
 		rateSavedText:          "✅ Оценка %s сохранена",
-		myScoreLine:            "⭐ Твоя оценка: <b>%s</b>",
+		myScoreLine:            "⭐ Моя оценка: <b>%s</b>",
 		reviewSavedText:        "✅ Отзыв сохранён",
 		placeSavedText:         "✅ Заведение добавлено. Поставь первую оценку!",
 		dishSavedText:          "✅ Блюдо добавлено",
 		dishPriceUpdatedText:   "✅ Цена блюда обновлена",
-		priceUpdatedLine:       "💰 Цена обновлена <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
+		priceUpdatedLine:       "💰 Цена обновлена <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		toastPlaceSaved:        "🔖 Добавлено в «Хочу попробовать»",
 		toastPlaceUnsaved:      "Убрано из сохранённых",
 		savedPlacesTitle:       "🔖 <b>Хочу попробовать</b>",
@@ -519,7 +512,7 @@ var locales = map[domain.Lang]texts{
 			"➕ Добавлено заведений: <b>%d</b>\n" +
 			"🧭 Открыто мест первым: <b>%d</b>\n" +
 			"🔖 Хочу попробовать: <b>%d</b>\n\n" +
-			"Показ твоего имени и бейджей в отзывах, у первооткрывателя и в авторах города: <b>%s</b>",
+			"Показ твоего имени и бейджей в отзывах и у первооткрывателя: <b>%s</b>",
 		rankNames:               [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
 		nextRankFmt:             " · дальше «%s» с %d оценок",
 		badgeNames:              [domain.BadgeCount]string{"Первооткрыватель", "Фотоохотник", "Автор отзывов", "Знаток меню", "Путешественник", "Картограф"},
@@ -585,7 +578,7 @@ var locales = map[domain.Lang]texts{
 		nearbyMapSummaryFmt:    "%s\n\nНайдено %d %s — открой карту или разверни список в чате.",
 		nearbyUnratedHint:      "\n\n💡 Рядом %d %s без оценок. Поставь первую оценку!",
 		nearbyEmpty:            "📍 Рядом не нашлось заведений. Посмотри места в городе или добавь своё.",
-		citiesTitle:            "🏙 <b>Города</b>\n\nНа кнопке — число заведений и средняя оценка",
+		citiesTitle:            "🏙 <b>Города</b>\n\nНа кнопке — число заведений",
 		citiesEmpty:            "🏙 Пока ни одного города.\nОтправь геопозицию или добавь первое заведение!",
 		cityTitle:              "🏆 <b>%s</b>",
 		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\nВ каталоге %d %s — открой карту или разверни список в чате.",
@@ -594,10 +587,10 @@ var locales = map[domain.Lang]texts{
 		noRatings:              "пока без оценок",
 		fewRatings:             "мало оценок",
 		placeLineUnrated:       "%d. %s — пока без оценок",
-		osmShawarmaUncertain:   "Нет данных о шаурме в меню",
+		osmShawarmaUncertain:   "Неизвестно, есть ли шаурма в меню",
 		osmFirstRatingFmt:      "Первая оценка: %s",
 		unratedLine:            "☆ пока без оценок",
-		lastRatedSuffix:        " · последняя <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
+		lastRatedSuffix:        " · последняя <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		dishesTitle:            "\n<b>Блюда:</b>",
 		placeDishesTitle:       "🍽 <b>Блюда в «%s»</b>",
 		dishesEmpty:            "\nБлюд пока нет — добавь первое",
@@ -611,7 +604,7 @@ var locales = map[domain.Lang]texts{
 		wBtnRate:               "⭐ Оценить",
 		wBtnChange:             "✏️ Изменить",
 		wSaving:                "Сохраняю…",
-		wSavedPrefix:           "Твоя оценка",
+		wSavedPrefix:           "Моя оценка",
 		wDragHint:              "Потяни ползунок →",
 		wNearbyHdr:             "📍 Рядом с тобой",
 		wNearbyShortHdr:        "📍 Рядом",
@@ -644,7 +637,6 @@ var locales = map[domain.Lang]texts{
 		askNearbyText:          "Нажми внизу <b>«📍 Отправить геопозицию»</b>.\n\nБот найдёт заведения рядом. Для повторного поиска точка хранится в памяти сервера до 10 минут.\n\nБез геопозиции можно выбрать город.",
 	},
 	domain.LangEN: {
-		btnUseCity:             "Set as search city",
 		preferredCitySavedText: "Your city for search and new places is <b>%s</b>.",
 		welcomeText: "👋 Hi! I'm <b>Shavometr</b> 🌯\n" +
 			"I'll show you where shawarma is best\n\n" +
@@ -676,7 +668,7 @@ var locales = map[domain.Lang]texts{
 		botShortDesc:       "Shawarma nearby 🌯 Top shawarma spots in Tbilisi & beyond, dish ratings and prices.",
 		botDesc:            "🌯 Where is the best shawarma? Ask Shavometr. Find shawarma spots nearby in Tbilisi and other cities, check ratings and prices, add your favorite place and leave a score.",
 		cmdNearbyDesc:      "Shawarma spots nearby",
-		cmdTopDesc:         "Cities and top places",
+		cmdTopDesc:         "Best places in your city",
 		cmdSavedDesc:       "Want to try list",
 		cmdMeDesc:          "My profile and ratings",
 		cmdAddDesc:         "Add a new place",
@@ -696,23 +688,19 @@ var locales = map[domain.Lang]texts{
 
 		btnNearby:              "📍 Nearby",
 		btnRetryNearby:         "📍 Search again",
-		btnCities:              "🏙 Cities",
+		btnTop:                 "🏆 Best",
 		btnChooseCity:          "🏙 Choose city",
 		chooseCityText:         "Choose a city from the list below.",
 		nearbyLoadingText:      "Looking for places nearby…",
-		btnAdd:                 "➕ Add place",
+		btnAdd:                 "🌯 New place",
 		btnLang:                "🌐 Language",
 		btnProfile:             "👤 Profile",
-		btnTopAuthors:          "🏅 City authors",
 		btnRateLater:           "🔔 Rate later",
 		btnCancelReminder:      "🔕 Don't remind me",
 		reminderSetText:        "🔔 I'll remind you to rate \"%s\" in 2 hours. Just one message.",
 		reminderSetMorningText: "🔔 I'll remind you to rate \"%s\" in the morning, not at night. Just one message.",
 		reminderCancelledText:  "🔕 Reminder cancelled",
 		reminderText:           "🌯 How was \"%s\"? Rate it while the impression is fresh.",
-		topAuthorsTitle:        "🏅 <b>Top authors in %s</b>",
-		topAuthorsEmpty:        "No one here yet.",
-		topAuthorsHint:         "Only people who turned on name display in their profile are listed. The number counts their place and dish ratings in this city.",
 		btnDeleteRating:        "🗑 Delete rating",
 		btnConfirmDeleteRating: "🗑 Yes, delete",
 		askDeleteRatingText:    "🗑 Delete your rating for \"%s\" along with its review and photo?",
@@ -741,12 +729,14 @@ var locales = map[domain.Lang]texts{
 		phYandexReviews:        "https://yandex.ru/maps/org/…/reviews/",
 		yandexUpdatedText:      "Yandex Maps reviews link updated.",
 		btnBack:                "← Back to place",
-		btnBackCityTop:         "← Back to city ranking",
 		btnBackCard:            "← To card",
 		btnBackDishCard:        "← To dish",
 		btnCancel:              "✖️ Cancel",
-		btnAllCities:           "All cities",
+		btnAllCities:           "🏙 Other city",
 		btnShowList:            "Show as list",
+		btnCollapseList:        "Collapse list",
+		btnOnlyConfirmed:       "Only with shawarma on the menu",
+		wOnlyConfirmed:         "Only with shawarma",
 		btnShare:               "Share",
 		btnOpenInBot:           "🌯 Open in Shavometr",
 		inlineEmptyTitle:       "Nothing found — add a place",
@@ -788,12 +778,12 @@ var locales = map[domain.Lang]texts{
 		askMergeTargetText:     "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
 		mergeNoTargetsText:     "No other places in this city to merge with",
 		rateSavedText:          "✅ Rating %s saved",
-		myScoreLine:            "⭐ Your rating: <b>%s</b>",
+		myScoreLine:            "⭐ My rating: <b>%s</b>",
 		reviewSavedText:        "✅ Review saved",
 		placeSavedText:         "✅ Place added. Leave the first rating!",
 		dishSavedText:          "✅ Dish added",
 		dishPriceUpdatedText:   "✅ Dish price updated",
-		priceUpdatedLine:       "💰 Price updated <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
+		priceUpdatedLine:       "💰 Price updated <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		toastPlaceSaved:        "🔖 Added to Want to try",
 		toastPlaceUnsaved:      "Removed from Want to try",
 		savedPlacesTitle:       "🔖 <b>Want to try</b>",
@@ -806,7 +796,7 @@ var locales = map[domain.Lang]texts{
 			"➕ Places added: <b>%d</b>\n" +
 			"🧭 Pioneered places: <b>%d</b>\n" +
 			"🔖 Want to try: <b>%d</b>\n\n" +
-			"Show your name and badges in reviews, as a pioneer and in city authors: <b>%s</b>",
+			"Show your name and badges in reviews and as a pioneer: <b>%s</b>",
 		rankNames:               [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
 		nextRankFmt:             " · next: %s at %d ratings",
 		badgeNames:              [domain.BadgeCount]string{"Pioneer", "Photo hunter", "Reviewer", "Menu critic", "Traveler", "Mapper"},
@@ -872,7 +862,7 @@ var locales = map[domain.Lang]texts{
 		nearbyMapSummaryFmt:    "%s\n\nFound %d %s — open the map or show the list in chat.",
 		nearbyUnratedHint:      "\n\n💡 %d %s nearby without ratings. Leave the first rating!",
 		nearbyEmpty:            "📍 No places found nearby. Browse places by city or add one.",
-		citiesTitle:            "🏙 <b>Cities</b>\n\nEach button shows places count and average score",
+		citiesTitle:            "🏙 <b>Cities</b>\n\nEach button shows the number of places",
 		citiesEmpty:            "🏙 No cities yet.\nShare your location or add the first place!",
 		cityTitle:              "🏆 <b>%s</b>",
 		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\n%d %s in the catalog — open the map or show the list in chat.",
@@ -884,7 +874,7 @@ var locales = map[domain.Lang]texts{
 		osmShawarmaUncertain:   "Unknown whether shawarma is on the menu",
 		osmFirstRatingFmt:      "First rating: %s",
 		unratedLine:            "☆ no ratings yet",
-		lastRatedSuffix:        " · last <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
+		lastRatedSuffix:        " · last <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		dishesTitle:            "\n<b>Dishes:</b>",
 		placeDishesTitle:       "🍽 <b>Dishes at \"%s\"</b>",
 		dishesEmpty:            "\nNo dishes yet — add the first one",
@@ -898,7 +888,7 @@ var locales = map[domain.Lang]texts{
 		wBtnRate:               "⭐ Rate",
 		wBtnChange:             "✏️ Change",
 		wSaving:                "Saving…",
-		wSavedPrefix:           "Your rating",
+		wSavedPrefix:           "My rating",
 		wDragHint:              "Drag slider →",
 		wNearbyHdr:             "📍 Near you",
 		wNearbyShortHdr:        "📍 Nearby",
@@ -931,7 +921,6 @@ var locales = map[domain.Lang]texts{
 		askNearbyText:          "Tap <b>“📍 Share location”</b> below.\n\nThe bot will find places nearby. It keeps your location in server memory for up to 10 minutes for repeat searches.\n\nYou can also choose a city without sharing your location.",
 	},
 	domain.LangKA: {
-		btnUseCity:             "ძიების ქალაქად არჩევა",
 		preferredCitySavedText: "ძიებისა და დამატებისთვის არჩეული ქალაქია <b>%s</b>.",
 		welcomeText: "👋 გამარჯობა! მე ვარ <b>შავომეტრი</b> 🌯\n" +
 			"გაჩვენებ, სად არის უკეთესი შაურმა\n\n" +
@@ -963,7 +952,7 @@ var locales = map[domain.Lang]texts{
 		botShortDesc:       "შაურმა ახლოს 🌯 თბილისის და სხვა ქალაქების ტოპ საშაურმეები, შეფასებები და ფასები.",
 		botDesc:            "🌯 სად არის ყველაზე გემრიელი შაურმა? ჰკითხე შავომეტრს. იპოვე საშაურმეები ახლოს თბილისსა და სხვა ქალაქებში, ნახე შეფასებები და ფასები, დაამატე საყვარელი ადგილი და შეაფასე.",
 		cmdNearbyDesc:      "საშაურმეები ჩემთან ახლოს",
-		cmdTopDesc:         "ქალაქები და ტოპ ობიექტები",
+		cmdTopDesc:         "ქალაქის საუკეთესო ობიექტები",
 		cmdSavedDesc:       "შენახული ობიექტები",
 		cmdMeDesc:          "ჩემი პროფილი და შეფასებები",
 		cmdAddDesc:         "ობიექტის დამატება",
@@ -983,23 +972,19 @@ var locales = map[domain.Lang]texts{
 
 		btnNearby:              "📍 ჩემთან ახლოს",
 		btnRetryNearby:         "📍 ხელახლა ძიება",
-		btnCities:              "🏙 ქალაქები",
+		btnTop:                 "🏆 საუკეთესო",
 		btnChooseCity:          "🏙 ქალაქის არჩევა",
 		chooseCityText:         "აირჩიე ქალაქი ქვემოთ მოცემული სიიდან.",
 		nearbyLoadingText:      "ვეძებ ობიექტებს ახლომახლო…",
-		btnAdd:                 "➕ ობიექტის დამატება",
+		btnAdd:                 "🌯 ახალი ადგილი",
 		btnLang:                "🌐 ენა",
 		btnProfile:             "👤 პროფილი",
-		btnTopAuthors:          "🏅 ქალაქის ავტორები",
 		btnRateLater:           "🔔 მოგვიანებით შეფასება",
 		btnCancelReminder:      "🔕 არ შემახსენო",
 		reminderSetText:        "🔔 2 საათში შეგახსენებ «%s»-ის შეფასებას. მხოლოდ ერთ შეტყობინებას გამოგიგზავნი.",
 		reminderSetMorningText: "🔔 დილით შეგახსენებ «%s»-ის შეფასებას, ღამით არ შეგაწუხებ. მხოლოდ ერთ შეტყობინებას გამოგიგზავნი.",
 		reminderCancelledText:  "🔕 შეხსენება გაუქმებულია",
 		reminderText:           "🌯 როგორი იყო «%s»? შეაფასე, სანამ შთაბეჭდილება ახალია.",
-		topAuthorsTitle:        "🏅 <b>%s — ავტორები</b>",
-		topAuthorsEmpty:        "ჯერ აქ არავინაა.",
-		topAuthorsHint:         "სიაში ხვდებიან ისინი, ვინც პროფილში სახელის ჩვენება ჩართო. რიცხვი — ამ ქალაქში ობიექტებისა და კერძების შეფასებებია.",
 		btnDeleteRating:        "🗑 შეფასების წაშლა",
 		btnConfirmDeleteRating: "🗑 დიახ, წაშალე",
 		askDeleteRatingText:    "🗑 წავშალო შენი შეფასება «%s» მიმოხილვასა და ფოტოსთან ერთად?",
@@ -1028,12 +1013,14 @@ var locales = map[domain.Lang]texts{
 		phYandexReviews:        "https://yandex.ru/maps/org/…/reviews/",
 		yandexUpdatedText:      "Yandex Maps-ის მიმოხილვების ბმული განახლდა.",
 		btnBack:                "← ობიექტზე",
-		btnBackCityTop:         "← ქალაქის რეიტინგზე",
 		btnBackCard:            "← ბარათზე",
 		btnBackDishCard:        "← კერძზე",
 		btnCancel:              "✖️ გაუქმება",
-		btnAllCities:           "ყველა ქალაქი",
+		btnAllCities:           "🏙 სხვა ქალაქი",
 		btnShowList:            "სიის ჩვენება",
+		btnCollapseList:        "სიის დაკეცვა",
+		btnOnlyConfirmed:       "მხოლოდ მენიუში შაურმით",
+		wOnlyConfirmed:         "მხოლოდ შაურმით",
 		btnShare:               "გაზიარება",
 		btnOpenInBot:           "🌯 გახსნა შავომეტრში",
 		inlineEmptyTitle:       "ვერაფერი მოიძებნა — ობიექტის დამატება",
@@ -1075,12 +1062,12 @@ var locales = map[domain.Lang]texts{
 		askMergeTargetText:     "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
 		mergeNoTargetsText:     "ამ ქალაქში გასაერთიანებელი სხვა ობიექტები არ არის",
 		rateSavedText:          "✅ შეფასება %s შენახულია",
-		myScoreLine:            "⭐ შენი შეფასება: <b>%s</b>",
+		myScoreLine:            "⭐ ჩემი შეფასება: <b>%s</b>",
 		reviewSavedText:        "✅ მიმოხილვა შენახულია",
 		placeSavedText:         "✅ ობიექტი დამატებულია. დაწერე პირველი შეფასება!",
 		dishSavedText:          "✅ კერძი დამატებულია",
 		dishPriceUpdatedText:   "✅ კერძის ფასი განახლდა",
-		priceUpdatedLine:       "💰 ფასი განახლდა <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
+		priceUpdatedLine:       "💰 ფასი განახლდა <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		toastPlaceSaved:        "🔖 დაემატა შენახულებში",
 		toastPlaceUnsaved:      "წაიშალა შენახულებიდან",
 		savedPlacesTitle:       "🔖 <b>მინდა გავსინჯო</b>",
@@ -1093,7 +1080,7 @@ var locales = map[domain.Lang]texts{
 			"➕ დამატებული ობიექტები: <b>%d</b>\n" +
 			"🧭 პირველი შეფასება: <b>%d</b>\n" +
 			"🔖 შენახული: <b>%d</b>\n\n" +
-			"სახელისა და ნიშნების ჩვენება მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში: <b>%s</b>",
+			"სახელისა და ნიშნების ჩვენება მიმოხილვებში და პირველაღმომჩენად: <b>%s</b>",
 		rankNames:               [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
 		nextRankFmt:             " · შემდეგი: «%s» %d შეფასებიდან",
 		badgeNames:              [domain.BadgeCount]string{"პირველაღმომჩენი", "ფოტომონადირე", "მიმომხილველი", "მენიუს მცოდნე", "მოგზაური", "კარტოგრაფი"},
@@ -1159,7 +1146,7 @@ var locales = map[domain.Lang]texts{
 		nearbyMapSummaryFmt:    "%s\n\nნაპოვნია %d %s — გახსენი რუკა ან აჩვენე სია ჩატში.",
 		nearbyUnratedHint:      "\n\n💡 ახლოს %d %s შეფასების გარეშეა. დაწერე პირველი შეფასება!",
 		nearbyEmpty:            "📍 ახლოს ობიექტები ვერ მოიძებნა. აირჩიე ქალაქი ან დაამატე ობიექტი.",
-		citiesTitle:            "🏙 <b>ქალაქები</b>\n\nღილაკზე — ობიექტების რაოდენობა და საშუალო შეფასება",
+		citiesTitle:            "🏙 <b>ქალაქები</b>\n\nღილაკზე — ობიექტების რაოდენობა",
 		citiesEmpty:            "🏙 ჯერ არცერთი ქალაქი არ არის.\nგააგზავნე მდებარეობა ან დაამატე პირველი ობიექტი!",
 		cityTitle:              "🏆 <b>%s</b>",
 		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\nკატალოგშია %d %s — გახსენი რუკა ან აჩვენე სია ჩატში.",
@@ -1171,7 +1158,7 @@ var locales = map[domain.Lang]texts{
 		osmShawarmaUncertain:   "უცნობია, არის თუ არა შაურმა მენიუში",
 		osmFirstRatingFmt:      "პირველი შეფასება: %s",
 		unratedLine:            "☆ ჯერ შეფასების გარეშე",
-		lastRatedSuffix:        " · ბოლო <tg-time unix=\"%d\" format=\"r\">%s</tg-time>",
+		lastRatedSuffix:        " · ბოლო <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		dishesTitle:            "\n<b>კერძები:</b>",
 		placeDishesTitle:       "🍽 <b>კერძები «%s»-ში</b>",
 		dishesEmpty:            "\nკერძები ჯერ არ არის — დაამატე პირველი",
@@ -1228,7 +1215,16 @@ func tr(lang domain.Lang) texts {
 
 func isCitiesButton(text string) bool {
 	for _, t := range locales {
-		if text == t.btnCities || text == t.btnChooseCity {
+		if text == t.btnChooseCity {
+			return true
+		}
+	}
+	return false
+}
+
+func isTopButton(text string) bool {
+	for _, t := range locales {
+		if text == t.btnTop {
 			return true
 		}
 	}

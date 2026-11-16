@@ -128,7 +128,6 @@ const (
 	DeepLinkNone  DeepLinkKind = ""
 	DeepLinkPlace DeepLinkKind = "p"
 	DeepLinkDish  DeepLinkKind = "d"
-	DeepLinkCity  DeepLinkKind = "c"
 	DeepLinkQR    DeepLinkKind = "q"
 )
 

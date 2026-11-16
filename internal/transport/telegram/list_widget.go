@@ -49,6 +49,11 @@ type listWidgetRow struct {
 	osmMenuUnknown bool
 }
 
+const (
+	sortSecondary     = 1
+	sortConfirmedOnly = 2
+)
+
 type listWidgetData struct {
 	Mode       string          `json:"m"`
 	Ref        string          `json:"r"`
@@ -60,7 +65,7 @@ type listWidgetData struct {
 	Total      int             `json:"n"`
 	Probe      int             `json:"p,omitempty"`
 	Err        string          `json:"e,omitempty"`
-	UI         *[10]string     `json:"u,omitempty"`
+	UI         *[11]string     `json:"u,omitempty"`
 	Items      []listWidgetRow `json:"x"`
 }
 
@@ -195,7 +200,7 @@ func listSortLabels(t texts, mode string) [2]string {
 func buildListChatData(spec listWidgetSpec, probe bool) string {
 	t := tr(spec.lang)
 	sorts := listSortLabels(t, spec.mode)
-	ui := [10]string{
+	ui := [11]string{
 		t.wTabPlaces,
 		t.wTabDishes,
 		sorts[0],
@@ -206,6 +211,7 @@ func buildListChatData(spec listWidgetSpec, probe bool) string {
 		t.fewRatings,
 		t.wWaitHint,
 		t.internalErrorText,
+		t.wOnlyConfirmed,
 	}
 	p := 0
 	if probe {
@@ -327,7 +333,7 @@ func parseListControls(tabStr, sortStr, pageStr string) (string, int, int, bool)
 		return "", 0, 0, false
 	}
 	sort, err := strconv.Atoi(sortStr)
-	if err != nil || (sort != 0 && sort != 1) {
+	if err != nil || sort < 0 || sort > sortSecondary|sortConfirmedOnly {
 		return "", 0, 0, false
 	}
 	page, err := strconv.Atoi(pageStr)
@@ -383,7 +389,8 @@ func (h *Handler) loadListPage(ctx context.Context, userID int64, lang domain.La
 	var rows []listWidgetRow
 	var safePage, total int
 	var err error
-	secondary := lq.sort == 1
+	secondary := lq.sort&sortSecondary != 0
+	confirmedOnly := lq.sort&sortConfirmedOnly != 0
 	extended := lq.mode == "nx"
 	var point domain.Point
 	if lq.mode != "c" {
@@ -396,7 +403,7 @@ func (h *Handler) loadListPage(ctx context.Context, userID int64, lang domain.La
 	switch {
 	case lq.mode == "c" && lq.tab == "p":
 		var places []domain.Place
-		places, safePage, total, err = h.catalog.CityPlacesPage(ctx, lq.city, secondary, lq.page)
+		places, safePage, total, err = h.catalog.CityPlacesPage(ctx, lq.city, secondary, confirmedOnly, lq.page)
 		rows = placeListRows(lang, places, false)
 	case lq.mode == "c" && lq.tab == "d":
 		var dishes []domain.Dish
@@ -404,7 +411,7 @@ func (h *Handler) loadListPage(ctx context.Context, userID int64, lang domain.La
 		rows = dishListRows(lang, dishes, false)
 	case (lq.mode == "n" || lq.mode == "nx") && lq.tab == "p":
 		var places []domain.Place
-		places, safePage, total, err = h.catalog.NearbyPlacesPage(ctx, point, extended, secondary, lq.page)
+		places, safePage, total, err = h.catalog.NearbyPlacesPage(ctx, point, extended, secondary, confirmedOnly, lq.page)
 		rows = placeListRows(lang, places, true)
 	default:
 		var dishes []domain.Dish
@@ -445,7 +452,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 			return
 		}
 		title = fmt.Sprintf(t.cityTitle, html.EscapeString(city.Name))
-		footer = cityListFooter(lang, h.username, city)
+		footer = cityListFooter(lang)
 		mapKey = ""
 		if city.HasMapPlaces {
 			mapKey = "city"

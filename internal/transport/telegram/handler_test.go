@@ -38,6 +38,7 @@ type fakeBotServer struct {
 	widgetErrDesc   string
 	editTextStatus  int
 	editTextErrDesc string
+	myNames         map[string]string // имена, которые отдаёт getMyName, по коду языка
 	bot             *bot.Bot
 }
 
@@ -69,6 +70,8 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			wDesc := fb.widgetErrDesc
 			editStatus := fb.editTextStatus
 			editTextErr := fb.editTextErrDesc
+			langCode, _ := body["language_code"].(string)
+			myName := fb.myNames[langCode]
 			fb.mu.Unlock()
 			if method == "sendWidget" && wStatus != 0 {
 				return &http.Response{
@@ -99,6 +102,9 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 				}
 			}
 			resp := `{"ok":true,"result":true}`
+			if method == "getMyName" {
+				resp = `{"ok":true,"result":{"name":` + jsonQuote(myName) + `}}`
+			}
 			if strings.HasPrefix(method, "send") || strings.HasPrefix(method, "editMessage") {
 				resp = `{"ok":true,"result":{"message_id":1,"date":1,"chat":{"id":1,"type":"private"}}}`
 			}
@@ -294,7 +300,6 @@ type stubCatalog struct {
 	yandexCalls      [][3]any
 	yandexErr        error
 	cityHasMapPlaces bool
-	authors          []domain.TopAuthor
 	preferred        int64
 	Catalog
 	places         []domain.Place
@@ -682,15 +687,11 @@ func (c *stubCatalog) AddPlace(_ context.Context, _, cityID int64, name, address
 	return id, nil
 }
 
-func (c *stubCatalog) CityTopAuthors(_ context.Context, cityID int64) (domain.City, []domain.TopAuthor, error) {
-	return domain.City{ID: cityID, Name: "Тбилиси", CountryCode: "GE"}, c.authors, nil
-}
-
 func (c *stubCatalog) CityTop(_ context.Context, cityID int64) (domain.City, []domain.Place, error) {
 	return domain.City{ID: cityID, Name: "Тбилиси", CountryCode: "GE", HasMapPlaces: c.cityHasMapPlaces}, c.places, nil
 }
 
-func (c *stubCatalog) CityPlacesPage(_ context.Context, _ int64, _ bool, page int) ([]domain.Place, int, int, error) {
+func (c *stubCatalog) CityPlacesPage(_ context.Context, _ int64, _, _ bool, page int) ([]domain.Place, int, int, error) {
 	start := min(page*catalog.ListPageSize, len(c.places))
 	return c.places[start:min(start+catalog.ListPageSize, len(c.places))], page, len(c.places), nil
 }
@@ -750,8 +751,8 @@ func TestSetupProfileAndCommands(t *testing.T) {
 	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h.SetupProfile(t.Context(), fb.bot)
 	setupCalls := fb.listCalls()
-	if len(setupCalls) != 15 {
-		t.Fatalf("ожидалось 15 вызовов настройки профиля и команд, получено %d", len(setupCalls))
+	if len(setupCalls) != 18 {
+		t.Fatalf("ожидалось 18 вызовов настройки профиля и команд, получено %d", len(setupCalls))
 	}
 
 	for _, cmd := range []string{"/help", "/nearby", "/top", "/add@shavometrbot"} {
@@ -764,8 +765,69 @@ func TestSetupProfileAndCommands(t *testing.T) {
 		})
 	}
 	allCalls := fb.listCalls()
-	if len(allCalls) != 20 || users.dialog.Step != domain.StepPlaceCity {
+	if len(allCalls) != 22 || users.dialog.Step != domain.StepPlaceCity {
 		t.Fatalf("неожиданная обработка команд: calls=%d step=%q", len(allCalls), users.dialog.Step)
+	}
+}
+
+func TestSetupProfileSetsNamesOnlyWhenChanged(t *testing.T) {
+	setNames := func(names map[string]string) map[string]string {
+		fb := newFakeBotServer(t)
+		fb.myNames = names
+		New(&stubUsers{lang: domain.LangEN}, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).SetupProfile(t.Context(), fb.bot)
+		got := map[string]string{}
+		for _, c := range fb.listCalls() {
+			if c.method == "setMyName" {
+				lc, _ := c.body["language_code"].(string)
+				got[lc], _ = c.body["name"].(string)
+			}
+		}
+		return got
+	}
+
+	// Имена уже стоят, а у ru нет своей локализации: имя не отправляется ни для одного языка.
+	if got := setNames(map[string]string{"": "Шавометр", "ru": "Шавометр", "en": tr(domain.LangEN).botName, "ka": tr(domain.LangKA).botName}); len(got) != 0 {
+		t.Fatalf("setMyName не нужен, отправлено %v", got)
+	}
+	// Старая ru-локализация убирается, устаревшее en обновляется, ka остаётся.
+	got := setNames(map[string]string{"": "Шавометр", "ru": "Шавометр: рейтинг шаурмы", "en": "old", "ka": tr(domain.LangKA).botName})
+	if len(got) != 2 || got["ru"] != "" || got["en"] != tr(domain.LangEN).botName {
+		t.Fatalf("ожидались ru (пустое) и en, отправлено %v", got)
+	}
+}
+
+func TestBestOpensRememberedCity(t *testing.T) {
+	if got := dominantCity([]domain.Place{{CityID: 2}, {CityID: 1}, {CityID: 1}}); got != 1 {
+		t.Fatalf("dominantCity = %d, ожидался город 1", got)
+	}
+	if got := dominantCity(nil); got != 0 {
+		t.Fatalf("без мест город не определяется, получено %d", got)
+	}
+
+	fb := newFakeBotServer(t)
+	cat := &stubCatalog{places: []domain.Place{{ID: 1, Name: "Шаурма", CityID: 1}}}
+	h := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	send := func(text string) apiCall {
+		h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &models.User{ID: 10}, Text: text,
+		}})
+		calls := fb.listCalls()
+		return calls[len(calls)-1]
+	}
+	msg := tr(domain.LangRU)
+	if last := send(msg.btnTop); !strings.Contains(fmt.Sprint(last.body["reply_markup"]), "c:1") || strings.Contains(fmt.Sprint(last.body["text"]), "Тбилиси") {
+		t.Fatalf("без города «Лучшие» должны открыть список городов: %+v", last)
+	}
+	send("/nearby")
+	h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+		Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &models.User{ID: 10}, Location: &models.Location{Latitude: 41.7, Longitude: 44.8},
+	}})
+	if cat.preferred != 1 {
+		t.Fatalf("поиск рядом не запомнил город найденных мест: %d", cat.preferred)
+	}
+	last := send(msg.btnTop)
+	if !strings.Contains(fmt.Sprint(last.body["text"]), "Тбилиси") || !strings.Contains(fmt.Sprint(last.body["reply_markup"]), "cities") {
+		t.Fatalf("с запомненным городом «Лучшие» должны открыть его топ с кнопкой смены города: %+v", last)
 	}
 }
 
@@ -1775,7 +1837,7 @@ func TestHandlerTextCatalogTabsAndPages(t *testing.T) {
 	dishes := click("l:c:1:d:1:0")
 	markup = fmt.Sprint(dishes.body["reply_markup"])
 	if dishes.method != "editMessageText" || dishes.body["message_id"] != "42" || !strings.Contains(fmt.Sprint(dishes.body["text"]), "Кафе &amp; гриль") ||
-		!strings.Contains(markup, "d:101") || !strings.Contains(markup, "l:c:1:d:0:0") || !strings.Contains(markup, "usec:1") {
+		!strings.Contains(markup, "d:101") || !strings.Contains(markup, "l:c:1:d:0:0") || !strings.Contains(markup, "cities") {
 		t.Fatalf("ожидалась текстовая вкладка блюд с сортировкой и кнопками: %+v", dishes)
 	}
 	fb.editTextErrDesc = "Bad Request: message is not modified"
@@ -2125,34 +2187,6 @@ func TestHandlerProfileMenuButton(t *testing.T) {
 		if len(calls) != 1 || !strings.Contains(fmt.Sprintf("%+v", calls), `"myr"`) {
 			t.Fatalf("%s: кнопка меню не открыла профиль: %+v", lang, calls)
 		}
-	}
-}
-
-func TestHandlerCityTopAuthors(t *testing.T) {
-	tests := []struct {
-		name    string
-		authors []domain.TopAuthor
-		want    string
-	}{
-		{name: "есть авторы", authors: []domain.TopAuthor{{Name: "<Костя>", Ratings: 12, Badges: []domain.Badge{domain.BadgePioneer}}, {Name: "Нино", Ratings: 3}}, want: "1. <b>&lt;Костя&gt;</b> 🧭 · ⭐ 12\n2. <b>Нино</b> · ⭐ 3"},
-		{name: "пусто", want: tr(domain.LangRU).topAuthorsEmpty},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			fb := newFakeBotServer(t)
-			h := New(&stubUsers{lang: domain.LangRU}, &stubCatalog{authors: tt.authors}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-			h.Handle(t.Context(), fb.bot, &models.Update{
-				CallbackQuery: &models.CallbackQuery{ID: "cb_ta", From: models.User{ID: 10}, Data: "ta:1"},
-			})
-			calls := fb.listCalls()
-			last := calls[len(calls)-1]
-			text, _ := last.body["text"].(string)
-			markup := fmt.Sprint(last.body["reply_markup"])
-			if !strings.Contains(text, tt.want) || !strings.Contains(text, tr(domain.LangRU).topAuthorsHint) ||
-				!strings.Contains(markup, `"c:1"`) || !strings.Contains(markup, tr(domain.LangRU).btnBackCityTop) {
-				t.Fatalf("неожиданный экран авторов города: %+v", last)
-			}
-		})
 	}
 }
 

@@ -268,7 +268,7 @@ func TestCatalogQueries(t *testing.T) {
 	if count, err := s.DailyContributions(ctx, 2, later.Add(time.Minute)); err != nil || count != 1 {
 		t.Fatalf("в счётчик должна попасть только смена цены на границе окна: %d, %v", count, err)
 	}
-	nPlaces, nTotal, err := s.NearbyPlacesPage(ctx, domain.Point{Lat: 55.75, Lon: 37.62}, true, 3000, prior, 0, 5)
+	nPlaces, nTotal, err := s.NearbyPlacesPage(ctx, domain.Point{Lat: 55.75, Lon: 37.62}, true, false, 3000, prior, 0, 5)
 	if err != nil || nTotal != 1 || len(nPlaces) != 1 || nPlaces[0].ID != near {
 		t.Fatalf("страница заведений рядом: %+v, total=%d, %v", nPlaces, nTotal, err)
 	}
@@ -276,7 +276,7 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil || ndTotal != 1 || len(nDishes) != 1 || nDishes[0].ID != dish || nDishes[0].Distance <= 0 {
 		t.Fatalf("страница блюд рядом: %+v, total=%d, %v", nDishes, ndTotal, err)
 	}
-	cPlaces, cpTotal, err := s.CityPlacesPage(ctx, city.ID, true, prior, 0, 2)
+	cPlaces, cpTotal, err := s.CityPlacesPage(ctx, city.ID, true, false, prior, 0, 2)
 	if err != nil || cpTotal != 3 || len(cPlaces) != 2 || cPlaces[0].ID != near {
 		t.Fatalf("страница заведений города: %+v, total=%d, %v", cPlaces, cpTotal, err)
 	}
@@ -287,9 +287,6 @@ func TestCatalogQueries(t *testing.T) {
 	c, err := s.PlaceCountry(ctx, near)
 	if err != nil || c.Currency != "RUB" || c.Digits != 2 {
 		t.Fatalf("страна заведения: %+v, %v", c, err)
-	}
-	if authors, err := s.CityTopAuthors(ctx, city.ID, 10); err != nil || len(authors) != 1 || authors[0].Name != "Автор" || authors[0].Ratings != 1 || !slices.Contains(authors[0].Badges, domain.BadgePioneer) {
-		t.Fatalf("топ авторов города (только с согласием на имя и с бейджами): %+v, %v", authors, err)
 	}
 	for _, place := range []int64{near, far} {
 		if err := s.SetRatingReminder(ctx, 1, place, now.Add(time.Hour)); err != nil {
@@ -328,7 +325,7 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("напоминание не должно возвращаться после удаления оценки: %+v, %v", due, err)
 	}
 	cities, err := s.Cities(ctx, "", 20)
-	if err != nil || len(cities) != 1 || cities[0].Places != 3 || cities[0].Rating != (domain.Rating{Score: 43, Count: 2}) {
+	if err != nil || len(cities) != 1 || cities[0].Places != 3 {
 		t.Fatalf("города: %+v, %v", cities, err)
 	}
 	if _, err := s.Place(ctx, 999); !errors.Is(err, domain.ErrNotFound) {
@@ -344,6 +341,18 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if saved, err := s.ToggleSavedPlace(ctx, 2, dupPlace, now); err != nil || !saved {
 		t.Fatalf("сохранение заведения: %v, %v", saved, err)
+	}
+	if _, _, err := s.UpsertUser(ctx, domain.User{ID: 4, FirstName: "Закладка"}, domain.LangRU, "", now); err != nil {
+		t.Fatal(err)
+	}
+	if saved, err := s.ToggleSavedPlace(ctx, 4, dupPlace, now); err != nil || !saved {
+		t.Fatalf("закладка перед оценкой: %v, %v", saved, err)
+	}
+	if err := s.RatePlace(ctx, dupPlace, 4, 40, since, 20, now); err != nil {
+		t.Fatal(err)
+	}
+	if saved, err := s.IsPlaceSaved(ctx, 4, dupPlace); err != nil || saved {
+		t.Fatalf("оценка должна снимать закладку: %v, %v", saved, err)
 	}
 	if _, _, err := s.UpsertUser(ctx, domain.User{ID: 3, FirstName: "Гость"}, domain.LangEN, "", now); err != nil {
 		t.Fatal(err)
@@ -502,17 +511,25 @@ func TestCatalogQueries(t *testing.T) {
 	if !osm.NeedsShawarmaConfirmation() {
 		t.Fatalf("сомнительное заведение должно быть в поиске с пометкой: %+v", osm)
 	}
-	osmNearby, _, err := s.NearbyPlacesPage(ctx, item.Point, false, 500, prior, 0, 10)
+	osmNearby, _, err := s.NearbyPlacesPage(ctx, item.Point, false, false, 500, prior, 0, 10)
 	if err != nil || !slices.ContainsFunc(osmNearby, func(p domain.Place) bool {
 		return p.ID == osm.ID && p.NeedsShawarmaConfirmation()
 	}) {
 		t.Fatalf("сомнительное заведение должно быть в списке рядом: %+v, %v", osmNearby, err)
 	}
-	osmCity, _, err := s.CityPlacesPage(ctx, city.ID, false, prior, 0, 20)
+	osmCity, _, err := s.CityPlacesPage(ctx, city.ID, false, false, prior, 0, 20)
 	if err != nil || !slices.ContainsFunc(osmCity, func(p domain.Place) bool {
 		return p.ID == osm.ID && p.NeedsShawarmaConfirmation()
 	}) {
 		t.Fatalf("сомнительное заведение должно быть в списке города: %+v, %v", osmCity, err)
+	}
+	confirmedNearby, _, err := s.NearbyPlacesPage(ctx, item.Point, false, true, 500, prior, 0, 10)
+	if err != nil || slices.ContainsFunc(confirmedNearby, func(p domain.Place) bool { return p.ID == osm.ID }) {
+		t.Fatalf("фильтр должен скрыть сомнительное заведение рядом: %+v, %v", confirmedNearby, err)
+	}
+	confirmedCity, confirmedTotal, err := s.CityPlacesPage(ctx, city.ID, false, true, prior, 0, 20)
+	if err != nil || slices.ContainsFunc(confirmedCity, func(p domain.Place) bool { return p.ID == osm.ID }) || confirmedTotal != len(confirmedCity) {
+		t.Fatalf("фильтр должен скрыть сомнительное заведение города и пересчитать итог: %+v, %d, %v", confirmedCity, confirmedTotal, err)
 	}
 	if err := s.RatePlace(ctx, osm.ID, 1, 40, now.Add(-24*time.Hour), 100, now); err != nil {
 		t.Fatal(err)
@@ -645,11 +662,11 @@ func TestCatalogQueries(t *testing.T) {
 		tbTop[3].ID != unrated || tbTop[3].Rating.Count != 0 {
 		t.Fatalf("байесовский топ города нарушен: %+v, err=%v", tbTop, err)
 	}
-	tbPage, _, err := s.CityPlacesPage(ctx, tbilisi.ID, false, prior, 0, 10)
+	tbPage, _, err := s.CityPlacesPage(ctx, tbilisi.ID, false, false, prior, 0, 10)
 	if err != nil || len(tbPage) != 4 || tbPage[0].ID != proven || tbPage[1].ID != oneFive || tbPage[2].ID != lowRated || tbPage[3].ID != unrated {
 		t.Fatalf("байесовская страница города нарушена: %+v, err=%v", tbPage, err)
 	}
-	tbNear, _, err := s.NearbyPlacesPage(ctx, tbPt, true, 3000, prior, 0, 10)
+	tbNear, _, err := s.NearbyPlacesPage(ctx, tbPt, true, false, 3000, prior, 0, 10)
 	if err != nil || len(tbNear) != 4 || tbNear[0].ID != proven || tbNear[1].ID != oneFive || tbNear[2].ID != lowRated || tbNear[3].ID != unrated {
 		t.Fatalf("байесовская сортировка рядом нарушена: %+v, err=%v", tbNear, err)
 	}
@@ -850,7 +867,7 @@ func TestNearbyAcrossAntimeridian(t *testing.T) {
 		if places, err := s.Nearby(ctx, point, 3000, prior, 10); err != nil || len(places) != 2 || places[1].Distance < 800 || places[1].Distance > 1000 {
 			t.Fatalf("точки рядом с %.2f: %+v, %v", lon, places, err)
 		}
-		if places, total, err := s.NearbyPlacesPage(ctx, point, false, 3000, prior, 0, 10); err != nil || len(places) != 2 || total != 2 {
+		if places, total, err := s.NearbyPlacesPage(ctx, point, false, false, 3000, prior, 0, 10); err != nil || len(places) != 2 || total != 2 {
 			t.Fatalf("страница заведений рядом с %.2f: %+v, %d, %v", lon, places, total, err)
 		}
 		if dishes, total, err := s.NearbyDishesPage(ctx, point, false, 3000, prior, 0, 10); err != nil || len(dishes) != 2 || total != 2 {

@@ -29,6 +29,8 @@ const placeJoins = `FROM places p
 	JOIN cities c ON c.id = p.city_id
 	LEFT JOIN place_ratings r ON r.place_id = p.id`
 
+const unconfirmedPlace = `coalesce(p.osm_id, 0) > 0 AND NOT p.osm_shawarma_tagged AND count(r.score) = 0`
+
 const visiblePlaceID = `p.id = COALESCE((SELECT merged_into FROM places WHERE id = $1), $1) AND p.hidden_at IS NULL`
 
 func bayesianOrder(weightParam, scoreParam int) string {
@@ -146,7 +148,7 @@ func (s *Store) Nearby(ctx context.Context, p domain.Point, radiusM int, prior d
 	return scanPlaces(rows)
 }
 
-func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
+func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating, confirmedOnly bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
 	dLat, dLon := nearbyBounds(p.Lat, radiusM)
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, round(d.m)::int, count(*) OVER() `+placeJoins+`
 		CROSS JOIN LATERAL (SELECT 6371000 * 2 * asin(sqrt(
@@ -156,9 +158,10 @@ func (s *Store) NearbyPlacesPage(ctx context.Context, p domain.Point, byRating b
 		WHERE p.hidden_at IS NULL AND `+nearbyPointFilter+`
 			AND d.m <= $5
 		GROUP BY p.id, c.name, d.m
+		HAVING NOT ($11 AND `+unconfirmedPlace+`)
 		ORDER BY CASE WHEN NOT $6 THEN d.m END ASC NULLS LAST,
 			count(r.score) = 0, `+bayesianOrder(9, 10)+`, count(r.score) DESC, d.m ASC, p.name, p.id
-		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset, prior.Weight, int64(prior.Score))
+		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset, prior.Weight, int64(prior.Score), confirmedOnly)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -257,13 +260,14 @@ func (s *Store) TopRatedPlaces(ctx context.Context, preferredCityID int64, prior
 	return scanPlaces(rows)
 }
 
-func (s *Store) CityPlacesPage(ctx context.Context, cityID int64, byCount bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
+func (s *Store) CityPlacesPage(ctx context.Context, cityID int64, byCount, confirmedOnly bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0, count(*) OVER() `+placeJoins+`
 		WHERE p.city_id = $1 AND p.hidden_at IS NULL
 		GROUP BY p.id, c.name
+		HAVING NOT ($7 AND `+unconfirmedPlace+`)
 		ORDER BY CASE WHEN $2 THEN count(r.score) ELSE 0 END DESC,
 			count(r.score) = 0, `+bayesianOrder(5, 6)+`, count(r.score) DESC, p.name, p.id
-		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset, prior.Weight, int64(prior.Score))
+		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset, prior.Weight, int64(prior.Score), confirmedOnly)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -294,7 +298,7 @@ const cityNameMatch = `(c.name ILIKE $1 ESCAPE '\' OR EXISTS (
 
 func (s *Store) Cities(ctx context.Context, query string, limit int) ([]domain.CityStat, error) {
 	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.country_code,
-			count(DISTINCT p.id), coalesce(round(avg(r.score))::int, 0), count(r.score)
+			count(DISTINCT p.id)
 		FROM cities c
 		LEFT JOIN places p ON p.city_id = c.id AND p.hidden_at IS NULL
 		LEFT JOIN place_ratings r ON r.place_id = p.id
@@ -309,7 +313,7 @@ func (s *Store) Cities(ctx context.Context, query string, limit int) ([]domain.C
 	var out []domain.CityStat
 	for rows.Next() {
 		var c domain.CityStat
-		if err := rows.Scan(&c.ID, &c.Name, &c.CountryCode, &c.Places, &c.Rating.Score, &c.Rating.Count); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.CountryCode, &c.Places); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -927,51 +931,6 @@ func (s *Store) PlacePioneer(ctx context.Context, placeID int64) (string, []doma
 	return name, prof.Badges(), nil
 }
 
-func (s *Store) CityTopAuthors(ctx context.Context, cityID int64, limit int) ([]domain.TopAuthor, error) {
-	rows, err := s.pool.Query(ctx, `WITH top_authors AS (
-			SELECT u.telegram_id AS user_id, coalesce(nullif(u.first_name, ''), u.username) AS name, count(*)::int AS ratings
-			FROM (
-				SELECT pr.user_id
-				FROM place_ratings pr
-				JOIN places p ON p.id = pr.place_id
-				WHERE p.city_id = $1 AND p.hidden_at IS NULL
-				UNION ALL
-				SELECT dr.user_id
-				FROM dish_ratings dr
-				JOIN dishes d ON d.id = dr.dish_id
-				JOIN places p ON p.id = d.place_id
-				WHERE p.city_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-			) r
-			JOIN users u ON u.telegram_id = r.user_id
-			WHERE u.public_name AND (u.first_name <> '' OR u.username <> '')
-			GROUP BY u.telegram_id
-			ORDER BY count(*) DESC, u.telegram_id
-			LIMIT $2
-		)
-		SELECT ta.name, ta.ratings,
-			bp.places_added, bp.pioneered_count, bp.photo_reviews_count, bp.text_reviews_count, bp.dish_ratings_count, bp.cities_rated_count
-		FROM top_authors ta
-		CROSS JOIN LATERAL (`+authorBadgeSubquery("ta.user_id")+`) bp
-		ORDER BY ta.ratings DESC, ta.user_id`, cityID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []domain.TopAuthor
-	for rows.Next() {
-		var a domain.TopAuthor
-		var prof domain.AuthorProfile
-		if err := rows.Scan(&a.Name, &a.Ratings,
-			&prof.PlacesAdded, &prof.PioneeredCount, &prof.PhotoReviewsCount,
-			&prof.TextReviewsCount, &prof.DishRatingsCount, &prof.CitiesRatedCount); err != nil {
-			return nil, err
-		}
-		a.Badges = prof.Badges()
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
-
 func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error) {
 	rows, err := s.pool.Query(ctx, `SELECT is_place, id, name, ctx_name, score
 		FROM (
@@ -1138,6 +1097,9 @@ func (s *Store) rate(ctx context.Context, t ratingTable, target string, id, user
 	if t == placeRatings {
 		if _, err := tx.Exec(ctx, `DELETE FROM rating_reminders WHERE user_id = $1 AND place_id = $2`, userID, id); err != nil {
 			return fmt.Errorf("отмена напоминания после оценки: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM saved_places WHERE user_id = $1 AND place_id = $2`, userID, id); err != nil {
+			return fmt.Errorf("снятие закладки после оценки: %w", err)
 		}
 	}
 	return tx.Commit(ctx)

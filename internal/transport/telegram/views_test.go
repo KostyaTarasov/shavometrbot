@@ -37,7 +37,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 	lang := domain.LangRU
 	p := domain.Place{ID: 1, OSMID: 9, Name: "Kebab", CityName: "Тбилиси"}
 	items := []domain.Place{p}
-	warning := "Нет данных о шаурме в меню"
+	warning := "Неизвестно, есть ли шаурма в меню"
 	list, _ := placeList(lang, "", items, true)
 	for _, got := range []string{
 		list,
@@ -83,7 +83,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") || !strings.Contains(v.text, "Первооткрыватель: <b>&lt;b&gt;Костя&lt;/b&gt;</b>") {
 		t.Errorf("текст или имя первооткрывателя не экранированы: %s", v.text)
 	}
-	wantFreshness := `последняя <tg-time unix="1794571200" format="r">13.11.2026</tg-time>`
+	wantFreshness := `последняя <tg-time unix="1794571200" format="d">13.11.2026</tg-time>`
 	if !strings.Contains(v.text, "★ <b>4.4</b> · 2 оценки · "+wantFreshness) {
 		t.Errorf("нет рейтинга или свежести: %s", v.text)
 	}
@@ -98,7 +98,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Point:    &domain.Point{Lat: 55.75, Lon: 37.62},
 		Reviews:  []domain.Review{{UserID: 7, Author: "Костя", Score: 48, Text: "Отлично", PhotoFileID: "ph1"}},
 	}, nil, 48, true, true)
-	if !strings.Contains(adminView.text, "Твоя оценка: <b>4.8</b>") {
+	if !strings.Contains(adminView.text, "Моя оценка: <b>4.8</b>") {
 		t.Fatalf("ожидался показ своей оценки в карточке заведения: %s", adminView.text)
 	}
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
@@ -149,15 +149,15 @@ func TestMergeViewExcludesSourcePlace(t *testing.T) {
 
 func TestCitiesViewShowsEmptyCities(t *testing.T) {
 	v := citiesView(domain.LangRU, []domain.CityStat{
-		{City: domain.City{ID: 1, Name: "Москва"}, Places: 12, Rating: domain.Rating{Score: 43, Count: 30}},
+		{City: domain.City{ID: 1, Name: "Москва"}, Places: 12},
 		{City: domain.City{ID: 2, Name: "Тбилиси"}, Places: 3},
 		{City: domain.City{ID: 3, Name: "Ереван"}},
 	})
-	if strings.Contains(v.text, "скобках") || !strings.Contains(v.text, "число заведений и средняя оценка") {
+	if strings.Contains(v.text, "скобках") || !strings.Contains(v.text, "На кнопке — число заведений") {
 		t.Fatalf("некорректная подпись списка городов: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	want := []string{"Москва · 12 мест · ★4.3", "Тбилиси · 3 места · пока без оценок", "Ереван · пока нет заведений"}
+	want := []string{"Москва · 12 мест", "Тбилиси · 3 места", "Ереван · пока нет заведений"}
 	for i, w := range want {
 		if rows[i][0].Text != w {
 			t.Errorf("строка %d = %q, want %q", i, rows[i][0].Text, w)
@@ -238,11 +238,8 @@ func TestCityNavigationRows(t *testing.T) {
 			v := cityView(lang, "shavometrbot", city, []domain.Place{{ID: 1, Name: "Шаурма"}}, 1, compact)
 			for _, markup := range []models.ReplyMarkup{v.markup, v.widgetMarkup} {
 				rows := markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-				if len(rows) < 3 {
-					t.Fatalf("%s: нет строк навигации города", lang)
-				}
-				choose, links := rows[len(rows)-3], rows[len(rows)-2]
-				if len(choose) != 1 || choose[0].CallbackData != "usec:1" || len(links) != 2 || links[0].CallbackData != "cities" || links[1].URL == "" {
+				last := rows[len(rows)-1]
+				if len(last) != 1 || last[0].CallbackData != "cities" {
 					t.Fatalf("%s: неверное расположение кнопок города: %v", lang, rows)
 				}
 			}
@@ -531,13 +528,6 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		t.Fatalf("у анонимного автора Гость не должно быть иконок бейджей: %s", card.text)
 	}
 
-	authors := topAuthorsView(domain.LangEN, domain.City{ID: 1, Name: "Tbilisi"}, []domain.TopAuthor{
-		{Name: "Kostya", Ratings: 12, Badges: []domain.Badge{domain.BadgeTraveler, domain.BadgeDishCritic}},
-	})
-	if !strings.Contains(authors.text, "1. <b>Kostya</b> 🗺🍽 · ⭐ 12") {
-		t.Fatalf("ожидались компактные иконки бейджей в авторах города: %s", authors.text)
-	}
-
 	one := badgeUnlockedView(domain.LangKA, []domain.Badge{domain.BadgePioneer})
 	if one.text != "🎉 <b>ახალი ნიშანი:</b> 🧭 პირველაღმომჩენი" {
 		t.Fatalf("неожиданное поздравление с одним бейджем: %s", one.text)
@@ -680,16 +670,16 @@ func TestCommandHelpUsesGELanguageLabel(t *testing.T) {
 	}
 }
 
-func TestPlaceActionsShowsYandexReviewsOnlyWithLink(t *testing.T) {
+func TestPlaceActionsYandexLinkFallsBackToSearch(t *testing.T) {
 	place := domain.Place{ID: 1, Name: "Шаурма", CityName: "Тбилиси"}
 	rows := placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows[1]) != 1 || rows[1][0].Text != tr(domain.LangRU).btnGoogleReviews {
-		t.Fatalf("без ссылки должен остаться только переход в Google: %v", rows[1])
+	if len(rows[1]) != 2 || rows[1][1].Text != tr(domain.LangRU).btnYandexReviews || !strings.HasPrefix(rows[1][1].URL, yandexMapsSearchURL) {
+		t.Fatalf("без ссылки ожидался поиск в Яндекс Картах: %v", rows[1])
 	}
 	place.YandexReviewsURL = "https://yandex.ru/maps/org/shawarma/123456789/reviews/"
 	rows = placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	if len(rows[1]) != 2 || rows[1][1].URL != place.YandexReviewsURL || rows[1][1].Text != tr(domain.LangRU).btnYandexReviews {
-		t.Fatalf("ожидался переход в Яндекс Карты рядом с Google: %v", rows[1])
+		t.Fatalf("ожидалась сохранённая ссылка Яндекс Карт: %v", rows[1])
 	}
 }
 

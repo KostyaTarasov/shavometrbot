@@ -61,7 +61,7 @@ type Catalog interface {
 	SetPreferredCity(ctx context.Context, userID, cityID int64) error
 	FindCities(ctx context.Context, query string) ([]domain.CityStat, error)
 	Nearby(ctx context.Context, p domain.Point) ([]domain.Place, bool, error)
-	NearbyPlacesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Place, int, int, error)
+	NearbyPlacesPage(ctx context.Context, p domain.Point, extended, byRating, confirmedOnly bool, page int) ([]domain.Place, int, int, error)
 	NearbyDishesPage(ctx context.Context, p domain.Point, extended, byRating bool, page int) ([]domain.Dish, int, int, error)
 	Search(ctx context.Context, userID int64, query string) ([]domain.Place, []domain.Dish, error)
 	InlineSearch(ctx context.Context, userID int64, query string, loc *domain.Point) ([]domain.Place, []domain.Dish, error)
@@ -94,13 +94,12 @@ type Catalog interface {
 	PickPlaceComparison(ctx context.Context, userID, excludeA, excludeB int64) (domain.UserRating, domain.UserRating, bool, error)
 	ApplyPlaceComparison(ctx context.Context, userID, winnerID, loserID int64, version string) (domain.UserRating, domain.UserRating, error)
 	PickPlacePivot(ctx context.Context, userID, targetPlaceID int64, low, high domain.Score) (domain.UserRating, bool, error)
-	CityTopAuthors(ctx context.Context, cityID int64) (domain.City, []domain.TopAuthor, error)
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	Cities(context.Context) ([]domain.CityStat, error)
 	City(ctx context.Context, id int64) (domain.City, error)
 	CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error)
-	CityPlacesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Place, int, int, error)
+	CityPlacesPage(ctx context.Context, cityID int64, byCount, confirmedOnly bool, page int) ([]domain.Place, int, int, error)
 	CityDishesPage(ctx context.Context, cityID int64, byCount bool, page int) ([]domain.Dish, int, int, error)
 	HidePlace(ctx context.Context, placeID int64) error
 	UnhidePlace(ctx context.Context, placeID int64) error
@@ -173,9 +172,7 @@ func (h *Handler) SetupProfile(ctx context.Context, b *bot.Bot) {
 			h.logger.WarnContext(ctx, "не удалось обновить меню команд", ErrorAttrs(err, "event", "bot_commands_failed", "lang", item.code)...)
 		}
 		if item.code != "" {
-			if _, err := b.SetMyName(ctx, &bot.SetMyNameParams{Name: t.botName, LanguageCode: item.code}); err != nil {
-				h.logger.WarnContext(ctx, "не удалось обновить имя бота", ErrorAttrs(err, "event", "bot_profile_failed", "lang", item.code)...)
-			}
+			h.syncName(ctx, b, item.code, t.botName)
 		}
 		if _, err := b.SetMyShortDescription(ctx, &bot.SetMyShortDescriptionParams{ShortDescription: t.botShortDesc, LanguageCode: item.code}); err != nil {
 			h.logger.WarnContext(ctx, "не удалось обновить короткое описание бота", ErrorAttrs(err, "event", "bot_profile_failed", "lang", item.code)...)
@@ -183,6 +180,24 @@ func (h *Handler) SetupProfile(ctx context.Context, b *bot.Bot) {
 		if _, err := b.SetMyDescription(ctx, &bot.SetMyDescriptionParams{Description: t.botDesc, LanguageCode: item.code}); err != nil {
 			h.logger.WarnContext(ctx, "не удалось обновить описание бота", ErrorAttrs(err, "event", "bot_profile_failed", "lang", item.code)...)
 		}
+	}
+}
+
+// syncName ставит имя только при отличии: setMyName быстро упирается в лимит Telegram (часы), а каждый деплой перезапускает бота.
+// Пустое want убирает локализацию, если она отличается от имени по умолчанию.
+func (h *Handler) syncName(ctx context.Context, b *bot.Bot, code, want string) {
+	if cur, err := b.GetMyName(ctx, &bot.GetMyNameParams{LanguageCode: code}); err == nil {
+		if want != "" && cur.Name == want {
+			return
+		}
+		if want == "" {
+			if def, err := b.GetMyName(ctx, &bot.GetMyNameParams{}); err == nil && cur.Name == def.Name {
+				return
+			}
+		}
+	}
+	if _, err := b.SetMyName(ctx, &bot.SetMyNameParams{Name: want, LanguageCode: code}); err != nil {
+		h.logger.WarnContext(ctx, "не удалось обновить имя бота", ErrorAttrs(err, "event", "bot_profile_failed", "lang", code)...)
 	}
 }
 
@@ -213,7 +228,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 				}
 				return
 			}
-			if strings.HasPrefix(q.Data, "ct:") || strings.HasPrefix(q.Data, "nt:") {
+			if strings.HasPrefix(q.Data, "ct:") || strings.HasPrefix(q.Data, "nt:") || strings.HasPrefix(q.Data, "cc:") || strings.HasPrefix(q.Data, "nc:") {
 				h.onShowList(ctx, b, q, lang)
 				return
 			}
@@ -336,12 +351,16 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, langView(lang))
 		return
-	case command == "/top" || isCitiesButton(text):
+	case isCitiesButton(text):
 		if d.Step == domain.StepNearby {
 			h.send(ctx, b, userID, view{text: t.chooseCityText, markup: mainMenu(lang)})
 		}
 		h.reset(ctx, userID)
 		h.cities(ctx, b, userID, lang)
+		return
+	case command == "/top" || isTopButton(text):
+		h.reset(ctx, userID)
+		h.best(ctx, b, userID, lang)
 		return
 	case command == "/saved":
 		h.reset(ctx, userID)
@@ -494,16 +513,10 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		if err := h.showCityErr(ctx, b, userID, lang, id); err != nil {
 			h.fail(ctx, b, userID, lang, err)
 		}
+	case "top":
+		h.best(ctx, b, userID, lang)
 	case "nearby":
 		h.requestNearby(ctx, b, userID, lang)
-	case "ta":
-		city, authors, err := h.catalog.CityTopAuthors(ctx, id)
-		if err != nil {
-			h.fail(ctx, b, userID, lang, err)
-			return
-		}
-		h.logger.InfoContext(ctx, "загружен топ авторов города", "event", "city_authors_loaded", "user_id", userID, "city_id", id, "result_count", len(authors))
-		h.send(ctx, b, userID, topAuthorsView(lang, city, authors))
 	case "usec", "addc":
 		if action == "addc" && h.dialog(ctx, userID).Step != domain.StepPlaceCity {
 			return
@@ -847,13 +860,14 @@ func (h *Handler) loadNearbyView(ctx context.Context, userID int64, lang domain.
 		return view{}, err
 	}
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
+	h.rememberCity(ctx, userID, dominantCity(places))
 	if ref == "" {
 		ref = h.users.SaveNearby(userID, p)
 	}
 	total := len(places)
 	if len(places) > 0 {
 		if len(places) >= catalog.ListLimit {
-			if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, extended, false, 0); pErr == nil && cnt > total {
+			if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, extended, false, false, 0); pErr == nil && cnt > total {
 				total = cnt
 			}
 		}
@@ -893,6 +907,45 @@ func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		return
 	}
 	h.send(ctx, b, userID, citiesView(lang, cities))
+}
+
+// best открывает топ текущего города, а без города — список городов.
+func (h *Handler) best(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	city, err := h.catalog.PreferredCity(ctx, userID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	if city.ID == 0 {
+		h.cities(ctx, b, userID, lang)
+		return
+	}
+	if err := h.showCityErr(ctx, b, userID, lang, city.ID); err != nil {
+		h.fail(ctx, b, userID, lang, err)
+	}
+}
+
+// rememberCity запоминает текущий город пользователя; сбой не мешает показать результат.
+func (h *Handler) rememberCity(ctx context.Context, userID, cityID int64) {
+	if cityID <= 0 {
+		return
+	}
+	if err := h.catalog.SetPreferredCity(ctx, userID, cityID); err != nil {
+		h.logger.WarnContext(ctx, "не удалось запомнить город", ErrorAttrs(err, "event", "city_remember_failed", "city_id", cityID)...)
+	}
+}
+
+// dominantCity возвращает город, к которому относится больше всего найденных мест; 0, если мест нет.
+func dominantCity(places []domain.Place) int64 {
+	count := map[int64]int{}
+	var best int64
+	for _, p := range places {
+		count[p.CityID]++
+		if count[p.CityID] > count[best] {
+			best = p.CityID
+		}
+	}
+	return best
 }
 
 func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, query string) {
@@ -1426,8 +1479,6 @@ func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, la
 		err = h.showPlaceErr(ctx, b, userID, lang, link.ID)
 	case domain.DeepLinkDish:
 		err = h.showDishErr(ctx, b, userID, lang, link.ID)
-	case domain.DeepLinkCity:
-		err = h.showCityErr(ctx, b, userID, lang, link.ID)
 	}
 	if errors.Is(err, domain.ErrNotFound) {
 		h.send(ctx, b, userID, view{text: tr(lang).welcomeText, markup: mainMenu(lang)})
@@ -1497,7 +1548,7 @@ func (h *Handler) loadCityView(ctx context.Context, userID int64, lang domain.La
 	}
 	total := len(places)
 	if len(places) >= catalog.ListLimit {
-		if _, _, cnt, pErr := h.catalog.CityPlacesPage(ctx, id, false, 0); pErr == nil && cnt > total {
+		if _, _, cnt, pErr := h.catalog.CityPlacesPage(ctx, id, false, false, 0); pErr == nil && cnt > total {
 			total = cnt
 		}
 	}
@@ -1517,30 +1568,45 @@ func (h *Handler) onShowList(ctx context.Context, b *bot.Bot, q *models.Callback
 	userID := q.From.ID
 	action, arg, _ := strings.Cut(q.Data, ":")
 	switch action {
-	case "ct":
+	case "ct", "cc":
 		id, err := strconv.ParseInt(arg, 10, 64)
 		if err != nil || id <= 0 {
 			return
 		}
-		v, err := h.loadCityView(ctx, userID, lang, id, true)
+		expand := action == "ct"
+		v, err := h.loadCityView(ctx, userID, lang, id, expand)
 		if err != nil {
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
+		if expand {
+			v = withCollapse(v, lang, "cc:"+arg)
+		}
 		h.updateListText(ctx, b, q, v)
-	case "nt":
+	case "nt", "nc":
 		point, ok := h.users.NearbyPoint(userID, arg)
 		if !ok {
 			h.updateListText(ctx, b, q, nearbyExpiredView(lang))
 			return
 		}
-		v, err := h.loadNearbyView(ctx, userID, lang, point, arg, true)
+		expand := action == "nt"
+		v, err := h.loadNearbyView(ctx, userID, lang, point, arg, expand)
 		if err != nil {
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
+		if expand {
+			v = withCollapse(v, lang, "nc:"+arg)
+		}
 		h.updateListText(ctx, b, q, v)
 	}
+}
+
+func withCollapse(v view, lang domain.Lang, data string) view {
+	if m, ok := v.markup.(*models.InlineKeyboardMarkup); ok {
+		m.InlineKeyboard = append(m.InlineKeyboard, button(tr(lang).btnCollapseList, data))
+	}
+	return v
 }
 
 func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {

@@ -147,7 +147,7 @@ func TestRegisterSource(t *testing.T) {
 		{"q_42", "qr_42"},
 		{"q_0", ""},
 		{"d_7", "share"},
-		{"c_15", "share"},
+		{"c_15", ""},
 		{"p_0", ""},
 		{"p_-1", ""},
 		{"p_01", ""},

@@ -296,7 +296,10 @@ func TestParseListAndOpenWidgetQuery(t *testing.T) {
 	if lq, ok := parseListWidgetQuery("l:nx:ABCDEFGHIJKLMNOPQRSTUVWXYZ:d:1:0"); !ok || lq.mode != "nx" || lq.tab != "d" || lq.sort != 1 {
 		t.Fatalf("разбор расширенного запроса рядом: %+v, %v", lq, ok)
 	}
-	for _, bad := range []string{"", "l:c:0:p:0:0", "l:c:7:x:0:0", "l:c:7:p:2:0", "l:n:999999:0:p:0:0", strings.Repeat("a", 65)} {
+	if lq, ok := parseListWidgetQuery("l:c:7:p:3:0"); !ok || lq.sort != sortSecondary|sortConfirmedOnly {
+		t.Fatalf("разбор фильтра вместе с сортировкой: %+v, %v", lq, ok)
+	}
+	for _, bad := range []string{"", "l:c:0:p:0:0", "l:c:7:x:0:0", "l:c:7:p:4:0", "l:n:999999:0:p:0:0", strings.Repeat("a", 65)} {
 		if _, ok := parseListWidgetQuery(bad); ok {
 			t.Errorf("ожидался отказ для %q", bad)
 		}
@@ -312,5 +315,22 @@ func TestParseListAndOpenWidgetQuery(t *testing.T) {
 	trimmed := widgetCaption(longText)
 	if utf8.RuneCountInString(trimmed) > maxCaptionRunes || !strings.HasPrefix(trimmed, "🏆 <b>Тбилиси</b>") {
 		t.Fatalf("некорректная обрезка подписи виджета: len=%d text=%q", utf8.RuneCountInString(trimmed), trimmed)
+	}
+}
+
+func TestListControlsOnlyConfirmedToggle(t *testing.T) {
+	rows := listControls(domain.LangRU, listWidgetData{Mode: "c", Ref: "7", Tab: "p", Sort: sortSecondary, Total: 5})
+	chip := rows[2][0]
+	if chip.Text != tr(domain.LangRU).btnOnlyConfirmed || chip.CallbackData != "l:c:7:p:3:0" {
+		t.Fatalf("фильтр выключен, ожидалось включение с сохранением сортировки: %+v", chip)
+	}
+	rows = listControls(domain.LangRU, listWidgetData{Mode: "c", Ref: "7", Tab: "p", Sort: sortConfirmedOnly, Total: 5})
+	if rows[1][0].CallbackData != "l:c:7:p:3:0" || !strings.HasPrefix(rows[2][0].Text, "✓ ") || rows[2][0].CallbackData != "l:c:7:p:0:0" {
+		t.Fatalf("фильтр включён: сортировка не должна его сбрасывать, повторное нажатие выключает: %+v", rows)
+	}
+	for _, row := range listControls(domain.LangRU, listWidgetData{Mode: "c", Ref: "7", Tab: "d", Total: 5}) {
+		if row[0].Text == tr(domain.LangRU).btnOnlyConfirmed {
+			t.Fatal("на вкладке блюд фильтр не нужен")
+		}
 	}
 }

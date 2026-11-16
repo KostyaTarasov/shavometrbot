@@ -20,13 +20,11 @@ type fakeRepo struct {
 	city          domain.GeoCity
 	hidden        []int64
 	deleted       [][2]int64
-	authorsCityID int64
 	reminderDue   time.Time
 	reminderErr   error
 	dueNow        time.Time
 	dueLimit      int
 	redirectedID  int64
-	authorsLimit  int
 	unhidden      []int64
 	merged        [2]int64
 	upsertCityID  int64
@@ -164,11 +162,6 @@ func (f *fakeRepo) CancelRatingReminder(_ context.Context, userID, placeID int64
 func (f *fakeRepo) TakeDueRatingReminders(_ context.Context, now time.Time, limit int) ([]domain.RatingReminder, error) {
 	f.dueNow, f.dueLimit = now, limit
 	return []domain.RatingReminder{{UserID: 7, Lang: domain.LangKA, PlaceID: 3, PlaceName: "Шаурма №1"}}, f.reminderErr
-}
-
-func (f *fakeRepo) CityTopAuthors(_ context.Context, cityID int64, limit int) ([]domain.TopAuthor, error) {
-	f.authorsCityID, f.authorsLimit = cityID, limit
-	return []domain.TopAuthor{{Name: "Костя", Ratings: 2}}, nil
 }
 
 func (f *fakeRepo) City(_ context.Context, id int64) (domain.City, error) {
@@ -715,7 +708,7 @@ func (f *fakeRepo) Nearby(_ context.Context, _ domain.Point, radiusM int, prior 
 	return out, nil
 }
 
-func (f *fakeRepo) NearbyPlacesPage(_ context.Context, _ domain.Point, _ bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
+func (f *fakeRepo) NearbyPlacesPage(_ context.Context, _ domain.Point, _, _ bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
 	f.nearbyRadii = append(f.nearbyRadii, radiusM)
 	f.prior = prior
 	return slicePage(f.places, offset, limit)
@@ -727,7 +720,7 @@ func (f *fakeRepo) NearbyDishesPage(_ context.Context, _ domain.Point, _ bool, r
 	return slicePage(f.dishes, offset, limit)
 }
 
-func (f *fakeRepo) CityPlacesPage(_ context.Context, _ int64, _ bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
+func (f *fakeRepo) CityPlacesPage(_ context.Context, _ int64, _, _ bool, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error) {
 	f.prior = prior
 	return slicePage(f.places, offset, limit)
 }
@@ -778,7 +771,7 @@ func TestPagedLists(t *testing.T) {
 	}
 	for _, tt := range cityTests {
 		t.Run(tt.name, func(t *testing.T) {
-			items, gotPage, gotTot, err := svc.CityPlacesPage(t.Context(), tt.cityID, false, tt.page)
+			items, gotPage, gotTot, err := svc.CityPlacesPage(t.Context(), tt.cityID, false, false, tt.page)
 			if tt.ok != (err == nil) {
 				t.Fatalf("ошибка %v", err)
 			}
@@ -794,7 +787,7 @@ func TestPagedLists(t *testing.T) {
 		})
 	}
 
-	if _, _, _, err := svc.NearbyPlacesPage(t.Context(), domain.Point{Lat: 95, Lon: 0}, false, false, 0); !errors.Is(err, domain.ErrValidation) {
+	if _, _, _, err := svc.NearbyPlacesPage(t.Context(), domain.Point{Lat: 95, Lon: 0}, false, false, false, 0); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("ожидалась валидация координат: %v", err)
 	}
 	dishes, gotPage, gotTot, err := svc.NearbyDishesPage(t.Context(), domain.Point{Lat: 41.7, Lon: 44.8}, true, true, 3)
@@ -1020,32 +1013,6 @@ func TestDeleteOwnRating(t *testing.T) {
 			}
 			if !slices.Equal(repo.deleted, want) {
 				t.Fatalf("удалено в хранилище: %v, ожидалось %v", repo.deleted, want)
-			}
-		})
-	}
-}
-
-func TestCityTopAuthors(t *testing.T) {
-	tests := []struct {
-		name    string
-		cityID  int64
-		wantErr bool
-	}{
-		{name: "город из каталога", cityID: 4},
-		{name: "некорректный город", cityID: 0, wantErr: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := &fakeRepo{}
-			c, authors, err := New(repo).CityTopAuthors(t.Context(), tt.cityID)
-			if tt.wantErr {
-				if !errors.Is(err, domain.ErrValidation) || repo.authorsLimit != 0 {
-					t.Fatalf("ожидалась ошибка проверки без запроса: %v, limit=%d", err, repo.authorsLimit)
-				}
-				return
-			}
-			if err != nil || c.ID != tt.cityID || len(authors) != 1 || repo.authorsCityID != tt.cityID || repo.authorsLimit != topAuthorsLimit {
-				t.Fatalf("топ авторов: %+v, %+v, %v, repo=%d/%d", c, authors, err, repo.authorsCityID, repo.authorsLimit)
 			}
 		})
 	}

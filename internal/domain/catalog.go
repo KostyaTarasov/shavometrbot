@@ -132,7 +132,6 @@ type Dish struct {
 type CityStat struct {
 	City
 	Places int
-	Rating Rating
 }
 
 type RatingReminder struct {
@@ -140,12 +139,6 @@ type RatingReminder struct {
 	Lang      Lang
 	PlaceID   int64
 	PlaceName string
-}
-
-type TopAuthor struct {
-	Name    string
-	Ratings int
-	Badges  []Badge
 }
 
 type UserRating struct {

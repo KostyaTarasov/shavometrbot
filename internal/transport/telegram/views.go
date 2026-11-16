@@ -66,7 +66,7 @@ func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
 	return &models.ReplyKeyboardMarkup{
 		Keyboard: [][]models.KeyboardButton{
-			{{Text: t.btnNearby}, {Text: t.btnCities}},
+			{{Text: t.btnNearby}, {Text: t.btnTop}},
 			{{Text: t.btnAdd}, {Text: t.btnProfile}},
 		},
 		ResizeKeyboard:        true,
@@ -191,7 +191,14 @@ func listControls(lang domain.Lang, data listWidgetData) [][]models.InlineKeyboa
 	rows := [][]models.InlineKeyboardButton{{
 		{Text: places, CallbackData: callback("p", data.Sort, 0)},
 		{Text: dishes, CallbackData: callback("d", data.Sort, 0)},
-	}, button(sorts[data.Sort], callback(data.Tab, 1-data.Sort, 0))}
+	}, button(sorts[data.Sort&sortSecondary], callback(data.Tab, data.Sort^sortSecondary, 0))}
+	if data.Tab == "p" {
+		onlyConfirmed := t.btnOnlyConfirmed
+		if data.Sort&sortConfirmedOnly != 0 {
+			onlyConfirmed = "✓ " + onlyConfirmed
+		}
+		rows = append(rows, button(onlyConfirmed, callback("p", data.Sort^sortConfirmedOnly, 0)))
+	}
 	var nav []models.InlineKeyboardButton
 	if data.Page > 0 {
 		nav = append(nav, models.InlineKeyboardButton{Text: "‹", CallbackData: callback(data.Tab, data.Sort, data.Page-1)})
@@ -269,11 +276,8 @@ func citiesView(lang domain.Lang, cities []domain.CityStat) view {
 	var rows [][]models.InlineKeyboardButton
 	for _, c := range cities {
 		label := c.Name + " · " + t.cityNoPlaces
-		switch {
-		case c.Rating.Count > 0:
-			label = fmt.Sprintf("%s · %d %s · ★%s", c.Name, c.Places, plural(lang, c.Places, t.placeWords), c.Rating.Score)
-		case c.Places > 0:
-			label = fmt.Sprintf("%s · %d %s · %s", c.Name, c.Places, plural(lang, c.Places, t.placeWords), t.noRatings)
+		if c.Places > 0 {
+			label = fmt.Sprintf("%s · %d %s", c.Name, c.Places, plural(lang, c.Places, t.placeWords))
 		}
 		rows = append(rows, button(label, "c:"+strconv.FormatInt(c.ID, 10)))
 	}
@@ -301,13 +305,13 @@ func placeCitiesView(lang domain.Lang, cities []domain.CityStat, searched bool) 
 func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place, total int, compact bool) view {
 	t := tr(lang)
 	if len(places) == 0 {
-		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnUseCity, "usec:"+strconv.FormatInt(c.ID, 10)), button(t.btnAllCities, "cities"))}
+		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnAllCities, "cities"))}
 	}
 	if total < len(places) {
 		total = len(places)
 	}
 	ref := strconv.FormatInt(c.ID, 10)
-	footer := cityListFooter(lang, botUsername, c)
+	footer := cityListFooter(lang)
 	widget := cityListWidget(lang, c, places, total)
 	if compact {
 		rows := append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)
@@ -328,34 +332,8 @@ func cityView(lang domain.Lang, botUsername string, c domain.City, places []doma
 	}
 }
 
-func cityListFooter(lang domain.Lang, botUsername string, c domain.City) [][]models.InlineKeyboardButton {
-	t := tr(lang)
-	ref := strconv.FormatInt(c.ID, 10)
-	share := shareButton(lang, botUsername, string(domain.DeepLinkCity), c.ID, fmt.Sprintf(shareCityText, c.Name))
-	return [][]models.InlineKeyboardButton{
-		button(t.btnUseCity, "usec:"+ref),
-		{{Text: t.btnAllCities, CallbackData: "cities"}, share},
-		button(t.btnTopAuthors, "ta:"+ref),
-	}
-}
-
-func topAuthorsView(lang domain.Lang, c domain.City, authors []domain.TopAuthor) view {
-	t := tr(lang)
-	lines := []string{fmt.Sprintf(t.topAuthorsTitle, html.EscapeString(c.Name)), ""}
-	if len(authors) == 0 {
-		lines = append(lines, t.topAuthorsEmpty)
-	}
-	for i, a := range authors {
-		lines = append(lines, fmt.Sprintf(topAuthorLine, i+1, html.EscapeString(a.Name), formatBadgeIconsSuffix(a.Badges), a.Ratings))
-	}
-	lines = append(lines, "", t.topAuthorsHint)
-	return view{
-		text: strings.Join(lines, "\n"),
-		markup: inline([]models.InlineKeyboardButton{
-			{Text: t.btnProfile, CallbackData: "me"},
-			{Text: t.btnBackCityTop, CallbackData: "c:" + strconv.FormatInt(c.ID, 10)},
-		}),
-	}
+func cityListFooter(lang domain.Lang) [][]models.InlineKeyboardButton {
+	return [][]models.InlineKeyboardButton{button(tr(lang).btnAllCities, "cities")}
 }
 
 func searchViews(lang domain.Lang, query string, places []domain.Place, dishes []domain.Dish) []view {
@@ -430,7 +408,7 @@ func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 	if len(places) == 0 {
 		return view{
 			text:   t.savedPlacesEmpty,
-			markup: inline(button(t.btnCities, "cities")),
+			markup: inline(button(t.btnTop, "top")),
 		}
 	}
 	lines := []string{t.savedPlacesTitle, ""}
@@ -620,7 +598,10 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 	}
 	rows := [][]models.InlineKeyboardButton{
 		{{Text: rateLabel, CallbackData: "rp:" + id, Style: btnStylePrimary}},
-		{{Text: saveLabel, CallbackData: "sv:" + id}},
+		{},
+	}
+	if myScore == 0 || saved {
+		rows[1] = append(rows[1], models.InlineKeyboardButton{Text: saveLabel, CallbackData: "sv:" + id})
 	}
 	if p.Point != nil {
 		rows = append(rows, []models.InlineKeyboardButton{
@@ -681,9 +662,9 @@ func placeActionsView(lang domain.Lang, botUsername string, p domain.Place, mySc
 	if p.Rating.Count > 0 {
 		shareText = fmt.Sprintf(sharePlaceRated, p.Name, p.CityName, p.Rating.Score)
 	}
-	mapLinks := []models.InlineKeyboardButton{{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)}}
-	if p.YandexReviewsURL != "" {
-		mapLinks = append(mapLinks, models.InlineKeyboardButton{Text: t.btnYandexReviews, URL: p.YandexReviewsURL})
+	mapLinks := []models.InlineKeyboardButton{
+		{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)},
+		{Text: t.btnYandexReviews, URL: yandexMapsURLForPlace(p)},
 	}
 	return view{
 		text: fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
@@ -993,6 +974,17 @@ func cardTextAndPhoto(lang domain.Lang, baseLines []string, reviews []domain.Rev
 }
 
 func googleMapsURLForPlace(p domain.Place) string {
+	return googleMapsSearchURL + placeSearchQuery(p)
+}
+
+func yandexMapsURLForPlace(p domain.Place) string {
+	if p.YandexReviewsURL != "" {
+		return p.YandexReviewsURL
+	}
+	return yandexMapsSearchURL + placeSearchQuery(p)
+}
+
+func placeSearchQuery(p domain.Place) string {
 	var parts []string
 	if p.Name != "" {
 		parts = append(parts, p.Name)
@@ -1003,7 +995,7 @@ func googleMapsURLForPlace(p domain.Place) string {
 	if p.CityName != "" {
 		parts = append(parts, p.CityName)
 	}
-	return googleMapsSearchURL + url.QueryEscape(strings.Join(parts, ", "))
+	return url.QueryEscape(strings.Join(parts, ", "))
 }
 
 func walkingButton(lang domain.Lang, point domain.Point) models.InlineKeyboardButton {
