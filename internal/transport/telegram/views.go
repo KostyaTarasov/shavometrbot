@@ -207,11 +207,10 @@ func listControls(lang domain.Lang, data listWidgetData) [][]models.InlineKeyboa
 	} else {
 		dishes = "✓ " + dishes
 	}
-	sorts := listSortLabels(t, data.Mode)
 	rows := [][]models.InlineKeyboardButton{{
 		{Text: places, CallbackData: callback("p", data.Sort, 0)},
 		{Text: dishes, CallbackData: callback("d", data.Sort, 0)},
-	}, button(sorts[data.Sort&sortSecondary], callback(data.Tab, data.Sort^sortSecondary, 0))}
+	}}
 	if data.Tab == "p" {
 		onlyConfirmed := t.btnOnlyConfirmed
 		if data.Sort&sortConfirmedOnly != 0 {
@@ -251,13 +250,12 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 	}
 	widget := nearbyListWidget(lang, ref, places, total, extended)
 	refreshRow := button(t.btnRefreshLocation, "nearby")
-	addRow := button(t.btnAdd, "ap")
 	if compact {
 		text := fmt.Sprintf(t.nearbyMapSummaryFmt, title, total, plural(lang, total, t.placeWords))
 		if unrated := countUnrated(places); unrated > 0 {
 			text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 		}
-		rows := [][]models.InlineKeyboardButton{button(t.btnShowList, "nt:"+ref), refreshRow, addRow}
+		rows := [][]models.InlineKeyboardButton{button(t.btnShowList, "nt:"+ref), refreshRow}
 		return view{text: text, markup: inline(rows...), widgetMarkup: inline(rows...), widget: widget}
 	}
 	page := places
@@ -271,10 +269,10 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 	v := view{text: text}
 	if ref != "" {
 		rows = append(rows, listControls(lang, listWidgetData{Mode: widget.list.mode, Ref: ref, Tab: "p", Total: total})...)
-		v.widgetMarkup = inline(button(t.btnShowList, "nt:"+ref), refreshRow, addRow)
+		v.widgetMarkup = inline(button(t.btnShowList, "nt:"+ref), refreshRow)
 		v.widget = widget
 	}
-	v.markup = inline(append(rows, refreshRow, addRow)...)
+	v.markup = inline(append(rows, refreshRow)...)
 	return v
 }
 

@@ -1854,8 +1854,8 @@ func TestHandlerTextCatalogTabsAndPages(t *testing.T) {
 	dishes := click("l:c:1:d:1:0")
 	markup = fmt.Sprint(dishes.body["reply_markup"])
 	if dishes.method != "editMessageText" || dishes.body["message_id"] != "42" || !strings.Contains(fmt.Sprint(dishes.body["text"]), "Кафе &amp; гриль") ||
-		!strings.Contains(markup, "d:101") || !strings.Contains(markup, "l:c:1:d:0:0") || !strings.Contains(markup, "cities") {
-		t.Fatalf("ожидалась текстовая вкладка блюд с сортировкой и кнопками: %+v", dishes)
+		!strings.Contains(markup, "d:101") || !strings.Contains(markup, "l:c:1:p:1:0") || !strings.Contains(markup, "cities") {
+		t.Fatalf("ожидалась текстовая вкладка блюд с кнопками: %+v", dishes)
 	}
 	fb.editTextErrDesc = "Bad Request: message is not modified"
 	if same := click("l:c:1:d:1:0"); same.method != "editMessageText" {

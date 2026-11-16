@@ -320,13 +320,13 @@ func TestParseListAndOpenWidgetQuery(t *testing.T) {
 
 func TestListControlsOnlyConfirmedToggle(t *testing.T) {
 	rows := listControls(domain.LangRU, listWidgetData{Mode: "c", Ref: "7", Tab: "p", Sort: sortSecondary, Total: 5})
-	chip := rows[2][0]
+	chip := rows[1][0]
 	if chip.Text != tr(domain.LangRU).btnOnlyConfirmed || chip.CallbackData != "l:c:7:p:3:0" {
 		t.Fatalf("фильтр выключен, ожидалось включение с сохранением сортировки: %+v", chip)
 	}
 	rows = listControls(domain.LangRU, listWidgetData{Mode: "c", Ref: "7", Tab: "p", Sort: sortConfirmedOnly, Total: 5})
-	if rows[1][0].CallbackData != "l:c:7:p:3:0" || !strings.HasPrefix(rows[2][0].Text, "✓ ") || rows[2][0].CallbackData != "l:c:7:p:0:0" {
-		t.Fatalf("фильтр включён: сортировка не должна его сбрасывать, повторное нажатие выключает: %+v", rows)
+	if !strings.HasPrefix(rows[1][0].Text, "✓ ") || rows[1][0].CallbackData != "l:c:7:p:0:0" {
+		t.Fatalf("фильтр включён: повторное нажатие выключает: %+v", rows)
 	}
 	for _, row := range listControls(domain.LangRU, listWidgetData{Mode: "c", Ref: "7", Tab: "d", Total: 5}) {
 		if row[0].Text == tr(domain.LangRU).btnOnlyConfirmed {
