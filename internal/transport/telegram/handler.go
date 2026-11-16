@@ -543,8 +543,11 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
 	case "wmode":
-		mode, _ := strconv.Atoi(idText)
-		err := h.users.SetWidgetMode(ctx, userID, domain.WidgetMode(mode))
+		mode, err := strconv.Atoi(idText)
+		if err != nil {
+			return
+		}
+		err = h.users.SetWidgetMode(ctx, userID, domain.WidgetMode(mode))
 		h.sendWidgetMode(ctx, b, userID, domain.WidgetMode(mode), err)
 	case "yarev":
 		if !h.users.IsAdmin(userID) {

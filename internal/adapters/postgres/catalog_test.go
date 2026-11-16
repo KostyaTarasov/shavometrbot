@@ -546,6 +546,10 @@ func TestCatalogQueries(t *testing.T) {
 	if p, err := s.Place(ctx, osm.ID); err != nil || p.NeedsShawarmaConfirmation() || p.FirstRatedAt == nil || !p.FirstRatedAt.Equal(now) {
 		t.Fatalf("после правки должна сохраниться дата первой оценки: %+v, %v", p, err)
 	}
+	ratedNearby, _, err := s.NearbyPlacesPage(ctx, item.Point, false, true, 500, prior, 0, 10)
+	if err != nil || !slices.ContainsFunc(ratedNearby, func(p domain.Place) bool { return p.ID == osm.ID }) {
+		t.Fatalf("фильтр не должен скрывать оценённое заведение: %+v, %v", ratedNearby, err)
+	}
 	if err := s.DeletePlaceRating(ctx, osm.ID, 1); err != nil {
 		t.Fatal(err)
 	}

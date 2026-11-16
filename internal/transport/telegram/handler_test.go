@@ -802,11 +802,9 @@ func TestSetupProfileSetsNamesOnlyWhenChanged(t *testing.T) {
 		return got
 	}
 
-	// Имена уже стоят, а у ru нет своей локализации: имя не отправляется ни для одного языка.
 	if got := setNames(map[string]string{"": "Шавометр", "ru": "Шавометр", "en": tr(domain.LangEN).botName, "ka": tr(domain.LangKA).botName}); len(got) != 0 {
 		t.Fatalf("setMyName не нужен, отправлено %v", got)
 	}
-	// Старая ru-локализация убирается, устаревшее en обновляется, ka остаётся.
 	got := setNames(map[string]string{"": "Шавометр", "ru": "Шавометр: рейтинг шаурмы", "en": "old", "ka": tr(domain.LangKA).botName})
 	if len(got) != 2 || got["ru"] != "" || got["en"] != tr(domain.LangEN).botName {
 		t.Fatalf("ожидались ru (пустое) и en, отправлено %v", got)
