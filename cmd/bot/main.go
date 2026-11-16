@@ -67,6 +67,9 @@ func run(logger *slog.Logger) error {
 		logger.Error(message, "event", "config_invalid")
 		return errors.New(message)
 	}
+	if privacyURL == "" && mapURL != nil {
+		privacyURL = mapURL.JoinPath("privacy").String()
+	}
 
 	store, err := postgres.Open(ctx, dbURL)
 	if err != nil {
