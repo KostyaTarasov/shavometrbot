@@ -71,7 +71,6 @@
   const formatDistance = m => m < 1000
     ? count.format(m) + ' ' + text.metres
     : kilometres.format(m / 1000) + ' ' + text.kilometres
-  const list = $('list')
   const status = $('status')
   const stage = $('stage')
   const filter = $('filter')
@@ -81,7 +80,6 @@
   let position
   let chosen
   let botUsername = ''
-  let interactedWithList = false
   let hideUncertain = false
   let pinnedPlaces = []
   let unpinnedPlaces = []
@@ -103,8 +101,6 @@
   $('route').textContent = text.route
   $('card').textContent = text.card
   filter.textContent = text.onlyConfirmed
-  list.addEventListener('pointerdown', () => { interactedWithList = true })
-  list.addEventListener('keydown', () => { interactedWithList = true })
 
   function connectTelegram() {
     const app = telegram()
@@ -236,7 +232,7 @@
     }
     const pinnedCount = pinnedPlaces.filter(shown).length
     const unpinnedCount = unpinnedPlaces.filter(shown).length
-    list.querySelector('summary').textContent = listTitle(pinnedCount, unpinnedCount)
+    $('list-title').textContent = listTitle(pinnedCount, unpinnedCount)
     $('unpinned').hidden = !unpinnedCount
     filter.setAttribute('aria-pressed', String(hideUncertain))
     if (chosen && !shown(chosen)) {
@@ -264,7 +260,7 @@
   })
 
   function visibleList(pinned, unpinned) {
-    list.querySelector('summary').textContent = listTitle(pinned.length, unpinned.length)
+    $('list-title').textContent = listTitle(pinned.length, unpinned.length)
     const pinnedItems = $('pinned-list')
     const unpinnedBox = $('unpinned')
     const unpinnedItems = $('unpinned-list')
@@ -297,7 +293,6 @@
       map = undefined
       stage.hidden = true
       setLocationStatus('')
-      list.open = true
       setStatus(text.mapError)
     }
     timer = setTimeout(failMap, 12000)
@@ -357,7 +352,6 @@
         clearTimeout(timer)
         stage.classList.add('ready')
         showPosition()
-        if (!interactedWithList) list.open = false
         setStatus('')
         map.resize()
       }
@@ -446,7 +440,6 @@
       select(pinned[0] || unpinned[0])
       $('places').hidden = false
       if (!pinned.length) {
-        list.open = true
         setStatus(text.empty)
         return
       }

@@ -47,8 +47,8 @@ h1 { font-size: 1.5rem; line-height: 1.2; margin-bottom: 0.25rem; }
 h2 { font-size: 1.175rem; line-height: 1.3; }
 header p, .status, .location-status, .place-address, .range { color: var(--muted); font-size: 0.9rem; }
 .status, .location-status { margin-top: 0.65rem; }
-button, a, summary { -webkit-tap-highlight-color: transparent; }
-button, summary { cursor: pointer; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--location); outline-offset: 2px; }
 
 .stage {
@@ -128,7 +128,8 @@ button, summary { cursor: pointer; }
 .actions .primary { border-color: transparent; color: var(--accent-text); background: var(--accent); }
 
 #list { margin-top: 0.65rem; border-top: 1px solid var(--border); }
-#list summary { min-height: 2.75rem; padding-block: 0.55rem; font-weight: 650; }
+#list-title { padding-top: 0.65rem; font-size: 1rem; font-weight: 650; }
+#pinned-list { margin-top: 0.55rem; }
 ul { margin: 0; padding: 0; list-style: none; }
 li { border-top: 1px solid var(--border); }
 li button {

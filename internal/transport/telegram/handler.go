@@ -303,13 +303,13 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	if command == "/start" {
 		h.logger.InfoContext(ctx, "пользователь запустил бота", "event", "bot_start", "user_id", userID)
 		h.reset(ctx, userID)
-		h.resetWidgetProbe(ctx, userID)
 		if link, ok := user.ParseDeepLink(payload); ok {
 			h.logger.InfoContext(ctx, "открыта глубокая ссылка", "event", "deep_link_opened", "user_id", userID, "kind", string(link.Kind), "is_new", isNew)
 			h.recordEvent(ctx, userID, domain.EventDeepLinkOpened, string(link.Kind), isNew)
 			h.openDeepLink(ctx, b, userID, lang, link)
 			return
 		}
+		h.resetWidgetProbe(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.welcomeText, markup: mainMenu(lang)})
 		return
 	}

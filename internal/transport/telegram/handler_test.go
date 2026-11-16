@@ -151,24 +151,25 @@ type recordedEvent struct {
 
 type stubUsers struct {
 	Users
-	lang              domain.Lang
-	payload           string
-	registerCalls     int
-	dialog            domain.Dialog
-	nearbyOwner       int64
-	nearbyPoint       domain.Point
-	useWidget         bool
-	probe             bool
-	markedUnsupported int
-	admin             bool
-	adminIDs          []int64
-	deletedID         int64
-	publicName        bool
-	profileFn         func() domain.AuthorProfile
-	notifiedBadges    []domain.Badge
-	events            []recordedEvent
-	stats             domain.UserStats
-	widgetMode        domain.WidgetMode
+	lang                  domain.Lang
+	payload               string
+	registerCalls         int
+	dialog                domain.Dialog
+	nearbyOwner           int64
+	nearbyPoint           domain.Point
+	useWidget             bool
+	probe                 bool
+	resetWidgetProbeCalls int
+	markedUnsupported     int
+	admin                 bool
+	adminIDs              []int64
+	deletedID             int64
+	publicName            bool
+	profileFn             func() domain.AuthorProfile
+	notifiedBadges        []domain.Badge
+	events                []recordedEvent
+	stats                 domain.UserStats
+	widgetMode            domain.WidgetMode
 }
 
 func (s *stubUsers) WidgetMode(_ context.Context, userID int64) (domain.WidgetMode, error) {
@@ -267,6 +268,7 @@ func (s *stubUsers) RecordWidgetProbe(context.Context, int64) error {
 }
 
 func (s *stubUsers) ResetWidgetProbe(context.Context, int64) error {
+	s.resetWidgetProbeCalls++
 	return nil
 }
 
@@ -736,8 +738,8 @@ func TestHandlerDeepLinkStart(t *testing.T) {
 		},
 	})
 	calls := fb.listCalls()
-	if users.payload != "p_5" || len(calls) != 2 || !strings.Contains(calls[0].body["text"].(string), "Шаурма №1") || calls[1].body["text"] != tr(domain.LangRU).deepLinkMenuHint || calls[1].body["reply_markup"] == nil {
-		t.Fatalf("ожидалось открытие карточки и отправка главного меню по ссылке: payload=%q calls=%+v", users.payload, calls)
+	if users.payload != "p_5" || users.resetWidgetProbeCalls != 0 || len(calls) != 2 || !strings.Contains(calls[0].body["text"].(string), "Шаурма №1") || calls[1].body["text"] != tr(domain.LangRU).deepLinkMenuHint || calls[1].body["reply_markup"] == nil {
+		t.Fatalf("ожидалось открытие карточки и отправка главного меню по ссылке: payload=%q resetCalls=%d calls=%+v", users.payload, users.resetWidgetProbeCalls, calls)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -750,6 +752,17 @@ func TestHandlerDeepLinkStart(t *testing.T) {
 	calls = fb.listCalls()
 	if len(calls) != 3 || calls[2].body["text"] != tr(domain.LangRU).welcomeText || calls[2].body["reply_markup"] == nil {
 		t.Fatalf("для скрытого заведения ожидалось приветствие с главным меню: %+v", calls)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/start",
+		},
+	})
+	if users.resetWidgetProbeCalls != 1 {
+		t.Fatalf("обычный /start должен сбрасывать пробу виджета: resetCalls=%d", users.resetWidgetProbeCalls)
 	}
 }
 
