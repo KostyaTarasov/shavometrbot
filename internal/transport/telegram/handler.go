@@ -172,7 +172,6 @@ func (h *Handler) SetupProfile(ctx context.Context, b *bot.Bot) {
 		if _, err := b.SetMyCommands(ctx, &bot.SetMyCommandsParams{Commands: cmds, LanguageCode: item.code}); err != nil {
 			h.logger.WarnContext(ctx, "не удалось обновить меню команд", ErrorAttrs(err, "event", "bot_commands_failed", "lang", item.code)...)
 		}
-		// Русское имя владелец меняет в самом Telegram. Для ru пустое имя убирает прежнюю локализацию из кода, чтобы она не перекрывала ручное.
 		if item.code != "" {
 			if _, err := b.SetMyName(ctx, &bot.SetMyNameParams{Name: t.botName, LanguageCode: item.code}); err != nil {
 				h.logger.WarnContext(ctx, "не удалось обновить имя бота", ErrorAttrs(err, "event", "bot_profile_failed", "lang", item.code)...)
