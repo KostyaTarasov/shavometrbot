@@ -236,6 +236,14 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 	}
 	places[1].OSMID, places[1].Rating = 777, domain.Rating{}
 
+	var geoCities []domain.CityStat
+	for i := 1; i <= 7; i++ {
+		geoCities = append(geoCities, domain.CityStat{City: domain.City{ID: int64(i), Name: longGeoName}, Places: 1000})
+	}
+	if data := buildListChatData(*citiesListWidget(domain.LangKA, geoCities, 300).list, true); len(data) > maxWidgetDataBytes || !strings.Contains(data, `"m":"k"`) {
+		t.Fatalf("chat_data списка городов: %d байт", len(data))
+	}
+
 	citySpec := cityListWidget(domain.LangKA, domain.City{ID: 77, Name: strings.Repeat("თბილისი ", 10)}, places, 42)
 	_, _, _, cityData := citySpec.params(true)
 	if len(cityData) > 1024 || !utf8.ValidString(cityData) {
@@ -299,13 +307,19 @@ func TestParseListAndOpenWidgetQuery(t *testing.T) {
 	if lq, ok := parseListWidgetQuery("l:c:7:p:3:0"); !ok || lq.sort != sortSecondary|sortConfirmedOnly {
 		t.Fatalf("разбор фильтра вместе с сортировкой: %+v, %v", lq, ok)
 	}
-	for _, bad := range []string{"", "l:c:0:p:0:0", "l:c:7:x:0:0", "l:c:7:p:4:0", "l:n:999999:0:p:0:0", strings.Repeat("a", 65)} {
+	if lq, ok := parseListWidgetQuery("l:k:0:p:0:3"); !ok || lq.mode != "k" || lq.page != 3 {
+		t.Fatalf("разбор запроса списка городов: %+v, %v", lq, ok)
+	}
+	for _, bad := range []string{"", "l:c:0:p:0:0", "l:c:7:x:0:0", "l:c:7:p:4:0", "l:n:999999:0:p:0:0", "l:k:1:p:0:0", "l:k:0:d:0:0", "l:k:0:p:1:0", strings.Repeat("a", 65)} {
 		if _, ok := parseListWidgetQuery(bad); ok {
 			t.Errorf("ожидался отказ для %q", bad)
 		}
 	}
 	if kind, id, ok := parseOpenWidgetQuery("o:d:42"); !ok || kind != "d" || id != 42 {
 		t.Fatalf("разбор открытия карточки: %q %d %v", kind, id, ok)
+	}
+	if kind, id, ok := parseOpenWidgetQuery("o:c:7"); !ok || kind != "c" || id != 7 {
+		t.Fatalf("разбор открытия города: %q %d %v", kind, id, ok)
 	}
 	if _, _, ok := parseOpenWidgetQuery("o:x:42"); ok {
 		t.Fatal("ожидался отказ для неизвестного типа карточки")

@@ -130,6 +130,30 @@ func cityListWidget(lang domain.Lang, c domain.City, places []domain.Place, tota
 	}
 }
 
+func citiesListWidget(lang domain.Lang, cities []domain.CityStat, total int) *widgetSpec {
+	if len(cities) > catalog.ListPageSize {
+		cities = cities[:catalog.ListPageSize]
+	}
+	return &widgetSpec{
+		list: &listWidgetSpec{
+			mode:  "k",
+			ref:   "0",
+			title: tr(lang).wCitiesHdr,
+			total: total,
+			items: cityListRows(lang, cities),
+			lang:  lang,
+		},
+	}
+}
+
+func cityListRows(lang domain.Lang, cities []domain.CityStat) []listWidgetRow {
+	out := make([]listWidgetRow, 0, len(cities))
+	for _, c := range cities {
+		out = append(out, listWidgetRow{ID: c.ID, Name: c.Name, Sub: cityPlacesLabel(lang, c.Places)})
+	}
+	return out
+}
+
 func placeListRows(lang domain.Lang, places []domain.Place, withDistance bool) []listWidgetRow {
 	out := make([]listWidgetRow, 0, len(places))
 	for _, p := range places {
@@ -158,6 +182,9 @@ func placeListRows(lang domain.Lang, places []domain.Place, withDistance bool) [
 }
 
 func (s *listWidgetSpec) caption(text string) string {
+	if s.mode == "k" {
+		return text
+	}
 	if s.total > len(s.items) || slices.ContainsFunc(s.items, func(row listWidgetRow) bool {
 		return row.osmMenuUnknown
 	}) {
@@ -292,6 +319,15 @@ func parseListWidgetQuery(data string) (listQuery, bool) {
 		return listQuery{}, false
 	}
 	switch parts[1] {
+	case "k":
+		if len(parts) != 6 || parts[2] != "0" || parts[3] != "p" || parts[4] != "0" {
+			return listQuery{}, false
+		}
+		_, _, page, ok := parseListControls(parts[3], parts[4], parts[5])
+		if !ok {
+			return listQuery{}, false
+		}
+		return listQuery{mode: "k", ref: "0", tab: "p", page: page}, true
 	case "c":
 		if len(parts) != 6 {
 			return listQuery{}, false
@@ -349,7 +385,7 @@ func parseOpenWidgetQuery(data string) (string, int64, bool) {
 		return "", 0, false
 	}
 	parts := strings.Split(data, ":")
-	if len(parts) != 3 || parts[0] != "o" || (parts[1] != "p" && parts[1] != "d") {
+	if len(parts) != 3 || parts[0] != "o" || (parts[1] != "p" && parts[1] != "d" && parts[1] != "c") {
 		return "", 0, false
 	}
 	id, err := strconv.ParseInt(parts[2], 10, 64)
@@ -393,7 +429,7 @@ func (h *Handler) loadListPage(ctx context.Context, userID int64, lang domain.La
 	confirmedOnly := lq.sort&sortConfirmedOnly != 0
 	extended := lq.mode == "nx"
 	var point domain.Point
-	if lq.mode != "c" {
+	if lq.mode == "n" || lq.mode == "nx" {
 		var ok bool
 		point, ok = h.users.NearbyPoint(userID, lq.ref)
 		if !ok {
@@ -401,6 +437,10 @@ func (h *Handler) loadListPage(ctx context.Context, userID int64, lang domain.La
 		}
 	}
 	switch {
+	case lq.mode == "k":
+		var cities []domain.CityStat
+		cities, safePage, total, err = h.catalog.CitiesPage(ctx, lq.page, catalog.ListPageSize)
+		rows = cityListRows(lang, cities)
 	case lq.mode == "c" && lq.tab == "p":
 		var places []domain.Place
 		places, safePage, total, err = h.catalog.CityPlacesPage(ctx, lq.city, secondary, confirmedOnly, lq.page)
@@ -475,10 +515,15 @@ func (h *Handler) updateListText(ctx context.Context, b *bot.Bot, q *models.Call
 
 func (h *Handler) onListWidgetOpen(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, userID int64, lang domain.Lang, kind string, id int64) {
 	h.answerWidget(ctx, b, q.ID, `{"ok":1}`)
-	if kind == "p" {
+	switch kind {
+	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
-	} else {
+	case "d":
 		h.showDish(ctx, b, userID, lang, id)
+	default:
+		if err := h.showCityErr(ctx, b, userID, lang, id); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+		}
 	}
 }
 

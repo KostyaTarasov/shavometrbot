@@ -1109,6 +1109,36 @@ func TestHandlerListWidgetCityAndQueries(t *testing.T) {
 	}
 }
 
+func TestHandlerCitiesWidget(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, useWidget: true}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	from := models.User{ID: 10}
+	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "q", From: from, Data: "cities"}})
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	chatData, _ := last.body["chat_data"].(string)
+	markup, _ := last.body["reply_markup"].(string)
+	caption, _ := last.body["caption"].(string)
+	if last.method != "sendWidget" || !strings.Contains(chatData, `"m":"k"`) || !strings.Contains(markup, `"nearby"`) || strings.Contains(caption, tr(domain.LangRU).osmShawarmaUncertain) {
+		t.Fatalf("ожидался виджет городов: %+v", last)
+	}
+	for _, tc := range []struct {
+		data, method, want string
+	}{
+		{data: "l:k:0:p:0:0", method: "answerWidgetQuery", want: "Тбилиси"},
+		{data: "o:c:1", method: "sendMessage", want: "Тбилиси"},
+	} {
+		h.Handle(t.Context(), fb.bot, &models.Update{WidgetQuery: &models.WidgetQuery{ID: "w", From: from, Data: tc.data}})
+		calls = fb.listCalls()
+		last = calls[len(calls)-1]
+		answer := fmt.Sprint(last.body["data"], last.body["text"])
+		if last.method != tc.method || !strings.Contains(answer, tc.want) {
+			t.Fatalf("%s: %+v", tc.data, last)
+		}
+	}
+}
+
 func TestHandlerSavedPlacesToggleAndList(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}

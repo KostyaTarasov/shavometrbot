@@ -45,6 +45,7 @@ button { font-family: inherit; cursor: pointer; }
 .tab:active, .row:active, .pg:not(.dis):active { border-color: var(--acc); background: var(--badge-bg); color: var(--fg); }
 .inf { flex: 1; min-width: 0; text-align: center; font-size: 0.82em; color: var(--hint); }
 .inf.err { color: var(--err); }
+.k .tabs, .k .srt, .k #flt, .k .rk, .k .rb { display: none; }
 </style>
 </head>
 <body>
@@ -80,7 +81,7 @@ button { font-family: inherit; cursor: pointer; }
     n: 0,
     p: 0,
     e: "",
-    u: ["🌯 Заведения", "🍽 Блюда", "По рейтингу ↕", "По числу оценок ↕", "Пока пусто", "Загрузка…", "Открываю…", "мало оценок", "Подожди пару секунд…"],
+    u: [],
     x: []
   };
   var busy = false, statusMsg = "", probed = false, reqTimes = [];
@@ -208,6 +209,7 @@ button { font-family: inherit; cursor: pointer; }
     $("tbp").className = state.b === "d" ? "tab" : "tab on";
     $("tbd").className = state.b === "d" ? "tab on" : "tab";
     $("srt").textContent = state.o & 1 ? (u[3] || "★") : (u[2] || "★");
+    document.body.className = state.m === "k" ? "k" : "";
     fitTitle();
     var isDish = state.b === "d";
     $("flt").textContent = u[10] || "";
@@ -252,7 +254,7 @@ button { font-family: inherit; cursor: pointer; }
     var rows = state.b === "d" ? dRows : pRows;
     if (idx < 0 || idx >= rows.length || !rows[idx].id) return;
     haptic();
-    sendReq("o:" + state.b + ":" + rows[idx].id, (state.u && state.u[6]) || "…", handleReply);
+    sendReq("o:" + (state.m === "k" ? "c" : state.b) + ":" + rows[idx].id, (state.u && state.u[6]) || "…", handleReply);
   }
   function loadList(tab, sort, page) {
     if (!state.r) return;

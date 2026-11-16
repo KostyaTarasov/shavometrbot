@@ -223,7 +223,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 		}
 		if ok {
 			if strings.HasPrefix(q.Data, "l:") {
-				if query, valid := parseListWidgetQuery(q.Data); valid {
+				if query, valid := parseListWidgetQuery(q.Data); valid && query.mode != "k" {
 					h.onListTextPage(ctx, b, q, lang, query)
 				}
 				return
@@ -937,7 +937,12 @@ func (h *Handler) citiesPage(ctx context.Context, lang domain.Lang, page int) (v
 	if err != nil {
 		return view{}, err
 	}
-	return citiesView(lang, cities, page, total), nil
+	v := citiesView(lang, cities, page, total)
+	if page == 0 && len(cities) > 0 {
+		v.widget = citiesListWidget(lang, cities, total)
+		v.widgetMarkup = inline(button(tr(lang).btnNearby, "nearby"))
+	}
+	return v, nil
 }
 
 func (h *Handler) best(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
