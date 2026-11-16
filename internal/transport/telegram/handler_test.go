@@ -651,8 +651,8 @@ func (c *stubCatalog) PrepareDish(_ context.Context, placeID int64, name string)
 	return name, nil, nil
 }
 
-func (c *stubCatalog) Cities(context.Context) ([]domain.CityStat, error) {
-	return []domain.CityStat{{City: domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, Places: 3}}, nil
+func (c *stubCatalog) CitiesPage(context.Context, int, int) ([]domain.CityStat, int, int, error) {
+	return []domain.CityStat{{City: domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, Places: 3}}, 0, 1, nil
 }
 
 func (c *stubCatalog) City(_ context.Context, id int64) (domain.City, error) {
@@ -677,7 +677,10 @@ func (c *stubCatalog) SetPreferredCity(_ context.Context, _, id int64) error {
 	return nil
 }
 
-func (c *stubCatalog) FindCities(context.Context, string) ([]domain.CityStat, error) {
+func (c *stubCatalog) FindCities(_ context.Context, query string) ([]domain.CityStat, error) {
+	if !strings.Contains(strings.ToLower("Батуми"), strings.ToLower(query)) {
+		return nil, nil
+	}
 	return []domain.CityStat{{City: domain.City{ID: 2, Name: "Батуми", CountryCode: "GE"}}}, nil
 }
 
@@ -1031,6 +1034,22 @@ func TestHandlerFreeTextSearch(t *testing.T) {
 	text, _ := calls[0].body["text"].(string)
 	if !strings.Contains(text, "Мимино") {
 		t.Fatalf("в ответе нет найденного заведения: %s", text)
+	}
+}
+
+func TestHandlerFreeTextSearchFindsCity(t *testing.T) {
+	fb := newFakeBotServer(t)
+	h := New(&stubUsers{lang: domain.LangRU}, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+		Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &models.User{ID: 10}, Text: "бат",
+	}})
+	calls := fb.listCalls()
+	if len(calls) != 1 {
+		t.Fatalf("ожидалось одно сообщение с городами без «ничего не нашлось»: %+v", calls)
+	}
+	markup, _ := calls[0].body["reply_markup"].(string)
+	if !strings.Contains(markup, `"callback_data":"c:2"`) {
+		t.Fatalf("нет кнопки города: %s", markup)
 	}
 }
 

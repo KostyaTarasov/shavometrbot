@@ -3,6 +3,7 @@ package telegram
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -152,7 +153,7 @@ func TestCitiesViewShowsEmptyCities(t *testing.T) {
 		{City: domain.City{ID: 1, Name: "Москва"}, Places: 12},
 		{City: domain.City{ID: 2, Name: "Тбилиси"}, Places: 3},
 		{City: domain.City{ID: 3, Name: "Ереван"}},
-	})
+	}, 0, 3)
 	if strings.Contains(v.text, "скобках") || !strings.Contains(v.text, "На кнопке — число заведений") {
 		t.Fatalf("некорректная подпись списка городов: %s", v.text)
 	}
@@ -162,6 +163,34 @@ func TestCitiesViewShowsEmptyCities(t *testing.T) {
 		if rows[i][0].Text != w {
 			t.Errorf("строка %d = %q, want %q", i, rows[i][0].Text, w)
 		}
+	}
+}
+
+func TestCitiesViewPages(t *testing.T) {
+	cities := []domain.CityStat{{City: domain.City{ID: 1, Name: "Москва"}}}
+	for _, tt := range []struct {
+		name  string
+		page  int
+		total int
+		want  []string
+	}{
+		{name: "все на одной странице", page: 0, total: 20},
+		{name: "первая из двух", page: 0, total: 23, want: []string{"cp:1"}},
+		{name: "последняя", page: 1, total: 23, want: []string{"cp:0"}},
+		{name: "средняя", page: 1, total: 45, want: []string{"cp:0", "cp:2"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rows := citiesView(domain.LangRU, cities, tt.page, tt.total).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			var got []string
+			if len(rows) > 1 {
+				for _, btn := range rows[len(rows)-1] {
+					got = append(got, btn.CallbackData)
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("навигация %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 

@@ -15,6 +15,7 @@ type fakeRepo struct {
 	Repository
 	places        []domain.Place
 	dishes        []domain.Dish
+	cities        []domain.CityStat
 	ratings       []domain.Score
 	osmAliases    []string
 	city          domain.GeoCity
@@ -742,6 +743,45 @@ func slicePage[T any](items []T, offset, limit int) ([]T, int, error) {
 }
 
 func ptr(v int64) *int64 { return &v }
+
+func (f *fakeRepo) CitiesPage(_ context.Context, _ string, offset, limit int) ([]domain.CityStat, int, error) {
+	return slicePage(f.cities, offset, limit)
+}
+
+func TestCitiesPage(t *testing.T) {
+	repo := &fakeRepo{}
+	for i := 1; i <= 23; i++ {
+		repo.cities = append(repo.cities, domain.CityStat{City: domain.City{ID: int64(i)}})
+	}
+	svc := New(repo)
+	for _, tt := range []struct {
+		name     string
+		page     int
+		size     int
+		wantLen  int
+		wantPage int
+		wantErr  bool
+	}{
+		{name: "первые 20", page: 0, size: 20, wantLen: 20},
+		{name: "хвост второй страницы", page: 1, size: 20, wantLen: 3, wantPage: 1},
+		{name: "за пределами к последней", page: 9, size: 5, wantLen: 3, wantPage: 4},
+		{name: "нулевой размер", page: 0, size: 0, wantErr: true},
+		{name: "размер больше лимита", page: 0, size: ListLimit + 1, wantErr: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			items, page, total, err := svc.CitiesPage(t.Context(), tt.page, tt.size)
+			if tt.wantErr {
+				if !errors.Is(err, domain.ErrValidation) {
+					t.Fatalf("ожидалась ошибка проверки: %v", err)
+				}
+				return
+			}
+			if err != nil || len(items) != tt.wantLen || page != tt.wantPage || total != 23 {
+				t.Fatalf("страница %d: %d из %d, %v", page, len(items), total, err)
+			}
+		})
+	}
+}
 
 func TestPagedLists(t *testing.T) {
 	repo := &fakeRepo{}

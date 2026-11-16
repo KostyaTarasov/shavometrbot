@@ -286,20 +286,39 @@ func countUnrated(places []domain.Place) int {
 	return n
 }
 
-func citiesView(lang domain.Lang, cities []domain.CityStat) view {
+func citiesView(lang domain.Lang, cities []domain.CityStat, page, total int) view {
 	t := tr(lang)
 	if len(cities) == 0 {
 		return view{text: t.citiesEmpty}
 	}
-	var rows [][]models.InlineKeyboardButton
-	for _, c := range cities {
-		label := c.Name + " · " + t.cityNoPlaces
-		if c.Places > 0 {
-			label = fmt.Sprintf("%s · %d %s", c.Name, c.Places, plural(lang, c.Places, t.placeWords))
-		}
-		rows = append(rows, button(label, "c:"+strconv.FormatInt(c.ID, 10)))
+	rows := cityRows(lang, cities)
+	var nav []models.InlineKeyboardButton
+	if page > 0 {
+		nav = append(nav, models.InlineKeyboardButton{Text: "‹", CallbackData: "cp:" + strconv.Itoa(page-1)})
+	}
+	if (page+1)*catalog.ListLimit < total {
+		nav = append(nav, models.InlineKeyboardButton{Text: "›", CallbackData: "cp:" + strconv.Itoa(page+1)})
+	}
+	if len(nav) > 0 {
+		rows = append(rows, nav)
 	}
 	return view{text: t.citiesTitle, markup: inline(rows...)}
+}
+
+func cityRows(lang domain.Lang, cities []domain.CityStat) [][]models.InlineKeyboardButton {
+	rows := make([][]models.InlineKeyboardButton, 0, len(cities))
+	for _, c := range cities {
+		rows = append(rows, button(c.Name+" · "+cityPlacesLabel(lang, c.Places), "c:"+strconv.FormatInt(c.ID, 10)))
+	}
+	return rows
+}
+
+func cityPlacesLabel(lang domain.Lang, places int) string {
+	t := tr(lang)
+	if places == 0 {
+		return t.cityNoPlaces
+	}
+	return fmt.Sprintf("%d %s", places, plural(lang, places, t.placeWords))
 }
 
 func placeCitiesView(lang domain.Lang, cities []domain.CityStat, searched bool) view {

@@ -144,6 +144,7 @@ type texts struct {
 	phDishPriceUpdate       string
 	phReview                string
 	searchTitle             string
+	searchCitiesTitle       string
 	searchPlacesTitle       string
 	searchEmptyText         string
 	searchPlaceUnrated      string
@@ -405,6 +406,7 @@ var locales = map[domain.Lang]texts{
 		phDishPriceUpdate:  "Например: 12.50",
 		phReview:           "Отзыв до 300 символов…",
 		searchTitle:        "🔍 <b>Найдено по запросу «%s»</b>",
+		searchCitiesTitle:  "🏙 <b>Города по запросу «%s»</b>",
 		searchPlacesTitle:  "\n<b>Заведения:</b>",
 		searchEmptyText:    "🔍 По запросу «%s» ничего не нашлось.\nНет в списке? Добавь заведение!",
 		searchPlaceUnrated: "• %s (%s) — пока без оценок",
@@ -585,7 +587,7 @@ var locales = map[domain.Lang]texts{
 		nearbyMapSummaryFmt:    "%s\n\nНайдено %d %s — открой карту или разверни список в чате.",
 		nearbyUnratedHint:      "\n\n💡 Рядом %d %s без оценок. Поставь первую оценку!",
 		nearbyEmpty:            "📍 Рядом не нашлось заведений. Посмотри места в городе или добавь своё.",
-		citiesTitle:            "🏙 <b>Города</b>\n\nНа кнопке — число заведений",
+		citiesTitle:            "🏙 <b>Города</b>\n\nНа кнопке — число заведений. Чтобы найти город, напиши его название.",
 		citiesEmpty:            "🏙 Пока ни одного города.\nОтправь геопозицию или добавь первое заведение!",
 		cityTitle:              "🏆 <b>%s</b>",
 		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\nВ каталоге %d %s — открой карту или разверни список в чате.",
@@ -689,6 +691,7 @@ var locales = map[domain.Lang]texts{
 		phDishPriceUpdate:  "e.g. 12.50",
 		phReview:           "Short review up to 300 chars…",
 		searchTitle:        "🔍 <b>Results for \"%s\"</b>",
+		searchCitiesTitle:  "🏙 <b>Cities for \"%s\"</b>",
 		searchPlacesTitle:  "\n<b>Places:</b>",
 		searchEmptyText:    "🔍 Nothing found for \"%s\".\nDidn't find it? Add the place!",
 		searchPlaceUnrated: "• %s (%s) — no ratings yet",
@@ -869,7 +872,7 @@ var locales = map[domain.Lang]texts{
 		nearbyMapSummaryFmt:    "%s\n\nFound %d %s — open the map or show the list in chat.",
 		nearbyUnratedHint:      "\n\n💡 %d %s nearby without ratings. Leave the first rating!",
 		nearbyEmpty:            "📍 No places found nearby. Browse places by city or add one.",
-		citiesTitle:            "🏙 <b>Cities</b>\n\nEach button shows the number of places",
+		citiesTitle:            "🏙 <b>Cities</b>\n\nEach button shows the number of places. To find a city, type its name.",
 		citiesEmpty:            "🏙 No cities yet.\nShare your location or add the first place!",
 		cityTitle:              "🏆 <b>%s</b>",
 		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\n%d %s in the catalog — open the map or show the list in chat.",
@@ -973,6 +976,7 @@ var locales = map[domain.Lang]texts{
 		phDishPriceUpdate:  "მაგ.: 12.50",
 		phReview:           "მიმოხილვა 300 სიმბოლომდე…",
 		searchTitle:        "🔍 <b>ნაპოვნია «%s»-ით</b>",
+		searchCitiesTitle:  "🏙 <b>ქალაქები «%s»-ით</b>",
 		searchPlacesTitle:  "\n<b>ობიექტები:</b>",
 		searchEmptyText:    "🔍 «%s»-ით ვერაფერი მოიძებნა.\nვერ იპოვე? დაამატე ობიექტი!",
 		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
@@ -1153,7 +1157,7 @@ var locales = map[domain.Lang]texts{
 		nearbyMapSummaryFmt:    "%s\n\nნაპოვნია %d %s — გახსენი რუკა ან აჩვენე სია ჩატში.",
 		nearbyUnratedHint:      "\n\n💡 ახლოს %d %s შეფასების გარეშეა. დაწერე პირველი შეფასება!",
 		nearbyEmpty:            "📍 ახლოს ობიექტები ვერ მოიძებნა. აირჩიე ქალაქი ან დაამატე ობიექტი.",
-		citiesTitle:            "🏙 <b>ქალაქები</b>\n\nღილაკზე — ობიექტების რაოდენობა",
+		citiesTitle:            "🏙 <b>ქალაქები</b>\n\nღილაკზე — ობიექტების რაოდენობა. ქალაქის მოსაძებნად დაწერე მისი სახელი.",
 		citiesEmpty:            "🏙 ჯერ არცერთი ქალაქი არ არის.\nგააგზავნე მდებარეობა ან დაამატე პირველი ობიექტი!",
 		cityTitle:              "🏆 <b>%s</b>",
 		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\nკატალოგშია %d %s — გახსენი რუკა ან აჩვენე სია ჩატში.",

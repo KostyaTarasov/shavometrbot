@@ -296,28 +296,29 @@ func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, 
 const cityNameMatch = `(c.name ILIKE $1 ESCAPE '\' OR EXISTS (
 	SELECT FROM unnest(c.osm_aliases) AS alias WHERE alias ILIKE $1 ESCAPE '\'))`
 
-func (s *Store) Cities(ctx context.Context, query string, limit int) ([]domain.CityStat, error) {
+func (s *Store) CitiesPage(ctx context.Context, query string, offset, limit int) ([]domain.CityStat, int, error) {
 	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.country_code,
-			count(DISTINCT p.id)
+			count(p.id), count(*) OVER()
 		FROM cities c
 		LEFT JOIN places p ON p.city_id = c.id AND p.hidden_at IS NULL
 		WHERE `+cityNameMatch+`
 		GROUP BY c.id
 		ORDER BY c.name, c.id
-		LIMIT $2`, ilikePattern(query), limit)
+		LIMIT $2 OFFSET $3`, ilikePattern(query), limit, offset)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 	var out []domain.CityStat
+	total := 0
 	for rows.Next() {
 		var c domain.CityStat
-		if err := rows.Scan(&c.ID, &c.Name, &c.CountryCode, &c.Places); err != nil {
-			return nil, err
+		if err := rows.Scan(&c.ID, &c.Name, &c.CountryCode, &c.Places, &total); err != nil {
+			return nil, 0, err
 		}
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	return out, total, rows.Err()
 }
 
 func (s *Store) AddDish(ctx context.Context, d domain.Dish, userID int64, now time.Time) (int64, error) {

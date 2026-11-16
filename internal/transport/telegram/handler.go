@@ -98,7 +98,7 @@ type Catalog interface {
 	PickPlacePivot(ctx context.Context, userID, targetPlaceID int64, low, high domain.Score) (domain.UserRating, bool, error)
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
-	Cities(context.Context) ([]domain.CityStat, error)
+	CitiesPage(ctx context.Context, page, size int) ([]domain.CityStat, int, int, error)
 	City(ctx context.Context, id int64) (domain.City, error)
 	CityTop(ctx context.Context, cityID int64) (domain.City, []domain.Place, error)
 	CityPlacesPage(ctx context.Context, cityID int64, byCount, confirmedOnly bool, page int) ([]domain.Place, int, int, error)
@@ -228,7 +228,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 				}
 				return
 			}
-			if strings.HasPrefix(q.Data, "ct:") || strings.HasPrefix(q.Data, "nt:") || strings.HasPrefix(q.Data, "cc:") || strings.HasPrefix(q.Data, "nc:") {
+			if strings.HasPrefix(q.Data, "ct:") || strings.HasPrefix(q.Data, "nt:") || strings.HasPrefix(q.Data, "cc:") || strings.HasPrefix(q.Data, "nc:") || strings.HasPrefix(q.Data, "cp:") {
 				h.onShowList(ctx, b, q, lang)
 				return
 			}
@@ -924,12 +924,20 @@ func (h *Handler) addMapButton(v *view, lang domain.Lang, key, value string) {
 }
 
 func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
-	cities, err := h.catalog.Cities(ctx)
+	v, err := h.citiesPage(ctx, lang, 0)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.send(ctx, b, userID, citiesView(lang, cities))
+	h.send(ctx, b, userID, v)
+}
+
+func (h *Handler) citiesPage(ctx context.Context, lang domain.Lang, page int) (view, error) {
+	cities, page, total, err := h.catalog.CitiesPage(ctx, page, catalog.ListLimit)
+	if err != nil {
+		return view{}, err
+	}
+	return citiesView(lang, cities, page, total), nil
 }
 
 func (h *Handler) best(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -982,6 +990,17 @@ func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
+	cities, err := h.catalog.FindCities(ctx, query)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	if len(cities) > 0 {
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).searchCitiesTitle, html.EscapeString(query)), markup: inline(cityRows(lang, cities)...)})
+		if len(places) == 0 && len(dishes) == 0 {
+			return
+		}
+	}
 	h.logger.InfoContext(ctx, "поиск по названию", "event", "catalog_search", "user_id", userID, "places_count", len(places), "dishes_count", len(dishes))
 	h.recordEvent(ctx, userID, domain.EventCatalogSearch, "", len(places) == 0 && len(dishes) == 0)
 	for _, v := range searchViews(lang, query, places, dishes) {
@@ -1021,7 +1040,7 @@ func (h *Handler) pickPlaceCity(ctx context.Context, b *bot.Bot, userID int64, l
 	var cities []domain.CityStat
 	var err error
 	if query == "" {
-		cities, err = h.catalog.Cities(ctx)
+		cities, _, _, err = h.catalog.CitiesPage(ctx, 0, catalog.ListLimit)
 	} else {
 		cities, err = h.catalog.FindCities(ctx, query)
 	}
@@ -1596,6 +1615,17 @@ func (h *Handler) onShowList(ctx context.Context, b *bot.Bot, q *models.Callback
 	userID := q.From.ID
 	action, arg, _ := strings.Cut(q.Data, ":")
 	switch action {
+	case "cp":
+		page, err := strconv.Atoi(arg)
+		if err != nil || page < 0 {
+			return
+		}
+		v, err := h.citiesPage(ctx, lang, page)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.updateListText(ctx, b, q, v)
 	case "ct", "cc":
 		id, err := strconv.ParseInt(arg, 10, 64)
 		if err != nil || id <= 0 {

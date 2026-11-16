@@ -68,7 +68,7 @@ type Repository interface {
 	NearbyPlacesPage(ctx context.Context, p domain.Point, byRating, confirmedOnly bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error)
 	NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error)
 	SimilarPlaces(ctx context.Context, cityID int64, name string, p *domain.Point, radiusM, limit int) ([]domain.Place, error)
-	Cities(ctx context.Context, query string, limit int) ([]domain.CityStat, error)
+	CitiesPage(ctx context.Context, query string, offset, limit int) ([]domain.CityStat, int, error)
 	City(ctx context.Context, id int64) (domain.City, error)
 	TopPlaces(ctx context.Context, cityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
 	CityMapPlaces(ctx context.Context, cityID int64, prior domain.RankPrior) ([]domain.Place, error)
@@ -150,7 +150,7 @@ func (s *Service) NearbyPlacesPage(ctx context.Context, p domain.Point, extended
 	}
 	radius := nearbyRadius(extended)
 	prior := defaultPrior()
-	return fetchPage(page, func(offset, limit int) ([]domain.Place, int, error) {
+	return fetchPage(page, ListPageSize, func(offset, limit int) ([]domain.Place, int, error) {
 		return s.repo.NearbyPlacesPage(ctx, p, byRating, confirmedOnly, radius, prior, offset, limit)
 	})
 }
@@ -161,7 +161,7 @@ func (s *Service) NearbyDishesPage(ctx context.Context, p domain.Point, extended
 	}
 	radius := nearbyRadius(extended)
 	prior := defaultPrior()
-	return fetchPage(page, func(offset, limit int) ([]domain.Dish, int, error) {
+	return fetchPage(page, ListPageSize, func(offset, limit int) ([]domain.Dish, int, error) {
 		return s.repo.NearbyDishesPage(ctx, p, byRating, radius, prior, offset, limit)
 	})
 }
@@ -580,8 +580,13 @@ func (s *Service) Dish(ctx context.Context, id int64) (domain.Dish, error) {
 	return d, err
 }
 
-func (s *Service) Cities(ctx context.Context) ([]domain.CityStat, error) {
-	return s.repo.Cities(ctx, "", ListLimit)
+func (s *Service) CitiesPage(ctx context.Context, page, size int) ([]domain.CityStat, int, int, error) {
+	if size <= 0 || size > ListLimit {
+		return nil, 0, 0, fmt.Errorf("%w: некорректный размер страницы", domain.ErrValidation)
+	}
+	return fetchPage(page, size, func(offset, limit int) ([]domain.CityStat, int, error) {
+		return s.repo.CitiesPage(ctx, "", offset, limit)
+	})
 }
 
 func (s *Service) FindCities(ctx context.Context, query string) ([]domain.CityStat, error) {
@@ -589,7 +594,8 @@ func (s *Service) FindCities(ctx context.Context, query string) ([]domain.CitySt
 	if err != nil {
 		return nil, err
 	}
-	return s.repo.Cities(ctx, query, ListLimit)
+	cities, _, err := s.repo.CitiesPage(ctx, query, 0, ListLimit)
+	return cities, err
 }
 
 func (s *Service) City(ctx context.Context, id int64) (domain.City, error) {
@@ -622,7 +628,7 @@ func (s *Service) CityPlacesPage(ctx context.Context, cityID int64, byCount, con
 		return nil, 0, 0, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
 	}
 	prior := defaultPrior()
-	return fetchPage(page, func(offset, limit int) ([]domain.Place, int, error) {
+	return fetchPage(page, ListPageSize, func(offset, limit int) ([]domain.Place, int, error) {
 		return s.repo.CityPlacesPage(ctx, cityID, byCount, confirmedOnly, prior, offset, limit)
 	})
 }
@@ -632,28 +638,28 @@ func (s *Service) CityDishesPage(ctx context.Context, cityID int64, byCount bool
 		return nil, 0, 0, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
 	}
 	prior := defaultPrior()
-	return fetchPage(page, func(offset, limit int) ([]domain.Dish, int, error) {
+	return fetchPage(page, ListPageSize, func(offset, limit int) ([]domain.Dish, int, error) {
 		return s.repo.CityDishesPage(ctx, cityID, byCount, prior, offset, limit)
 	})
 }
 
-func fetchPage[T any](page int, load func(offset, limit int) ([]T, int, error)) ([]T, int, int, error) {
+func fetchPage[T any](page, size int, load func(offset, limit int) ([]T, int, error)) ([]T, int, int, error) {
 	if page < 0 {
 		page = 0
 	}
-	items, total, err := load(page*ListPageSize, ListPageSize)
+	items, total, err := load(page*size, size)
 	if err != nil || len(items) > 0 || page == 0 {
 		return items, page, total, err
 	}
-	items, total, err = load(0, ListPageSize)
+	items, total, err = load(0, size)
 	if err != nil || total == 0 {
 		return nil, 0, 0, err
 	}
-	last := (total - 1) / ListPageSize
+	last := (total - 1) / size
 	if last == 0 {
 		return items, 0, total, nil
 	}
-	items, total, err = load(last*ListPageSize, ListPageSize)
+	items, total, err = load(last*size, size)
 	return items, last, total, err
 }
 

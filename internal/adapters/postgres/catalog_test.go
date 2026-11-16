@@ -330,8 +330,8 @@ func TestCatalogQueries(t *testing.T) {
 	if due, err := s.TakeDueRatingReminders(ctx, now.Add(2*time.Hour), 10); err != nil || len(due) != 0 {
 		t.Fatalf("напоминание не должно возвращаться после удаления оценки: %+v, %v", due, err)
 	}
-	cities, err := s.Cities(ctx, "", 20)
-	if err != nil || len(cities) != 1 || cities[0].Places != 3 {
+	cities, citiesTotal, err := s.CitiesPage(ctx, "", 0, 20)
+	if err != nil || len(cities) != 1 || citiesTotal != 1 || cities[0].Places != 3 {
 		t.Fatalf("города: %+v, %v", cities, err)
 	}
 	if _, err := s.Place(ctx, 999); !errors.Is(err, domain.ErrNotFound) {
@@ -562,7 +562,7 @@ func TestCatalogQueries(t *testing.T) {
 			t.Fatalf("поиск заведений по названию города %q: %+v, %v", query, byCityPlaces, err)
 		}
 	}
-	byCityAlias, err := s.Cities(ctx, "moscow", 10)
+	byCityAlias, _, err := s.CitiesPage(ctx, "moscow", 0, 10)
 	if err != nil || len(byCityAlias) != 1 || byCityAlias[0].ID != city.ID || byCityAlias[0].Name != city.Name {
 		t.Fatalf("поиск города по варианту названия: %+v, %v", byCityAlias, err)
 	}
@@ -622,7 +622,7 @@ func TestCatalogQueries(t *testing.T) {
 	if preferred, err := s.PreferredCityID(ctx, 1); err != nil || preferred != tbilisi.ID {
 		t.Fatalf("город по умолчанию: %d, %v", preferred, err)
 	}
-	if cities, err := s.Cities(ctx, "били", 20); err != nil || len(cities) != 1 || cities[0].ID != tbilisi.ID {
+	if cities, _, err := s.CitiesPage(ctx, "били", 0, 20); err != nil || len(cities) != 1 || cities[0].ID != tbilisi.ID {
 		t.Fatalf("поиск города: %+v, %v", cities, err)
 	}
 	for id := int64(10); id < 15; id++ {
