@@ -78,7 +78,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Errorf("нет рейтинга или свежести: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 3 || len(rows[0]) != 1 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" || rows[1][1].CallbackData != "pd:1:0" || rows[2][0].CallbackData != "morep:1" {
+	if len(rows) != 3 || len(rows[0]) != 1 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" || rows[1][1].CallbackData != "ad:1" || rows[2][0].CallbackData != "morep:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
 	adminView := placeView(domain.LangRU, domain.Place{
@@ -92,13 +92,13 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Fatalf("ожидался показ своей оценки в карточке заведения: %s", adminView.text)
 	}
 	adminRows := adminView.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if adminRows[0][0].Text != tr(domain.LangRU).wBtnChange {
+	if len(adminRows[0]) != 1 || adminRows[0][0].Text != tr(domain.LangRU).btnChangeRating {
 		t.Fatalf("ожидалась кнопка изменения оценки: %+v", adminRows[0])
 	}
-	if adminView.photo != "ph1" || len(adminRows) != 5 || adminRows[0][1].CallbackData != "loc:1" ||
+	if adminView.photo != "ph1" || len(adminRows) != 5 || adminRows[2][0].CallbackData != "loc:1" ||
 		adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace ||
-		adminRows[2][0].URL != "https://www.google.com/maps/dir/?api=1&destination=55.75%2C37.62&travelmode=walking" ||
-		adminRows[3][0].Style != "danger" || adminRows[4][0].Style != "danger" {
+		adminRows[2][1].URL != "https://www.google.com/maps/dir/?api=1&destination=55.75%2C37.62&travelmode=walking" ||
+		len(adminRows[4]) != 1 || adminRows[4][0].CallbackData != "modp:1" {
 		t.Fatalf("нет обложки фото, закладки, маршрута или модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
 	}
 }
@@ -215,6 +215,23 @@ func TestNearbyViewExtendedAndUnratedHint(t *testing.T) {
 	}
 }
 
+func TestCityNavigationRows(t *testing.T) {
+	city := domain.City{ID: 1, Name: "Тбилиси"}
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		v := cityView(lang, "shavometrbot", city, []domain.Place{{ID: 1, Name: "Шаурма"}}, 1)
+		for _, markup := range []models.ReplyMarkup{v.markup, v.widgetMarkup} {
+			rows := markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			if len(rows) < 3 {
+				t.Fatalf("%s: нет строк навигации города", lang)
+			}
+			choose, links := rows[len(rows)-3], rows[len(rows)-2]
+			if len(choose) != 1 || choose[0].CallbackData != "usec:1" || len(links) != 2 || links[0].CallbackData != "cities" || links[1].URL == "" {
+				t.Fatalf("%s: неверное расположение кнопок города: %v", lang, rows)
+			}
+		}
+	}
+}
+
 func TestFewRatingsLabelInLists(t *testing.T) {
 	city := cityView(domain.LangRU, "shavometrbot", domain.City{ID: 1, Name: "Тбилиси"}, []domain.Place{
 		{ID: 1, Name: "Проверенная", Rating: domain.Rating{Score: 46, Count: 5}},
@@ -268,7 +285,7 @@ func TestRateSavedViewOffersReviewAndKeepsDishAccess(t *testing.T) {
 }
 
 func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
-	lowScoreCard := placeView(domain.LangRU, domain.Place{
+	place := domain.Place{
 		ID:       3,
 		CityName: "Тбилиси",
 		Name:     "Шаурма №3",
@@ -276,28 +293,21 @@ func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
 			{UserID: 11, Author: "Гость", Score: 10, Text: "Плохо", PhotoFileID: "bad_photo"},
 			{UserID: 12, Author: "Костя", Score: 39, Text: "Средне", PhotoFileID: "meh_photo"},
 		},
-	}, nil, 0, false, true)
+	}
+	lowScoreCard := placeView(domain.LangRU, place, nil, 0, false, true)
 	if lowScoreCard.photo != "" {
 		t.Fatalf("фото с оценкой ниже 4.0 не должно становиться обложкой карточки: %q", lowScoreCard.photo)
 	}
 	rows := lowScoreCard.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	var hasPhotoBtn, hasAskHide, hasHide11, hasHide12 bool
-	for _, row := range rows {
-		for _, btn := range row {
-			switch btn.CallbackData {
-			case "php:3":
-				hasPhotoBtn = true
-			case "hpask:3":
-				hasAskHide = true
-			case "hmp:3:11":
-				hasHide11 = true
-			case "hmp:3:12":
-				hasHide12 = true
-			}
-		}
+	if len(rows) != 5 || rows[3][0].CallbackData != "php:3" || rows[4][0].CallbackData != "modp:3" {
+		t.Fatalf("ожидались кнопки просмотра фото и открытия меню модерации: %+v", rows)
 	}
-	if !hasPhotoBtn || !hasAskHide || !hasHide11 || !hasHide12 {
-		t.Fatalf("ожидались кнопка просмотра фото, подтверждение скрытия и кнопки на каждый отзыв: %+v", rows)
+	mod := placeModerationView(domain.LangRU, place)
+	rows = mod.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows) != 4 || rows[0][0].CallbackData != "hpask:3" || rows[0][1].CallbackData != "mp:3" ||
+		rows[1][0].CallbackData != "hmp:3:11" || rows[2][0].CallbackData != "hmp:3:12" || rows[3][0].CallbackData != "p:3" ||
+		!strings.Contains(mod.text, "Плохо") || !strings.Contains(mod.text, "Средне") {
+		t.Fatalf("ожидались отзывы и кнопки модерации: text=%q rows=%+v", mod.text, rows)
 	}
 }
 
@@ -461,6 +471,10 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		empty := profileView(lang, domain.AuthorProfile{})
 		if !strings.Contains(empty.text, tr(lang).profileBadgesEmpty) {
 			t.Fatalf("%s: ожидалась подсказка о первом бейдже в пустом профиле: %s", lang, empty.text)
+		}
+		row := empty.markup.(*models.InlineKeyboardMarkup).InlineKeyboard[0]
+		if len(row) != 2 || row[0].CallbackData != "myr" || row[1].CallbackData != "mys" || row[1].Text != tr(lang).btnOpenSaved {
+			t.Fatalf("%s: оценки и сохранённые заведения должны быть в одной строке: %v", lang, row)
 		}
 	}
 

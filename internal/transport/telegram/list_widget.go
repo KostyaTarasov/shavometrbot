@@ -445,8 +445,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 			return
 		}
 		title = fmt.Sprintf(t.cityTitle, html.EscapeString(city.Name))
-		cityButtons, authors := cityListFooter(lang, h.username, city)
-		footer = [][]models.InlineKeyboardButton{cityButtons, authors}
+		footer = cityListFooter(lang, h.username, city)
 		mapKey = ""
 		if city.HasMapPlaces {
 			mapKey = "city"

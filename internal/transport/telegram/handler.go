@@ -679,7 +679,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		}
 		h.logger.InfoContext(ctx, "данные пользователя удалены", "event", "user_deleted", "user_id", userID)
 		h.send(ctx, b, userID, view{text: t.deletedMeText, markup: mainMenu(lang)})
-	case "hpask", "hdask", "hp", "hd", "unhp", "mp", "mto", "hmp", "hmd":
+	case "modp", "hpask", "hdask", "hp", "hd", "unhp", "mp", "mto", "hmp", "hmd":
 		h.onModeration(ctx, b, userID, lang, action, id, extra)
 	}
 }
@@ -691,6 +691,13 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 	}
 	t := tr(lang)
 	switch action {
+	case "modp":
+		place, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, placeModerationView(lang, place))
 	case "hpask":
 		place, _, err := h.catalog.Place(ctx, id)
 		if err != nil {

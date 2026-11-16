@@ -165,12 +165,14 @@ type texts struct {
 	ratingDeletedText       string
 	btnRate                 string
 	btnAddDish              string
+	btnChangeRating         string
 	btnUpdatePrice          string
 	btnSetPrice             string
 	btnAllDishesFmt         string
 	btnSavePlace            string
 	btnSavedPlace           string
 	btnMyRatings            string
+	btnOpenSaved            string
 	btnPublicNameOn         string
 	btnPublicNameOff        string
 	btnBackProfile          string
@@ -200,6 +202,7 @@ type texts struct {
 	btnAddReview            string
 	btnPhoto                string
 	btnHide                 string
+	btnModeration           string
 	btnConfirmHide          string
 	btnHideReview           string
 	btnMerge                string
@@ -345,7 +348,7 @@ type texts struct {
 
 var locales = map[domain.Lang]texts{
 	domain.LangRU: {
-		btnUseCity:             "Выбрать для поиска",
+		btnUseCity:             "Выбрать город для поиска",
 		preferredCitySavedText: "Город для поиска и добавления — <b>%s</b>.",
 		welcomeText: "👋 Привет! Я <b>Шавометр</b> 🌯\n" +
 			"Покажу, где шаурма вкуснее\n\n" +
@@ -421,13 +424,15 @@ var locales = map[domain.Lang]texts{
 		askDeleteRatingText:    "🗑 Удалить твою оценку «%s» вместе с отзывом и фото?",
 		ratingDeletedText:      "🗑 Оценка удалена",
 		btnRate:                "⭐ Оценить",
-		btnAddDish:             "➕ Блюдо",
+		btnAddDish:             "Добавить блюдо",
+		btnChangeRating:        "✏️ Изменить оценку",
 		btnUpdatePrice:         "💰 Обновить цену",
 		btnSetPrice:            "💰 Указать цену",
 		btnAllDishesFmt:        "🍽 Все блюда (%d)",
-		btnSavePlace:           "🔖 Хочу попробовать",
-		btnSavedPlace:          "🔖 В сохранённых ✓",
-		btnMyRatings:           "📋 Мои оценки",
+		btnSavePlace:           "Сохранить",
+		btnSavedPlace:          "✓ Сохранено",
+		btnMyRatings:           "Мои оценки",
+		btnOpenSaved:           "Сохранённые",
 		btnPublicNameOn:        "🧭 Показывать моё имя",
 		btnPublicNameOff:       "🙈 Скрыть моё имя",
 		btnBackProfile:         "← В профиль",
@@ -441,9 +446,9 @@ var locales = map[domain.Lang]texts{
 		btnBackCard:            "← К карточке",
 		btnBackDishCard:        "← К блюду",
 		btnCancel:              "✖️ Отмена",
-		btnAllCities:           "🏙 Все города",
+		btnAllCities:           "Все города",
 		btnShowList:            "Показать списком",
-		btnShare:               "📤 Поделиться",
+		btnShare:               "Поделиться",
 		btnOpenInBot:           "🌯 Открыть в Шавометре",
 		inlineEmptyTitle:       "Ничего не нашлось — добавить заведение",
 		inlineEmptyDesc:        "Открой Шавометр, чтобы добавить место или найти рядом",
@@ -457,6 +462,7 @@ var locales = map[domain.Lang]texts{
 		btnAddReview:           "💬 Добавить отзыв или фото",
 		btnPhoto:               "📷 Фото",
 		btnHide:                "🙈 Скрыть",
+		btnModeration:          "Модерация",
 		btnConfirmHide:         "🙈 Да, скрыть",
 		btnHideReview:          "🧹 Скрыть отзыв",
 		btnMerge:               "🔀 Объединить",
@@ -492,7 +498,7 @@ var locales = map[domain.Lang]texts{
 		toastPlaceSaved:        "🔖 Добавлено в «Хочу попробовать»",
 		toastPlaceUnsaved:      "Убрано из сохранённых",
 		savedPlacesTitle:       "🔖 <b>Хочу попробовать</b>",
-		savedPlacesEmpty:       "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «🔖 Хочу попробовать».",
+		savedPlacesEmpty:       "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «Сохранить».",
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
 		profileText: "👤 <b>Твой профиль в Шавометре</b>\n\n" +
 			"🎖 Звание: <b>%s</b>%s\n" +
@@ -623,7 +629,7 @@ var locales = map[domain.Lang]texts{
 		askNearbyText:          "Нажми внизу <b>«📍 Отправить геопозицию»</b>.\n\nБот найдёт заведения рядом. Для повторного поиска точка хранится в памяти сервера до 10 минут.\n\nБез геопозиции можно выбрать город.",
 	},
 	domain.LangEN: {
-		btnUseCity:             "Use this city",
+		btnUseCity:             "Set as search city",
 		preferredCitySavedText: "Your city for search and new places is <b>%s</b>.",
 		welcomeText: "👋 Hi! I'm <b>Shavometr</b> 🌯\n" +
 			"I'll show you where shawarma is best\n\n" +
@@ -699,13 +705,15 @@ var locales = map[domain.Lang]texts{
 		askDeleteRatingText:    "🗑 Delete your rating for \"%s\" along with its review and photo?",
 		ratingDeletedText:      "🗑 Rating deleted",
 		btnRate:                "⭐ Rate",
-		btnAddDish:             "➕ Dish",
+		btnAddDish:             "Add dish",
+		btnChangeRating:        "✏️ Change rating",
 		btnUpdatePrice:         "💰 Update price",
 		btnSetPrice:            "💰 Add price",
 		btnAllDishesFmt:        "🍽 All dishes (%d)",
-		btnSavePlace:           "🔖 Want to try",
-		btnSavedPlace:          "🔖 In Want to try ✓",
-		btnMyRatings:           "📋 My ratings",
+		btnSavePlace:           "Save",
+		btnSavedPlace:          "✓ Saved",
+		btnMyRatings:           "My ratings",
+		btnOpenSaved:           "Saved",
 		btnPublicNameOn:        "🧭 Show my name",
 		btnPublicNameOff:       "🙈 Hide my name",
 		btnBackProfile:         "← Back to profile",
@@ -719,9 +727,9 @@ var locales = map[domain.Lang]texts{
 		btnBackCard:            "← To card",
 		btnBackDishCard:        "← To dish",
 		btnCancel:              "✖️ Cancel",
-		btnAllCities:           "🏙 All cities",
+		btnAllCities:           "All cities",
 		btnShowList:            "Show as list",
-		btnShare:               "📤 Share",
+		btnShare:               "Share",
 		btnOpenInBot:           "🌯 Open in Shavometr",
 		inlineEmptyTitle:       "Nothing found — add a place",
 		inlineEmptyDesc:        "Open Shavometr to add a spot or search nearby",
@@ -735,6 +743,7 @@ var locales = map[domain.Lang]texts{
 		btnAddReview:           "💬 Add a review or photo",
 		btnPhoto:               "📷 Photo",
 		btnHide:                "🙈 Hide",
+		btnModeration:          "Moderation",
 		btnConfirmHide:         "🙈 Yes, hide",
 		btnHideReview:          "🧹 Hide review",
 		btnMerge:               "🔀 Merge",
@@ -770,7 +779,7 @@ var locales = map[domain.Lang]texts{
 		toastPlaceSaved:        "🔖 Added to Want to try",
 		toastPlaceUnsaved:      "Removed from Want to try",
 		savedPlacesTitle:       "🔖 <b>Want to try</b>",
-		savedPlacesEmpty:       "🔖 Your \"Want to try\" list is empty.\nOpen any place card and tap \"🔖 Want to try\".",
+		savedPlacesEmpty:       "🔖 Your \"Want to try\" list is empty.\nOpen any place card and tap \"Save\".",
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
 		profileText: "👤 <b>Your Shavometr Profile</b>\n\n" +
 			"🎖 Rank: <b>%s</b>%s\n" +
@@ -901,7 +910,7 @@ var locales = map[domain.Lang]texts{
 		askNearbyText:          "Tap <b>“📍 Share location”</b> below.\n\nThe bot will find places nearby. It keeps your location in server memory for up to 10 minutes for repeat searches.\n\nYou can also choose a city without sharing your location.",
 	},
 	domain.LangKA: {
-		btnUseCity:             "ქალაქის არჩევა",
+		btnUseCity:             "ძიების ქალაქად არჩევა",
 		preferredCitySavedText: "ძიებისა და დამატებისთვის არჩეული ქალაქია <b>%s</b>.",
 		welcomeText: "👋 გამარჯობა! მე ვარ <b>შავომეტრი</b> 🌯\n" +
 			"გაჩვენებ, სად არის უკეთესი შაურმა\n\n" +
@@ -977,13 +986,15 @@ var locales = map[domain.Lang]texts{
 		askDeleteRatingText:    "🗑 წავშალო შენი შეფასება «%s» მიმოხილვასა და ფოტოსთან ერთად?",
 		ratingDeletedText:      "🗑 შეფასება წაშლილია",
 		btnRate:                "⭐ შეფასება",
-		btnAddDish:             "➕ კერძი",
+		btnAddDish:             "კერძის დამატება",
+		btnChangeRating:        "✏️ შეფასების შეცვლა",
 		btnUpdatePrice:         "💰 ფასის განახლება",
 		btnSetPrice:            "💰 ფასის მითითება",
 		btnAllDishesFmt:        "🍽 ყველა კერძი (%d)",
-		btnSavePlace:           "🔖 მინდა გავსინჯო",
-		btnSavedPlace:          "🔖 შენახულია ✓",
-		btnMyRatings:           "📋 ჩემი შეფასებები",
+		btnSavePlace:           "შენახვა",
+		btnSavedPlace:          "✓ შენახულია",
+		btnMyRatings:           "ჩემი შეფასებები",
+		btnOpenSaved:           "შენახული",
 		btnPublicNameOn:        "🧭 სახელის ჩვენება",
 		btnPublicNameOff:       "🙈 სახელის დამალვა",
 		btnBackProfile:         "← პროფილზე",
@@ -997,9 +1008,9 @@ var locales = map[domain.Lang]texts{
 		btnBackCard:            "← ბარათზე",
 		btnBackDishCard:        "← კერძზე",
 		btnCancel:              "✖️ გაუქმება",
-		btnAllCities:           "🏙 ყველა ქალაქი",
+		btnAllCities:           "ყველა ქალაქი",
 		btnShowList:            "სიის ჩვენება",
-		btnShare:               "📤 გაზიარება",
+		btnShare:               "გაზიარება",
 		btnOpenInBot:           "🌯 გახსნა შავომეტრში",
 		inlineEmptyTitle:       "ვერაფერი მოიძებნა — ობიექტის დამატება",
 		inlineEmptyDesc:        "გახსენი შავომეტრი, რომ დაამატო ადგილი ან იპოვო ახლოს",
@@ -1013,6 +1024,7 @@ var locales = map[domain.Lang]texts{
 		btnAddReview:           "💬 დაამატე მიმოხილვა ან ფოტო",
 		btnPhoto:               "📷 ფოტო",
 		btnHide:                "🙈 დამალვა",
+		btnModeration:          "მოდერაცია",
 		btnConfirmHide:         "🙈 დიახ, დამალვა",
 		btnHideReview:          "🧹 მიმოხილვის დამალვა",
 		btnMerge:               "🔀 გაერთიანება",
@@ -1048,7 +1060,7 @@ var locales = map[domain.Lang]texts{
 		toastPlaceSaved:        "🔖 დაემატა შენახულებში",
 		toastPlaceUnsaved:      "წაიშალა შენახულებიდან",
 		savedPlacesTitle:       "🔖 <b>მინდა გავსინჯო</b>",
-		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «🔖 მინდა გავსინჯო».",
+		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «შენახვა».",
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",
 		profileText: "👤 <b>შენი პროფილი შავომეტრში</b>\n\n" +
 			"🎖 წოდება: <b>%s</b>%s\n" +
