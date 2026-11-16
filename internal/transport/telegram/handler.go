@@ -113,6 +113,7 @@ type Handler struct {
 	catalog      Catalog
 	username     string
 	mapURL       string
+	privacyURL   string
 	logger       *slog.Logger
 	albumMu      sync.Mutex
 	reviewAlbums map[int64]string
@@ -132,6 +133,11 @@ func (h *Handler) WithUsername(username string) *Handler {
 	if username != "" {
 		h.username = username
 	}
+	return h
+}
+
+func (h *Handler) WithPrivacyURL(privacyURL string) *Handler {
+	h.privacyURL = privacyURL
 	return h
 }
 
@@ -310,11 +316,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case command == "/privacy":
 		h.users.ClearNearby(userID)
 		h.reset(ctx, userID)
-		policyURL := ""
-		if h.mapURL != "" {
-			policyURL = h.mapURL + "privacy"
-		}
-		h.send(ctx, b, userID, privacyView(lang, policyURL))
+		h.send(ctx, b, userID, privacyView(lang, h.privacyURL))
 		return
 	case command == "/delete_me":
 		h.reset(ctx, userID)

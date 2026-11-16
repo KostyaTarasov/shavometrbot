@@ -61,6 +61,13 @@ func run(logger *slog.Logger) error {
 		mapURL.Path = strings.TrimRight(mapURL.Path, "/") + "/"
 	}
 
+	privacyURL := strings.TrimSpace(os.Getenv("PRIVACY_POLICY_URL"))
+	if parsed, parseErr := url.Parse(privacyURL); privacyURL != "" && (parseErr != nil || parsed.Scheme != "https" || parsed.Hostname() == "") {
+		const message = "PRIVACY_POLICY_URL должен быть HTTPS-адресом страницы политики"
+		logger.Error(message, "event", "config_invalid")
+		return errors.New(message)
+	}
+
 	store, err := postgres.Open(ctx, dbURL)
 	if err != nil {
 		logger.Error("не удалось подключиться к PostgreSQL", "event", "postgres_start_failed", "error_kind", telegram.ErrorKind(err))
@@ -70,7 +77,7 @@ func run(logger *slog.Logger) error {
 
 	cat := catalog.New(store)
 	users := user.New(store, adminIDs)
-	handler := telegram.New(users, cat, logger).WithUsername(botUsername)
+	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL)
 	if mapURL != nil {
 		handler.WithMapURL(mapURL.String())
 	}
