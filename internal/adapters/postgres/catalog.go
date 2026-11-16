@@ -301,10 +301,9 @@ func (s *Store) Cities(ctx context.Context, query string, limit int) ([]domain.C
 			count(DISTINCT p.id)
 		FROM cities c
 		LEFT JOIN places p ON p.city_id = c.id AND p.hidden_at IS NULL
-		LEFT JOIN place_ratings r ON r.place_id = p.id
 		WHERE `+cityNameMatch+`
 		GROUP BY c.id
-		ORDER BY count(r.score) DESC, count(DISTINCT p.id) DESC, c.name, c.id
+		ORDER BY c.name, c.id
 		LIMIT $2`, ilikePattern(query), limit)
 	if err != nil {
 		return nil, err
