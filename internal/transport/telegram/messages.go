@@ -86,6 +86,7 @@ const (
 	compareLoserLine    = "🌯 <b>%s</b> (%s) — ★<b>%s</b>"
 	btnScoreMinusFmt    = "−0.1 (★%s)"
 	btnScorePlusFmt     = "+0.1 (★%s)"
+	btnRateStarFmt      = "⭐%d"
 )
 
 const googleMapsDirectionsURL = "https://www.google.com/maps/dir/?api=1&destination="

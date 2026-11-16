@@ -549,14 +549,16 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 
 func assertCallbackDataLimit(t *testing.T, v view) {
 	t.Helper()
-	m, ok := v.markup.(*models.InlineKeyboardMarkup)
-	if !ok || m == nil {
-		return
-	}
-	for _, row := range m.InlineKeyboard {
-		for _, btn := range row {
-			if len(btn.CallbackData) > 64 {
-				t.Fatalf("callback_data длиннее 64 байт (%d): %q", len(btn.CallbackData), btn.CallbackData)
+	for _, rm := range []models.ReplyMarkup{v.markup, v.widgetMarkup} {
+		m, ok := rm.(*models.InlineKeyboardMarkup)
+		if !ok || m == nil {
+			continue
+		}
+		for _, row := range m.InlineKeyboard {
+			for _, btn := range row {
+				if len(btn.CallbackData) > 64 {
+					t.Fatalf("callback_data длиннее 64 байт (%d): %q", len(btn.CallbackData), btn.CallbackData)
+				}
 			}
 		}
 	}
@@ -687,5 +689,72 @@ func TestPlaceActionsShowsYandexReviewsOnlyWithLink(t *testing.T) {
 	rows = placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	if len(rows[1]) != 2 || rows[1][1].URL != place.YandexReviewsURL || rows[1][1].Text != tr(domain.LangRU).btnYandexReviews {
 		t.Fatalf("ожидался переход в Яндекс Карты рядом с Google: %v", rows[1])
+	}
+}
+
+func TestRateViewStarsPrimaryStyleBackAndWidgetMarkup(t *testing.T) {
+	wantLabels := []string{"⭐1", "⭐2", "⭐3", "⭐4", "⭐5"}
+	tests := []struct {
+		name        string
+		lang        domain.Lang
+		kind        string
+		id          int64
+		myScore     domain.Score
+		canCompare  bool
+		wantPrimary int
+		wantCompare bool
+		wantBack    string
+	}{
+		{name: "место без оценки", lang: domain.LangRU, kind: "p", id: 5, myScore: 0, canCompare: false, wantPrimary: 0, wantCompare: false, wantBack: "p:5"},
+		{name: "место целая оценка и сравнение", lang: domain.LangEN, kind: "p", id: 5, myScore: 40, canCompare: true, wantPrimary: 4, wantCompare: true, wantBack: "p:5"},
+		{name: "место дробная оценка без подсветки", lang: domain.LangKA, kind: "p", id: 5, myScore: 43, canCompare: true, wantPrimary: 0, wantCompare: true, wantBack: "p:5"},
+		{name: "блюдо целая оценка", lang: domain.LangRU, kind: "d", id: 17, myScore: 50, canCompare: true, wantPrimary: 5, wantCompare: false, wantBack: "d:17"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v := rateView(tt.lang, "Шаурма", tt.kind, tt.id, tt.myScore, tt.canCompare)
+			assertCallbackDataLimit(t, v)
+			if viewHasCallback(v, "x") || hasCallbackButton(v.widgetMarkup, "x") {
+				t.Fatalf("в экране оценки не должно остаться кнопки отмены x: markup=%+v widget=%+v", v.markup, v.widgetMarkup)
+			}
+			rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			if len(rows[0]) != 5 {
+				t.Fatalf("ожидалось 5 кнопок звёзд в первом ряду: %+v", rows[0])
+			}
+			for i, btn := range rows[0] {
+				if btn.Text != wantLabels[i] {
+					t.Fatalf("кнопка %d = %q, ожидалось %q", i+1, btn.Text, wantLabels[i])
+				}
+				wantStyle := ""
+				if i+1 == tt.wantPrimary {
+					wantStyle = btnStylePrimary
+				}
+				if btn.Style != wantStyle {
+					t.Fatalf("стиль кнопки %d = %q, ожидалось %q", i+1, btn.Style, wantStyle)
+				}
+			}
+			backBtn := rows[len(rows)-1][0]
+			wantBackLabel := tr(tt.lang).btnBackDishCard
+			if tt.kind == "p" {
+				wantBackLabel = tr(tt.lang).btnBackCard
+			}
+			if backBtn.CallbackData != tt.wantBack || backBtn.Text != wantBackLabel {
+				t.Fatalf("неожиданная кнопка возврата: %+v, ожидалось %q (%q)", backBtn, wantBackLabel, tt.wantBack)
+			}
+			wRows := v.widgetMarkup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			wantExtraRows := 1
+			if tt.wantCompare {
+				wantExtraRows = 2
+			}
+			if len(rows) != 1+wantExtraRows || len(wRows) != wantExtraRows {
+				t.Fatalf("неожиданное число строк клавиатуры: rows=%d widgetRows=%d wantExtra=%d", len(rows), len(wRows), wantExtraRows)
+			}
+			if wRows[len(wRows)-1][0].CallbackData != tt.wantBack {
+				t.Fatalf("под виджетом нет возврата %s: %+v", tt.wantBack, wRows)
+			}
+			if tt.wantCompare && wRows[0][0].CallbackData != "rcm:5:10:50:0" {
+				t.Fatalf("под виджетом ожидалась кнопка сравнения: %+v", wRows)
+			}
+		})
 	}
 }

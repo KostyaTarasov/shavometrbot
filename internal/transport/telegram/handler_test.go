@@ -2522,3 +2522,60 @@ func TestHandlerRateCompareBinarySearch(t *testing.T) {
 		t.Fatalf("ожидалось поздравление с новым бейджем после сохранения оценки через rps: %s", badgeText)
 	}
 }
+
+func TestHandlerRateButtonsBackKeepsNearbyAndConfirmedWidgetHidesStars(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	users.SaveNearby(10, domain.Point{Lat: 41.7, Lon: 44.8})
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"},
+			{ID: 6, Name: "Эталон", CityID: 1, CityName: "Тбилиси"},
+		},
+		dishes:      []domain.Dish{{ID: 7, PlaceID: 5, PlaceName: "Шаурма №1", CityID: 1, CityName: "Тбилиси", Name: "Классика"}},
+		placeScores: map[int64]domain.Score{5: 40, 6: 45},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	tap := func(data string) apiCall {
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "cb_" + data, From: models.User{ID: 10}, Data: data},
+		})
+		calls := fb.listCalls()
+		return calls[len(calls)-1]
+	}
+
+	plainRate := tap("rp:5")
+	plainMarkup := fmt.Sprint(plainRate.body["reply_markup"])
+	if plainRate.method != "sendMessage" || !strings.Contains(plainMarkup, "⭐4") || !strings.Contains(plainMarkup, `"style":"primary"`) ||
+		!strings.Contains(plainMarkup, `"callback_data":"p:5"`) || strings.Contains(plainMarkup, `"callback_data":"x"`) {
+		t.Fatalf("неожиданная клавиатура оценки без виджетов: %s", plainMarkup)
+	}
+
+	backCard := tap("p:5")
+	if pt, ref := users.CurrentNearby(10); ref == "" || pt.Lat != 41.7 || !strings.Contains(fmt.Sprint(backCard.body["text"]), "Шаурма №1") {
+		t.Fatalf("возврат к карточке из оценки должен открыть карточку и сохранить точку «Рядом»: pt=%+v ref=%q card=%+v", pt, ref, backCard)
+	}
+
+	users.useWidget = true
+	users.probe = true
+	probeWidget := tap("rp:5")
+	probeMarkup := fmt.Sprint(probeWidget.body["reply_markup"])
+	if probeWidget.method != "sendWidget" || !strings.Contains(probeMarkup, "sp:5:4") || !strings.Contains(probeMarkup, "rcm:5:10:50:0") || !strings.Contains(probeMarkup, `"callback_data":"p:5"`) {
+		t.Fatalf("при первой пробе виджета ряд звёзд 1–5 должен оставаться доступным: %+v", probeWidget)
+	}
+
+	users.probe = false
+	confirmedPlace := tap("rp:5")
+	confirmedPlaceMarkup := fmt.Sprint(confirmedPlace.body["reply_markup"])
+	if confirmedPlace.method != "sendWidget" || strings.Contains(confirmedPlaceMarkup, "sp:5:") ||
+		!strings.Contains(confirmedPlaceMarkup, "rcm:5:10:50:0") || !strings.Contains(confirmedPlaceMarkup, `"callback_data":"p:5"`) {
+		t.Fatalf("под подтверждённым виджетом места не должно быть дублирующего ряда 1–5: %+v", confirmedPlace)
+	}
+
+	confirmedDish := tap("rd:7")
+	confirmedDishMarkup := fmt.Sprint(confirmedDish.body["reply_markup"])
+	if confirmedDish.method != "sendWidget" || strings.Contains(confirmedDishMarkup, "sd:7:") || !strings.Contains(confirmedDishMarkup, `"callback_data":"d:7"`) {
+		t.Fatalf("под подтверждённым виджетом блюда должна остаться только кнопка возврата к блюду: %+v", confirmedDish)
+	}
+}

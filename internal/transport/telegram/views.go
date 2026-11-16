@@ -1187,22 +1187,37 @@ func rateView(lang domain.Lang, name, kind string, id int64, myScore domain.Scor
 	data := "s" + kind + ":" + idStr + ":"
 	stars := make([]models.InlineKeyboardButton, 0, 5)
 	for n := 1; n <= 5; n++ {
-		stars = append(stars, models.InlineKeyboardButton{Text: "★" + strconv.Itoa(n), CallbackData: data + strconv.Itoa(n)})
+		btn := models.InlineKeyboardButton{
+			Text:         fmt.Sprintf(btnRateStarFmt, n),
+			CallbackData: data + strconv.Itoa(n),
+		}
+		if myScore == domain.Score(n*10) {
+			btn.Style = btnStylePrimary
+		}
+		stars = append(stars, btn)
 	}
-	rows := [][]models.InlineKeyboardButton{stars}
+	var extraRows [][]models.InlineKeyboardButton
 	if canCompare && kind == "p" {
 		cmpData := fmt.Sprintf("rcm:%s:%d:%d:0", idStr, domain.MinScore, domain.MaxScore)
-		rows = append(rows, button(t.btnCompareWithMine, cmpData))
+		extraRows = append(extraRows, button(t.btnCompareWithMine, cmpData))
 	}
-	rows = append(rows, button(t.btnCancel, "x"))
+	backPrefix, backLabel := "d:", t.btnBackDishCard
+	if kind == "p" {
+		backPrefix, backLabel = "p:", t.btnBackCard
+	}
+	extraRows = append(extraRows, button(backLabel, backPrefix+idStr))
+	rows := make([][]models.InlineKeyboardButton, 0, 1+len(extraRows))
+	rows = append(rows, stars)
+	rows = append(rows, extraRows...)
 	text := fmt.Sprintf(t.askRateText, html.EscapeString(name))
 	if myScore > 0 {
 		text += "\n\n" + fmt.Sprintf(t.myScoreLine, myScore)
 	}
 	return view{
-		text:   text,
-		markup: inline(rows...),
-		widget: rateWidget(lang, name, kind, id, myScore),
+		text:         text,
+		markup:       inline(rows...),
+		widgetMarkup: inline(extraRows...),
+		widget:       rateWidget(lang, name, kind, id, myScore),
 	}
 }
 
