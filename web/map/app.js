@@ -10,7 +10,7 @@
   const lang = ['ru', 'en', 'ka'].includes(language) ? language : 'en'
   const text = {
     ru: {
-      title: 'Шаурма на карте', onlyConfirmed: 'Только с шаурмой в меню', list: 'Список заведений',
+      title: 'Шаурма на карте', sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По числу оценок', onlyConfirmed: 'Только с шаурмой в меню', list: 'Список заведений',
       listWithUnpinned: 'Список заведений ({total} · {unpinned} без метки)',
       unpinnedSummary: 'ещё {n} без метки — ниже в списке',
       unpinnedHeading: 'Без точки на карте', noPin: 'без метки',
@@ -28,7 +28,7 @@
       uncertain: 'Неизвестно, есть ли шаурма в меню', straight: 'по прямой', metres: 'м', kilometres: 'км',
     },
     en: {
-      title: 'Shawarma map', onlyConfirmed: 'Only with shawarma on the menu', list: 'List of places',
+      title: 'Shawarma map', sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By rating count', onlyConfirmed: 'Only with shawarma on the menu', list: 'List of places',
       listWithUnpinned: 'List of places ({total} · {unpinned} without a pin)',
       unpinnedSummary: '{n} more without a pin in the list below',
       unpinnedHeading: 'Not on the map', noPin: 'no pin',
@@ -46,7 +46,7 @@
       uncertain: 'Unknown whether shawarma is on the menu', straight: 'straight-line distance', metres: 'm', kilometres: 'km',
     },
     ka: {
-      title: 'შაურმა რუკაზე', onlyConfirmed: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
+      title: 'შაურმა რუკაზე', sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებების რაოდენობით', onlyConfirmed: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       listWithUnpinned: 'ობიექტების სია ({total} · {unpinned} ნიშნულის გარეშე)',
       unpinnedSummary: 'კიდევ {n} ნიშნულის გარეშე — ქვემოთ სიაში',
       unpinnedHeading: 'რუკაზე წერტილის გარეშე', noPin: 'ნიშნულის გარეშე',
@@ -75,6 +75,7 @@
   const status = $('status')
   const stage = $('stage')
   const filter = $('filter')
+  const sortButton = $('sort')
   const buttons = new Map()
   let map
   let position
@@ -84,6 +85,16 @@
   let hideUncertain = false
   let pinnedPlaces = []
   let unpinnedPlaces = []
+  let sortIndex = 0
+  const sortModes = nearby ? ['distance', 'rating'] : ['rating', 'reviews']
+  const sortLabels = { distance: text.sortDistance, rating: text.sortRating, reviews: text.sortReviews }
+  const countOf = place => place.count || 0
+  const scoreOf = place => countOf(place) ? place.score : 0
+  const comparators = {
+    distance: (a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity),
+    rating: (a, b) => scoreOf(b) - scoreOf(a) || countOf(b) - countOf(a),
+    reviews: (a, b) => countOf(b) - countOf(a) || scoreOf(b) - scoreOf(a),
+  }
 
   document.documentElement.lang = lang
   document.title = text.title
@@ -233,6 +244,19 @@
       if (next) select(next)
     }
   }
+
+  function sortList() {
+    const order = sortIndex ? comparators[sortModes[sortIndex]] : () => 0
+    sortButton.textContent = sortLabels[sortModes[sortIndex]] + ' ↕'
+    for (const [items, container] of [[pinnedPlaces, $('pinned-list')], [unpinnedPlaces, $('unpinned-list')]]) {
+      for (const place of [...items].sort(order)) container.append(buttons.get(place.id)[0].parentElement)
+    }
+  }
+
+  sortButton.addEventListener('click', () => {
+    sortIndex = (sortIndex + 1) % sortModes.length
+    sortList()
+  })
 
   filter.addEventListener('click', () => {
     hideUncertain = !hideUncertain
@@ -417,6 +441,7 @@
       pinnedPlaces = pinned
       unpinnedPlaces = unpinned
       visibleList(pinned, unpinned)
+      sortList()
       filter.hidden = !pinned.concat(unpinned).some(place => place.uncertain)
       select(pinned[0] || unpinned[0])
       $('places').hidden = false
