@@ -46,7 +46,7 @@ func ParseDeepLink(payload string) (domain.DeepLink, bool) {
 		return domain.DeepLink{}, false
 	}
 	switch domain.DeepLinkKind(prefix) {
-	case domain.DeepLinkPlace, domain.DeepLinkDish, domain.DeepLinkQR:
+	case domain.DeepLinkPlace, domain.DeepLinkDish, domain.DeepLinkCity, domain.DeepLinkQR:
 		return domain.DeepLink{Kind: domain.DeepLinkKind(prefix), ID: id}, true
 	default:
 		return domain.DeepLink{}, false

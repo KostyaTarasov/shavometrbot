@@ -513,7 +513,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.applyPlaceComparison(ctx, b, userID, lang, id, loserID, version)
 	case "mys":
 		h.savedPlaces(ctx, b, userID, lang)
-	case "c":
+	case "c", "ta":
 		if err := h.showCityErr(ctx, b, userID, lang, id); err != nil {
 			h.fail(ctx, b, userID, lang, err)
 		}
@@ -1504,6 +1504,8 @@ func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, la
 		err = h.showPlaceErr(ctx, b, userID, lang, link.ID)
 	case domain.DeepLinkDish:
 		err = h.showDishErr(ctx, b, userID, lang, link.ID)
+	case domain.DeepLinkCity:
+		err = h.showCityErr(ctx, b, userID, lang, link.ID)
 	}
 	if errors.Is(err, domain.ErrNotFound) {
 		h.send(ctx, b, userID, view{text: tr(lang).welcomeText, markup: mainMenu(lang)})
