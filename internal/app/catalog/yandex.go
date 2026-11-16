@@ -10,7 +10,7 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
-var yandexReviewsPath = regexp.MustCompile(`^/maps/org/[a-zA-Z0-9_-]{1,200}/[1-9][0-9]{0,19}/reviews/?$`)
+var yandexReviewsPath = regexp.MustCompile(`^/maps/org/(?:[a-zA-Z0-9_-]|%[89A-Fa-f][0-9A-Fa-f]){1,300}/[1-9][0-9]{0,19}/reviews/?$`)
 
 func (s *Service) SetYandexReviewsURL(ctx context.Context, userID, placeID int64, link string) error {
 	if userID <= 0 || placeID <= 0 {
@@ -26,8 +26,8 @@ func (s *Service) SetYandexReviewsURL(ctx context.Context, userID, placeID int64
 		}
 		host := strings.ToLower(parsed.Host)
 		switch host {
-		case "yandex.ru", "yandex.com", "yandex.com.ge":
-			link = "https://" + host + strings.TrimSuffix(parsed.Path, "/") + "/"
+		case "yandex.ru", "yandex.com", "yandex.com.ge", "yandex.kz", "yandex.by", "yandex.uz":
+			link = "https://" + host + strings.TrimSuffix(parsed.EscapedPath(), "/") + "/"
 		default:
 			return domain.ValidationError(domain.ErrYandexReviewsURL)
 		}
