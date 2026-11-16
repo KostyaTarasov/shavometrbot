@@ -13,7 +13,7 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
-const shawarmaPattern = "шаурм|шаверм|shaurm|shawarm|შაურმ"
+const shawarmaPattern = "шаурм|шаверм|shaurm|shawarm|shawerm|shaverm|შაურმ"
 
 var shawarmaTag = regexp.MustCompile("(?i)" + shawarmaPattern)
 
@@ -42,10 +42,11 @@ func (c *Client) Tbilisi(ctx context.Context) ([]domain.OSMPlace, error) {
 func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon float64) ([]domain.OSMPlace, error) {
 	box := fmt.Sprintf("%.4f,%.4f,%.4f,%.4f", minLat, minLon, maxLat, maxLon)
 	query := fmt.Sprintf(`[out:json][timeout:25];(`+
-		`nwr["cuisine"~"shawarma|shaurma|doner|kebab",i](%s);`+
+		`nwr["amenity"~"^(fast_food|restaurant|cafe|food_court|bar|pub)$"]["cuisine"~"shawarma|shaurma|shawerma|shaverma|doner|kebab",i](%s);`+
+		`nwr["shop"~"^(bakery|pastry|deli|food)$"]["cuisine"~"shawarma|shaurma|shawerma|shaverma|doner|kebab",i](%s);`+
 		`nwr["amenity"="fast_food"]["name"~"%s",i](%s);`+
 		`nwr["amenity"="fast_food"]["brand"~"%s",i](%s);`+
-		`);out center tags;`, box, shawarmaPattern, box, shawarmaPattern, box)
+		`);out center tags;`, box, box, shawarmaPattern, box, shawarmaPattern, box)
 
 	form := url.Values{"data": {query}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, strings.NewReader(form.Encode()))
@@ -84,7 +85,7 @@ func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon
 	var out []domain.OSMPlace
 	for _, el := range data.Elements {
 		osmType := shortOSMType(el.Type)
-		if osmType == "" || el.ID <= 0 {
+		if osmType == "" || el.ID <= 0 || !isActivePlace(el.Tags) {
 			continue
 		}
 		names := placeNames(el.Tags)
@@ -111,6 +112,21 @@ func (c *Client) PlacesInBox(ctx context.Context, minLat, minLon, maxLat, maxLon
 		})
 	}
 	return out, nil
+}
+
+func isActivePlace(tags map[string]string) bool {
+	if tags["disused"] == "yes" || tags["abandoned"] == "yes" || tags["demolished"] == "yes" {
+		return false
+	}
+	if strings.TrimSpace(tags["amenity"]) != "" {
+		return true
+	}
+	switch strings.TrimSpace(tags["shop"]) {
+	case "bakery", "pastry", "deli", "food":
+		return true
+	default:
+		return false
+	}
 }
 
 func hasShawarmaTag(tags map[string]string) bool {
