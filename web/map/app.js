@@ -10,7 +10,12 @@
   const lang = ['ru', 'en', 'ka'].includes(language) ? language : 'en'
   const text = {
     ru: {
-      title: 'Шаурма на карте', list: 'Список заведений', locate: 'Показать меня',
+      title: 'Шаурма на карте', list: 'Список заведений',
+      listWithUnpinned: 'Список заведений ({total} · {unpinned} без метки)',
+      unpinnedSummary: 'ещё {n} без метки — ниже в списке',
+      unpinnedHeading: 'Без точки на карте', noPin: 'без метки',
+      noPinNote: 'Точка на карте не указана — открой карточку в боте.',
+      locate: 'Показать меня',
       locationNote: 'Твоя точка появится на карте и останется на этом устройстве.',
       loading: 'Загружаю заведения…', mapLoading: 'Загружаю карту…',
       mapError: 'Карта не загрузилась. Заведения и маршруты доступны в списке.',
@@ -26,7 +31,12 @@
       uncertain: 'Шаурма под вопросом', straight: 'по прямой', metres: 'м', kilometres: 'км',
     },
     en: {
-      title: 'Shawarma map', list: 'List of places', locate: 'Show my location',
+      title: 'Shawarma map', list: 'List of places',
+      listWithUnpinned: 'List of places ({total} · {unpinned} without a pin)',
+      unpinnedSummary: '{n} more without a pin in the list below',
+      unpinnedHeading: 'Not on the map', noPin: 'no pin',
+      noPinNote: 'No map pin yet — open the place card in the bot.',
+      locate: 'Show my location',
       locationNote: 'Your position appears on the map and stays on this device.',
       loading: 'Loading places…', mapLoading: 'Loading the map…',
       mapError: 'The map could not load. Places and directions are available in the list.',
@@ -42,7 +52,12 @@
       uncertain: 'Shawarma unconfirmed', straight: 'straight-line distance', metres: 'm', kilometres: 'km',
     },
     ka: {
-      title: 'შაურმა რუკაზე', list: 'ობიექტების სია', locate: 'ჩემი მდებარეობა',
+      title: 'შაურმა რუკაზე', list: 'ობიექტების სია',
+      listWithUnpinned: 'ობიექტების სია ({total} · {unpinned} ნიშნულის გარეშე)',
+      unpinnedSummary: 'კიდევ {n} ნიშნულის გარეშე — ქვემოთ სიაში',
+      unpinnedHeading: 'რუკაზე წერტილის გარეშე', noPin: 'ნიშნულის გარეშე',
+      noPinNote: 'რუკაზე წერტილი მითითებული არ არის — გახსენი ბარათი ბოტში.',
+      locate: 'ჩემი მდებარეობა',
       locationNote: 'შენი მდებარეობა რუკაზე გამოჩნდება და ამ მოწყობილობაზე დარჩება.',
       loading: 'ობიექტები იტვირთება…', mapLoading: 'რუკა იტვირთება…',
       mapError: 'რუკა ვერ ჩაიტვირთა. ობიექტები და მარშრუტები სიაშია.',
@@ -124,8 +139,13 @@
       : ''
   }
 
+  function hasCoordinates(place) {
+    return coordinate(place.lat, place.lon)
+  }
+
   function select(place, focus = false) {
     chosen = place
+    const pinned = hasCoordinates(place)
     for (const [id, elements] of buttons) {
       for (const button of elements) button.setAttribute('aria-pressed', String(id === place.id))
     }
@@ -135,14 +155,23 @@
     $('place-address').hidden = !place.address
     const scoreDisplay = rating(place)
     const values = [scoreDisplay ? scoreDisplay + ' (' + count.format(place.count) + ')' : text.unrated]
-    if (Number.isFinite(place.distance_m)) values.push(formatDistance(place.distance_m) + ' ' + text.straight)
+    if (pinned && Number.isFinite(place.distance_m)) values.push(formatDistance(place.distance_m) + ' ' + text.straight)
     $('place-stats').textContent = values.join(' · ')
-    $('place-status').hidden = !place.uncertain
-    $('place-status').textContent = place.uncertain ? text.uncertain : ''
-    const route = new URL('https://www.google.com/maps/dir/')
-    route.search = new URLSearchParams({ api: '1', destination: place.lat + ',' + place.lon, travelmode: 'walking' })
-    $('route').href = route
+    const notes = []
+    if (place.uncertain) notes.push(text.uncertain)
+    if (!pinned) notes.push(text.noPinNote)
+    $('place-status').hidden = !notes.length
+    $('place-status').textContent = notes.join(' · ')
+    $('route').hidden = !pinned
+    if (pinned) {
+      const route = new URL('https://www.google.com/maps/dir/')
+      route.search = new URLSearchParams({ api: '1', destination: place.lat + ',' + place.lon, travelmode: 'walking' })
+      $('route').href = route
+    } else {
+      $('route').removeAttribute('href')
+    }
     $('card').hidden = !botUsername
+    $('card').classList.toggle('primary', !pinned)
     if (botUsername) $('card').href = 'https://t.me/' + botUsername + '?start=p_' + place.id
     if (focus) $('place-name').focus({ preventScroll: false })
   }
@@ -150,34 +179,58 @@
   for (const [id, method] of [['route', 'openLink'], ['card', 'openTelegramLink'], ['osm-license', 'openLink']]) {
     $(id).addEventListener('click', event => {
       const app = telegram()
-      if (!app?.initData || typeof app[method] !== 'function') return
+      if (!$(id).href || !app?.initData || typeof app[method] !== 'function') return
       app[method]($(id).href)
       event.preventDefault()
     })
   }
 
-  function visibleList(places) {
-    list.querySelector('summary').textContent = text.list + ' (' + count.format(places.length) + ')'
-    const items = list.querySelector('ul')
-    for (const place of places) {
-      const li = document.createElement('li')
-      const button = document.createElement('button')
-      const name = document.createElement('span')
-      const range = document.createElement('span')
-      button.type = 'button'
-      name.className = 'list-name'
-      name.textContent = place.name
-      range.className = 'range'
-      const parts = [rating(place), Number.isFinite(place.distance_m) ? formatDistance(place.distance_m) : '']
-      range.textContent = parts.filter(Boolean).join(' · ')
-      button.append(name, range)
-      button.addEventListener('click', () => {
-        select(place, true)
-        if (map && !map.getBounds().contains([place.lon, place.lat])) map.jumpTo({ center: [place.lon, place.lat] })
-      })
-      buttons.set(place.id, [button])
-      li.append(button)
-      items.append(li)
+  function appendListItem(container, place, pinned) {
+    const li = document.createElement('li')
+    const button = document.createElement('button')
+    const main = document.createElement('span')
+    const name = document.createElement('span')
+    const range = document.createElement('span')
+    button.type = 'button'
+    main.className = 'list-main'
+    name.className = 'list-name'
+    name.textContent = place.name
+    main.append(name)
+    if (!pinned && place.address) {
+      const sub = document.createElement('span')
+      sub.className = 'list-sub'
+      sub.textContent = place.address
+      main.append(sub)
+    }
+    range.className = 'range'
+    const parts = pinned
+      ? [rating(place), Number.isFinite(place.distance_m) ? formatDistance(place.distance_m) : '']
+      : [rating(place), text.noPin]
+    range.textContent = parts.filter(Boolean).join(' · ')
+    button.append(main, range)
+    button.addEventListener('click', () => {
+      select(place, true)
+      if (pinned && map && !map.getBounds().contains([place.lon, place.lat])) map.jumpTo({ center: [place.lon, place.lat] })
+    })
+    buttons.set(place.id, [button])
+    li.append(button)
+    container.append(li)
+  }
+
+  function visibleList(pinned, unpinned) {
+    const total = pinned.length + unpinned.length
+    list.querySelector('summary').textContent = pinned.length && unpinned.length
+      ? text.listWithUnpinned.replace('{total}', count.format(total)).replace('{unpinned}', count.format(unpinned.length))
+      : text.list + ' (' + count.format(total) + ')'
+    const pinnedItems = $('pinned-list')
+    const unpinnedBox = $('unpinned')
+    const unpinnedItems = $('unpinned-list')
+    pinnedItems.hidden = !pinned.length
+    for (const place of pinned) appendListItem(pinnedItems, place, true)
+    unpinnedBox.hidden = !unpinned.length
+    if (unpinned.length) {
+      $('unpinned-title').textContent = text.unpinnedHeading
+      for (const place of unpinned) appendListItem(unpinnedItems, place, false)
     }
   }
 
@@ -334,22 +387,35 @@
         return
       }
       const data = await response.json()
-      const places = data.places.filter(place => Number.isSafeInteger(place.id) && place.id > 0 &&
-        typeof place.name === 'string' && coordinate(place.lat, place.lon))
-      if (!places.length) {
+      const pinned = []
+      const unpinned = []
+      for (const place of Array.isArray(data.places) ? data.places : []) {
+        if (!Number.isSafeInteger(place?.id) || place.id <= 0 || typeof place.name !== 'string' || !place.name.trim()) continue
+        if (hasCoordinates(place)) pinned.push(place)
+        else if (place.lat == null && place.lon == null) unpinned.push(place)
+      }
+      if (!pinned.length && !unpinned.length) {
         setStatus(text.empty)
         return
       }
-      if (typeof data.city === 'string' && data.city) {
-        $('summary').textContent = data.city
+      const summaryParts = []
+      if (typeof data.city === 'string' && data.city) summaryParts.push(data.city)
+      if (pinned.length && unpinned.length) summaryParts.push(text.unpinnedSummary.replace('{n}', count.format(unpinned.length)))
+      if (summaryParts.length) {
+        $('summary').textContent = summaryParts.join(' · ')
         $('summary').hidden = false
       }
       if (typeof data.bot_username === 'string' && /^[a-z0-9_]{5,32}$/i.test(data.bot_username)) botUsername = data.bot_username
-      visibleList(places)
-      select(places[0])
+      visibleList(pinned, unpinned)
+      select(pinned[0] || unpinned[0])
       $('places').hidden = false
+      if (!pinned.length) {
+        list.open = true
+        setStatus(text.empty)
+        return
+      }
       setStatus(text.mapLoading)
-      loadMap(places)
+      loadMap(pinned)
     } catch {
       setStatus(text.unavailable)
     } finally {

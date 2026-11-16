@@ -235,9 +235,9 @@ func (s *Store) TopPlaces(ctx context.Context, cityID int64, prior domain.RankPr
 
 func (s *Store) CityMapPlaces(ctx context.Context, cityID int64, prior domain.RankPrior) ([]domain.Place, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
-		WHERE p.city_id = $1 AND p.hidden_at IS NULL AND p.lat IS NOT NULL
+		WHERE p.city_id = $1 AND p.hidden_at IS NULL
 		GROUP BY p.id, c.name
-		ORDER BY count(r.score) = 0, `+bayesianOrder(2, 3)+`, count(r.score) DESC, p.name, p.id`,
+		ORDER BY (p.lat IS NOT NULL) DESC, count(r.score) = 0, `+bayesianOrder(2, 3)+`, count(r.score) DESC, p.name, p.id`,
 		cityID, prior.Weight, int64(prior.Score))
 	if err != nil {
 		return nil, fmt.Errorf("заведения на карте города: %w", err)

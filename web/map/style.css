@@ -148,8 +148,17 @@ li button {
   border: 0;
 }
 li button[aria-pressed="true"] .list-name { text-decoration: underline; text-underline-offset: 0.2em; }
+.list-main { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 .list-name { font-weight: 650; overflow-wrap: anywhere; }
-.range { flex-shrink: 0; }
+.list-sub { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+.range { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.unpinned { margin-top: 0.35rem; padding-top: 0.45rem; border-top: 1px dashed var(--border); }
+.unpinned-title { padding: 0.2rem 0.4rem 0.35rem; color: var(--muted); font-size: 0.82rem; }
+.unpinned-list li { border-top-color: color-mix(in srgb, var(--border) 65%, transparent); }
+.unpinned-list li:first-child { border-top: 0; }
+.unpinned-list li button { padding-block: 0.42rem; font-size: 0.88rem; color: var(--muted); }
+.unpinned-list .list-name { font-weight: 550; color: var(--text); opacity: 0.86; }
+.unpinned-list .range { font-size: 0.8rem; }
 .attribution { margin-top: 0.75rem; color: var(--muted); font-size: 0.8rem; }
 .attribution a { color: inherit; }
 .visually-hidden {

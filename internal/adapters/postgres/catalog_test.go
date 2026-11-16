@@ -68,7 +68,8 @@ func TestCatalogQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Без точки", Address: "Тверская, 1"}, 1, now); err != nil {
+	noPoint, err := s.AddPlace(ctx, domain.Place{CityID: city.ID, Name: "Без точки", Address: "Тверская, 1"}, 1, now)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if loaded, err := s.City(ctx, city.ID); err != nil || loaded.HasMapPlaces {
@@ -116,7 +117,7 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("топ: %+v, %v", top, err)
 	}
 	mapPlaces, err := s.CityMapPlaces(ctx, city.ID, prior)
-	if err != nil || len(mapPlaces) != 2 || mapPlaces[0].ID != near || mapPlaces[1].ID != far {
+	if err != nil || len(mapPlaces) != 3 || mapPlaces[0].ID != near || mapPlaces[1].ID != far || mapPlaces[2].ID != noPoint || mapPlaces[2].Point != nil {
 		t.Fatalf("карта города: %+v, %v", mapPlaces, err)
 	}
 
@@ -403,8 +404,10 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatal(err)
 	}
 	if mapPlaces, err := s.CityMapPlaces(ctx, city.ID, prior); err != nil ||
-		slices.ContainsFunc(mapPlaces, func(place domain.Place) bool { return place.ID == near || place.Point == nil }) {
-		t.Fatalf("карта не должна показывать скрытые заведения или места без координат: %+v, %v", mapPlaces, err)
+		slices.ContainsFunc(mapPlaces, func(place domain.Place) bool { return place.ID == near }) ||
+		!slices.ContainsFunc(mapPlaces, func(place domain.Place) bool { return place.ID == noPoint && place.Point == nil }) ||
+		mapPlaces[0].Point == nil {
+		t.Fatalf("карта должна скрывать удалённые заведения и оставлять места без координат в конце: %+v, %v", mapPlaces, err)
 	}
 	if _, err := s.Place(ctx, near); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("скрытое заведение доступно: %v", err)

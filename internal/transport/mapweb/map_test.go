@@ -109,8 +109,10 @@ func TestMapAccessAndResponse(t *testing.T) {
 				}
 				return
 			}
-			if data.City != "Тбилиси" || len(data.Places) != 105 || data.Places[0].Score != 46 ||
-				data.Places[0].Lat != 40.003 || strings.Contains(res.Body.String(), "40.001") ||
+			if data.City != "Тбилиси" || len(data.Places) != 106 || data.Places[0].Score != 46 ||
+				data.Places[0].Lat == nil || *data.Places[0].Lat != 40.003 ||
+				data.Places[105].ID != 900 || data.Places[105].Lat != nil || data.Places[105].Lon != nil ||
+				strings.Contains(res.Body.String(), "40.001") ||
 				strings.Contains(res.Body.String(), "Личное поле") {
 				t.Fatalf("incorrect map data: city=%q, count=%d", data.City, len(data.Places))
 			}

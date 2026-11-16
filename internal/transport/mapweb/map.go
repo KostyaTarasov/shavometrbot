@@ -27,8 +27,8 @@ type mapPlace struct {
 	ID        int64        `json:"id"`
 	Name      string       `json:"name"`
 	Address   string       `json:"address,omitempty"`
-	Lat       float64      `json:"lat"`
-	Lon       float64      `json:"lon"`
+	Lat       *float64     `json:"lat,omitempty"`
+	Lon       *float64     `json:"lon,omitempty"`
 	Score     domain.Score `json:"score,omitempty"`
 	Count     int          `json:"count"`
 	Distance  *int         `json:"distance_m,omitempty"`
@@ -133,26 +133,39 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 }
 
 func cityMarkers(places []domain.Place, distances map[int64]int) []mapPlace {
-	markers := make([]mapPlace, 0, len(places))
+	pinned := make([]mapPlace, 0, len(places))
+	var unpinned []mapPlace
 	for _, place := range places {
-		if place.Point == nil {
+		if strings.TrimSpace(place.Name) == "" {
 			continue
 		}
-		item := mapPlace{ID: place.ID, Name: place.Name, Address: place.Address,
-			Lat: place.Point.Lat, Lon: place.Point.Lon, Score: place.Rating.Score,
-			Count: place.Rating.Count, Uncertain: place.NeedsShawarmaConfirmation()}
+		item := mapPlace{
+			ID:        place.ID,
+			Name:      place.Name,
+			Address:   place.Address,
+			Score:     place.Rating.Score,
+			Count:     place.Rating.Count,
+			Uncertain: place.NeedsShawarmaConfirmation(),
+		}
+		if place.Point == nil {
+			unpinned = append(unpinned, item)
+			continue
+		}
+		lat, lon := place.Point.Lat, place.Point.Lon
+		item.Lat = &lat
+		item.Lon = &lon
 		if distance, ok := distances[place.ID]; ok {
 			item.Distance = &distance
 		}
-		markers = append(markers, item)
+		pinned = append(pinned, item)
 	}
 	if len(distances) != 0 {
-		sort.SliceStable(markers, func(i, j int) bool {
-			first, second := markers[i].Distance, markers[j].Distance
+		sort.SliceStable(pinned, func(i, j int) bool {
+			first, second := pinned[i].Distance, pinned[j].Distance
 			return first != nil && (second == nil || *first < *second)
 		})
 	}
-	return markers
+	return append(pinned, unpinned...)
 }
 
 func telegramUserID(raw string, key []byte, now time.Time) int64 {
