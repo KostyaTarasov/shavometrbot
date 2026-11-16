@@ -198,6 +198,13 @@ func (s *stubUsers) SaveNearby(userID int64, point domain.Point) string {
 	return "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 }
 
+func (s *stubUsers) CurrentNearby(userID int64) (domain.Point, string) {
+	if userID != s.nearbyOwner {
+		return domain.Point{}, ""
+	}
+	return s.nearbyPoint, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+}
+
 func (s *stubUsers) NearbyPoint(userID int64, ref string) (domain.Point, bool) {
 	return s.nearbyPoint, s.nearbyOwner == userID && ref == "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 }
@@ -1779,6 +1786,42 @@ func TestHandlerMergeSimilarDishesCapAndAlbumReview(t *testing.T) {
 	updatedCardText, _ := calls[len(calls)-1].body["text"].(string)
 	if !strings.Contains(updatedCardText, "16.50") || !strings.Contains(updatedCardText, "Цена обновлена") {
 		t.Fatalf("карточка блюда после обновления цены должна содержать новую цену и дату обновления: %s", updatedCardText)
+	}
+}
+
+func TestHandlerNearbyReusesPointUntilRefreshOrCancel(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	from := models.User{ID: 10}
+	send := func(text string, loc *models.Location) apiCall {
+		h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+			Chat: models.Chat{ID: from.ID, Type: models.ChatTypePrivate},
+			From: &from, Text: text, Location: loc,
+		}})
+		calls := fb.listCalls()
+		return calls[len(calls)-1]
+	}
+	msg := tr(domain.LangRU)
+	send(msg.btnNearby, nil)
+	send("", &models.Location{Latitude: 41.64, Longitude: 41.63})
+	if last := send(msg.btnNearby, nil); last.body["text"] != msg.nearbyEmpty ||
+		!strings.Contains(fmt.Sprint(last.body["reply_markup"]), msg.btnRefreshLocation) {
+		t.Fatalf("повтор пустого поиска должен использовать сохранённую точку: %+v", last)
+	}
+	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "refresh", From: from, Data: "nearby"}})
+	calls := fb.listCalls()
+	if last := calls[len(calls)-1]; last.body["text"] != msg.askNearbyText ||
+		!strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"request_location":true`) {
+		t.Fatalf("обновление должно запросить точку: %+v", last)
+	}
+	send("", &models.Location{Latitude: 42, Longitude: 44})
+	if users.nearbyPoint.Lat != 42 {
+		t.Fatal("новая точка не заменила предыдущую")
+	}
+	send("/cancel", nil)
+	if last := send(msg.btnNearby, nil); last.body["text"] != msg.askNearbyText {
+		t.Fatalf("после отмены требуется новая точка: %+v", last)
 	}
 }
 

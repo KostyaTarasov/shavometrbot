@@ -100,6 +100,7 @@ type texts struct {
 	btnChangeCity           string
 	btnSkipAddress          string
 	btnShareLocation        string
+	btnRefreshLocation      string
 	btnPublishPlace         string
 	pickPlaceCityText       string
 	noPlaceCitiesText       string
@@ -367,7 +368,7 @@ var locales = map[domain.Lang]texts{
 		privacyText: "🔒 <b>Политика данных Шавометра</b>\n\n" +
 			"Картографическая подложка Mini App загружается с OpenFreeMap. По запросам фрагментов карты можно определить видимую область. Кнопка «Показать меня» по согласию использует геопозицию на устройстве. Бот не передаёт точные координаты пользователя сервису карты. Кнопка «Пешком» передаёт навигатору только точку заведения. Старт маршрута навигатор запрашивает сам.\n\n" +
 			"В карточке из OpenStreetMap видна дата самой ранней из оставшихся оценок заведения. Эта дата показывается отдельно от имени автора.\n\n" +
-			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, разовые напоминания об оценке (до отправки, отмены или оценки заведения), оценки, отзывы и жалобы. Имя в отзывах, у первооткрывателя и в авторах города показывается, только если включить это в профиле; тогда рядом с именем отображаются полученные в боте значки достижений, а в авторах города — число оценок. Технические логи с ID удаляются при ротации. Для суточного лимита бот записывает Telegram ID и время новых оценок, правок цен и добавления или замены фото в отзывах. Запись о времени удалённой оценки учитывается в лимите 24 часа с момента оценки. Дни активности, события и жалобы удаляются через 30 дней. Чтобы поздравление с бейджем не повторялось, бот хранит отметку об уведомлении до удаления аккаунта. Опубликованные карточки остаются в каталоге без связи с профилем.",
+			"Точка для «Рядом» используется на сервере бота и хранится в памяти до 10 минут для повторного поиска и просмотра результатов. /cancel очищает её сразу. Выбранный город сохраняется для следующих поисков и добавлений. Адрес и точка заведения появляются в каталоге после подтверждения.\n\nКнопка «🗑 Удалить оценку» в карточке удаляет твою оценку с отзывом и фото. /delete_me удаляет данные из рабочей базы. В базе также хранятся данные профиля Telegram, разовые напоминания об оценке (до отправки, отмены или оценки заведения), оценки, отзывы и жалобы. Имя в отзывах, у первооткрывателя и в авторах города показывается, только если включить это в профиле; тогда рядом с именем отображаются полученные в боте значки достижений, а в авторах города — число оценок. Технические логи с ID удаляются при ротации. Для суточного лимита бот записывает Telegram ID и время новых оценок, правок цен и добавления или замены фото в отзывах. Запись о времени удалённой оценки учитывается в лимите 24 часа с момента оценки. Дни активности, события и жалобы удаляются через 30 дней. Чтобы поздравление с бейджем не повторялось, бот хранит отметку об уведомлении до удаления аккаунта. Опубликованные карточки остаются в каталоге без связи с профилем.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
 		cmdPrivacyDesc:     "Политика данных и удаление аккаунта",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
@@ -608,7 +609,8 @@ var locales = map[domain.Lang]texts{
 		placeWords:             [3]string{"место", "места", "мест"},
 		btnChangeCity:          "Сменить город",
 		btnSkipAddress:         "Без адреса",
-		btnShareLocation:       "Отправить геопозицию",
+		btnShareLocation:       "📍 Отправить геопозицию",
+		btnRefreshLocation:     "📍 Обновить геопозицию",
 		btnPublishPlace:        "Опубликовать заведение",
 		pickPlaceCityText:      "Выбери город заведения или введи его название. Бот запомнит выбор.",
 		noPlaceCitiesText:      "В каталоге пока нет городов.",
@@ -618,7 +620,7 @@ var locales = map[domain.Lang]texts{
 		nearbyExpiredText:      "Поиск истёк. Начни новый поиск и отправь геопозицию ещё раз.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nУкажи публичный адрес заведения или выбери его точку через 📎 → Геопозиция. Можно продолжить без адреса.",
 		publishPlaceText:       "Опубликовать «%s» в городе <b>%s</b>? Адрес и точка заведения будут видны всем.",
-		askNearbyText:          "Точка нужна для поиска заведений рядом. Бот использует её на своём сервере и удаляет из памяти в течение 10 минут. Для поиска без геопозиции выбери город.",
+		askNearbyText:          "Нажми внизу <b>«📍 Отправить геопозицию»</b>.\n\nБот найдёт заведения рядом. Для повторного поиска точка хранится в памяти сервера до 10 минут.\n\nБез геопозиции можно выбрать город.",
 	},
 	domain.LangEN: {
 		btnUseCity:             "Use this city",
@@ -644,7 +646,7 @@ var locales = map[domain.Lang]texts{
 		privacyText: "🔒 <b>Shavometr Privacy Policy</b>\n\n" +
 			"The Mini App loads its basemap from OpenFreeMap. Tile requests can reveal the area on screen. With permission, “Show my location” uses your location on your device. The bot does not send your precise coordinates to the map provider. “Walking directions” sends only the venue location to the navigation service, which requests the starting point separately.\n\n" +
 			"An OpenStreetMap place card shows the date of the earliest remaining rating of the place. The date is shown separately from the author’s name.\n\n" +
-			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, one-off rating reminders (until sent, cancelled, or you rate the place), ratings, reviews and reports. Your name in reviews, pioneer badges and city authors is shown only if you turn it on in your profile; when enabled, achievement badges earned in the bot appear next to your name, and city authors also shows your rating count. Technical logs with your ID are cleared on rotation. For the daily limit, the bot records the Telegram ID and time of new ratings, price edits, and review photo additions or replacements. A deleted rating still counts toward the limit for 24 hours from when you rated. Active dates, events and reports are deleted after 30 days. The bot keeps a record of badge notifications until you delete your account to prevent repeat messages. Published cards stay in the catalog without a link to your profile.",
+			"Nearby uses your location on the bot server and keeps it in memory for up to 10 minutes so you can search again and browse results. /cancel clears it immediately. Your chosen city is saved for future searches and submissions. A place’s address and pin appear in the catalog after confirmation.\n\nThe \"🗑 Delete rating\" button on a card deletes your rating with its review and photo. /delete_me removes your data from the live database. The database also stores Telegram profile data, one-off rating reminders (until sent, cancelled, or you rate the place), ratings, reviews and reports. Your name in reviews, pioneer badges and city authors is shown only if you turn it on in your profile; when enabled, achievement badges earned in the bot appear next to your name, and city authors also shows your rating count. Technical logs with your ID are cleared on rotation. For the daily limit, the bot records the Telegram ID and time of new ratings, price edits, and review photo additions or replacements. A deleted rating still counts toward the limit for 24 hours from when you rated. Active dates, events and reports are deleted after 30 days. The bot keeps a record of badge notifications until you delete your account to prevent repeat messages. Published cards stay in the catalog without a link to your profile.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
 		cmdPrivacyDesc:     "Privacy policy and account deletion",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
@@ -885,7 +887,8 @@ var locales = map[domain.Lang]texts{
 		placeWords:             [3]string{"place", "places", "places"},
 		btnChangeCity:          "Change city",
 		btnSkipAddress:         "Skip address",
-		btnShareLocation:       "Share location",
+		btnShareLocation:       "📍 Share location",
+		btnRefreshLocation:     "📍 Refresh location",
 		btnPublishPlace:        "Publish place",
 		pickPlaceCityText:      "Choose the city or type its name. The bot will remember your choice.",
 		noPlaceCitiesText:      "The catalog has no cities yet.",
@@ -895,7 +898,7 @@ var locales = map[domain.Lang]texts{
 		nearbyExpiredText:      "The search expired. Start a new search and share your location again.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nEnter the place’s public address or pin the place via 📎 → Location. You can skip the address.",
 		publishPlaceText:       "Publish “%s” in <b>%s</b>? The place’s address and pin will be visible to everyone.",
-		askNearbyText:          "The bot uses your location on its own server to find places nearby and clears it from memory within 10 minutes. To search without sharing location, choose a city.",
+		askNearbyText:          "Tap <b>“📍 Share location”</b> below.\n\nThe bot will find places nearby. It keeps your location in server memory for up to 10 minutes for repeat searches.\n\nYou can also choose a city without sharing your location.",
 	},
 	domain.LangKA: {
 		btnUseCity:             "ქალაქის არჩევა",
@@ -921,7 +924,7 @@ var locales = map[domain.Lang]texts{
 		privacyText: "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\n" +
 			"Mini App რუკის ფონს OpenFreeMap-იდან ტვირთავს. რუკის ფრაგმენტების მოთხოვნებით შეიძლება ეკრანზე ხილული არეალის დადგენა. ღილაკი „ჩემი მდებარეობა“ შენი თანხმობით მდებარეობას მოწყობილობაზე იყენებს. ბოტი რუკის სერვისს მომხმარებლის ზუსტ კოორდინატებს არ აწვდის. ღილაკი „ფეხით მისვლა“ სანავიგაციო სერვისს მხოლოდ ობიექტის მდებარეობას აწვდის. მარშრუტის საწყის წერტილს სერვისი ცალკე ითხოვს.\n\n" +
 			"OpenStreetMap-იდან დამატებული ობიექტის ბარათზე ჩანს დარჩენილი შეფასებებიდან ყველაზე ადრეულის თარიღი. თარიღი ავტორის სახელისგან ცალკე ჩანს.\n\n" +
-			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასების ერთჯერადი შეხსენებები (გაგზავნამდე, გაუქმებამდე ან ობიექტის შეფასებამდე), შეფასებები, მიმოხილვები და საჩივრები. შენი სახელი მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში ჩანს მხოლოდ მაშინ, თუ ამას პროფილში ჩართავ; ჩართვისას სახელთან ერთად ჩანს ბოტში მიღებული მიღწევების ნიშნები, ხოლო ქალაქის ავტორებში — შეფასებების რაოდენობა. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. დღიური ლიმიტისთვის ბოტი ინახავს Telegram ID-სა და დროს ახალი შეფასების, ფასის ცვლილებისა და მიმოხილვაში ფოტოს დამატების ან შეცვლისას. წაშლილი შეფასება შეფასებიდან 24 საათის განმავლობაში ლიმიტში ითვლება. აქტივობის თარიღები, მოვლენები და საჩივრები 30 დღის შემდეგ იშლება. ბოტი მიღწევის შეტყობინების ჩანაწერს ანგარიშის წაშლამდე ინახავს, რათა შეტყობინება არ განმეორდეს. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
+			"ახლომდებარე ობიექტების ძიებისთვის ბოტი მდებარეობას საკუთარ სერვერზე იყენებს და მეხსიერებაში მაქსიმუმ 10 წუთით ინახავს განმეორებითი ძიებისა და შედეგების სანახავად. /cancel მაშინვე შლის მას. არჩეული ქალაქი ინახება შემდეგი ძიებისა და დამატებისთვის. ობიექტის მისამართი და წერტილი დადასტურების შემდეგ გამოჩნდება კატალოგში.\n\nბარათზე ღილაკი «🗑 შეფასების წაშლა» შლის შენს შეფასებას მიმოხილვასა და ფოტოსთან ერთად. /delete_me მონაცემებს სამუშაო ბაზიდან შლის. ბაზაში ასევე ინახება Telegram-ის პროფილის მონაცემები, შეფასების ერთჯერადი შეხსენებები (გაგზავნამდე, გაუქმებამდე ან ობიექტის შეფასებამდე), შეფასებები, მიმოხილვები და საჩივრები. შენი სახელი მიმოხილვებში, პირველაღმომჩენად და ქალაქის ავტორებში ჩანს მხოლოდ მაშინ, თუ ამას პროფილში ჩართავ; ჩართვისას სახელთან ერთად ჩანს ბოტში მიღებული მიღწევების ნიშნები, ხოლო ქალაქის ავტორებში — შეფასებების რაოდენობა. ID-ის შემცველი ტექნიკური ლოგები როტაციისას იშლება. დღიური ლიმიტისთვის ბოტი ინახავს Telegram ID-სა და დროს ახალი შეფასების, ფასის ცვლილებისა და მიმოხილვაში ფოტოს დამატების ან შეცვლისას. წაშლილი შეფასება შეფასებიდან 24 საათის განმავლობაში ლიმიტში ითვლება. აქტივობის თარიღები, მოვლენები და საჩივრები 30 დღის შემდეგ იშლება. ბოტი მიღწევის შეტყობინების ჩანაწერს ანგარიშის წაშლამდე ინახავს, რათა შეტყობინება არ განმეორდეს. გამოქვეყნებული ბარათები კატალოგში პროფილთან კავშირის გარეშე რჩება.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
 		cmdPrivacyDesc:     "მონაცემთა პოლიტიკა და ანგარიშის წაშლა",
 		deletedMeText:      "✅ შენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
@@ -1162,7 +1165,8 @@ var locales = map[domain.Lang]texts{
 		placeWords:             [3]string{"ადგილი", "ადგილი", "ადგილი"},
 		btnChangeCity:          "ქალაქის შეცვლა",
 		btnSkipAddress:         "მისამართის გარეშე",
-		btnShareLocation:       "მდებარეობის გაგზავნა",
+		btnShareLocation:       "📍 მდებარეობის გაგზავნა",
+		btnRefreshLocation:     "📍 მდებარეობის განახლება",
 		btnPublishPlace:        "ობიექტის გამოქვეყნება",
 		pickPlaceCityText:      "აირჩიე ქალაქი ან აკრიფე მისი სახელი. ბოტი დაიმახსოვრებს არჩევანს.",
 		noPlaceCitiesText:      "კატალოგში ჯერ არ არის ქალაქები.",
@@ -1172,7 +1176,7 @@ var locales = map[domain.Lang]texts{
 		nearbyExpiredText:      "ძიების ვადა ამოიწურა. დაიწყე ახალი ძიება და ხელახლა გააგზავნე მდებარეობა.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nმიუთითე ობიექტის საჯარო მისამართი ან მონიშნე ის რუკაზე 📎 → მდებარეობა. შეგიძლია მისამართის გამოტოვება.",
 		publishPlaceText:       "გამოვაქვეყნოთ «%s» ქალაქში <b>%s</b>? ობიექტის მისამართი და მდებარეობა ყველასთვის ხილული იქნება.",
-		askNearbyText:          "ბოტი მდებარეობას საკუთარ სერვერზე იყენებს ახლომდებარე ობიექტების მოსაძებნად და 10 წუთში შლის მეხსიერებიდან. მდებარეობის გარეშე მოსაძებნად აირჩიე ქალაქი.",
+		askNearbyText:          "ქვემოთ დააჭირე <b>„📍 მდებარეობის გაგზავნა“</b>.\n\nბოტი ახლომდებარე ობიექტებს იპოვის. განმეორებითი ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება.\n\nმდებარეობის გაგზავნის გარეშე შეგიძლია ქალაქი აირჩიო.",
 	},
 }
 

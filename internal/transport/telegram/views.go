@@ -216,7 +216,7 @@ func nearbyExpiredView(lang domain.Lang) view {
 func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, extended bool) view {
 	t := tr(lang)
 	if len(places) == 0 {
-		return view{text: t.nearbyEmpty, markup: inline(button(t.btnChooseCity, "cities"), button(t.btnAdd, "ap"))}
+		return view{text: t.nearbyEmpty, markup: inline(button(t.btnChooseCity, "cities"), button(t.btnRefreshLocation, "nearby"), button(t.btnAdd, "ap"))}
 	}
 	title := t.nearbyTitle
 	if extended {
@@ -231,14 +231,15 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 	if unrated := countUnrated(places); unrated > 0 {
 		text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 	}
+	refreshRow := button(t.btnRefreshLocation, "nearby")
 	addRow := button(t.btnAdd, "ap")
 	v := view{text: text}
 	if ref != "" {
 		rows = append(rows, listControls(lang, listWidgetData{Mode: widget.list.mode, Ref: ref, Tab: "p", Total: total})...)
-		v.widgetMarkup = inline(button(t.btnShowList, "nt:"+ref), addRow)
+		v.widgetMarkup = inline(button(t.btnShowList, "nt:"+ref), refreshRow, addRow)
 		v.widget = widget
 	}
-	v.markup = inline(append(rows, addRow)...)
+	v.markup = inline(append(rows, refreshRow, addRow)...)
 	return v
 }
 

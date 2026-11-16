@@ -42,6 +42,7 @@ type Users interface {
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog) error
 	ResetDialog(ctx context.Context, userID int64) error
 	SaveNearby(userID int64, p domain.Point) string
+	CurrentNearby(userID int64) (domain.Point, string)
 	NearbyPoint(userID int64, ref string) (domain.Point, bool)
 	ClearNearby(userID int64)
 	Delete(ctx context.Context, userID int64) error
@@ -263,11 +264,11 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		case domain.StepPlaceWhere:
 			h.placeAt(ctx, b, userID, lang, d, p, msg.Venue)
 		case domain.StepNearby:
-			h.nearby(ctx, b, userID, lang, p, "")
+			h.nearby(ctx, b, userID, lang, p, "", false)
 		case domain.StepPlaceCity, domain.StepPlaceName, domain.StepConfirmPlace:
 			h.send(ctx, b, userID, view{text: t.placeLocationStepText})
 		default:
-			h.startNearby(ctx, b, userID, lang)
+			h.requestNearby(ctx, b, userID, lang)
 		}
 		return
 	}
@@ -469,9 +470,9 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 			h.send(ctx, b, userID, nearbyExpiredView(lang))
 			return
 		}
-		h.nearby(ctx, b, userID, lang, point, arg)
+		h.nearby(ctx, b, userID, lang, point, arg, true)
 	case "nearby":
-		h.startNearby(ctx, b, userID, lang)
+		h.requestNearby(ctx, b, userID, lang)
 	case "ta":
 		city, authors, err := h.catalog.CityTopAuthors(ctx, id)
 		if err != nil {
@@ -784,8 +785,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 	}
 }
 
-func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, ref string) {
-	textOnly := ref != ""
+func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, ref string, textOnly bool) {
 	if !textOnly {
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: tr(lang).nearbyLoadingText, markup: mainMenu(lang)})
@@ -796,11 +796,11 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		return
 	}
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
+	if ref == "" {
+		ref = h.users.SaveNearby(userID, p)
+	}
 	total := len(places)
 	if len(places) > 0 {
-		if !textOnly {
-			ref = h.users.SaveNearby(userID, p)
-		}
 		if len(places) >= catalog.ListLimit {
 			if _, _, cnt, pErr := h.catalog.NearbyPlacesPage(ctx, p, extended, false, 0); pErr == nil && cnt > total {
 				total = cnt
@@ -857,7 +857,14 @@ func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang dom
 }
 
 func (h *Handler) startNearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
-	h.users.ClearNearby(userID)
+	if point, ref := h.users.CurrentNearby(userID); ref != "" {
+		h.nearby(ctx, b, userID, lang, point, ref, false)
+		return
+	}
+	h.requestNearby(ctx, b, userID, lang)
+}
+
+func (h *Handler) requestNearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
 	h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepNearby})
 	t := tr(lang)
 	h.send(ctx, b, userID, view{text: t.askNearbyText, markup: locationKeyboard(lang)})

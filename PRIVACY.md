@@ -4,7 +4,7 @@
 
 В карточке из OpenStreetMap видна дата самой ранней из оставшихся оценок заведения. Эта дата показывается отдельно от имени автора.
 
-**Поиск рядом.** Бот использует геопозицию, чтобы найти заведения в своей базе. Для переключения страниц результатов точка хранится только в памяти сервера до 10 минут. Команда `/cancel` очищает её сразу. Если Telegram присылает точку с инлайн-запросом, бот использует её только для ответа. Для поиска без геопозиции можно выбрать город или ввести название заведения.
+**Поиск рядом.** Бот использует геопозицию, чтобы найти заведения в своей базе. Для повторного поиска и просмотра результатов точка хранится только в памяти сервера до 10 минут. Команда `/cancel` очищает её сразу. Если Telegram присылает точку с инлайн-запросом, бот использует её только для ответа. Для поиска без геопозиции можно выбрать город или ввести название заведения.
 
 **Карта мест.** Подложка загружается с OpenFreeMap. По запрошенным фрагментам можно определить область, которую показывает карта. Кнопка «Показать меня» запрашивает доступ к геопозиции и показывает точку на устройстве. Точные координаты этой точки бот не отправляет OpenFreeMap. Ссылка «Пешком» передаёт внешним картам только точку заведения. Старт маршрута карты запрашивают отдельно.
 
@@ -20,7 +20,7 @@
 
 An OpenStreetMap place card shows the date of the earliest remaining rating of the place. The date is shown separately from the author’s name.
 
-**Nearby search.** The bot uses your location to find places in its database. To let you browse result pages, it keeps the point in server memory for up to 10 minutes. The `/cancel` command clears it immediately. If Telegram sends a location with an inline query, the bot uses it for that response only. You can also choose a city or search by name.
+**Nearby search.** The bot uses your location to find places in its database. To let you search again and browse results, it keeps the point in server memory for up to 10 minutes. The `/cancel` command clears it immediately. If Telegram sends a location with an inline query, the bot uses it for that response only. You can also choose a city or search by name.
 
 **Map of places.** The map background loads from OpenFreeMap. The requested map tiles can reveal the area on screen. The “Show my location” button requests location access and displays your position on your device. The bot does not send the exact position to OpenFreeMap. The walking link sends only the destination pin to an external maps service, which asks for the starting point separately.
 
@@ -36,7 +36,7 @@ An OpenStreetMap place card shows the date of the earliest remaining rating of t
 
 OpenStreetMap-იდან დამატებული ობიექტის ბარათზე ჩანს დარჩენილი შეფასებებიდან ყველაზე ადრეულის თარიღი. თარიღი ავტორის სახელისგან ცალკე ჩანს.
 
-**ახლომდებარე ობიექტების ძიება.** ბოტი თქვენს მდებარეობას საკუთარ ბაზაში ობიექტების მოსაძებნად იყენებს. შედეგების გვერდებზე გადასასვლელად წერტილი სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება. ბრძანება `/cancel` მას მაშინვე შლის. თუ Telegram მდებარეობას ინლაინ მოთხოვნასთან ერთად აგზავნის, ბოტი მას მხოლოდ ამ პასუხისთვის იყენებს. შეგიძლიათ აირჩიოთ ქალაქი ან მოძებნოთ ობიექტი სახელით.
+**ახლომდებარე ობიექტების ძიება.** ბოტი თქვენს მდებარეობას საკუთარ ბაზაში ობიექტების მოსაძებნად იყენებს. განმეორებითი ძიებისა და შედეგების სანახავად წერტილი სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება. ბრძანება `/cancel` მას მაშინვე შლის. თუ Telegram მდებარეობას ინლაინ მოთხოვნასთან ერთად აგზავნის, ბოტი მას მხოლოდ ამ პასუხისთვის იყენებს. შეგიძლიათ აირჩიოთ ქალაქი ან მოძებნოთ ობიექტი სახელით.
 
 **ობიექტების რუკა.** რუკის ფონი OpenFreeMap-იდან იტვირთება. მოთხოვნილი ფრაგმენტებით შეიძლება ეკრანზე ნაჩვენები არეალის დადგენა. ღილაკი „ჩემი მდებარეობა“ მდებარეობაზე წვდომას ითხოვს და შენს მდებარეობას მოწყობილობაზე აჩვენებს. ბოტი ზუსტ კოორდინატებს OpenFreeMap-ს არ უგზავნის. ფეხით მარშრუტის ბმული გარე რუკას მხოლოდ დანიშნულების წერტილს გადასცემს. საწყის წერტილს რუკა ცალკე გთხოვს.
 

@@ -205,6 +205,27 @@ func TestLanguageDetectionAndSwitch(t *testing.T) {
 	}
 }
 
+func TestCurrentNearbyKeepsOriginalExpiry(t *testing.T) {
+	svc := New(&fakeRepo{}, nil)
+	now := time.Now()
+	svc.now = func() time.Time { return now }
+	pt := domain.Point{Lat: 41.7, Lon: 44.8}
+	ref := svc.SaveNearby(1, pt)
+	t.Cleanup(func() { svc.ClearNearby(1) })
+
+	now = now.Add(locationSessionTTL - time.Second)
+	if point, got := svc.CurrentNearby(1); point != pt || got != ref {
+		t.Fatalf("точка до истечения срока: %v, %q", point, got)
+	}
+	now = now.Add(time.Second)
+	if _, got := svc.CurrentNearby(1); got != "" {
+		t.Fatal("повторное использование продлило срок")
+	}
+	if _, ok := svc.NearbyPoint(1, ref); ok {
+		t.Fatal("ссылка работает после истечения срока")
+	}
+}
+
 func TestLocationSessions(t *testing.T) {
 	repo := &fakeRepo{}
 	svc := New(repo, nil)

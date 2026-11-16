@@ -435,7 +435,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 		return
 	}
 	title := t.nearbyTitle
-	footer := [][]models.InlineKeyboardButton{button(t.btnAdd, "ap")}
+	footer := [][]models.InlineKeyboardButton{button(t.btnRefreshLocation, "nearby"), button(t.btnAdd, "ap")}
 	mapKey := "nearby"
 	switch lq.mode {
 	case "c":

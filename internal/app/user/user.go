@@ -80,8 +80,9 @@ type Service struct {
 }
 
 type locationSession struct {
-	dialog domain.Dialog
-	timer  *time.Timer
+	dialog    domain.Dialog
+	timer     *time.Timer
+	expiresAt time.Time
 }
 
 func New(repo Repository, adminIDs []int64) *Service {
@@ -175,13 +176,21 @@ func (s *Service) SaveNearby(userID int64, p domain.Point) string {
 }
 
 func (s *Service) NearbyPoint(userID int64, ref string) (domain.Point, bool) {
+	point, currentRef := s.CurrentNearby(userID)
+	if currentRef == "" || currentRef != ref {
+		return domain.Point{}, false
+	}
+	return point, true
+}
+
+func (s *Service) CurrentNearby(userID int64) (domain.Point, string) {
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
 	session := s.nearby[userID]
-	if session == nil || session.dialog.DraftID != ref {
-		return domain.Point{}, false
+	if session == nil || !s.now().Before(session.expiresAt) {
+		return domain.Point{}, ""
 	}
-	return *session.dialog.Point, true
+	return *session.dialog.Point, session.dialog.DraftID
 }
 
 func (s *Service) ClearNearby(userID int64) {
@@ -194,7 +203,7 @@ func (s *Service) saveLocationSession(sessions map[int64]*locationSession, userI
 	if prev := sessions[userID]; prev != nil {
 		prev.timer.Stop()
 	}
-	session := &locationSession{dialog: d}
+	session := &locationSession{dialog: d, expiresAt: s.now().Add(locationSessionTTL)}
 	session.timer = time.AfterFunc(locationSessionTTL, func() {
 		s.sessionMu.Lock()
 		defer s.sessionMu.Unlock()
