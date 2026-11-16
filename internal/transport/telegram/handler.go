@@ -269,7 +269,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		case domain.StepPlaceWhere:
 			h.placeAt(ctx, b, userID, lang, d, p, msg.Venue)
 		case domain.StepNearby:
-			h.nearby(ctx, b, userID, lang, p, "", false)
+			h.nearby(ctx, b, userID, lang, p, "")
 		case domain.StepPlaceCity, domain.StepPlaceName, domain.StepConfirmPlace:
 			h.send(ctx, b, userID, view{text: t.placeLocationStepText})
 		default:
@@ -482,11 +482,9 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 	case "mys":
 		h.savedPlaces(ctx, b, userID, lang)
 	case "c":
-		if err := h.showCityErr(ctx, b, userID, lang, id, false); err != nil {
+		if err := h.showCityErr(ctx, b, userID, lang, id); err != nil {
 			h.fail(ctx, b, userID, lang, err)
 		}
-	case "ct", "nt":
-		h.onShowList(ctx, b, &models.CallbackQuery{From: models.User{ID: userID}, Data: data}, lang)
 	case "nearby":
 		h.requestNearby(ctx, b, userID, lang)
 	case "ta":
@@ -823,12 +821,10 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 	}
 }
 
-func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, ref string, textOnly bool) {
-	if !textOnly {
-		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: tr(lang).nearbyLoadingText, markup: mainMenu(lang)})
-	}
-	v, err := h.loadNearbyView(ctx, userID, lang, p, ref, textOnly)
+func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, ref string) {
+	h.reset(ctx, userID)
+	h.send(ctx, b, userID, view{text: tr(lang).nearbyLoadingText, markup: mainMenu(lang)})
+	v, err := h.loadNearbyView(ctx, userID, lang, p, ref, false)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
@@ -905,7 +901,7 @@ func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang dom
 
 func (h *Handler) startNearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
 	if point, ref := h.users.CurrentNearby(userID); ref != "" {
-		h.nearby(ctx, b, userID, lang, point, ref, false)
+		h.nearby(ctx, b, userID, lang, point, ref)
 		return
 	}
 	h.requestNearby(ctx, b, userID, lang)
@@ -1386,7 +1382,7 @@ func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, la
 	case domain.DeepLinkDish:
 		err = h.showDishErr(ctx, b, userID, lang, link.ID)
 	case domain.DeepLinkCity:
-		err = h.showCityErr(ctx, b, userID, lang, link.ID, false)
+		err = h.showCityErr(ctx, b, userID, lang, link.ID)
 	}
 	if errors.Is(err, domain.ErrNotFound) {
 		h.send(ctx, b, userID, view{text: tr(lang).welcomeText, markup: mainMenu(lang)})
@@ -1440,8 +1436,8 @@ func (h *Handler) sendDueReminders(ctx context.Context, b *bot.Bot) {
 	}
 }
 
-func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64, textOnly bool) error {
-	v, err := h.loadCityView(ctx, userID, lang, id, textOnly)
+func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) error {
+	v, err := h.loadCityView(ctx, userID, lang, id, false)
 	if err != nil {
 		return err
 	}

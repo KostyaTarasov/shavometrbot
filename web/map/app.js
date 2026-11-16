@@ -159,7 +159,7 @@
     $('place-stats').textContent = values.join(' · ')
     const notes = []
     if (place.uncertain) notes.push(text.uncertain)
-    if (!pinned) notes.push(text.noPinNote)
+    if (!pinned) notes.push(botUsername ? text.noPinNote : text.unpinnedHeading)
     $('place-status').hidden = !notes.length
     $('place-status').textContent = notes.join(' · ')
     $('route').hidden = !pinned
@@ -172,6 +172,7 @@
     }
     $('card').hidden = !botUsername
     $('card').classList.toggle('primary', !pinned)
+    $('route').parentElement.hidden = !pinned && !botUsername
     if (botUsername) $('card').href = 'https://t.me/' + botUsername + '?start=p_' + place.id
     if (focus) $('place-name').focus({ preventScroll: false })
   }
