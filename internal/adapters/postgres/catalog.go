@@ -1027,6 +1027,27 @@ func (s *Store) UserPlaceScore(ctx context.Context, placeID, userID int64) (doma
 	return s.userScore(ctx, placeRatings, placeID, userID)
 }
 
+func (s *Store) UserPlaceScores(ctx context.Context, userID int64) (map[int64]domain.Score, error) {
+	rows, err := s.pool.Query(ctx, `SELECT place_id, score FROM place_ratings WHERE user_id = $1`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("оценки заведений пользователя: %w", err)
+	}
+	defer rows.Close()
+	scores := make(map[int64]domain.Score)
+	for rows.Next() {
+		var placeID int64
+		var score domain.Score
+		if err := rows.Scan(&placeID, &score); err != nil {
+			return nil, fmt.Errorf("чтение оценки заведения пользователя: %w", err)
+		}
+		scores[placeID] = score
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("обход оценок заведений пользователя: %w", err)
+	}
+	return scores, nil
+}
+
 func (s *Store) UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error) {
 	return s.userScore(ctx, dishRatings, dishID, userID)
 }

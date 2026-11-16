@@ -32,15 +32,17 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 type fakeBotServer struct {
-	mu              sync.Mutex
-	calls           []apiCall
-	rejectTgTime    bool
-	widgetErrStatus int
-	widgetErrDesc   string
-	editTextStatus  int
-	editTextErrDesc string
-	myNames         map[string]string // имена, которые отдаёт getMyName, по коду языка
-	bot             *bot.Bot
+	mu                 sync.Mutex
+	calls              []apiCall
+	rejectTgTime       bool
+	widgetErrStatus    int
+	widgetErrDesc      string
+	editTextStatus     int
+	editTextErrDesc    string
+	editCaptionStatus  int
+	editCaptionErrDesc string
+	myNames            map[string]string // имена, которые отдаёт getMyName, по коду языка
+	bot                *bot.Bot
 }
 
 func newFakeBotServer(t *testing.T) *fakeBotServer {
@@ -71,6 +73,8 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			wDesc := fb.widgetErrDesc
 			editStatus := fb.editTextStatus
 			editTextErr := fb.editTextErrDesc
+			editCapStatus := fb.editCaptionStatus
+			editCapErr := fb.editCaptionErrDesc
 			langCode, _ := body["language_code"].(string)
 			myName := fb.myNames[langCode]
 			fb.mu.Unlock()
@@ -89,6 +93,16 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 					StatusCode: editStatus,
 					Header:     http.Header{"Content-Type": []string{"application/json"}},
 					Body:       io.NopCloser(strings.NewReader(`{"ok":false,"error_code":` + jsonNumber(editStatus) + `,"description":` + jsonQuote(editTextErr) + `}`)),
+				}, nil
+			}
+			if method == "editMessageCaption" && editCapErr != "" {
+				if editCapStatus == 0 {
+					editCapStatus = http.StatusBadRequest
+				}
+				return &http.Response{
+					StatusCode: editCapStatus,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       io.NopCloser(strings.NewReader(`{"ok":false,"error_code":` + jsonNumber(editCapStatus) + `,"description":` + jsonQuote(editCapErr) + `}`)),
 				}, nil
 			}
 			if rejectTg {
@@ -2867,5 +2881,199 @@ func TestHandlerTextRatingAndCompareEditInPlace(t *testing.T) {
 	saveTransient := tapOn(textMsg, "sp:5:3")
 	if len(saveTransient) != 3 || saveTransient[1].method != "editMessageText" || saveTransient[2].method != "sendMessage" || cat.placeScores[5] != 30 {
 		t.Fatalf("после записи оценки в базу сбой editMessageText (500) обязан доставить подтверждение через sendMessage: %+v", saveTransient)
+	}
+}
+
+func TestHandlerCardInlineStars(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, useWidget: true}
+	ratedAt := time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{
+				ID:          5,
+				Name:        "Новинка",
+				CityID:      1,
+				CityName:    "Тбилиси",
+				Rating:      domain.Rating{Score: 45, Count: 2},
+				LastRatedAt: &ratedAt,
+			},
+			{
+				ID:       6,
+				Name:     "С фото",
+				CityID:   1,
+				CityName: "Тбилиси",
+				Reviews:  []domain.Review{{UserID: 1, Score: 50, Text: "Топ", PhotoFileID: "ph_place"}},
+			},
+			{
+				ID:       8,
+				Name:     strings.Repeat("а", maxCaptionRunes),
+				CityID:   1,
+				CityName: "Тбилиси",
+			},
+		},
+		dishes: []domain.Dish{
+			{ID: 7, PlaceID: 5, PlaceName: "Новинка", CityID: 1, CityName: "Тбилиси", Name: "Классика"},
+			{ID: 9, PlaceID: 6, PlaceName: "С фото", CityID: 1, CityName: "Тбилиси", Name: "С сыром", Reviews: []domain.Review{{UserID: 1, Score: 50, Text: "Вкусно", PhotoFileID: "ph_dish"}}},
+		},
+		mergedInto: map[int64]int64{15: 5},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	chat := models.Chat{ID: 10, Type: models.ChatTypePrivate}
+
+	tap := func(msg *models.Message, data string) []apiCall {
+		before := len(fb.listCalls())
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{
+				ID:      "cb_" + data,
+				From:    models.User{ID: 10},
+				Data:    data,
+				Message: models.MaybeInaccessibleMessage{Message: msg},
+			},
+		})
+		return fb.listCalls()[before:]
+	}
+
+	widgetPlace := tap(nil, "p:5")
+	widgetDish := tap(nil, "d:7")
+	if !strings.Contains(fmt.Sprint(widgetPlace[1].body["reply_markup"]), `"rp:5"`) || strings.Contains(fmt.Sprint(widgetPlace[1].body["reply_markup"]), `"spc:5:1"`) {
+		t.Fatalf("клиент с виджетом должен сохранять кнопку rp:5 на карточке места: %+v", widgetPlace)
+	}
+	if !strings.Contains(fmt.Sprint(widgetDish[1].body["reply_markup"]), `"rd:7"`) || strings.Contains(fmt.Sprint(widgetDish[1].body["reply_markup"]), `"sdc:7:1"`) {
+		t.Fatalf("клиент с виджетом должен сохранять кнопку rd:7 на карточке блюда: %+v", widgetDish)
+	}
+
+	users.useWidget = false
+	plainPlace := tap(nil, "p:5")
+	plainDish := tap(nil, "d:7")
+	if !strings.Contains(fmt.Sprint(plainPlace[1].body["reply_markup"]), `"spc:5:1"`) || strings.Contains(fmt.Sprint(plainPlace[1].body["reply_markup"]), `"rp:5"`) {
+		t.Fatalf("клиент без виджета должен получать звёзды spc на карточке места: %+v", plainPlace)
+	}
+	if !strings.Contains(fmt.Sprint(plainDish[1].body["reply_markup"]), `"sdc:7:1"`) || strings.Contains(fmt.Sprint(plainDish[1].body["reply_markup"]), `"rd:7"`) {
+		t.Fatalf("клиент без виджета должен получать звёзды sdc на карточке блюда: %+v", plainDish)
+	}
+
+	textPlaceMsg := &models.Message{ID: 70, Chat: chat, Text: "Новинка"}
+	placeCalls := tap(textPlaceMsg, "spc:15:4")
+	if len(placeCalls) != 2 || placeCalls[0].method != "answerCallbackQuery" ||
+		placeCalls[0].body["text"] != "✅ Оценка 4.0 сохранена" ||
+		placeCalls[1].method != "editMessageText" || placeCalls[1].body["message_id"] != "70" {
+		t.Fatalf("ожидались toast и editMessageText карточки места: %+v", placeCalls)
+	}
+	if cat.placeScores[5] != 40 {
+		t.Fatalf("ожидалось сохранение оценки по целевому ID 5 после merge: %+v", cat.placeScores)
+	}
+	placeText := fmt.Sprint(placeCalls[1].body["text"])
+	placeMarkup := fmt.Sprint(placeCalls[1].body["reply_markup"])
+	if !strings.Contains(placeText, "Моя оценка: <b>4.0</b>") || !strings.Contains(placeMarkup, `"rvp:5"`) || !strings.Contains(placeMarkup, `"spc:5:4"`) || !strings.Contains(placeMarkup, `"style":"primary"`) {
+		t.Fatalf("карточка места не обновила оценку, стиль или кнопку rvp: text=%s markup=%s", placeText, placeMarkup)
+	}
+
+	textDishMsg := &models.Message{ID: 71, Chat: chat, Text: "Классика"}
+	dishCalls := tap(textDishMsg, "sdc:7:5")
+	if len(dishCalls) != 2 || dishCalls[0].method != "answerCallbackQuery" ||
+		dishCalls[0].body["text"] != "✅ Оценка 5.0 сохранена" ||
+		dishCalls[1].method != "editMessageText" || dishCalls[1].body["message_id"] != "71" {
+		t.Fatalf("ожидались toast и editMessageText карточки блюда: %+v", dishCalls)
+	}
+	if cat.dishScores[7] != 50 {
+		t.Fatalf("ожидалось сохранение оценки блюда 7: %+v", cat.dishScores)
+	}
+	dishText := fmt.Sprint(dishCalls[1].body["text"])
+	dishMarkup := fmt.Sprint(dishCalls[1].body["reply_markup"])
+	if !strings.Contains(dishText, "Моя оценка: <b>5.0</b>") || !strings.Contains(dishMarkup, `"rvd:7"`) || !strings.Contains(dishMarkup, `"sdc:7:5"`) || !strings.Contains(dishMarkup, `"style":"primary"`) {
+		t.Fatalf("карточка блюда не обновила оценку, стиль или кнопку rvd: text=%s markup=%s", dishText, dishMarkup)
+	}
+
+	photoPlaceMsg := &models.Message{ID: 72, Chat: chat, Caption: "С фото"}
+	photoPlaceCalls := tap(photoPlaceMsg, "spc:6:3")
+	if len(photoPlaceCalls) != 2 || photoPlaceCalls[0].method != "answerCallbackQuery" ||
+		photoPlaceCalls[0].body["text"] != "✅ Оценка 3.0 сохранена" ||
+		photoPlaceCalls[1].method != "editMessageCaption" || photoPlaceCalls[1].body["message_id"] != "72" {
+		t.Fatalf("ожидались toast и editMessageCaption фото-карточки места: %+v", photoPlaceCalls)
+	}
+	photoCaption := fmt.Sprint(photoPlaceCalls[1].body["caption"])
+	photoMarkup := fmt.Sprint(photoPlaceCalls[1].body["reply_markup"])
+	if !strings.Contains(photoCaption, "Моя оценка: <b>3.0</b>") || !strings.Contains(photoMarkup, `"rvp:6"`) || !strings.Contains(photoMarkup, `"style":"primary"`) {
+		t.Fatalf("подпись фото-карточки места не обновилась: caption=%s markup=%s", photoCaption, photoMarkup)
+	}
+
+	photoDishMsg := &models.Message{ID: 73, Chat: chat, Caption: "С сыром"}
+	photoDishCalls := tap(photoDishMsg, "sdc:9:2")
+	if len(photoDishCalls) != 2 || photoDishCalls[1].method != "editMessageCaption" ||
+		!strings.Contains(fmt.Sprint(photoDishCalls[1].body["caption"]), "Моя оценка: <b>2.0</b>") ||
+		!strings.Contains(fmt.Sprint(photoDishCalls[1].body["reply_markup"]), `"rvd:9"`) {
+		t.Fatalf("ожидалось обновление editMessageCaption фото-карточки блюда: %+v", photoDishCalls)
+	}
+
+	fb.mu.Lock()
+	fb.rejectTgTime = true
+	fb.mu.Unlock()
+	tgTimeCalls := tap(textPlaceMsg, "spc:5:5")
+	if len(tgTimeCalls) != 3 || tgTimeCalls[1].method != "editMessageText" || tgTimeCalls[2].method != "editMessageText" ||
+		strings.Contains(fmt.Sprint(tgTimeCalls[2].body["text"]), "<tg-time") {
+		t.Fatalf("при отказе tg-time ожидался повтор editMessageText без тега tg-time: %+v", tgTimeCalls)
+	}
+	fb.mu.Lock()
+	fb.rejectTgTime = false
+	fb.editTextErrDesc = "Bad Request: message is not modified"
+	fb.mu.Unlock()
+	notModCalls := tap(textPlaceMsg, "spc:5:5")
+	if len(notModCalls) != 2 || notModCalls[1].method != "editMessageText" {
+		t.Fatalf("message is not modified не должен вызывать фоллбэк sendMessage: %+v", notModCalls)
+	}
+
+	fb.mu.Lock()
+	fb.editTextErrDesc = "Bad Request: message can't be edited"
+	fb.editCaptionErrDesc = "Bad Request: message can't be edited"
+	fb.mu.Unlock()
+	textFallback := tap(textDishMsg, "sdc:7:4")
+	if len(textFallback) != 3 || textFallback[1].method != "editMessageText" || textFallback[2].method != "sendMessage" ||
+		!strings.Contains(fmt.Sprint(textFallback[2].body["text"]), "Оценка 4.0 сохранена") ||
+		!strings.Contains(fmt.Sprint(textFallback[2].body["reply_markup"]), `"rvd:7"`) {
+		t.Fatalf("при сбое editMessageText ожидался фоллбэк rateSavedView: %+v", textFallback)
+	}
+	capFallback := tap(photoDishMsg, "sdc:9:4")
+	if len(capFallback) != 3 || capFallback[1].method != "editMessageCaption" || capFallback[2].method != "sendMessage" ||
+		!strings.Contains(fmt.Sprint(capFallback[2].body["text"]), "Оценка 4.0 сохранена") ||
+		!strings.Contains(fmt.Sprint(capFallback[2].body["reply_markup"]), `"rvd:9"`) {
+		t.Fatalf("при сбое editMessageCaption ожидался фоллбэк rateSavedView: %+v", capFallback)
+	}
+
+	fb.mu.Lock()
+	fb.editTextErrDesc = ""
+	fb.editCaptionErrDesc = ""
+	fb.mu.Unlock()
+	longPhotoMsg := &models.Message{ID: 74, Chat: chat, Caption: "Слишком длинная подпись"}
+	longCapFallback := tap(longPhotoMsg, "spc:8:5")
+	if len(longCapFallback) != 2 || longCapFallback[1].method != "sendMessage" ||
+		!strings.Contains(fmt.Sprint(longCapFallback[1].body["text"]), "Оценка 5.0 сохранена") {
+		t.Fatalf("при превышении maxCaptionRunes ожидался фоллбэк без editMessageCaption: %+v", longCapFallback)
+	}
+
+	badgeStep := 0
+	users.profileFn = func() domain.AuthorProfile {
+		badgeStep++
+		if badgeStep == 1 {
+			return domain.AuthorProfile{}
+		}
+		return domain.AuthorProfile{RatingsCount: 1, PioneeredCount: 1}
+	}
+	badgeCalls := tap(textPlaceMsg, "spc:5:5")
+	if len(badgeCalls) != 3 || badgeCalls[1].method != "editMessageText" || badgeCalls[2].method != "sendMessage" || !strings.Contains(fmt.Sprint(badgeCalls[2].body["text"]), "🎉") {
+		t.Fatalf("ожидалось отдельное уведомление о новом бейдже: %+v", badgeCalls)
+	}
+	users.profileFn = nil
+
+	for _, badData := range []string{"spc:5:0", "spc:5:6", "spc:0:3", "sdc:7:bad"} {
+		badCalls := tap(textPlaceMsg, badData)
+		if len(badCalls) != 1 || badCalls[0].method != "answerCallbackQuery" || badCalls[0].body["text"] != nil {
+			t.Fatalf("некорректный callback %s должен отвечать пустым answerCallbackQuery: %+v", badData, badCalls)
+		}
+	}
+
+	errCalls := tap(textPlaceMsg, "spc:999:3")
+	if len(errCalls) != 2 || errCalls[0].method != "answerCallbackQuery" || errCalls[0].body["text"] != nil || errCalls[1].method != "sendMessage" {
+		t.Fatalf("ошибка каталога должна отвечать пустым answerCallbackQuery и отправлять ошибку: %+v", errCalls)
 	}
 }

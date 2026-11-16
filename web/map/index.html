@@ -28,6 +28,19 @@
         <p id="place-address" class="place-address" hidden></p>
         <p id="place-stats" class="place-stats"></p>
         <p id="place-status" class="place-status" hidden></p>
+        <div id="rate-box" class="rate-box" hidden>
+          <div class="rate-head">
+            <span id="rate-label" class="rate-label"></span>
+            <span id="rate-feedback" class="rate-feedback" role="status"></span>
+          </div>
+          <div id="rate-stars" class="rate-stars">
+            <button type="button" class="rate-star" data-score="10" aria-pressed="false">★ 1</button>
+            <button type="button" class="rate-star" data-score="20" aria-pressed="false">★ 2</button>
+            <button type="button" class="rate-star" data-score="30" aria-pressed="false">★ 3</button>
+            <button type="button" class="rate-star" data-score="40" aria-pressed="false">★ 4</button>
+            <button type="button" class="rate-star" data-score="50" aria-pressed="false">★ 5</button>
+          </div>
+        </div>
         <div class="actions">
           <a id="route" class="primary" target="_blank" rel="noreferrer"></a>
           <a id="card" target="_blank" rel="noreferrer"></a>

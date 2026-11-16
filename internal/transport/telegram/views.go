@@ -604,7 +604,7 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore domain.Score, saved, admin bool) view {
+func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore domain.Score, saved, admin, inlineStars bool) view {
 	t := tr(lang)
 	where := p.CityName
 	if p.Address != "" {
@@ -633,12 +633,18 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 	if saved {
 		saveLabel = t.btnSavedPlace
 	}
+	firstRow := []models.InlineKeyboardButton{{Text: rateLabel, CallbackData: "rp:" + id, Style: btnStylePrimary}}
+	if inlineStars {
+		firstRow = starRatingRow("spc", p.ID, myScore)
+	}
 	rows := [][]models.InlineKeyboardButton{
-		{{Text: rateLabel, CallbackData: "rp:" + id, Style: btnStylePrimary}},
+		firstRow,
 		{},
 	}
 	if myScore == 0 || saved {
 		rows[1] = append(rows[1], models.InlineKeyboardButton{Text: saveLabel, CallbackData: "sv:" + id})
+	} else if inlineStars {
+		rows[1] = append(rows[1], models.InlineKeyboardButton{Text: t.btnAddReview, CallbackData: "rvp:" + id})
 	}
 	if p.Point != nil {
 		rows = append(rows, []models.InlineKeyboardButton{
@@ -732,7 +738,7 @@ func yandexReviewsEditView(lang domain.Lang, p domain.Place) view {
 	}
 }
 
-func dishView(lang domain.Lang, d domain.Dish, myScore domain.Score, admin bool) view {
+func dishView(lang domain.Lang, d domain.Dish, myScore domain.Score, admin, inlineStars bool) view {
 	t := tr(lang)
 	title := d.Name
 	if d.Price != nil {
@@ -755,12 +761,29 @@ func dishView(lang domain.Lang, d domain.Dish, myScore domain.Score, admin bool)
 	if myScore > 0 {
 		rateLabel = t.wBtnChange
 	}
-	rows := [][]models.InlineKeyboardButton{
-		{
-			{Text: rateLabel, CallbackData: "rd:" + id, Style: btnStylePrimary},
-			{Text: t.btnBack, CallbackData: "p:" + strconv.FormatInt(d.PlaceID, 10)},
-		},
-		button(t.btnMore, "mored:"+id),
+	backBtn := models.InlineKeyboardButton{Text: t.btnBack, CallbackData: "p:" + strconv.FormatInt(d.PlaceID, 10)}
+	var rows [][]models.InlineKeyboardButton
+	if inlineStars {
+		secondRow := []models.InlineKeyboardButton{backBtn}
+		if myScore > 0 {
+			secondRow = []models.InlineKeyboardButton{
+				{Text: t.btnAddReview, CallbackData: "rvd:" + id},
+				backBtn,
+			}
+		}
+		rows = [][]models.InlineKeyboardButton{
+			starRatingRow("sdc", d.ID, myScore),
+			secondRow,
+			button(t.btnMore, "mored:"+id),
+		}
+	} else {
+		rows = [][]models.InlineKeyboardButton{
+			{
+				{Text: rateLabel, CallbackData: "rd:" + id, Style: btnStylePrimary},
+				backBtn,
+			},
+			button(t.btnMore, "mored:"+id),
+		}
 	}
 	if showPhotoBtn {
 		rows = append(rows, button(t.btnPhoto, "phd:"+id))
@@ -1204,10 +1227,8 @@ func validationReason(lang domain.Lang, err error) string {
 
 const maxCompareSteps = 3
 
-func rateView(lang domain.Lang, name, kind string, id int64, myScore domain.Score, canCompare bool) view {
-	t := tr(lang)
-	idStr := strconv.FormatInt(id, 10)
-	data := "s" + kind + ":" + idStr + ":"
+func starRatingRow(prefix string, id int64, myScore domain.Score) []models.InlineKeyboardButton {
+	data := prefix + ":" + strconv.FormatInt(id, 10) + ":"
 	stars := make([]models.InlineKeyboardButton, 0, 5)
 	for n := 1; n <= 5; n++ {
 		btn := models.InlineKeyboardButton{
@@ -1219,6 +1240,13 @@ func rateView(lang domain.Lang, name, kind string, id int64, myScore domain.Scor
 		}
 		stars = append(stars, btn)
 	}
+	return stars
+}
+
+func rateView(lang domain.Lang, name, kind string, id int64, myScore domain.Score, canCompare bool) view {
+	t := tr(lang)
+	idStr := strconv.FormatInt(id, 10)
+	stars := starRatingRow("s"+kind, id, myScore)
 	var extraRows [][]models.InlineKeyboardButton
 	if canCompare && kind == "p" {
 		cmpData := fmt.Sprintf("rcm:%s:%d:%d:0", idStr, domain.MinScore, domain.MaxScore)

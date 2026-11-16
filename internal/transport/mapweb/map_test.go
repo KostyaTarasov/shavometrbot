@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -19,7 +20,16 @@ import (
 )
 
 type catalogFixture struct {
-	nearbyCalls int
+	nearbyCalls  int
+	scores       map[int64]domain.Score
+	scoresErr    error
+	rateErr      error
+	placeErr     error
+	place        domain.Place
+	ratedUserID  int64
+	ratedPlaceID int64
+	ratedScore   domain.Score
+	rateCalls    int
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -51,23 +61,87 @@ func (c *catalogFixture) Nearby(_ context.Context, p domain.Point) ([]domain.Pla
 	}, false, nil
 }
 
+func (c *catalogFixture) Place(_ context.Context, id int64) (domain.Place, []domain.Dish, error) {
+	if c.placeErr != nil {
+		return domain.Place{}, nil, c.placeErr
+	}
+	if c.place.ID != 0 {
+		return c.place, nil, nil
+	}
+	return domain.Place{ID: id, Rating: domain.Rating{Score: 45, Count: 3}}, nil, nil
+}
+
+func (c *catalogFixture) RatePlace(_ context.Context, userID, placeID int64, score domain.Score) error {
+	c.rateCalls++
+	c.ratedUserID = userID
+	c.ratedPlaceID = placeID
+	c.ratedScore = score
+	return c.rateErr
+}
+
+func (c *catalogFixture) UserPlaceScores(_ context.Context, _ int64) (map[int64]domain.Score, error) {
+	if c.scoresErr != nil {
+		return nil, c.scoresErr
+	}
+	return c.scores, nil
+}
+
+type userFixture struct {
+	point       func(int64, string) (domain.Point, bool)
+	registerErr error
+	registered  []domain.User
+	payloads    []string
+	events      []string
+	eventDetail string
+	eventFlag   bool
+}
+
+func (u *userFixture) NearbyPoint(userID int64, ref string) (domain.Point, bool) {
+	if u.point == nil {
+		return domain.Point{}, false
+	}
+	return u.point(userID, ref)
+}
+
+func (u *userFixture) Register(_ context.Context, user domain.User, payload string) (domain.Lang, bool, error) {
+	u.registered = append(u.registered, user)
+	u.payloads = append(u.payloads, payload)
+	if u.registerErr != nil {
+		return "", false, u.registerErr
+	}
+	return domain.LangRU, false, nil
+}
+
+func (u *userFixture) RecordEvent(_ context.Context, _ int64, event, detail string, flag bool) error {
+	u.events = append(u.events, event)
+	u.eventDetail = detail
+	u.eventFlag = flag
+	return nil
+}
+
+func signInitData(t *testing.T, token, userJSON string, issued time.Time) string {
+	t.Helper()
+	date := strconv.FormatInt(issued.Unix(), 10)
+	secret := hmac.New(sha256.New, []byte("WebAppData"))
+	_, _ = secret.Write([]byte(token))
+	hash := hmac.New(sha256.New, secret.Sum(nil))
+	_, _ = hash.Write([]byte("auth_date=" + date + "\nsignature=test\nuser=" + userJSON))
+	return url.Values{"auth_date": {date}, "signature": {"test"}, "user": {userJSON}, "hash": {hex.EncodeToString(hash.Sum(nil))}}.Encode()
+}
+
 func TestMapAccessAndResponse(t *testing.T) {
 	const token = "123:fixture"
-	cat := &catalogFixture{}
-	point := func(userID int64, ref string) (domain.Point, bool) {
-		return domain.Point{Lat: 40.001, Lon: 45.002}, userID == 42 && ref == "fixture"
+	cat := &catalogFixture{scores: map[int64]domain.Score{1: 50, 105: 40}}
+	users := &userFixture{
+		point: func(userID int64, ref string) (domain.Point, bool) {
+			return domain.Point{Lat: 40.001, Lon: 45.002}, userID == 42 && ref == "fixture"
+		},
 	}
 	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
-	handler := New(assets, cat, point, "shavometrbot", token)
+	handler := New(assets, cat, users, "shavometrbot", token)
 	now := time.Now()
 	signed := func(id string, issued time.Time) string {
-		date := strconv.FormatInt(issued.Unix(), 10)
-		user := `{"id":` + id + `,"first_name":"A+B %20"}`
-		secret := hmac.New(sha256.New, []byte("WebAppData"))
-		_, _ = secret.Write([]byte(token))
-		hash := hmac.New(sha256.New, secret.Sum(nil))
-		_, _ = hash.Write([]byte("auth_date=" + date + "\nsignature=test\nuser=" + user))
-		return url.Values{"auth_date": {date}, "signature": {"test"}, "user": {user}, "hash": {hex.EncodeToString(hash.Sum(nil))}}.Encode()
+		return signInitData(t, token, `{"id":`+id+`,"first_name":"A+B %20"}`, issued)
 	}
 	valid := signed("42", now)
 	cases := []struct {
@@ -75,6 +149,9 @@ func TestMapAccessAndResponse(t *testing.T) {
 		status           int
 	}{
 		{"city without position", "?city=2", "", 200},
+		{"city with valid auth", "?city=2", valid, 200},
+		{"city with invalid auth", "?city=2", "invalid", 200},
+		{"city with old auth", "?city=2", signed("42", now.Add(-time.Hour)), 200},
 		{"empty city", "?city=4", "", 200},
 		{"unknown city", "?city=999", "", 404},
 		{"mixed selectors", "?nearby=fixture&city=2", valid, 400},
@@ -116,19 +193,143 @@ func TestMapAccessAndResponse(t *testing.T) {
 				strings.Contains(res.Body.String(), "Личное поле") {
 				t.Fatalf("incorrect map data: city=%q, count=%d", data.City, len(data.Places))
 			}
-			if test.name == "nearby" {
+			switch test.name {
+			case "nearby":
 				first, second := data.Places[0], data.Places[1]
-				if first.ID != 1 || first.Distance == nil || *first.Distance != 0 ||
-					second.ID != 2 || second.Distance == nil || *second.Distance != 250 || data.Places[2].Distance != nil {
-					t.Fatalf("nearby markers must go first, got %+v", data.Places[:3])
+				if first.ID != 1 || first.Distance == nil || *first.Distance != 0 || first.MyScore != 50 ||
+					second.ID != 2 || second.Distance == nil || *second.Distance != 250 || second.MyScore != 0 || data.Places[2].Distance != nil {
+					t.Fatalf("nearby markers must go first with my_score, got %+v", data.Places[:3])
 				}
-			} else if data.Places[0].ID != 105 || data.Places[0].Distance != nil {
-				t.Fatalf("city should preserve its order and have no distances: %+v", data.Places[0])
+			case "city with valid auth":
+				if data.Places[0].ID != 105 || data.Places[0].MyScore != 40 || data.Places[1].MyScore != 0 {
+					t.Fatalf("city with auth should include my_score: %+v", data.Places[:2])
+				}
+			default:
+				if data.Places[0].ID != 105 || data.Places[0].Distance != nil || data.Places[0].MyScore != 0 {
+					t.Fatalf("city without valid auth should have no distances or my_score: %+v", data.Places[0])
+				}
 			}
 		})
 	}
 	if cat.nearbyCalls != 1 {
 		t.Fatalf("nearby searches=%d, want 1", cat.nearbyCalls)
+	}
+
+	cat.scoresErr = errors.New("db error")
+	req := httptest.NewRequest("GET", "/api/places?city=2", nil)
+	req.Header.Set("X-Telegram-Init-Data", valid)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("scores failure should not break city map, got %d: %s", res.Code, res.Body)
+	}
+}
+
+func TestRatePlace(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	now := time.Now()
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"en"}`, now)
+	expired := signInitData(t, token, `{"id":42,"first_name":"Костя"}`, now.Add(-time.Hour))
+
+	cases := []struct {
+		name        string
+		data        string
+		body        string
+		registerErr error
+		rateErr     error
+		placeErr    error
+		place       domain.Place
+		wantStatus  int
+		wantScore   domain.Score
+		wantCount   int
+		wantMyScore domain.Score
+		wantUncert  bool
+	}{
+		{name: "no auth", body: `{"place_id":10,"score":40}`, wantStatus: 401},
+		{name: "expired auth", data: expired, body: `{"place_id":10,"score":40}`, wantStatus: 401},
+		{name: "invalid auth", data: strings.Replace(valid, "user=", "user=x", 1), body: `{"place_id":10,"score":40}`, wantStatus: 401},
+		{name: "body too large", data: valid, body: strings.Repeat(" ", 1025), wantStatus: 413},
+		{name: "unknown field", data: valid, body: `{"place_id":10,"score":40,"extra":1}`, wantStatus: 400},
+		{name: "trailing json", data: valid, body: `{"place_id":10,"score":40}{"a":1}`, wantStatus: 400},
+		{name: "bad json", data: valid, body: `{`, wantStatus: 400},
+		{name: "zero place", data: valid, body: `{"place_id":0,"score":40}`, wantStatus: 400},
+		{name: "score too low", data: valid, body: `{"place_id":10,"score":5}`, wantStatus: 400},
+		{name: "score too high", data: valid, body: `{"place_id":10,"score":60}`, wantStatus: 400},
+		{name: "score not multiple of 10", data: valid, body: `{"place_id":10,"score":45}`, wantStatus: 400},
+		{name: "float score rejected", data: valid, body: `{"place_id":10,"score":45.5}`, wantStatus: 400},
+		{name: "register failure", data: valid, body: `{"place_id":10,"score":40}`, registerErr: errors.New("db"), wantStatus: 503},
+		{name: "place not found", data: valid, body: `{"place_id":10,"score":40}`, rateErr: domain.ErrNotFound, wantStatus: 404},
+		{name: "rate limit", data: valid, body: `{"place_id":10,"score":40}`, rateErr: domain.ErrRateLimit, wantStatus: 429},
+		{name: "validation err", data: valid, body: `{"place_id":10,"score":40}`, rateErr: domain.ErrValidation, wantStatus: 400},
+		{name: "rate db err", data: valid, body: `{"place_id":10,"score":40}`, rateErr: errors.New("db"), wantStatus: 503},
+		{name: "place load not found", data: valid, body: `{"place_id":10,"score":40}`, placeErr: domain.ErrNotFound, wantStatus: 404},
+		{name: "place load db err", data: valid, body: `{"place_id":10,"score":40}`, placeErr: errors.New("db"), wantStatus: 503},
+		{
+			name:        "success",
+			data:        valid,
+			body:        `{"place_id":10,"score":50}`,
+			place:       domain.Place{ID: 10, OSMID: 99, Rating: domain.Rating{Score: 47, Count: 4}, FirstRatedAt: &now},
+			wantStatus:  200,
+			wantScore:   47,
+			wantCount:   4,
+			wantMyScore: 50,
+			wantUncert:  false,
+		},
+		{
+			name:        "uncertain place",
+			data:        valid,
+			body:        `{"place_id":10,"score":30}`,
+			place:       domain.Place{ID: 10, OSMID: 99, Rating: domain.Rating{Score: 30, Count: 1}},
+			wantStatus:  200,
+			wantScore:   30,
+			wantCount:   1,
+			wantMyScore: 30,
+			wantUncert:  true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &catalogFixture{
+				rateErr:  tc.rateErr,
+				placeErr: tc.placeErr,
+				place:    tc.place,
+			}
+			users := &userFixture{registerErr: tc.registerErr}
+			handler := New(assets, cat, users, "shavometrbot", token)
+			req := httptest.NewRequest("POST", "/api/rate", strings.NewReader(tc.body))
+			if tc.data != "" {
+				req.Header.Set("X-Telegram-Init-Data", tc.data)
+			}
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tc.wantStatus || res.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("status=%d (want %d) cache=%q body=%s", res.Code, tc.wantStatus, res.Header().Get("Cache-Control"), res.Body)
+			}
+			if res.Code != http.StatusOK {
+				return
+			}
+			var got rateResponse
+			if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil {
+				t.Fatalf("unmarshal response: %v (%s)", err, res.Body)
+			}
+			if got.PlaceID != 10 || got.Score != tc.wantScore || got.Count != tc.wantCount ||
+				got.MyScore != tc.wantMyScore || got.Uncertain != tc.wantUncert {
+				t.Fatalf("unexpected response: %+v", got)
+			}
+			if len(users.registered) != 1 || users.registered[0] != (domain.User{
+				ID: 42, Username: "kostya", FirstName: "Костя", LanguageCode: "en",
+			}) || users.payloads[0] != "src_map" {
+				t.Fatalf("unexpected registration: %+v payloads=%v", users.registered, users.payloads)
+			}
+			if cat.rateCalls != 1 || cat.ratedUserID != 42 || cat.ratedPlaceID != 10 || cat.ratedScore != tc.wantMyScore {
+				t.Fatalf("unexpected RatePlace call: calls=%d user=%d place=%d score=%d", cat.rateCalls, cat.ratedUserID, cat.ratedPlaceID, cat.ratedScore)
+			}
+			if len(users.events) != 1 || users.events[0] != domain.EventRatingSaved || users.eventDetail != "map" || users.eventFlag {
+				t.Fatalf("unexpected event: %v detail=%q flag=%v", users.events, users.eventDetail, users.eventFlag)
+			}
+		})
 	}
 }
 

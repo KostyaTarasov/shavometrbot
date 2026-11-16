@@ -247,6 +247,7 @@ type texts struct {
 	priceUpdatedLine        string
 	toastPlaceSaved         string
 	toastPlaceUnsaved       string
+	toastRatingSavedFmt     string
 	savedPlacesTitle        string
 	savedPlacesEmpty        string
 	pioneerLine             string
@@ -512,6 +513,7 @@ var locales = map[domain.Lang]texts{
 		priceUpdatedLine:       "💰 Цена обновлена <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		toastPlaceSaved:        "🔖 Добавлено в «Хочу попробовать»",
 		toastPlaceUnsaved:      "Убрано из сохранённых",
+		toastRatingSavedFmt:    "✅ Оценка %s сохранена",
 		savedPlacesTitle:       "🔖 <b>Хочу попробовать</b>",
 		savedPlacesEmpty:       "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «Сохранить».",
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
@@ -798,6 +800,7 @@ var locales = map[domain.Lang]texts{
 		priceUpdatedLine:       "💰 Price updated <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		toastPlaceSaved:        "🔖 Added to Want to try",
 		toastPlaceUnsaved:      "Removed from Want to try",
+		toastRatingSavedFmt:    "✅ Saved rating %s",
 		savedPlacesTitle:       "🔖 <b>Want to try</b>",
 		savedPlacesEmpty:       "🔖 Your \"Want to try\" list is empty.\nOpen any place card and tap \"Save\".",
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
@@ -1084,6 +1087,7 @@ var locales = map[domain.Lang]texts{
 		priceUpdatedLine:       "💰 ფასი განახლდა <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
 		toastPlaceSaved:        "🔖 დაემატა შენახულებში",
 		toastPlaceUnsaved:      "წაიშალა შენახულებიდან",
+		toastRatingSavedFmt:    "✅ შეფასება %s შენახულია",
 		savedPlacesTitle:       "🔖 <b>მინდა გავსინჯო</b>",
 		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «შენახვა».",
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",

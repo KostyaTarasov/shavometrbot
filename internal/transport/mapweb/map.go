@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -21,6 +22,15 @@ import (
 type catalogSource interface {
 	CityMap(context.Context, int64) (domain.City, []domain.Place, error)
 	Nearby(context.Context, domain.Point) ([]domain.Place, bool, error)
+	Place(context.Context, int64) (domain.Place, []domain.Dish, error)
+	RatePlace(context.Context, int64, int64, domain.Score) error
+	UserPlaceScores(context.Context, int64) (map[int64]domain.Score, error)
+}
+
+type userSource interface {
+	NearbyPoint(userID int64, ref string) (domain.Point, bool)
+	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error)
+	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool) error
 }
 
 type mapPlace struct {
@@ -30,6 +40,7 @@ type mapPlace struct {
 	Lat       *float64     `json:"lat,omitempty"`
 	Lon       *float64     `json:"lon,omitempty"`
 	Score     domain.Score `json:"score,omitempty"`
+	MyScore   domain.Score `json:"my_score,omitempty"`
 	Count     int          `json:"count"`
 	Distance  *int         `json:"distance_m,omitempty"`
 	Uncertain bool         `json:"uncertain,omitempty"`
@@ -41,7 +52,20 @@ type placesResponse struct {
 	Places      []mapPlace `json:"places"`
 }
 
-func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (domain.Point, bool), botUsername, token string) http.Handler {
+type rateRequest struct {
+	PlaceID int64        `json:"place_id"`
+	Score   domain.Score `json:"score"`
+}
+
+type rateResponse struct {
+	PlaceID   int64        `json:"place_id"`
+	Score     domain.Score `json:"score"`
+	Count     int          `json:"count"`
+	MyScore   domain.Score `json:"my_score"`
+	Uncertain bool         `json:"uncertain"`
+}
+
+func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string) http.Handler {
 	secret := hmac.New(sha256.New, []byte("WebAppData"))
 	_, _ = secret.Write([]byte(token))
 	key := secret.Sum(nil)
@@ -53,7 +77,18 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 		http.ServeFileFS(w, r, assets, "privacy.html")
 	})
 	mux.Handle("GET /privacy.css", http.FileServerFS(assets))
-	mux.HandleFunc("GET /api/places", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/places", handlePlaces(catalog, users, botUsername, key))
+	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://telegram.org https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://tiles.openfreemap.org; img-src 'self' data: blob: https://tiles.openfreemap.org; worker-src blob:; base-uri 'none'; form-action 'none'")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func handlePlaces(catalog catalogSource, users userSource, botUsername string, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		query, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil || len(query) != 1 {
@@ -64,6 +99,7 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 		defer cancel()
 		result := placesResponse{BotUsername: botUsername, Places: []mapPlace{}}
 		var cityID int64
+		var viewerID int64
 		var distances map[int64]int
 		switch {
 		case len(query["city"]) == 1:
@@ -73,22 +109,32 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 				return
 			}
 			cityID = id
+			if rawInit := r.Header.Get("X-Telegram-Init-Data"); rawInit != "" {
+				if tgUser, ok := telegramUser(rawInit, key, time.Now()); ok {
+					viewerID = tgUser.ID
+				}
+			}
 		case len(query["nearby"]) == 1:
 			ref := query.Get("nearby")
 			if ref == "" || len(ref) > 128 {
 				http.Error(w, "Invalid nearby reference", http.StatusBadRequest)
 				return
 			}
-			id := telegramUserID(r.Header.Get("X-Telegram-Init-Data"), key, time.Now())
-			if id == 0 {
+			tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now())
+			if !ok {
 				http.Error(w, "Open the map from Telegram", http.StatusUnauthorized)
 				return
 			}
-			point, ok := nearbyPoint(id, ref)
+			if users == nil {
+				http.Error(w, "Nearby search expired", http.StatusGone)
+				return
+			}
+			point, ok := users.NearbyPoint(tgUser.ID, ref)
 			if !ok {
 				http.Error(w, "Nearby search expired", http.StatusGone)
 				return
 			}
+			viewerID = tgUser.ID
 			nearby, _, nearbyErr := catalog.Nearby(ctx, point)
 			if nearbyErr != nil {
 				http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
@@ -117,8 +163,14 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 				http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
 				return
 			}
+			var myScores map[int64]domain.Score
+			if viewerID > 0 {
+				if scores, scoresErr := catalog.UserPlaceScores(ctx, viewerID); scoresErr == nil {
+					myScores = scores
+				}
+			}
 			result.City = city.Name
-			result.Places = cityMarkers(places, distances)
+			result.Places = cityMarkers(places, distances, myScores)
 		}
 		body, err := json.Marshal(result)
 		if err != nil {
@@ -127,16 +179,89 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(body)
-	})
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://telegram.org https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://tiles.openfreemap.org; img-src 'self' data: blob: https://tiles.openfreemap.org; worker-src blob:; base-uri 'none'; form-action 'none'")
-		mux.ServeHTTP(w, r)
-	})
+	}
 }
 
-func cityMarkers(places []domain.Place, distances map[int64]int) []mapPlace {
+func handleRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now())
+		if !ok {
+			http.Error(w, "Open the map from Telegram", http.StatusUnauthorized)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1024)
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		var req rateRequest
+		if err := dec.Decode(&req); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				http.Error(w, "Request too large", http.StatusRequestEntityTooLarge)
+				return
+			}
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		var extra any
+		if err := dec.Decode(&extra); err != io.EOF {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		if req.PlaceID <= 0 || req.Score < domain.MinScore || req.Score > domain.MaxScore || req.Score%10 != 0 {
+			http.Error(w, "Invalid rating", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if users == nil {
+			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if _, _, err := users.Register(ctx, tgUser, "src_map"); err != nil {
+			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if err := catalog.RatePlace(ctx, tgUser.ID, req.PlaceID, req.Score); err != nil {
+			switch {
+			case errors.Is(err, domain.ErrNotFound):
+				http.Error(w, "Place not found", http.StatusNotFound)
+			case errors.Is(err, domain.ErrRateLimit):
+				http.Error(w, "Daily rating limit reached", http.StatusTooManyRequests)
+			case errors.Is(err, domain.ErrValidation):
+				http.Error(w, "Invalid rating", http.StatusBadRequest)
+			default:
+				http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+			}
+			return
+		}
+		_ = users.RecordEvent(ctx, tgUser.ID, domain.EventRatingSaved, "map", false)
+		place, _, err := catalog.Place(ctx, req.PlaceID)
+		if err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				http.Error(w, "Place not found", http.StatusNotFound)
+				return
+			}
+			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		body, err := json.Marshal(rateResponse{
+			PlaceID:   place.ID,
+			Score:     place.Rating.Score,
+			Count:     place.Rating.Count,
+			MyScore:   req.Score,
+			Uncertain: place.NeedsShawarmaConfirmation(),
+		})
+		if err != nil {
+			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}
+}
+
+func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[int64]domain.Score) []mapPlace {
 	pinned := make([]mapPlace, 0, len(places))
 	var unpinned []mapPlace
 	for _, place := range places {
@@ -148,6 +273,7 @@ func cityMarkers(places []domain.Place, distances map[int64]int) []mapPlace {
 			Name:      place.Name,
 			Address:   place.Address,
 			Score:     place.Rating.Score,
+			MyScore:   myScores[place.ID],
 			Count:     place.Rating.Count,
 			Uncertain: place.NeedsShawarmaConfirmation(),
 		}
@@ -172,26 +298,26 @@ func cityMarkers(places []domain.Place, distances map[int64]int) []mapPlace {
 	return append(pinned, unpinned...)
 }
 
-func telegramUserID(raw string, key []byte, now time.Time) int64 {
+func telegramUser(raw string, key []byte, now time.Time) (domain.User, bool) {
 	if len(raw) > 8192 {
-		return 0
+		return domain.User{}, false
 	}
 	values, err := url.ParseQuery(raw)
 	if err != nil {
-		return 0
+		return domain.User{}, false
 	}
 	authDate, err := strconv.ParseInt(values.Get("auth_date"), 10, 64)
 	if err != nil || authDate < now.Add(-10*time.Minute).Unix() || authDate > now.Add(time.Minute).Unix() {
-		return 0
+		return domain.User{}, false
 	}
 	hash, err := hex.DecodeString(values.Get("hash"))
 	if err != nil || len(hash) != sha256.Size {
-		return 0
+		return domain.User{}, false
 	}
 	fields := make([]string, 0, len(values)-1)
 	for name, value := range values {
 		if len(value) != 1 || strings.ContainsAny(name, "=\r\n") || strings.ContainsAny(value[0], "\r\n") {
-			return 0
+			return domain.User{}, false
 		}
 		if name != "hash" {
 			fields = append(fields, name+"="+value[0])
@@ -201,13 +327,21 @@ func telegramUserID(raw string, key []byte, now time.Time) int64 {
 	mac := hmac.New(sha256.New, key)
 	_, _ = mac.Write([]byte(strings.Join(fields, "\n")))
 	if !hmac.Equal(mac.Sum(nil), hash) {
-		return 0
+		return domain.User{}, false
 	}
 	var user struct {
-		ID int64 `json:"id"`
+		ID           int64  `json:"id"`
+		Username     string `json:"username"`
+		FirstName    string `json:"first_name"`
+		LanguageCode string `json:"language_code"`
 	}
 	if err := json.Unmarshal([]byte(values.Get("user")), &user); err != nil || user.ID <= 0 {
-		return 0
+		return domain.User{}, false
 	}
-	return user.ID
+	return domain.User{
+		ID:           user.ID,
+		Username:     user.Username,
+		FirstName:    user.FirstName,
+		LanguageCode: user.LanguageCode,
+	}, true
 }

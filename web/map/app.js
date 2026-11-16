@@ -26,6 +26,9 @@
       missing: 'Открой карту из списка города или поиска «Рядом со мной» в боте.',
       route: 'Пешком', card: 'Карточка в боте', unrated: 'Пока без оценок',
       uncertain: 'Неизвестно, есть ли шаурма в меню', straight: 'по прямой', metres: 'м', kilometres: 'км',
+      rate: 'Оценить', myRating: 'Моя оценка: ★ {score}', saving: 'Сохраняю…', ratingSaved: '✓ Сохранено',
+      rateAuth: 'Сессия устарела. Открой карту заново из бота.', rateMissing: 'Заведение не найдено.',
+      rateLimit: 'Достигнут дневной лимит оценок.', rateUnavailable: 'Не удалось сохранить оценку. Попробуй ещё раз.',
     },
     en: {
       title: 'Shawarma map', sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By rating count', onlyConfirmed: 'Only with shawarma on the menu', list: 'List of places',
@@ -44,6 +47,9 @@
       missing: 'Open the map from a city list or “Nearby” in the bot.',
       route: 'Walking directions', card: 'Open in the bot', unrated: 'Not yet rated',
       uncertain: 'Unknown whether shawarma is on the menu', straight: 'straight-line distance', metres: 'm', kilometres: 'km',
+      rate: 'Rate', myRating: 'My rating: ★ {score}', saving: 'Saving…', ratingSaved: '✓ Saved',
+      rateAuth: 'Session expired. Reopen the map from the bot.', rateMissing: 'Place not found.',
+      rateLimit: 'Daily rating limit reached.', rateUnavailable: 'Could not save rating. Try again.',
     },
     ka: {
       title: 'შაურმა რუკაზე', sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებების რაოდენობით', onlyConfirmed: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
@@ -62,6 +68,9 @@
       missing: 'რუკა ბოტში ქალაქის სიიდან ან „ჩემთან ახლოს“ ძიებიდან გახსენი.',
       route: 'ფეხით მარშრუტი', card: 'ბოტში გახსნა', unrated: 'ჯერ შეფასება არ აქვს',
       uncertain: 'უცნობია, არის თუ არა შაურმა მენიუში', straight: 'პირდაპირი მანძილი', metres: 'მ', kilometres: 'კმ',
+      rate: 'შეფასება', myRating: 'ჩემი შეფასება: ★ {score}', saving: 'ინახება…', ratingSaved: '✓ შენახულია',
+      rateAuth: 'სესია ამოიწურა. გახსენი რუკა თავიდან ბოტიდან.', rateMissing: 'ობიექტი ვერ მოიძებნა.',
+      rateLimit: 'დღიური შეფასებების ლიმიტი ამოიწურა.', rateUnavailable: 'შეფასების შენახვა ვერ მოხერხდა. სცადე კიდევ ერთხელ.',
     },
   }[lang]
 
@@ -75,12 +84,16 @@
   const stage = $('stage')
   const filter = $('filter')
   const sortButton = $('sort')
-  const buttons = new Map()
+  const rateStarButtons = [...$('rate-stars').querySelectorAll('.rate-star')]
+  const placeRefs = new Map()
+  const launchInitData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''
+  const getInitData = () => telegram()?.initData || launchInitData || ''
   let map
   let position
   let chosen
   let botUsername = ''
   let hideUncertain = false
+  let ratingInFlight = false
   let pinnedPlaces = []
   let unpinnedPlaces = []
   let sortIndex = 0
@@ -114,6 +127,7 @@
     app.onEvent?.('themeChanged', syncTheme)
     app.ready?.()
     app.expand?.()
+    if (chosen) select(chosen)
   }
 
   if (telegram()) connectTelegram()
@@ -143,11 +157,30 @@
     return coordinate(place.lat, place.lon)
   }
 
+  function formatRangeText(place, pinned) {
+    const parts = pinned
+      ? [rating(place), Number.isFinite(place.distance_m) ? formatDistance(place.distance_m) : '']
+      : [rating(place), text.noPin]
+    return parts.filter(Boolean).join(' · ')
+  }
+
+  function updatePin(pin, place) {
+    pin.textContent = rating(place) || (place.uncertain ? '?' : '●')
+    pin.setAttribute('aria-label', [place.name, rating(place), place.uncertain ? text.uncertain : ''].filter(Boolean).join(', '))
+  }
+
+  function setRateDisabled(disabled) {
+    for (const button of rateStarButtons) button.disabled = disabled
+  }
+
   function select(place, focus = false) {
+    const samePlace = chosen?.id === place.id
     chosen = place
     const pinned = hasCoordinates(place)
-    for (const [id, elements] of buttons) {
-      for (const button of elements) button.setAttribute('aria-pressed', String(id === place.id))
+    for (const [id, ref] of placeRefs) {
+      const active = String(id === place.id)
+      ref.listButton.setAttribute('aria-pressed', active)
+      if (ref.pin) ref.pin.setAttribute('aria-pressed', active)
     }
     $('selected').hidden = false
     $('place-name').textContent = place.name
@@ -162,6 +195,21 @@
     if (!pinned) notes.push(botUsername ? text.noPinNote : text.unpinnedHeading)
     $('place-status').hidden = !notes.length
     $('place-status').textContent = notes.join(' · ')
+    const canRate = Boolean(getInitData())
+    $('rate-box').hidden = !canRate
+    if (canRate) {
+      const hasMyScore = Number.isInteger(place.my_score) && place.my_score > 0
+      $('rate-label').textContent = hasMyScore
+        ? text.myRating.replace('{score}', score.format(place.my_score / 10))
+        : text.rate
+      for (const button of rateStarButtons) {
+        button.setAttribute('aria-pressed', String(hasMyScore && place.my_score === Number(button.dataset.score)))
+      }
+      if (!samePlace) {
+        $('rate-feedback').dataset.state = ''
+        $('rate-feedback').textContent = ''
+      }
+    }
     $('route').hidden = !pinned
     if (pinned) {
       const route = new URL('https://www.google.com/maps/dir/')
@@ -204,16 +252,13 @@
       main.append(sub)
     }
     range.className = 'range'
-    const parts = pinned
-      ? [rating(place), Number.isFinite(place.distance_m) ? formatDistance(place.distance_m) : '']
-      : [rating(place), text.noPin]
-    range.textContent = parts.filter(Boolean).join(' · ')
+    range.textContent = formatRangeText(place, pinned)
     button.append(main, range)
     button.addEventListener('click', () => {
       select(place, true)
       if (pinned && map && !map.getBounds().contains([place.lon, place.lat])) map.jumpTo({ center: [place.lon, place.lat] })
     })
-    buttons.set(place.id, [button])
+    placeRefs.set(place.id, { listButton: button, listRange: range, pin: null })
     li.append(button)
     container.append(li)
   }
@@ -228,12 +273,17 @@
   function applyFilter() {
     const shown = place => !(hideUncertain && place.uncertain)
     for (const place of pinnedPlaces.concat(unpinnedPlaces)) {
-      for (const element of buttons.get(place.id) || []) (element.closest('li') || element).hidden = !shown(place)
+      const ref = placeRefs.get(place.id)
+      if (!ref) continue
+      const hidden = !shown(place)
+      ref.listButton.closest('li').hidden = hidden
+      if (ref.pin) ref.pin.hidden = hidden
     }
     const pinnedCount = pinnedPlaces.filter(shown).length
     const unpinnedCount = unpinnedPlaces.filter(shown).length
     $('list-title').textContent = listTitle(pinnedCount, unpinnedCount)
     $('unpinned').hidden = !unpinnedCount
+    filter.hidden = !hideUncertain && !pinnedPlaces.concat(unpinnedPlaces).some(place => place.uncertain)
     filter.setAttribute('aria-pressed', String(hideUncertain))
     if (chosen && !shown(chosen)) {
       const next = pinnedPlaces.concat(unpinnedPlaces).find(shown)
@@ -245,9 +295,79 @@
     const order = sortIndex ? comparators[sortModes[sortIndex]] : () => 0
     sortButton.textContent = sortLabels[sortModes[sortIndex]] + ' ↕'
     for (const [items, container] of [[pinnedPlaces, $('pinned-list')], [unpinnedPlaces, $('unpinned-list')]]) {
-      for (const place of [...items].sort(order)) container.append(buttons.get(place.id)[0].parentElement)
+      for (const place of [...items].sort(order)) {
+        const ref = placeRefs.get(place.id)
+        if (ref) container.append(ref.listButton.parentElement)
+      }
     }
   }
+
+  async function ratePlace(place, starScore) {
+    const initData = getInitData()
+    if (!initData || ratingInFlight) return
+    ratingInFlight = true
+    setRateDisabled(true)
+    const feedback = $('rate-feedback')
+    feedback.dataset.state = ''
+    feedback.textContent = text.saving
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000)
+    try {
+      const response = await fetch(new URL('./api/rate', location.href), {
+        method: 'POST',
+        mode: 'same-origin',
+        cache: 'no-store',
+        credentials: 'omit',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Telegram-Init-Data': initData,
+        },
+        body: JSON.stringify({ place_id: place.id, score: starScore }),
+        signal: controller.signal,
+      })
+      if (!response.ok) {
+        if (chosen?.id === place.id) {
+          feedback.dataset.state = 'error'
+          feedback.textContent = ({ 401: text.rateAuth, 404: text.rateMissing, 429: text.rateLimit })[response.status] || text.rateUnavailable
+        }
+        return
+      }
+      const updated = await response.json()
+      if (Number.isInteger(updated?.score)) place.score = updated.score
+      if (Number.isInteger(updated?.count)) place.count = updated.count
+      if (Number.isInteger(updated?.my_score)) place.my_score = updated.my_score
+      if (typeof updated?.uncertain === 'boolean') place.uncertain = updated.uncertain
+      const ref = placeRefs.get(place.id)
+      if (ref) {
+        ref.listRange.textContent = formatRangeText(place, hasCoordinates(place))
+        if (ref.pin) updatePin(ref.pin, place)
+      }
+      applyFilter()
+      sortList()
+      if (chosen?.id === place.id) {
+        select(place)
+        feedback.dataset.state = 'saved'
+        feedback.textContent = text.ratingSaved
+      }
+    } catch {
+      if (chosen?.id === place.id) {
+        feedback.dataset.state = 'error'
+        feedback.textContent = text.rateUnavailable
+      }
+    } finally {
+      clearTimeout(timeout)
+      ratingInFlight = false
+      setRateDisabled(false)
+    }
+  }
+
+  $('rate-stars').addEventListener('click', event => {
+    const button = event.target.closest('.rate-star')
+    if (!button || !chosen || ratingInFlight) return
+    const starScore = Number(button.dataset.score)
+    if (!Number.isInteger(starScore) || starScore < 10 || starScore > 50) return
+    ratePlace(chosen, starScore)
+  })
 
   sortButton.addEventListener('click', () => {
     sortIndex = (sortIndex + 1) % sortModes.length
@@ -337,10 +457,10 @@
         const pin = document.createElement('button')
         pin.type = 'button'
         pin.className = 'pin'
-        pin.textContent = rating(place) || (place.uncertain ? '?' : '●')
-        pin.setAttribute('aria-label', place.name + (place.uncertain ? ', ' + text.uncertain : ''))
+        updatePin(pin, place)
         pin.addEventListener('click', () => select(place))
-        buttons.get(place.id).push(pin)
+        const ref = placeRefs.get(place.id)
+        if (ref) ref.pin = pin
         new gl.Marker({ element: pin }).setLngLat([place.lon, place.lat]).addTo(map)
       }
       select(chosen)
@@ -399,13 +519,12 @@
     try {
       const endpoint = new URL('./api/places', location.href)
       endpoint.search = nearby ? new URLSearchParams({ nearby }) : new URLSearchParams({ city })
-      const launch = new URLSearchParams(location.hash.slice(1))
-      const initData = telegram()?.initData || launch.get('tgWebAppData') || ''
+      const initData = getInitData()
       const response = await fetch(endpoint, {
         mode: 'same-origin',
         cache: 'no-store',
         credentials: 'omit',
-        headers: nearby ? { 'X-Telegram-Init-Data': initData } : {},
+        headers: initData ? { 'X-Telegram-Init-Data': initData } : {},
         signal: controller.signal,
       })
       if (!response.ok) {

@@ -218,6 +218,10 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 			h.onTogglePublicName(ctx, b, q, lang)
 			return
 		}
+		if ok && (strings.HasPrefix(q.Data, "spc:") || strings.HasPrefix(q.Data, "sdc:")) {
+			h.onRateCard(ctx, b, q, lang)
+			return
+		}
 		if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID}); err != nil {
 			h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", q.From.ID)...)
 		}
@@ -1678,6 +1682,130 @@ func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang 
 	}
 }
 
+func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {
+	useWidget, _, err := h.users.PrepareWidget(ctx, userID)
+	return err == nil && !useWidget
+}
+
+func (h *Handler) onRateCard(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
+	userID := q.From.ID
+	action, arg, _ := strings.Cut(q.Data, ":")
+	idText, starText, ok := strings.Cut(arg, ":")
+	id, err := strconv.ParseInt(idText, 10, 64)
+	n, starErr := strconv.Atoi(starText)
+	if !ok || (action != "spc" && action != "sdc") || err != nil || id <= 0 || starErr != nil || n < 1 || n > 5 {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		return
+	}
+	score := domain.Score(n * 10)
+	beforeBadges, badgesOK := h.userBadges(ctx, userID)
+	isPlace := action == "spc"
+	rate := h.catalog.RateDish
+	target := "dish"
+	if isPlace {
+		p, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		id = p.ID
+		rate = h.catalog.RatePlace
+		target = "place"
+	}
+	if err := rate(ctx, userID, id, score); err != nil {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	toast := fmt.Sprintf(tr(lang).toastRatingSavedFmt, score)
+	if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast}); err != nil {
+		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", userID)...)
+	}
+	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", "button")
+	h.recordEvent(ctx, userID, domain.EventRatingSaved, "button", false)
+	h.reset(ctx, userID)
+	updated := false
+	if m := q.Message.Message; m != nil && m.ID > 0 && m.Chat.ID == userID && m.Chat.Type == models.ChatTypePrivate && m.Widget == nil {
+		if v, ok := h.inlineCardView(ctx, userID, lang, isPlace, id); ok {
+			updated = h.updateCardMessage(ctx, b, q, v)
+		}
+	}
+	if !updated {
+		h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score))
+	}
+	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
+}
+
+func (h *Handler) inlineCardView(ctx context.Context, userID int64, lang domain.Lang, isPlace bool, id int64) (view, bool) {
+	if isPlace {
+		place, dishes, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			return view{}, false
+		}
+		saved, _ := h.catalog.IsPlaceSaved(ctx, userID, place.ID)
+		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
+		return placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), true), true
+	}
+	dish, err := h.catalog.Dish(ctx, id)
+	if err != nil {
+		return view{}, false
+	}
+	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
+	return dishView(lang, dish, myScore, h.users.IsAdmin(userID), true), true
+}
+
+func (h *Handler) updateCardMessage(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, v view) bool {
+	userID := q.From.ID
+	m := q.Message.Message
+	if m == nil || m.ID <= 0 || m.Chat.ID != userID || m.Chat.Type != models.ChatTypePrivate || m.Widget != nil {
+		return false
+	}
+	var edit func(string) error
+	logMsg, logEvent := "не удалось обновить карточку", "card_edit_failed"
+	if m.Text != "" {
+		edit = func(text string) error {
+			_, err := b.EditMessageText(ctx, &bot.EditMessageTextParams{
+				ChatID:             userID,
+				MessageID:          m.ID,
+				Text:               text,
+				ParseMode:          models.ParseModeHTML,
+				LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: bot.True()},
+				ReplyMarkup:        v.markup,
+			})
+			return err
+		}
+	} else {
+		if utf8.RuneCountInString(v.text) > maxCaptionRunes {
+			return false
+		}
+		logMsg, logEvent = "не удалось обновить подпись карточки", "card_caption_edit_failed"
+		edit = func(text string) error {
+			_, err := b.EditMessageCaption(ctx, &bot.EditMessageCaptionParams{
+				ChatID:      userID,
+				MessageID:   m.ID,
+				Caption:     text,
+				ParseMode:   models.ParseModeHTML,
+				ReplyMarkup: v.markup,
+			})
+			return err
+		}
+	}
+	err := edit(v.text)
+	if err == nil || messageNotModified(err) {
+		return true
+	}
+	if strings.Contains(v.text, "<tg-time") {
+		if retryErr := edit(stripTgTime(v.text)); retryErr == nil || messageNotModified(retryErr) {
+			return true
+		} else {
+			err = retryErr
+		}
+	}
+	h.logger.WarnContext(ctx, logMsg, ErrorAttrs(err, "event", logEvent, "user_id", userID)...)
+	return false
+}
+
 func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) error {
 	place, dishes, err := h.catalog.Place(ctx, id)
 	if err != nil {
@@ -1687,7 +1815,7 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 	myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", place.ID)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "place", false)
-	h.send(ctx, b, userID, placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID)))
 	return nil
 }
 
@@ -1817,7 +1945,7 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", place.ID, "saved", saved)
 	if q.Message.Message != nil {
 		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
-		v := placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID))
+		v := placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID))
 		if _, eErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
 			ChatID:      q.Message.Message.Chat.ID,
 			MessageID:   q.Message.Message.ID,
@@ -1842,7 +1970,7 @@ func (h *Handler) showDishErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "dish", false)
-	h.send(ctx, b, userID, dishView(lang, dish, myScore, h.users.IsAdmin(userID)))
+	h.send(ctx, b, userID, dishView(lang, dish, myScore, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID)))
 	return nil
 }
 

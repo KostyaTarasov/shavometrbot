@@ -13,46 +13,48 @@ import (
 
 type fakeRepo struct {
 	Repository
-	places        []domain.Place
-	dishes        []domain.Dish
-	cities        []domain.CityStat
-	ratings       []domain.Score
-	osmAliases    []string
-	city          domain.GeoCity
-	hidden        []int64
-	deleted       [][2]int64
-	reminderDue   time.Time
-	reminderErr   error
-	dueNow        time.Time
-	dueLimit      int
-	redirectedID  int64
-	unhidden      []int64
-	merged        [2]int64
-	upsertCityID  int64
-	dailyRatings  int
-	contributions int
-	reportExists  bool
-	reportSince   time.Time
-	reviewSaves   int
-	priceUpdates  int
-	reports       []string
-	review        string
-	photo         string
-	lastCityID    int64
-	searchQuery   string
-	searchCityID  int64
-	nearbyRadii   []int
-	prior         domain.RankPrior
-	saved         map[int64]bool
-	ratedPlaces   map[int64]bool
-	ratedDishes   map[int64]bool
-	pioneer       string
-	pioneerBadges []domain.Badge
-	userRatings   []domain.UserRating
-	placeRatings  []domain.UserRating
-	updatedPrice  *domain.Money
-	updatedBy     int64
-	lastSince     time.Time
+	places             []domain.Place
+	dishes             []domain.Dish
+	cities             []domain.CityStat
+	ratings            []domain.Score
+	osmAliases         []string
+	city               domain.GeoCity
+	hidden             []int64
+	deleted            [][2]int64
+	reminderDue        time.Time
+	reminderErr        error
+	dueNow             time.Time
+	dueLimit           int
+	redirectedID       int64
+	unhidden           []int64
+	merged             [2]int64
+	upsertCityID       int64
+	dailyRatings       int
+	contributions      int
+	reportExists       bool
+	reportSince        time.Time
+	reviewSaves        int
+	priceUpdates       int
+	reports            []string
+	review             string
+	photo              string
+	lastCityID         int64
+	searchQuery        string
+	searchCityID       int64
+	nearbyRadii        []int
+	prior              domain.RankPrior
+	saved              map[int64]bool
+	ratedPlaces        map[int64]bool
+	ratedDishes        map[int64]bool
+	pioneer            string
+	pioneerBadges      []domain.Badge
+	userRatings        []domain.UserRating
+	placeRatings       []domain.UserRating
+	userPlaceScores    map[int64]domain.Score
+	userPlaceScoresErr error
+	updatedPrice       *domain.Money
+	updatedBy          int64
+	lastSince          time.Time
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -122,6 +124,10 @@ func (f *fakeRepo) UserRatings(context.Context, int64, int) ([]domain.UserRating
 
 func (f *fakeRepo) UserPlaceRatings(context.Context, int64) ([]domain.UserRating, error) {
 	return f.placeRatings, nil
+}
+
+func (f *fakeRepo) UserPlaceScores(context.Context, int64) (map[int64]domain.Score, error) {
+	return f.userPlaceScores, f.userPlaceScoresErr
 }
 
 func (f *fakeRepo) UpdateComparedPlaceScores(_ context.Context, _ int64, winner, loser domain.UserRating, now time.Time) error {
@@ -1339,6 +1345,45 @@ func TestPickPlacePivot(t *testing.T) {
 			}
 			if err != nil || ok != tt.wantOK || (ok && got.ID != tt.wantID) {
 				t.Fatalf("PickPlacePivot: got=%+v ok=%v err=%v", got, ok, err)
+			}
+		})
+	}
+}
+
+func TestUserPlaceScores(t *testing.T) {
+	repoErr := errors.New("db failure")
+	tests := []struct {
+		name    string
+		userID  int64
+		scores  map[int64]domain.Score
+		repoErr error
+		wantErr error
+	}{
+		{name: "возвращает оценки пользователя", userID: 7, scores: map[int64]domain.Score{1: 40, 2: 50}},
+		{name: "пустой пользователь", userID: 0, wantErr: domain.ErrValidation},
+		{name: "отрицательный пользователь", userID: -5, wantErr: domain.ErrValidation},
+		{name: "ошибка репозитория", userID: 7, repoErr: repoErr, wantErr: repoErr},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{userPlaceScores: tt.scores, userPlaceScoresErr: tt.repoErr}
+			got, err := New(repo).UserPlaceScores(t.Context(), tt.userID)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("неожиданная ошибка: %v", err)
+			}
+			if len(got) != len(tt.scores) {
+				t.Fatalf("получено %v, ожидалось %v", got, tt.scores)
+			}
+			for id, score := range tt.scores {
+				if got[id] != score {
+					t.Fatalf("оценка для %d: %d, ожидалось %d", id, got[id], score)
+				}
 			}
 		})
 	}

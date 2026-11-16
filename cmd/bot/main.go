@@ -106,7 +106,7 @@ func run(logger *slog.Logger) error {
 			logger.Error("не удалось запустить карту", "event", "map_start_failed", "error", listenErr)
 			return fmt.Errorf("порт карты: %w", listenErr)
 		}
-		mapHandler := mapweb.New(mapassets.FS, cat, users.NearbyPoint, botUsername, token)
+		mapHandler := mapweb.New(mapassets.FS, cat, users, botUsername, token)
 		server := &http.Server{
 			Handler:           http.StripPrefix(strings.TrimSuffix(mapURL.Path, "/"), mapHandler),
 			ReadHeaderTimeout: 5 * time.Second,

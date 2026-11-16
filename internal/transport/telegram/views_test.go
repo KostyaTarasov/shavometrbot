@@ -45,7 +45,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 		savedPlacesView(lang, items).text,
 		searchViews(lang, p.Name, items, nil)[0].text,
 		inlinePlaceResult(lang, "shavometrbot", p).Description,
-		placeView(lang, p, nil, 0, false, false).text,
+		placeView(lang, p, nil, 0, false, false, false).text,
 		cityListWidget(lang, domain.City{ID: 1}, items, 1).list.caption(list),
 	} {
 		if !strings.Contains(got, warning) {
@@ -56,7 +56,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 	ratedAt := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	p.FirstRatedAt = &ratedAt
 	p.Rating = domain.Rating{Score: 40, Count: 1}
-	card := placeView(lang, p, nil, 0, false, false).text
+	card := placeView(lang, p, nil, 0, false, false, false).text
 	if !strings.Contains(card, "Первая оценка: 14.11.2026") || strings.Contains(card, warning) {
 		t.Errorf("карточка после первой оценки: %q", card)
 	}
@@ -80,7 +80,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Rating:      domain.Rating{Score: 44, Count: 2},
 		LastRatedAt: &ratedAt,
 		PioneerName: "<b>Костя</b>",
-	}, nil, 0, false, false)
+	}, nil, 0, false, false, false)
 	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") || !strings.Contains(v.text, "Первооткрыватель: <b>&lt;b&gt;Костя&lt;/b&gt;</b>") {
 		t.Errorf("текст или имя первооткрывателя не экранированы: %s", v.text)
 	}
@@ -98,7 +98,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Name:     "Шаурма",
 		Point:    &domain.Point{Lat: 55.75, Lon: 37.62},
 		Reviews:  []domain.Review{{UserID: 7, Author: "Костя", Score: 48, Text: "Отлично", PhotoFileID: "ph1"}},
-	}, nil, 48, true, true)
+	}, nil, 48, true, true, false)
 	if !strings.Contains(adminView.text, "Моя оценка: <b>4.8</b>") {
 		t.Fatalf("ожидался показ своей оценки в карточке заведения: %s", adminView.text)
 	}
@@ -127,7 +127,7 @@ func TestPlaceViewPhotoCaptionShrinksReviewsNotDishes(t *testing.T) {
 		},
 	}, []domain.Dish{
 		{ID: 10, PlaceID: 1, Name: "Фирменная с сыром"},
-	}, 0, false, false)
+	}, 0, false, false, false)
 	if v.photo != "cover_id" || utf8.RuneCountInString(v.text) > maxCaptionRunes {
 		t.Fatalf("ожидалась обложка фото с подписью <= 1024 символов: photo=%q len=%d", v.photo, utf8.RuneCountInString(v.text))
 	}
@@ -338,7 +338,7 @@ func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
 			{UserID: 12, Author: "Костя", Score: 39, Text: "Средне", PhotoFileID: "meh_photo"},
 		},
 	}
-	lowScoreCard := placeView(domain.LangRU, place, nil, 0, false, true)
+	lowScoreCard := placeView(domain.LangRU, place, nil, 0, false, true, false)
 	if lowScoreCard.photo != "" {
 		t.Fatalf("фото с оценкой ниже 4.0 не должно становиться обложкой карточки: %q", lowScoreCard.photo)
 	}
@@ -546,7 +546,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 			{UserID: 1, Author: "Костя", Badges: []domain.Badge{domain.BadgePioneer, domain.BadgePhoto}, Score: 48, Text: "Супер"},
 			{UserID: 2, Author: "", Badges: []domain.Badge{domain.BadgePioneer, domain.BadgeReviewer}, Score: 45, Text: "Анонимно"},
 		},
-	}, nil, 0, false, false)
+	}, nil, 0, false, false, false)
 	if !strings.Contains(card.text, "🧭 Первооткрыватель: <b>Костя</b> 🧭📍") {
 		t.Fatalf("ожидались иконки бейджей у первооткрывателя с открытым именем: %s", card.text)
 	}
@@ -799,5 +799,130 @@ func TestPrivacyViewLinksFullPolicy(t *testing.T) {
 				t.Fatalf("%s: первая кнопка не ведёт на политику: %+v", lang, rows[0])
 			}
 		}
+	}
+}
+
+func TestPlaceAndDishViewInlineStars(t *testing.T) {
+	place := domain.Place{
+		ID:       5,
+		CityName: "Тбилиси",
+		Name:     "Шаурма №1",
+		Point:    &domain.Point{Lat: 41.7, Lon: 44.8},
+	}
+	dish := domain.Dish{
+		ID:        7,
+		PlaceID:   5,
+		PlaceName: "Шаурма №1",
+		Name:      "Классика",
+	}
+	tRU := tr(domain.LangRU)
+	wantLabels := []string{"⭐1", "⭐2", "⭐3", "⭐4", "⭐5"}
+
+	placeTests := []struct {
+		name        string
+		myScore     domain.Score
+		saved       bool
+		inlineStars bool
+		wantPrimary int
+		wantRow2CBs []string
+	}{
+		{name: "виджет без оценки", myScore: 0, saved: false, inlineStars: false, wantRow2CBs: []string{"sv:5", "ad:5"}},
+		{name: "виджет с оценкой без сохранения", myScore: 40, saved: false, inlineStars: false, wantRow2CBs: []string{"ad:5"}},
+		{name: "без виджета без оценки", myScore: 0, saved: false, inlineStars: true, wantPrimary: 0, wantRow2CBs: []string{"sv:5", "ad:5"}},
+		{name: "без виджета с целой оценкой без сохранения", myScore: 40, saved: false, inlineStars: true, wantPrimary: 4, wantRow2CBs: []string{"rvp:5", "ad:5"}},
+		{name: "без виджета с оценкой и сохранением", myScore: 40, saved: true, inlineStars: true, wantPrimary: 4, wantRow2CBs: []string{"sv:5", "ad:5"}},
+		{name: "без виджета с дробной оценкой", myScore: 45, saved: false, inlineStars: true, wantPrimary: 0, wantRow2CBs: []string{"rvp:5", "ad:5"}},
+	}
+	for _, tc := range placeTests {
+		t.Run("place/"+tc.name, func(t *testing.T) {
+			v := placeView(domain.LangRU, place, nil, tc.myScore, tc.saved, false, tc.inlineStars)
+			assertCallbackDataLimit(t, v)
+			rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			if !tc.inlineStars {
+				wantLabel := tRU.btnRate
+				if tc.myScore > 0 {
+					wantLabel = tRU.btnChangeRating
+				}
+				if len(rows[0]) != 1 || rows[0][0].CallbackData != "rp:5" || rows[0][0].Text != wantLabel || rows[0][0].Style != btnStylePrimary {
+					t.Fatalf("для клиента с виджетом ожидалась кнопка rp:5 (%q): %+v", wantLabel, rows[0])
+				}
+			} else {
+				if len(rows[0]) != 5 {
+					t.Fatalf("ожидалось 5 звёзд в первом ряду: %+v", rows[0])
+				}
+				for i, btn := range rows[0] {
+					wantCB := fmt.Sprintf("spc:5:%d", i+1)
+					wantStyle := ""
+					if i+1 == tc.wantPrimary {
+						wantStyle = btnStylePrimary
+					}
+					if btn.Text != wantLabels[i] || btn.CallbackData != wantCB || btn.Style != wantStyle {
+						t.Fatalf("кнопка %d = %+v, ожидалось text=%q cb=%q style=%q", i+1, btn, wantLabels[i], wantCB, wantStyle)
+					}
+				}
+			}
+			if len(rows[1]) != len(tc.wantRow2CBs) {
+				t.Fatalf("ряд 2 = %+v, ожидалось %v", rows[1], tc.wantRow2CBs)
+			}
+			for i, wantCB := range tc.wantRow2CBs {
+				if rows[1][i].CallbackData != wantCB {
+					t.Fatalf("ряд 2[%d] = %+v, ожидалось %q", i, rows[1][i], wantCB)
+				}
+			}
+			if rows[2][0].CallbackData != "loc:5" || rows[3][0].CallbackData != "morep:5" {
+				t.Fatalf("остальные ряды изменились: %+v", rows[2:])
+			}
+		})
+	}
+
+	dishTests := []struct {
+		name        string
+		myScore     domain.Score
+		inlineStars bool
+		wantPrimary int
+		wantRow2CBs []string
+	}{
+		{name: "виджет без оценки", myScore: 0, inlineStars: false, wantRow2CBs: []string{"rd:7", "p:5"}},
+		{name: "виджет с оценкой", myScore: 40, inlineStars: false, wantRow2CBs: []string{"rd:7", "p:5"}},
+		{name: "без виджета без оценки", myScore: 0, inlineStars: true, wantPrimary: 0, wantRow2CBs: []string{"p:5"}},
+		{name: "без виджета с целой оценкой", myScore: 50, inlineStars: true, wantPrimary: 5, wantRow2CBs: []string{"rvd:7", "p:5"}},
+		{name: "без виджета с дробной оценкой", myScore: 43, inlineStars: true, wantPrimary: 0, wantRow2CBs: []string{"rvd:7", "p:5"}},
+	}
+	for _, tc := range dishTests {
+		t.Run("dish/"+tc.name, func(t *testing.T) {
+			v := dishView(domain.LangRU, dish, tc.myScore, false, tc.inlineStars)
+			assertCallbackDataLimit(t, v)
+			rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			if !tc.inlineStars {
+				if len(rows) != 2 || len(rows[0]) != 2 || rows[0][0].CallbackData != "rd:7" || rows[0][0].Style != btnStylePrimary || rows[0][1].CallbackData != "p:5" || rows[1][0].CallbackData != "mored:7" {
+					t.Fatalf("неожиданная клавиатура блюда с виджетом: %+v", rows)
+				}
+				return
+			}
+			if len(rows) != 3 || len(rows[0]) != 5 {
+				t.Fatalf("ожидались 5 звёзд и 3 ряда: %+v", rows)
+			}
+			for i, btn := range rows[0] {
+				wantCB := fmt.Sprintf("sdc:7:%d", i+1)
+				wantStyle := ""
+				if i+1 == tc.wantPrimary {
+					wantStyle = btnStylePrimary
+				}
+				if btn.Text != wantLabels[i] || btn.CallbackData != wantCB || btn.Style != wantStyle {
+					t.Fatalf("кнопка %d = %+v, ожидалось text=%q cb=%q style=%q", i+1, btn, wantLabels[i], wantCB, wantStyle)
+				}
+			}
+			if len(rows[1]) != len(tc.wantRow2CBs) {
+				t.Fatalf("ряд 2 = %+v, ожидалось %v", rows[1], tc.wantRow2CBs)
+			}
+			for i, wantCB := range tc.wantRow2CBs {
+				if rows[1][i].CallbackData != wantCB {
+					t.Fatalf("ряд 2[%d] = %+v, ожидалось %q", i, rows[1][i], wantCB)
+				}
+			}
+			if rows[2][0].CallbackData != "mored:7" {
+				t.Fatalf("ожидалась кнопка Ещё в 3 ряду: %+v", rows[2])
+			}
+		})
 	}
 }
