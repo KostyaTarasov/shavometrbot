@@ -1145,6 +1145,8 @@ func validationReason(lang domain.Lang, err error) string {
 		return t.errMergeSamePlace
 	case errors.Is(err, domain.ErrInvalidReport):
 		return t.errInvalidReport
+	case errors.Is(err, domain.ErrYandexReviewsURL):
+		return t.errYandexReviewsURL
 	default:
 		return t.invalidInputText
 	}

@@ -302,6 +302,7 @@ type texts struct {
 	errInvalidPhoto         string
 	errMergeSamePlace       string
 	errInvalidReport        string
+	errYandexReviewsURL     string
 	invalidInputText        string
 	nearbyTitle             string
 	nearbyExtTitle          string
@@ -448,7 +449,7 @@ var locales = map[domain.Lang]texts{
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Яндекс Карты",
 		btnYandexReviewsEdit:   "Ссылка на отзывы Яндекса",
-		askYandexReviewsText:   "Пришлите ссылку на вкладку «Отзывы» нужного филиала в Яндекс Картах — полный адрес вида <code>https://yandex.ru/maps/org/.../.../reviews/</code>.\n\nЧтобы убрать ссылку, пришлите <code>-</code>.",
+		askYandexReviewsText:   "Пришли ссылку на вкладку «Отзывы» нужного филиала в Яндекс Картах — полный адрес вида <code>https://yandex.ru/maps/org/.../.../reviews/</code>.\n\nЧтобы убрать ссылку, пришли <code>-</code>.",
 		phYandexReviews:        "https://yandex.ru/maps/org/…/reviews/",
 		yandexUpdatedText:      "Ссылка на отзывы Яндекс Карт обновлена.",
 		btnBack:                "← К заведению",
@@ -575,6 +576,7 @@ var locales = map[domain.Lang]texts{
 		errInvalidPhoto:         "не удалось принять это фото",
 		errMergeSamePlace:       "выбери другое заведение для объединения",
 		errInvalidReport:        "выбери причину жалобы кнопкой",
+		errYandexReviewsURL:     "нужна ссылка на вкладку «Отзывы» филиала вида https://yandex.ru/maps/org/.../.../reviews/ или «-», чтобы убрать",
 		invalidInputText:        "проверь введённые данные",
 
 		nearbyTitle:            "📍 <b>Рядом с тобой</b>",
@@ -861,6 +863,7 @@ var locales = map[domain.Lang]texts{
 		errInvalidPhoto:         "Invalid photo",
 		errMergeSamePlace:       "Choose a different place to merge with",
 		errInvalidReport:        "Please select a report reason",
+		errYandexReviewsURL:     "send a link to a branch's Reviews tab like https://yandex.ru/maps/org/.../.../reviews/ or \"-\" to remove it",
 		invalidInputText:        "Please check your input",
 
 		nearbyTitle:            "📍 <b>Near you</b>",
@@ -1147,6 +1150,7 @@ var locales = map[domain.Lang]texts{
 		errInvalidPhoto:         "ფოტოს მიღება ვერ მოხერხდა",
 		errMergeSamePlace:       "აირჩიე სხვა ობიექტი გასაერთიანებლად",
 		errInvalidReport:        "აირჩიე საჩივრის მიზეზი ღილაკით",
+		errYandexReviewsURL:     "საჭიროა ფილიალის «მიმოხილვების» ჩანართის ბმული სახით https://yandex.ru/maps/org/.../.../reviews/ ან «-» მოსაშორებლად",
 		invalidInputText:        "შეამოწმე შეყვანილი მონაცემები",
 
 		nearbyTitle:            "📍 <b>შენთან ახლოს</b>",
