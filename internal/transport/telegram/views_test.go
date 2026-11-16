@@ -305,6 +305,7 @@ func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
 	mod := placeModerationView(domain.LangRU, place)
 	rows = mod.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	if len(rows) != 5 || rows[0][0].CallbackData != "hpask:3" || rows[0][1].CallbackData != "mp:3" ||
+		rows[1][0].CallbackData != "yarev:3" ||
 		rows[2][0].CallbackData != "hmp:3:11" || rows[3][0].CallbackData != "hmp:3:12" || rows[4][0].CallbackData != "p:3" ||
 		!strings.Contains(mod.text, "Плохо") || !strings.Contains(mod.text, "Средне") {
 		t.Fatalf("ожидались отзывы и кнопки модерации: text=%q rows=%+v", mod.text, rows)
@@ -656,5 +657,18 @@ func TestCommandHelpUsesGELanguageLabel(t *testing.T) {
 		if !strings.Contains(help, "(RU / EN / GE)") || strings.Contains(help, "KA") {
 			t.Fatalf("в справке %s ожидалась подпись (RU / EN / GE): %s", lang, help)
 		}
+	}
+}
+
+func TestPlaceActionsShowsYandexReviewsOnlyWithLink(t *testing.T) {
+	place := domain.Place{ID: 1, Name: "Шаурма", CityName: "Тбилиси"}
+	rows := placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows[1]) != 1 || rows[1][0].Text != tr(domain.LangRU).btnGoogleReviews {
+		t.Fatalf("без ссылки должен остаться только переход в Google: %v", rows[1])
+	}
+	place.YandexReviewsURL = "https://yandex.ru/maps/org/shawarma/123456789/reviews/"
+	rows = placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows[1]) != 2 || rows[1][1].URL != place.YandexReviewsURL || rows[1][1].Text != tr(domain.LangRU).btnYandexReviews {
+		t.Fatalf("ожидался переход в Яндекс Карты рядом с Google: %v", rows[1])
 	}
 }

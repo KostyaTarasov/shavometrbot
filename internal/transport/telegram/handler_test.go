@@ -193,6 +193,11 @@ func (s *stubUsers) SaveDialog(_ context.Context, _ int64, d domain.Dialog) erro
 	return nil
 }
 
+func (s *stubCatalog) SetYandexReviewsURL(_ context.Context, userID, placeID int64, link string) error {
+	s.yandexCalls = append(s.yandexCalls, [3]any{userID, placeID, link})
+	return s.yandexErr
+}
+
 func (s *stubUsers) SaveNearby(userID int64, point domain.Point) string {
 	s.nearbyOwner, s.nearbyPoint = userID, point
 	return "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -281,6 +286,8 @@ func (s *stubUsers) TogglePublicName(context.Context, int64) (bool, error) {
 }
 
 type stubCatalog struct {
+	yandexCalls      [][3]any
+	yandexErr        error
 	cityHasMapPlaces bool
 	authors          []domain.TopAuthor
 	preferred        int64
@@ -1787,6 +1794,63 @@ func TestHandlerMergeSimilarDishesCapAndAlbumReview(t *testing.T) {
 	if !strings.Contains(updatedCardText, "16.50") || !strings.Contains(updatedCardText, "Цена обновлена") {
 		t.Fatalf("карточка блюда после обновления цены должна содержать новую цену и дату обновления: %s", updatedCardText)
 	}
+}
+
+func TestHandlerYandexReviewsLinkOnlyForAdmin(t *testing.T) {
+	place := domain.Place{ID: 1, Name: "Шаурма", CityName: "Тбилиси"}
+	link := "https://yandex.ru/maps/org/shawarma/123456789/reviews/"
+	from := models.User{ID: 10}
+	newHandler := func(t *testing.T, admin bool, dialog domain.Dialog) (*Handler, *stubUsers, *stubCatalog, *fakeBotServer) {
+		fb := newFakeBotServer(t)
+		users := &stubUsers{lang: domain.LangRU, admin: admin, dialog: dialog}
+		cat := &stubCatalog{places: []domain.Place{place}}
+		return New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))), users, cat, fb
+	}
+
+	t.Run("не-админ не открывает форму", func(t *testing.T) {
+		h, users, cat, fb := newHandler(t, false, domain.Dialog{})
+		h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "q", From: from, Data: "yarev:1"}})
+		calls := fb.listCalls()
+		if last := calls[len(calls)-1]; last.body["text"] != statsForbiddenText {
+			t.Fatalf("ожидался отказ: %+v", last)
+		}
+		if users.dialog.Step == domain.StepYandexReviews {
+			t.Fatal("шаг ввода ссылки сохранён для не-админа")
+		}
+		if len(cat.yandexCalls) != 0 {
+			t.Fatalf("ссылка сохранялась: %v", cat.yandexCalls)
+		}
+	})
+
+	t.Run("не-админ с сохранённым шагом не меняет ссылку", func(t *testing.T) {
+		h, users, cat, fb := newHandler(t, false, domain.Dialog{Step: domain.StepYandexReviews, TargetID: 1})
+		h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+			Chat: models.Chat{ID: from.ID, Type: models.ChatTypePrivate}, From: &from, Text: link,
+		}})
+		if len(cat.yandexCalls) != 0 {
+			t.Fatalf("ссылка сохранена без прав: %v", cat.yandexCalls)
+		}
+		calls := fb.listCalls()
+		if last := calls[len(calls)-1]; last.body["text"] != statsForbiddenText {
+			t.Fatalf("ожидался отказ: %+v", last)
+		}
+		if users.dialog.Step == domain.StepYandexReviews {
+			t.Fatal("шаг не сброшен после отказа")
+		}
+	})
+
+	t.Run("админ сохраняет ссылку", func(t *testing.T) {
+		h, _, cat, fb := newHandler(t, true, domain.Dialog{Step: domain.StepYandexReviews, TargetID: 1})
+		h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+			Chat: models.Chat{ID: from.ID, Type: models.ChatTypePrivate}, From: &from, Text: link,
+		}})
+		if len(cat.yandexCalls) != 1 || cat.yandexCalls[0] != [3]any{from.ID, int64(1), link} {
+			t.Fatalf("ожидалась запись ссылки автором: %v", cat.yandexCalls)
+		}
+		if !strings.Contains(fmt.Sprint(fb.listCalls()), tr(domain.LangRU).yandexUpdatedText) {
+			t.Fatal("нет подтверждения сохранения")
+		}
+	})
 }
 
 func TestHandlerNearbyReusesPointUntilRefreshOrCancel(t *testing.T) {
