@@ -91,6 +91,9 @@ func inlinePlaceResult(lang domain.Lang, botUsername string, p domain.Place) *mo
 	if status := osmPlaceStatus(lang, p); status != "" {
 		lines = append(lines, status)
 	}
+	if p.OSMID > 0 {
+		lines = append(lines, osmAttribution)
+	}
 	deepURL := fmt.Sprintf(deepLinkFormat, botUsername, string(domain.DeepLinkPlace), p.ID)
 	row := []models.InlineKeyboardButton{
 		{Text: t.btnOpenInBot, URL: deepURL},

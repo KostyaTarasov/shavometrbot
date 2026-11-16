@@ -150,6 +150,8 @@ li button {
 li button[aria-pressed="true"] .list-name { text-decoration: underline; text-underline-offset: 0.2em; }
 .list-name { font-weight: 650; overflow-wrap: anywhere; }
 .range { flex-shrink: 0; }
+.attribution { margin-top: 0.75rem; color: var(--muted); font-size: 0.8rem; }
+.attribution a { color: inherit; }
 .visually-hidden {
   position: absolute;
   width: 1px;

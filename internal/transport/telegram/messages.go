@@ -48,7 +48,7 @@ const (
 	reviewLine          = "💬 <b>%s</b>%s ★%s%s"
 	reviewTextPart      = " — %s"
 	reviewPhotoTag      = " 📷"
-	osmAttribution      = "\n<i>© OpenStreetMap</i>"
+	osmAttribution      = "\n<i>© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap contributors</a>, ODbL</i>"
 	invalidText         = "⚠️ %s"
 	btnPlacePrefix      = "🌯 "
 	btnDishPrefix       = "🍽 "

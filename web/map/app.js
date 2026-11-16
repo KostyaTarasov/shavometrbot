@@ -147,7 +147,7 @@
     if (focus) $('place-name').focus({ preventScroll: false })
   }
 
-  for (const [id, method] of [['route', 'openLink'], ['card', 'openTelegramLink']]) {
+  for (const [id, method] of [['route', 'openLink'], ['card', 'openTelegramLink'], ['osm-license', 'openLink']]) {
     $(id).addEventListener('click', event => {
       const app = telegram()
       if (!app?.initData || typeof app[method] !== 'function') return

@@ -58,6 +58,15 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 	if !strings.Contains(card, "Первая оценка: 14.11.2026") || strings.Contains(card, warning) {
 		t.Errorf("карточка после первой оценки: %q", card)
 	}
+	wantLicense := `<a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL`
+	inlineText := inlinePlaceResult(lang, "shavometrbot", p).InputMessageContent.(*models.InputTextMessageContent).MessageText
+	if !strings.Contains(card, wantLicense) || !strings.Contains(inlineText, wantLicense) {
+		t.Errorf("нет ссылки на лицензию ODbL в карточке или инлайн-выдаче: card=%q inline=%q", card, inlineText)
+	}
+	manualInline := inlinePlaceResult(lang, "shavometrbot", domain.Place{ID: 2, Name: "Ручная", CityName: "Тбилиси"}).InputMessageContent.(*models.InputTextMessageContent).MessageText
+	if strings.Contains(manualInline, "OpenStreetMap") {
+		t.Errorf("в ручной карточке не должно быть атрибуции OSM: %q", manualInline)
+	}
 }
 
 func TestPlaceViewEscapesUserText(t *testing.T) {
