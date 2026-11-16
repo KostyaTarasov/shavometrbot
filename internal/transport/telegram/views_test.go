@@ -304,8 +304,8 @@ func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
 	}
 	mod := placeModerationView(domain.LangRU, place)
 	rows = mod.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 4 || rows[0][0].CallbackData != "hpask:3" || rows[0][1].CallbackData != "mp:3" ||
-		rows[1][0].CallbackData != "hmp:3:11" || rows[2][0].CallbackData != "hmp:3:12" || rows[3][0].CallbackData != "p:3" ||
+	if len(rows) != 5 || rows[0][0].CallbackData != "hpask:3" || rows[0][1].CallbackData != "mp:3" ||
+		rows[2][0].CallbackData != "hmp:3:11" || rows[3][0].CallbackData != "hmp:3:12" || rows[4][0].CallbackData != "p:3" ||
 		!strings.Contains(mod.text, "Плохо") || !strings.Contains(mod.text, "Средне") {
 		t.Fatalf("ожидались отзывы и кнопки модерации: text=%q rows=%+v", mod.text, rows)
 	}

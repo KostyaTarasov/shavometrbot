@@ -19,7 +19,8 @@ const nearbyPointFilter = `p.lat BETWEEN $1 - $3 AND $1 + $3
 		OR ($2 + $4 >= 180 AND p.lon BETWEEN -180 AND $2 + $4 - 360))`
 
 const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
-	p.osm_shawarma_tagged, coalesce(round(avg(r.score))::int, 0), count(r.score), min(r.created_at), max(r.updated_at)`
+	p.osm_shawarma_tagged, coalesce(round(avg(r.score))::int, 0), count(r.score), min(r.created_at), max(r.updated_at),
+	p.yandex_reviews_url`
 
 const dishColumns = `d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
 	coalesce(co.currency_minor, 2), d.price_updated_at, coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
@@ -424,6 +425,12 @@ func (s *Store) RateDish(ctx context.Context, dishID, userID int64, score domain
 
 func (s *Store) HidePlace(ctx context.Context, placeID int64, now time.Time) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE places SET hidden_at = $2 WHERE id = $1 AND hidden_at IS NULL`, placeID, now)
+	return affected(tag, err)
+}
+
+func (s *Store) SetYandexReviewsURL(ctx context.Context, userID, placeID int64, link string) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE places SET yandex_reviews_url = $2, yandex_reviews_updated_by = $3
+		WHERE id = $1 AND hidden_at IS NULL`, placeID, link, userID)
 	return affected(tag, err)
 }
 
@@ -1151,10 +1158,10 @@ func scanPlacesPage(rows pgx.Rows, withTotal bool) ([]domain.Place, int, error) 
 		var err error
 		if withTotal {
 			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
-				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.Distance, &total)
+				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.YandexReviewsURL, &p.Distance, &total)
 		} else {
 			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
-				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.Distance)
+				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.YandexReviewsURL, &p.Distance)
 		}
 		if err != nil {
 			return nil, 0, err

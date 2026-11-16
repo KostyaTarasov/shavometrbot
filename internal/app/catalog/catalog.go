@@ -47,6 +47,7 @@ type Repository interface {
 	UpsertCity(context.Context, domain.GeoCity, time.Time) (domain.City, error)
 	PlaceCountry(ctx context.Context, placeID int64) (domain.Country, error)
 	AddPlace(ctx context.Context, p domain.Place, userID int64, now time.Time) (int64, error)
+	SetYandexReviewsURL(ctx context.Context, userID, placeID int64, link string) error
 	UpsertOSMPlace(ctx context.Context, cityID int64, item domain.OSMPlace, now time.Time) (bool, error)
 	Place(ctx context.Context, id int64) (domain.Place, error)
 	Dishes(ctx context.Context, placeID int64, prior domain.RankPrior) ([]domain.Dish, error)

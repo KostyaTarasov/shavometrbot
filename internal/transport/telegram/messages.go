@@ -181,6 +181,11 @@ type texts struct {
 	btnWalk                 string
 	btnMore                 string
 	btnGoogleReviews        string
+	btnYandexReviews        string
+	btnYandexReviewsEdit    string
+	askYandexReviewsText    string
+	phYandexReviews         string
+	yandexUpdatedText       string
 	btnBack                 string
 	btnBackCityTop          string
 	btnBackCard             string
@@ -440,7 +445,12 @@ var locales = map[domain.Lang]texts{
 		btnPlacesMap:           "🗺 Карта мест",
 		btnWalk:                "🚶 Пешком",
 		btnMore:                "⋯ Ещё",
-		btnGoogleReviews:       "⭐ Отзывы в Google Картах",
+		btnGoogleReviews:       "⭐ Google Maps",
+		btnYandexReviews:       "⭐ Яндекс Карты",
+		btnYandexReviewsEdit:   "Ссылка на отзывы Яндекса",
+		askYandexReviewsText:   "Пришлите ссылку на вкладку «Отзывы» нужного филиала в Яндекс Картах — полный адрес вида <code>https://yandex.ru/maps/org/.../.../reviews/</code>.\n\nЧтобы убрать ссылку, пришлите <code>-</code>.",
+		phYandexReviews:        "https://yandex.ru/maps/org/…/reviews/",
+		yandexUpdatedText:      "Ссылка на отзывы Яндекс Карт обновлена.",
 		btnBack:                "← К заведению",
 		btnBackCityTop:         "← К топу города",
 		btnBackCard:            "← К карточке",
@@ -721,7 +731,12 @@ var locales = map[domain.Lang]texts{
 		btnPlacesMap:           "🗺 Map of places",
 		btnWalk:                "🚶 Walking directions",
 		btnMore:                "⋯ More",
-		btnGoogleReviews:       "⭐ Google Maps reviews",
+		btnGoogleReviews:       "⭐ Google Maps",
+		btnYandexReviews:       "⭐ Yandex Maps",
+		btnYandexReviewsEdit:   "Yandex reviews link",
+		askYandexReviewsText:   "Send the link to the Reviews tab of this exact branch in Yandex Maps — a full address like <code>https://yandex.ru/maps/org/.../.../reviews/</code>.\n\nTo remove the link, send <code>-</code>.",
+		phYandexReviews:        "https://yandex.ru/maps/org/…/reviews/",
+		yandexUpdatedText:      "Yandex Maps reviews link updated.",
 		btnBack:                "← Back to place",
 		btnBackCityTop:         "← Back to city ranking",
 		btnBackCard:            "← To card",
@@ -1002,7 +1017,12 @@ var locales = map[domain.Lang]texts{
 		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
 		btnWalk:                "🚶 ფეხით მისვლა",
 		btnMore:                "⋯ მეტი",
-		btnGoogleReviews:       "⭐ Google Maps მიმოხილვები",
+		btnGoogleReviews:       "⭐ Google Maps",
+		btnYandexReviews:       "⭐ Yandex Maps",
+		btnYandexReviewsEdit:   "Yandex-ის მიმოხილვების ბმული",
+		askYandexReviewsText:   "გამოგზავნეთ სასურველი ფილიალის «მიმოხილვების» ჩანართის ბმული Yandex Maps-ში — სრული მისამართი სახით <code>https://yandex.ru/maps/org/.../.../reviews/</code>.\n\nბმულის მოსაშორებლად გამოგზავნეთ <code>-</code>.",
+		phYandexReviews:        "https://yandex.ru/maps/org/…/reviews/",
+		yandexUpdatedText:      "Yandex Maps-ის მიმოხილვების ბმული განახლდა.",
 		btnBack:                "← ობიექტზე",
 		btnBackCityTop:         "← ქალაქის რეიტინგზე",
 		btnBackCard:            "← ბარათზე",

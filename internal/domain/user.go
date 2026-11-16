@@ -74,6 +74,7 @@ const (
 	StepNearby          Step = "nearby"
 	StepPlaceReview     Step = "place_review"
 	StepDishReview      Step = "dish_review"
+	StepYandexReviews   Step = "yandex_reviews"
 )
 
 type Dialog struct {

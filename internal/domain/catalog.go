@@ -26,6 +26,7 @@ var (
 	ErrMergeSamePlace     = errors.New("выбери другое заведение для объединения")
 	ErrInvalidReport      = errors.New("некорректная причина жалобы")
 	ErrComparisonStale    = errors.New("пара для сравнения устарела")
+	ErrYandexReviewsURL   = errors.New("некорректная ссылка на отзывы Яндекс Карт")
 )
 
 type ReportReason string
@@ -96,6 +97,7 @@ type Place struct {
 	CityName          string
 	Name              string
 	Address           string
+	YandexReviewsURL  string
 	Point             *Point
 	Rating            Rating
 	FirstRatedAt      *time.Time

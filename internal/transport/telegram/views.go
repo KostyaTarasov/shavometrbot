@@ -642,6 +642,7 @@ func placeModerationView(lang domain.Lang, p domain.Place) view {
 			{Text: t.btnHide, CallbackData: "hpask:" + id, Style: btnStyleDanger},
 			{Text: t.btnMerge, CallbackData: "mp:" + id},
 		},
+		button(t.btnYandexReviewsEdit, "yarev:"+id),
 	}
 	rows = append(rows, reviewHideButtons(lang, "hmp", id, p.Reviews)...)
 	rows = append(rows, button(t.btnBackCard, "p:"+id))
@@ -659,16 +660,36 @@ func placeActionsView(lang domain.Lang, botUsername string, p domain.Place, mySc
 	if p.Rating.Count > 0 {
 		shareText = fmt.Sprintf(sharePlaceRated, p.Name, p.CityName, p.Rating.Score)
 	}
+	mapLinks := []models.InlineKeyboardButton{{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)}}
+	if p.YandexReviewsURL != "" {
+		mapLinks = append(mapLinks, models.InlineKeyboardButton{Text: t.btnYandexReviews, URL: p.YandexReviewsURL})
+	}
 	return view{
 		text: fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
 		markup: inline(append(rows,
-			[]models.InlineKeyboardButton{{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)}},
+			mapLinks,
 			[]models.InlineKeyboardButton{
 				shareButton(lang, botUsername, string(domain.DeepLinkPlace), p.ID, shareText),
 				{Text: t.btnReport, CallbackData: "fgp:" + id},
 			},
 			button(t.btnBackCard, "p:"+id),
 		)...),
+	}
+}
+
+func yandexReviewsEditView(lang domain.Lang, p domain.Place) view {
+	t := tr(lang)
+	where := p.CityName
+	if p.Address != "" {
+		where += ", " + p.Address
+	}
+	return view{
+		text: strings.Join([]string{
+			fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
+			fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
+			t.askYandexReviewsText,
+		}, "\n"),
+		markup: stepKeyboard(lang, t.phYandexReviews),
 	}
 }
 

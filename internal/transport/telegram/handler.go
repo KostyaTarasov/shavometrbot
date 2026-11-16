@@ -67,6 +67,7 @@ type Catalog interface {
 	InlineSearch(ctx context.Context, userID int64, query string, loc *domain.Point) ([]domain.Place, []domain.Dish, error)
 	SimilarPlaces(ctx context.Context, cityID int64, name, address string, p *domain.Point) ([]domain.Place, error)
 	AddPlace(ctx context.Context, userID, cityID int64, name, address string, p *domain.Point) (int64, error)
+	SetYandexReviewsURL(ctx context.Context, userID, placeID int64, link string) error
 	PrepareDish(ctx context.Context, placeID int64, name string) (string, *domain.Dish, error)
 	AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error)
 	UpdateDishPrice(ctx context.Context, userID, dishID int64, price string) error
@@ -357,6 +358,19 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.askPlaceName(ctx, b, userID, lang, d)
 	case domain.StepPlaceName, domain.StepConfirmPlace:
 		h.savePlace(ctx, b, userID, lang, d, text)
+	case domain.StepYandexReviews:
+		if !h.users.IsAdmin(userID) {
+			h.reset(ctx, userID)
+			h.send(ctx, b, userID, view{text: statsForbiddenText, markup: mainMenu(lang)})
+			return
+		}
+		if err := h.catalog.SetYandexReviewsURL(ctx, userID, d.TargetID, text); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.yandexUpdatedText, markup: mainMenu(lang)})
+		h.onModeration(ctx, b, userID, lang, "modp", d.TargetID, "")
 	case domain.StepDishName:
 		cleanName, existing, err := h.catalog.PrepareDish(ctx, d.TargetID, text)
 		if err != nil {
@@ -502,6 +516,21 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.preferredCitySavedText, html.EscapeString(city.Name)), markup: mainMenu(lang)})
 	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
+	case "yarev":
+		if !h.users.IsAdmin(userID) {
+			h.send(ctx, b, userID, view{text: statsForbiddenText})
+			return
+		}
+		place, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		if err := h.users.SaveDialog(ctx, userID, domain.Dialog{Step: domain.StepYandexReviews, TargetID: place.ID}); err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, yandexReviewsEditView(lang, place))
 	case "morep":
 		place, _, err := h.catalog.Place(ctx, id)
 		if err != nil {
