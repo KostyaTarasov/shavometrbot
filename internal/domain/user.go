@@ -60,6 +60,14 @@ const (
 	WidgetSupported   WidgetStatus = 1
 )
 
+type WidgetMode int8
+
+const (
+	WidgetModeOff  WidgetMode = -1
+	WidgetModeAuto WidgetMode = 0
+	WidgetModeOn   WidgetMode = 1
+)
+
 type Step string
 
 const (

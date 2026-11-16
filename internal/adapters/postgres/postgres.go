@@ -102,6 +102,23 @@ func (s *Store) SetWidgetState(ctx context.Context, userID int64, status domain.
 	return affected(tag, err)
 }
 
+func (s *Store) WidgetMode(ctx context.Context, userID int64) (domain.WidgetMode, error) {
+	var mode int16
+	err := s.pool.QueryRow(ctx, `SELECT widget_mode FROM users WHERE telegram_id = $1`, userID).Scan(&mode)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.WidgetModeAuto, nil
+	}
+	if err != nil {
+		return domain.WidgetModeAuto, err
+	}
+	return domain.WidgetMode(mode), nil
+}
+
+func (s *Store) SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET widget_mode = $2 WHERE telegram_id = $1`, userID, int16(mode))
+	return affected(tag, err)
+}
+
 func (s *Store) Dialog(ctx context.Context, userID int64) (domain.Dialog, error) {
 	var d domain.Dialog
 	err := s.pool.QueryRow(ctx, `SELECT step, target_id, dish_name FROM user_dialogs WHERE user_id = $1`, userID).

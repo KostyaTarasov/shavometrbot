@@ -54,6 +54,26 @@ func statsView(stats domain.UserStats) view {
 	return view{text: text.String()}
 }
 
+func widgetModeView(mode domain.WidgetMode) view {
+	names := map[domain.WidgetMode]string{
+		domain.WidgetModeAuto: widgetModeAutoName,
+		domain.WidgetModeOn:   widgetModeOnName,
+		domain.WidgetModeOff:  widgetModeOffName,
+	}
+	row := make([]models.InlineKeyboardButton, 0, 3)
+	for _, opt := range []struct {
+		mode domain.WidgetMode
+		text string
+	}{{domain.WidgetModeAuto, widgetModeAutoBtn}, {domain.WidgetModeOn, widgetModeOnBtn}, {domain.WidgetModeOff, widgetModeOffBtn}} {
+		btn := models.InlineKeyboardButton{Text: opt.text, CallbackData: "wmode:" + strconv.Itoa(int(opt.mode))}
+		if opt.mode == mode {
+			btn.Style = btnStylePrimary
+		}
+		row = append(row, btn)
+	}
+	return view{text: fmt.Sprintf(widgetModeText, names[mode]), markup: inline(row)}
+}
+
 func formatRatioPercent(part, whole int64) string {
 	if whole <= 0 {
 		return fmt.Sprintf(statsRatioZeroFmt, part, whole)

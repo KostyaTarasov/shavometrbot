@@ -33,6 +33,8 @@ type Users interface {
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error)
 	ResolveLang(ctx context.Context, userID int64, languageCode string) domain.Lang
 	SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error)
+	WidgetMode(ctx context.Context, userID int64) (domain.WidgetMode, error)
+	SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error
 	PrepareWidget(ctx context.Context, userID int64) (bool, bool, error)
 	RecordWidgetProbe(ctx context.Context, userID int64) error
 	MarkWidgetSupported(ctx context.Context, userID int64) error
@@ -326,6 +328,10 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			h.send(ctx, b, userID, statsView(stats))
 		}
 		return
+	case command == "/widgets":
+		mode, err := h.users.WidgetMode(ctx, userID)
+		h.sendWidgetMode(ctx, b, userID, mode, err)
+		return
 	case command == "/help":
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.commandHelpText, markup: mainMenu(lang)})
@@ -538,6 +544,10 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.preferredCitySavedText, html.EscapeString(city.Name)), markup: mainMenu(lang)})
 	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
+	case "wmode":
+		mode, _ := strconv.Atoi(idText)
+		err := h.users.SetWidgetMode(ctx, userID, domain.WidgetMode(mode))
+		h.sendWidgetMode(ctx, b, userID, domain.WidgetMode(mode), err)
 	case "yarev":
 		if !h.users.IsAdmin(userID) {
 			h.send(ctx, b, userID, view{text: statsForbiddenText})
@@ -732,6 +742,18 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.send(ctx, b, userID, view{text: t.deletedMeText, markup: mainMenu(lang)})
 	case "modp", "hpask", "hdask", "hp", "hd", "unhp", "mp", "mto", "hmp", "hmd":
 		h.onModeration(ctx, b, userID, lang, action, id, extra)
+	}
+}
+
+func (h *Handler) sendWidgetMode(ctx context.Context, b *bot.Bot, userID int64, mode domain.WidgetMode, err error) {
+	switch {
+	case errors.Is(err, user.ErrForbidden):
+		h.send(ctx, b, userID, view{text: statsForbiddenText})
+	case err != nil:
+		h.logger.ErrorContext(ctx, "не удалось сменить режим виджетов", "event", "widget_mode_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		h.send(ctx, b, userID, view{text: tr(domain.LangRU).internalErrorText})
+	default:
+		h.send(ctx, b, userID, widgetModeView(mode))
 	}
 }
 

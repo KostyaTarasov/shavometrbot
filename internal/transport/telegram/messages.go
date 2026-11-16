@@ -4,6 +4,13 @@ import "github.com/KostyaTarasov/shavometrbot/internal/domain"
 
 const (
 	statsForbiddenText = "Статистика доступна только администраторам."
+	widgetModeText     = "🧩 <b>Виджеты</b> · видит только администратор\n\nРежим: <b>%s</b>"
+	widgetModeAutoName = "авто — по проверке клиента"
+	widgetModeOnName   = "всегда виджет"
+	widgetModeOffName  = "всегда текст"
+	widgetModeAutoBtn  = "Авто"
+	widgetModeOnBtn    = "Виджет"
+	widgetModeOffBtn   = "Текст"
 	statsRatioZeroFmt  = "%d/%d"
 	statsRatioPctFmt   = "%d/%d (%d%%)"
 	statsText          = "📊 <b>Шавометр в цифрах</b>\n\n" +

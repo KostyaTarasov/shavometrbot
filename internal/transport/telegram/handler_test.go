@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
+	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -167,6 +168,22 @@ type stubUsers struct {
 	notifiedBadges    []domain.Badge
 	events            []recordedEvent
 	stats             domain.UserStats
+	widgetMode        domain.WidgetMode
+}
+
+func (s *stubUsers) WidgetMode(_ context.Context, userID int64) (domain.WidgetMode, error) {
+	if !s.IsAdmin(userID) {
+		return domain.WidgetModeAuto, user.ErrForbidden
+	}
+	return s.widgetMode, nil
+}
+
+func (s *stubUsers) SetWidgetMode(_ context.Context, userID int64, mode domain.WidgetMode) error {
+	if !s.IsAdmin(userID) {
+		return user.ErrForbidden
+	}
+	s.widgetMode = mode
+	return nil
 }
 
 func (s *stubUsers) Register(_ context.Context, _ domain.User, payload string) (domain.Lang, bool, error) {
@@ -1944,6 +1961,34 @@ func TestHandlerMergeSimilarDishesCapAndAlbumReview(t *testing.T) {
 	updatedCardText, _ := calls[len(calls)-1].body["text"].(string)
 	if !strings.Contains(updatedCardText, "16.50") || !strings.Contains(updatedCardText, "Цена обновлена") {
 		t.Fatalf("карточка блюда после обновления цены должна содержать новую цену и дату обновления: %s", updatedCardText)
+	}
+}
+
+func TestHandlerWidgetModeOnlyForAdmin(t *testing.T) {
+	from := models.User{ID: 10}
+	for _, tc := range []struct {
+		name     string
+		admin    bool
+		wantText string
+		wantMode domain.WidgetMode
+	}{
+		{name: "не-админ получает отказ", wantText: statsForbiddenText},
+		{name: "админ включает текст", admin: true, wantText: widgetModeOffName, wantMode: domain.WidgetModeOff},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fb := newFakeBotServer(t)
+			users := &stubUsers{lang: domain.LangRU, admin: tc.admin}
+			h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+				Chat: models.Chat{ID: from.ID, Type: models.ChatTypePrivate}, From: &from, Text: "/widgets",
+			}})
+			h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "q", From: from, Data: "wmode:-1"}})
+			calls := fb.listCalls()
+			text, _ := calls[len(calls)-1].body["text"].(string)
+			if !strings.Contains(text, tc.wantText) || users.widgetMode != tc.wantMode {
+				t.Fatalf("текст %q, режим %d", text, users.widgetMode)
+			}
+		})
 	}
 }
 

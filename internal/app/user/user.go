@@ -59,6 +59,8 @@ type Repository interface {
 	SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error
 	WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, error)
 	SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time) error
+	WidgetMode(ctx context.Context, userID int64) (domain.WidgetMode, error)
+	SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error
 	DeleteUser(ctx context.Context, userID int64) error
@@ -287,6 +289,15 @@ func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, 
 	if userID <= 0 {
 		return false, false, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
+	if s.IsAdmin(userID) {
+		mode, err := s.repo.WidgetMode(ctx, userID)
+		if err != nil {
+			return false, false, err
+		}
+		if mode != domain.WidgetModeAuto {
+			return mode == domain.WidgetModeOn, false, nil
+		}
+	}
 	status, checkedAt, err := s.repo.WidgetState(ctx, userID)
 	if err != nil {
 		return false, false, err
@@ -309,6 +320,23 @@ func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, 
 		}
 		return true, true, nil
 	}
+}
+
+func (s *Service) WidgetMode(ctx context.Context, userID int64) (domain.WidgetMode, error) {
+	if !s.IsAdmin(userID) {
+		return domain.WidgetModeAuto, ErrForbidden
+	}
+	return s.repo.WidgetMode(ctx, userID)
+}
+
+func (s *Service) SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error {
+	if !s.IsAdmin(userID) {
+		return ErrForbidden
+	}
+	if mode != domain.WidgetModeOff && mode != domain.WidgetModeAuto && mode != domain.WidgetModeOn {
+		return fmt.Errorf("%w: неизвестный режим виджетов", domain.ErrValidation)
+	}
+	return s.repo.SetWidgetMode(ctx, userID, mode)
 }
 
 func (s *Service) RecordWidgetProbe(ctx context.Context, userID int64) error {

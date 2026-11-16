@@ -28,6 +28,7 @@ type fakeRepo struct {
 	bounds       []time.Time
 	widgetStatus domain.WidgetStatus
 	widgetAt     *time.Time
+	widgetMode   domain.WidgetMode
 	deletedID    int64
 	publicName   bool
 	events       []recordedEvent
@@ -46,6 +47,15 @@ func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *ti
 func (f *fakeRepo) SetWidgetState(_ context.Context, _ int64, status domain.WidgetStatus, checkedAt *time.Time) error {
 	f.widgetStatus = status
 	f.widgetAt = checkedAt
+	return nil
+}
+
+func (f *fakeRepo) WidgetMode(context.Context, int64) (domain.WidgetMode, error) {
+	return f.widgetMode, nil
+}
+
+func (f *fakeRepo) SetWidgetMode(_ context.Context, _ int64, mode domain.WidgetMode) error {
+	f.widgetMode = mode
 	return nil
 }
 
@@ -325,6 +335,40 @@ func TestWidgetLifecycle(t *testing.T) {
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
 	if err != nil || !use || !probe {
 		t.Fatalf("сброс по /start должен снова проверить виджет: use=%v probe=%v err=%v", use, probe, err)
+	}
+}
+
+func TestWidgetModeOverride(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		userID    int64
+		mode      domain.WidgetMode
+		wantUse   bool
+		wantProbe bool
+		wantErr   error
+	}{
+		{name: "админ: всегда текст", userID: 7, mode: domain.WidgetModeOff},
+		{name: "админ: всегда виджет", userID: 7, mode: domain.WidgetModeOn, wantUse: true},
+		{name: "админ: авто идёт через пробу", userID: 7, mode: domain.WidgetModeAuto, wantUse: true, wantProbe: true},
+		{name: "не-админ не меняет режим", userID: 8, mode: domain.WidgetModeOff, wantUse: true, wantProbe: true, wantErr: ErrForbidden},
+		{name: "неизвестный режим", userID: 7, mode: 5, wantUse: true, wantProbe: true, wantErr: domain.ErrValidation},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &fakeRepo{widgetStatus: domain.WidgetUnsupported}
+			svc := New(repo, []int64{7})
+			if err := svc.SetWidgetMode(t.Context(), tc.userID, tc.mode); !errors.Is(err, tc.wantErr) {
+				t.Fatalf("SetWidgetMode: %v, ожидалось %v", err, tc.wantErr)
+			}
+			use, probe, err := svc.PrepareWidget(t.Context(), tc.userID)
+			if err != nil || use != tc.wantUse || probe != tc.wantProbe {
+				t.Fatalf("PrepareWidget: use=%v probe=%v err=%v", use, probe, err)
+			}
+		})
+	}
+	repo := &fakeRepo{widgetMode: domain.WidgetModeOff}
+	svc := New(repo, nil)
+	if use, _, err := svc.PrepareWidget(t.Context(), 7); err != nil || !use {
+		t.Fatalf("режим бывшего админа не должен действовать: use=%v err=%v", use, err)
 	}
 }
 
