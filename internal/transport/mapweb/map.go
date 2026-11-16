@@ -49,6 +49,10 @@ func New(assets fs.FS, catalog catalogSource, nearbyPoint func(int64, string) (d
 	mux.Handle("GET /{$}", http.FileServerFS(assets))
 	mux.Handle("GET /app.js", http.FileServerFS(assets))
 	mux.Handle("GET /style.css", http.FileServerFS(assets))
+	mux.HandleFunc("GET /privacy", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets, "privacy.html")
+	})
+	mux.Handle("GET /privacy.css", http.FileServerFS(assets))
 	mux.HandleFunc("GET /api/places", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		query, err := url.ParseQuery(r.URL.RawQuery)

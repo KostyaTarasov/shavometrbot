@@ -131,3 +131,18 @@ func TestMapAccessAndResponse(t *testing.T) {
 		t.Fatalf("nearby searches=%d, want 1", cat.nearbyCalls)
 	}
 }
+
+func TestPrivacyPageIsPublic(t *testing.T) {
+	assets := fstest.MapFS{
+		"privacy.html": {Data: []byte("<h1>privacy</h1>")},
+		"privacy.css":  {Data: []byte("body{}")},
+	}
+	handler := New(assets, &catalogFixture{}, nil, "shavometrbot", "123:fixture")
+	for path, want := range map[string]string{"/privacy": "<h1>privacy</h1>", "/privacy.css": "body{}"} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest("GET", path, nil))
+		if res.Code != http.StatusOK || res.Body.String() != want {
+			t.Fatalf("%s: status=%d body=%s", path, res.Code, res.Body)
+		}
+	}
+}
