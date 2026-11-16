@@ -22,7 +22,11 @@ MAP_PUBLIC_URL=https://example.org/shavometr/map/
 Подставь фактический домен вместо `example.org`. Если HTTPS обслуживает Caddy на том же сервере, добавь маршрут карты в блок этого домена в `/etc/caddy/Caddyfile` перед общим `reverse_proxy`.
 
 ```caddyfile
+@shavometr_privacy path /shavometr/privacy /shavometr/privacy.css
+rewrite @shavometr_privacy /shavometr/map{path}
 reverse_proxy /shavometr/map/* 127.0.0.1:8092
 ```
+
+Адреса Шавометра на общем домене: лендинг `/shavometr` (S54, статичная страница, маршрута пока нет), политика `/shavometr/privacy`, карта `/shavometr/map/`. Бот видит политику по префиксу `/shavometr/map`, поэтому `rewrite` добавляет его. Эти правила стоят в блоке домена перед общим `reverse_proxy` и затрагивают только пути `/shavometr/*`, маршруты ТратКота остаются как были.
 
 Caddy сохраняет префикс запроса. Перед применением проверь конфигурацию командой `sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, затем перечитай её через `sudo systemctl reload caddy`. Чтобы выключить карту, убери маршрут из Caddy и `compose.map.yml` из `COMPOSE_FILE`, перечитай конфигурацию Caddy и обнови контейнер бота. Базовая конфигурация скрывает кнопки карты и освобождает порт. После включения открой карту из «Рядом» и из города на телефоне. Проверь старт на ближайших местах, метки при перемещении в другой район, отказ в геопозиции, истечение поиска и ссылку «Пешком». Проверь загрузку подложки OpenFreeMap в сетях, которыми пользуется аудитория.
