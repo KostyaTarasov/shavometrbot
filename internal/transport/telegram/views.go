@@ -86,16 +86,13 @@ func langView(lang domain.Lang) view {
 	}
 }
 
-func privacyView(lang domain.Lang) view {
+func privacyView(lang domain.Lang, policyURL string) view {
 	t := tr(lang)
-	return view{
-		text: t.privacyText,
-		markup: inline([]models.InlineKeyboardButton{{
-			Text:         t.btnDeleteMe,
-			CallbackData: "delask",
-			Style:        btnStyleDanger,
-		}}),
+	rows := [][]models.InlineKeyboardButton{{{Text: t.btnDeleteMe, CallbackData: "delask", Style: btnStyleDanger}}}
+	if policyURL != "" {
+		rows = append([][]models.InlineKeyboardButton{{{Text: t.btnFullPolicy, URL: policyURL}}}, rows...)
 	}
+	return view{text: t.privacyText, markup: inline(rows...)}
 }
 
 func deleteConfirmView(lang domain.Lang) view {

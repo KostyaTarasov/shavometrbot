@@ -310,7 +310,11 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case command == "/privacy":
 		h.users.ClearNearby(userID)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, privacyView(lang))
+		policyURL := ""
+		if h.mapURL != "" {
+			policyURL = h.mapURL + "privacy"
+		}
+		h.send(ctx, b, userID, privacyView(lang, policyURL))
 		return
 	case command == "/delete_me":
 		h.reset(ctx, userID)

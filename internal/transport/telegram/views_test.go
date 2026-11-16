@@ -758,3 +758,25 @@ func TestRateViewStarsPrimaryStyleBackAndWidgetMarkup(t *testing.T) {
 		})
 	}
 }
+
+func TestPrivacyViewLinksFullPolicy(t *testing.T) {
+	const policyURL = "https://map.example.test/privacy"
+	tests := []struct {
+		name, url string
+		rows      int
+	}{
+		{"with link", policyURL, 2},
+		{"without link", "", 1},
+	}
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		for _, test := range tests {
+			rows := privacyView(lang, test.url).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			if len(rows) != test.rows || rows[len(rows)-1][0].CallbackData != "delask" {
+				t.Fatalf("%s %s: rows=%+v", lang, test.name, rows)
+			}
+			if test.url != "" && (rows[0][0].URL != policyURL || rows[0][0].Text != tr(lang).btnFullPolicy) {
+				t.Fatalf("%s: первая кнопка не ведёт на политику: %+v", lang, rows[0])
+			}
+		}
+	}
+}
