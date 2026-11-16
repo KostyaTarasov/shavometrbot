@@ -7,10 +7,11 @@ COPY internal ./internal
 COPY web/map ./web/map
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/bot ./cmd/bot
+    mkdir -p /out && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/ ./cmd/bot ./cmd/import-osm
 
 FROM alpine:3.21
 RUN apk add --no-cache tzdata && adduser -D -H -u 10001 app
 COPY --from=build /out/bot /app/bot
+COPY --from=build /out/import-osm /app/import-osm
 USER app
 ENTRYPOINT ["/app/bot"]
