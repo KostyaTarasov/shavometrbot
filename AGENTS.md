@@ -1,6 +1,6 @@
 # Project rules
 
-Shavometr — Telegram-бот @shavometrbot: пользователи сами добавляют заведения с шаурмой и их блюда, ставят оценки заведениям и конкретным блюдам. Go + PostgreSQL.
+Shavometr is the @shavometrbot Telegram bot. Users add shawarma venues and dishes and rate both. Go + PostgreSQL.
 
 - Never open, search, print, copy, or edit `.env`, `.env.*`, private-key files, credential stores, or their contents. Use `.env.example` for configuration shape. If a task genuinely needs a secret, ask the user to supply it through the appropriate secret-management mechanism rather than reading a workspace file.
 - Keep prices as integer minor units together with an ISO 4217 currency code; do not introduce floating-point arithmetic for money. Each country has its own currency; never sum or compare prices in different currencies without explicit conversion.
@@ -42,3 +42,15 @@ Shavometr — Telegram-бот @shavometrbot: пользователи сами �
 - Set `[n]` («Отклонено») only when the user explicitly rejects a task. Keep its card and briefly record the reason if the user gave one. Exclude rejected tasks from suggestions and implementation. Reopen only at the user's explicit request.
 - Use `[d]` («Отложено») when the user decides to revisit a task later. Record the reason and the review date or condition if known. Exclude deferred cards from routine suggestions and implementation. When the date or condition is reached, propose reviewing the card; move it to «Очередь» only when the user agrees to reopen it.
 - Update `todo/notes-todo.md` as each task changes stage, including during a multi-task turn. Before the final response, verify that the cards reflect the results and current status.
+
+## Server access via SSH
+
+Use the local SSH client for commands on the shared Google Cloud VM `budget-bot`. Keep host-key verification enabled. If the environment restricts outbound traffic, use its network permission mechanism. Use browser SSH only when local SSH is unavailable.
+
+The project's `.env` defines `IP`. Use it if `IP` is already available in the shell environment. If it is unavailable, get the SSH host from `.claude/skills/server-status/status.sh`. Never open, read, or source `.env` to obtain the address.
+
+```bash
+ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=8 "mixtmneon@${IP:?Set IP to the SSH host first}" 'cd ~/shavometrbot && docker compose logs --tail 50 bot'
+```
+
+Run the requested command directly in the remote project directory. Get service names from `docker-compose.yml`. For a known service, use `docker compose exec -T <service> <command>` directly. List containers when the task requires checking their status or running images. Scope operations to this project's resources.
