@@ -201,24 +201,30 @@ func TestNearbyViewExtendedAndUnratedHint(t *testing.T) {
 	ref := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	v := nearbyView(domain.LangRU, ref, []domain.Place{
 		{ID: 1, Name: "OSM Шаурма", Distance: 4200},
-	}, 1, true)
+	}, 1, true, false)
 	if !strings.Contains(v.text, "ближайшие в 10 км") || !strings.Contains(v.text, "Рядом 1 место без оценок") || !strings.Contains(v.text, "Поставь первую оценку") {
 		t.Fatalf("нет заголовка 10 км, числа мест без оценок или призыва к первой оценке: %s", v.text)
 	}
 	if v.widget == nil || v.widget.list == nil || v.widget.list.mode != "nx" {
 		t.Fatalf("ожидался виджет расширенного списка рядом: %+v", v.widget)
 	}
+	compact := nearbyView(domain.LangRU, ref, []domain.Place{
+		{ID: 1, Name: "OSM Шаурма", Distance: 4200},
+	}, 1, true, true)
+	if strings.Contains(compact.text, "OSM Шаурма") || !strings.Contains(compact.text, "Найдено 1 место") || !strings.Contains(compact.text, "Рядом 1 место без оценок") {
+		t.Fatalf("компактная выдача должна содержать сводку без развёрнутого списка: %s", compact.text)
+	}
 	mixed := nearbyView(domain.LangRU, ref, []domain.Place{
 		{ID: 1, Name: "Оценённая", Distance: 300, Rating: domain.Rating{Score: 47, Count: 5}},
 		{ID: 2, Name: "OSM 1", Distance: 400},
 		{ID: 3, Name: "OSM 2", Distance: 500},
-	}, 3, false)
+	}, 3, false, false)
 	if !strings.Contains(mixed.text, "Рядом 2 места без оценок") {
 		t.Fatalf("ожидался счётчик 2 мест без оценок рядом: %s", mixed.text)
 	}
 	rated := nearbyView(domain.LangRU, ref, []domain.Place{
 		{ID: 1, Name: "Оценённая", Distance: 400, Rating: domain.Rating{Score: 47, Count: 3}},
-	}, 1, false)
+	}, 1, false, false)
 	if strings.Contains(rated.text, "Поставь первую оценку") || strings.Contains(rated.text, "мало оценок") {
 		t.Fatalf("призыв к первой оценке или пометка мало оценок не должны показываться при 3 оценках: %s", rated.text)
 	}
@@ -227,15 +233,17 @@ func TestNearbyViewExtendedAndUnratedHint(t *testing.T) {
 func TestCityNavigationRows(t *testing.T) {
 	city := domain.City{ID: 1, Name: "Тбилиси"}
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
-		v := cityView(lang, "shavometrbot", city, []domain.Place{{ID: 1, Name: "Шаурма"}}, 1)
-		for _, markup := range []models.ReplyMarkup{v.markup, v.widgetMarkup} {
-			rows := markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-			if len(rows) < 3 {
-				t.Fatalf("%s: нет строк навигации города", lang)
-			}
-			choose, links := rows[len(rows)-3], rows[len(rows)-2]
-			if len(choose) != 1 || choose[0].CallbackData != "usec:1" || len(links) != 2 || links[0].CallbackData != "cities" || links[1].URL == "" {
-				t.Fatalf("%s: неверное расположение кнопок города: %v", lang, rows)
+		for _, compact := range []bool{false, true} {
+			v := cityView(lang, "shavometrbot", city, []domain.Place{{ID: 1, Name: "Шаурма"}}, 1, compact)
+			for _, markup := range []models.ReplyMarkup{v.markup, v.widgetMarkup} {
+				rows := markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+				if len(rows) < 3 {
+					t.Fatalf("%s: нет строк навигации города", lang)
+				}
+				choose, links := rows[len(rows)-3], rows[len(rows)-2]
+				if len(choose) != 1 || choose[0].CallbackData != "usec:1" || len(links) != 2 || links[0].CallbackData != "cities" || links[1].URL == "" {
+					t.Fatalf("%s: неверное расположение кнопок города: %v", lang, rows)
+				}
 			}
 		}
 	}
@@ -246,7 +254,7 @@ func TestFewRatingsLabelInLists(t *testing.T) {
 		{ID: 1, Name: "Проверенная", Rating: domain.Rating{Score: 46, Count: 5}},
 		{ID: 2, Name: "Новичок", Rating: domain.Rating{Score: 50, Count: 1}},
 		{ID: 3, Name: "Без оценок"},
-	}, 3)
+	}, 3, false)
 	if !strings.Contains(city.text, "1. Проверенная — ★4.6 (5)\n") {
 		t.Fatalf("для >=3 оценок не должно быть пометки мало оценок: %s", city.text)
 	}

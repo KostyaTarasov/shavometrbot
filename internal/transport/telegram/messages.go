@@ -306,11 +306,13 @@ type texts struct {
 	invalidInputText        string
 	nearbyTitle             string
 	nearbyExtTitle          string
+	nearbyMapSummaryFmt     string
 	nearbyUnratedHint       string
 	nearbyEmpty             string
 	citiesTitle             string
 	citiesEmpty             string
 	cityTitle               string
+	cityMapSummaryFmt       string
 	cityEmpty               string
 	cityNoPlaces            string
 	noRatings               string
@@ -581,11 +583,13 @@ var locales = map[domain.Lang]texts{
 
 		nearbyTitle:            "📍 <b>Рядом с тобой</b>",
 		nearbyExtTitle:         "📍 <b>В 3 км пусто — ближайшие в 10 км</b>",
+		nearbyMapSummaryFmt:    "%s\n\nНайдено %d %s — открой карту или разверни список в чате.",
 		nearbyUnratedHint:      "\n\n💡 Рядом %d %s без оценок. Поставь первую оценку!",
 		nearbyEmpty:            "📍 Рядом не нашлось заведений. Посмотри места в городе или добавь своё.",
 		citiesTitle:            "🏙 <b>Города</b>\n\nНа кнопке — число заведений и средняя оценка",
 		citiesEmpty:            "🏙 Пока ни одного города.\nОтправь геопозицию или добавь первое заведение!",
 		cityTitle:              "🏆 <b>%s</b>",
+		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\nВ каталоге %d %s — открой карту или разверни список в чате.",
 		cityEmpty:              "🏙 <b>%s</b>: пока нет заведений.\nДобавь первое!",
 		cityNoPlaces:           "пока нет заведений",
 		noRatings:              "пока без оценок",
@@ -868,11 +872,13 @@ var locales = map[domain.Lang]texts{
 
 		nearbyTitle:            "📍 <b>Near you</b>",
 		nearbyExtTitle:         "📍 <b>Nothing within 3 km — nearest within 10 km</b>",
+		nearbyMapSummaryFmt:    "%s\n\nFound %d %s — open the map or show the list in chat.",
 		nearbyUnratedHint:      "\n\n💡 %d %s nearby without ratings. Leave the first rating!",
 		nearbyEmpty:            "📍 No places found nearby. Browse places by city or add one.",
 		citiesTitle:            "🏙 <b>Cities</b>\n\nEach button shows places count and average score",
 		citiesEmpty:            "🏙 No cities yet.\nShare your location or add the first place!",
 		cityTitle:              "🏆 <b>%s</b>",
+		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\n%d %s in the catalog — open the map or show the list in chat.",
 		cityEmpty:              "🏙 <b>%s</b>: no places yet.\nBe the first!",
 		cityNoPlaces:           "no places yet",
 		noRatings:              "no ratings yet",
@@ -1155,11 +1161,13 @@ var locales = map[domain.Lang]texts{
 
 		nearbyTitle:            "📍 <b>შენთან ახლოს</b>",
 		nearbyExtTitle:         "📍 <b>3 კმ-ში ცარიელია — უახლოესი 10 კმ-ში</b>",
+		nearbyMapSummaryFmt:    "%s\n\nნაპოვნია %d %s — გახსენი რუკა ან აჩვენე სია ჩატში.",
 		nearbyUnratedHint:      "\n\n💡 ახლოს %d %s შეფასების გარეშეა. დაწერე პირველი შეფასება!",
 		nearbyEmpty:            "📍 ახლოს ობიექტები ვერ მოიძებნა. აირჩიე ქალაქი ან დაამატე ობიექტი.",
 		citiesTitle:            "🏙 <b>ქალაქები</b>\n\nღილაკზე — ობიექტების რაოდენობა და საშუალო შეფასება",
 		citiesEmpty:            "🏙 ჯერ არცერთი ქალაქი არ არის.\nგააგზავნე მდებარეობა ან დაამატე პირველი ობიექტი!",
 		cityTitle:              "🏆 <b>%s</b>",
+		cityMapSummaryFmt:      "🏆 <b>%s</b>\n\nკატალოგშია %d %s — გახსენი რუკა ან აჩვენე სია ჩატში.",
 		cityEmpty:              "🏙 <b>%s</b>: ჯერ არ არის ობიექტები.\nიყავი პირველი!",
 		cityNoPlaces:           "ჯერ არ არის ობიექტები",
 		noRatings:              "ჯერ შეფასების გარეშე",

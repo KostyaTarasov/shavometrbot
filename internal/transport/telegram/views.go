@@ -213,16 +213,33 @@ func nearbyExpiredView(lang domain.Lang) view {
 	return view{text: t.nearbyExpiredText, markup: inline(button(t.btnRetryNearby, "nearby"))}
 }
 
-func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, extended bool) view {
+func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, extended, compact bool) view {
 	t := tr(lang)
 	if len(places) == 0 {
 		return view{text: t.nearbyEmpty, markup: inline(button(t.btnChooseCity, "cities"), button(t.btnRefreshLocation, "nearby"), button(t.btnAdd, "ap"))}
+	}
+	if total < len(places) {
+		total = len(places)
 	}
 	title := t.nearbyTitle
 	if extended {
 		title = t.nearbyExtTitle
 	}
 	widget := nearbyListWidget(lang, ref, places, total, extended)
+	refreshRow := button(t.btnRefreshLocation, "nearby")
+	addRow := button(t.btnAdd, "ap")
+	if compact && ref != "" {
+		text := fmt.Sprintf(t.nearbyMapSummaryFmt, title, total, plural(lang, total, t.placeWords))
+		if unrated := countUnrated(places); unrated > 0 {
+			text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
+		}
+		return view{
+			text:         text,
+			markup:       inline(button(t.btnShowList, "nt:"+ref), refreshRow, addRow),
+			widgetMarkup: inline(button(t.btnShowList, "nt:"+ref), refreshRow, addRow),
+			widget:       widget,
+		}
+	}
 	page := places
 	if ref != "" {
 		page = places[:min(len(places), catalog.ListPageSize)]
@@ -231,8 +248,6 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 	if unrated := countUnrated(places); unrated > 0 {
 		text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 	}
-	refreshRow := button(t.btnRefreshLocation, "nearby")
-	addRow := button(t.btnAdd, "ap")
 	v := view{text: text}
 	if ref != "" {
 		rows = append(rows, listControls(lang, listWidgetData{Mode: widget.list.mode, Ref: ref, Tab: "p", Total: total})...)
@@ -290,20 +305,32 @@ func placeCitiesView(lang domain.Lang, cities []domain.CityStat, searched bool) 
 	return view{text: text, markup: inline(rows...)}
 }
 
-func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place, total int) view {
+func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place, total int, compact bool) view {
 	t := tr(lang)
 	if len(places) == 0 {
 		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnUseCity, "usec:"+strconv.FormatInt(c.ID, 10)), button(t.btnAllCities, "cities"))}
 	}
-	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places[:min(len(places), catalog.ListPageSize)], false)
+	if total < len(places) {
+		total = len(places)
+	}
 	ref := strconv.FormatInt(c.ID, 10)
-	rows = append(rows, listControls(lang, listWidgetData{Mode: "c", Ref: ref, Tab: "p", Total: total})...)
 	footer := cityListFooter(lang, botUsername, c)
+	widget := cityListWidget(lang, c, places, total)
+	if compact {
+		return view{
+			text:         fmt.Sprintf(t.cityMapSummaryFmt, html.EscapeString(c.Name), total, plural(lang, total, t.placeWords)),
+			markup:       inline(append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)...),
+			widgetMarkup: inline(append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)...),
+			widget:       widget,
+		}
+	}
+	text, rows := placeList(lang, fmt.Sprintf(t.cityTitle, html.EscapeString(c.Name)), places[:min(len(places), catalog.ListPageSize)], false)
+	rows = append(rows, listControls(lang, listWidgetData{Mode: "c", Ref: ref, Tab: "p", Total: total})...)
 	return view{
 		text:         text,
 		markup:       inline(append(rows, footer...)...),
 		widgetMarkup: inline(append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)...),
-		widget:       cityListWidget(lang, c, places, total),
+		widget:       widget,
 	}
 }
 

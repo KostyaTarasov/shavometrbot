@@ -205,6 +205,10 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 				}
 				return
 			}
+			if strings.HasPrefix(q.Data, "ct:") || strings.HasPrefix(q.Data, "nt:") {
+				h.onShowList(ctx, b, q, lang)
+				return
+			}
 			h.onCallback(ctx, b, q.From.ID, lang, q.Data)
 		}
 	case update.WidgetQuery != nil:
@@ -477,17 +481,12 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, userID int64, lang
 		h.applyPlaceComparison(ctx, b, userID, lang, id, loserID, version)
 	case "mys":
 		h.savedPlaces(ctx, b, userID, lang)
-	case "c", "ct":
-		if err := h.showCityErr(ctx, b, userID, lang, id, action == "ct"); err != nil {
+	case "c":
+		if err := h.showCityErr(ctx, b, userID, lang, id, false); err != nil {
 			h.fail(ctx, b, userID, lang, err)
 		}
-	case "nt":
-		point, ok := h.users.NearbyPoint(userID, arg)
-		if !ok {
-			h.send(ctx, b, userID, nearbyExpiredView(lang))
-			return
-		}
-		h.nearby(ctx, b, userID, lang, point, arg, true)
+	case "ct", "nt":
+		h.onShowList(ctx, b, &models.CallbackQuery{From: models.User{ID: userID}, Data: data}, lang)
 	case "nearby":
 		h.requestNearby(ctx, b, userID, lang)
 	case "ta":
@@ -829,10 +828,18 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: tr(lang).nearbyLoadingText, markup: mainMenu(lang)})
 	}
-	places, extended, err := h.catalog.Nearby(ctx, p)
+	v, err := h.loadNearbyView(ctx, userID, lang, p, ref, textOnly)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
+	}
+	h.send(ctx, b, userID, v)
+}
+
+func (h *Handler) loadNearbyView(ctx context.Context, userID int64, lang domain.Lang, p domain.Point, ref string, textOnly bool) (view, error) {
+	places, extended, err := h.catalog.Nearby(ctx, p)
+	if err != nil {
+		return view{}, err
 	}
 	h.logger.InfoContext(ctx, "поиск рядом", "event", "nearby_search", "user_id", userID, "result_count", len(places), "extended", extended)
 	if ref == "" {
@@ -846,14 +853,15 @@ func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang dom
 			}
 		}
 	}
-	v := nearbyView(lang, ref, places, total, extended)
+	compact := !textOnly && h.mapURL != "" && len(places) > 0 && ref != ""
+	v := nearbyView(lang, ref, places, total, extended, compact)
 	if textOnly {
 		v.widget = nil
 	}
 	if len(places) > 0 {
 		h.addMapButton(&v, lang, "nearby", ref)
 	}
-	h.send(ctx, b, userID, v)
+	return v, nil
 }
 
 func (h *Handler) addMapButton(v *view, lang domain.Lang, key, value string) {
@@ -1433,9 +1441,18 @@ func (h *Handler) sendDueReminders(ctx context.Context, b *bot.Bot) {
 }
 
 func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64, textOnly bool) error {
-	c, places, err := h.catalog.CityTop(ctx, id)
+	v, err := h.loadCityView(ctx, userID, lang, id, textOnly)
 	if err != nil {
 		return err
+	}
+	h.send(ctx, b, userID, v)
+	return nil
+}
+
+func (h *Handler) loadCityView(ctx context.Context, userID int64, lang domain.Lang, id int64, textOnly bool) (view, error) {
+	c, places, err := h.catalog.CityTop(ctx, id)
+	if err != nil {
+		return view{}, err
 	}
 	total := len(places)
 	if len(places) >= catalog.ListLimit {
@@ -1444,15 +1461,45 @@ func (h *Handler) showCityErr(ctx context.Context, b *bot.Bot, userID int64, lan
 		}
 	}
 	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
-	v := cityView(lang, h.username, c, places, total)
+	compact := !textOnly && h.mapURL != "" && c.HasMapPlaces && len(places) > 0
+	v := cityView(lang, h.username, c, places, total, compact)
 	if c.HasMapPlaces {
 		h.addMapButton(&v, lang, "city", strconv.FormatInt(c.ID, 10))
 	}
 	if textOnly {
 		v.widget = nil
 	}
-	h.send(ctx, b, userID, v)
-	return nil
+	return v, nil
+}
+
+func (h *Handler) onShowList(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
+	userID := q.From.ID
+	action, arg, _ := strings.Cut(q.Data, ":")
+	switch action {
+	case "ct":
+		id, err := strconv.ParseInt(arg, 10, 64)
+		if err != nil || id <= 0 {
+			return
+		}
+		v, err := h.loadCityView(ctx, userID, lang, id, true)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.updateListText(ctx, b, q, v)
+	case "nt":
+		point, ok := h.users.NearbyPoint(userID, arg)
+		if !ok {
+			h.updateListText(ctx, b, q, nearbyExpiredView(lang))
+			return
+		}
+		v, err := h.loadNearbyView(ctx, userID, lang, point, arg, true)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.updateListText(ctx, b, q, v)
+	}
 }
 
 func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {

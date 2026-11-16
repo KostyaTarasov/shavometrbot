@@ -630,10 +630,10 @@ func (c *stubCatalog) Cities(context.Context) ([]domain.CityStat, error) {
 
 func (c *stubCatalog) City(_ context.Context, id int64) (domain.City, error) {
 	if id == 1 {
-		return domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, nil
+		return domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE", HasMapPlaces: c.cityHasMapPlaces}, nil
 	}
 	if id == 2 {
-		return domain.City{ID: 2, Name: "Батуми", CountryCode: "GE"}, nil
+		return domain.City{ID: 2, Name: "Батуми", CountryCode: "GE", HasMapPlaces: c.cityHasMapPlaces}, nil
 	}
 	return domain.City{}, domain.ErrNotFound
 }
@@ -1534,9 +1534,20 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	})
 	calls = fb.listCalls()
 	probeMarkup, _ := calls[3].body["reply_markup"].(string)
-	if !strings.Contains(probeMarkup, "p:5") {
-		t.Fatalf("при пробе виджета под ним должны сохраняться кнопки мест: %s", probeMarkup)
+	if strings.Contains(probeMarkup, "p:5") || !strings.Contains(probeMarkup, "ct:1") || !strings.Contains(probeMarkup, "city=1") {
+		t.Fatalf("при доступной карте проба виджета должна показывать карту и кнопку списка без простыни мест: %s", probeMarkup)
 	}
+
+	cat.cityHasMapPlaces = false
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_city_probe_nomap", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	calls = fb.listCalls()
+	probeNoMapMarkup, _ := calls[len(calls)-1].body["reply_markup"].(string)
+	if !strings.Contains(probeNoMapMarkup, "p:5") || strings.Contains(probeNoMapMarkup, "web_app") {
+		t.Fatalf("без карты проба виджета должна сразу содержать кнопки заведений: %s", probeNoMapMarkup)
+	}
+	cat.cityHasMapPlaces = true
 
 	users.probe = false
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -1548,6 +1559,41 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 		!strings.Contains(markup, "p:5") || !strings.Contains(markup, `city=1\u0026lang=ru`) {
 		t.Fatalf("кнопка должна открыть обычное сообщение с кнопками заведений: %+v", textCall)
 	}
+
+	users.useWidget = false
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_city_old", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	calls = fb.listCalls()
+	oldCall := calls[len(calls)-1]
+	oldMarkup := fmt.Sprint(oldCall.body["reply_markup"])
+	oldText := fmt.Sprint(oldCall.body["text"])
+	if oldCall.method != "sendMessage" || strings.Contains(oldMarkup, "p:5") || strings.Contains(oldText, "Шаурма №1") ||
+		!strings.Contains(oldMarkup, "ct:1") || !strings.Contains(oldMarkup, `city=1\u0026lang=ru`) {
+		t.Fatalf("старый клиент при включённой карте должен получить компактную сводку с картой и кнопкой списка: %+v", oldCall)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "cb_city_expand",
+			From: models.User{ID: 10},
+			Data: "ct:1",
+			Message: models.MaybeInaccessibleMessage{
+				Message: &models.Message{
+					ID:   77,
+					Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+					Text: oldText,
+				},
+			},
+		},
+	})
+	calls = fb.listCalls()
+	expandCall := calls[len(calls)-1]
+	if expandMarkup := fmt.Sprint(expandCall.body["reply_markup"]); expandCall.method != "editMessageText" ||
+		!strings.Contains(expandMarkup, "p:5") || !strings.Contains(expandMarkup, `city=1\u0026lang=ru`) {
+		t.Fatalf("нажатие Показать списком под текстовым сообщением должно раскрывать список в том же сообщении: %+v", expandCall)
+	}
+	users.useWidget = true
 
 	cat.cityHasMapPlaces = false
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -1618,6 +1664,44 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 		if last := calls[len(calls)-1]; last.body["text"] != tr(domain.LangRU).nearbyExpiredText || !strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"callback_data":"nearby"`) {
 			t.Fatalf("чужая ссылка должна предлагать новый поиск: %+v", last)
 		}
+	}
+
+	users.useWidget = false
+	users.dialog = domain.Dialog{Step: domain.StepNearby}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			From:     &models.User{ID: 10},
+			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			Location: &models.Location{Latitude: 41.7151, Longitude: 44.8271},
+		},
+	})
+	calls = fb.listCalls()
+	oldNearby := calls[len(calls)-1]
+	oldNearbyMarkup := fmt.Sprint(oldNearby.body["reply_markup"])
+	oldNearbyText := fmt.Sprint(oldNearby.body["text"])
+	if oldNearby.method != "sendMessage" || strings.Contains(oldNearbyMarkup, "p:5") || strings.Contains(oldNearbyText, "Шаурма №1") ||
+		!strings.Contains(oldNearbyMarkup, data) || !strings.Contains(oldNearbyMarkup, mapRef) {
+		t.Fatalf("старый клиент рядом с картой должен получить компактное сообщение: %+v", oldNearby)
+	}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "nearby_old_expand",
+			From: models.User{ID: 10},
+			Data: data,
+			Message: models.MaybeInaccessibleMessage{
+				Message: &models.Message{
+					ID:   88,
+					Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+					Text: oldNearbyText,
+				},
+			},
+		},
+	})
+	calls = fb.listCalls()
+	expandedNearby := calls[len(calls)-1]
+	if expandedMarkup := fmt.Sprint(expandedNearby.body["reply_markup"]); expandedNearby.method != "editMessageText" ||
+		!strings.Contains(expandedMarkup, "p:5") || !strings.Contains(expandedMarkup, mapRef) {
+		t.Fatalf("раскрытие списка рядом на старом клиенте должно править текущее сообщение: %+v", expandedNearby)
 	}
 }
 
