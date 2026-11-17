@@ -11,3 +11,6 @@
 !web/map/index.html
 !web/map/style.css
 !web/map/app.js
+!assets/
+!assets/assets.go
+!assets/logo.jpg

@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -110,14 +111,17 @@ type Catalog interface {
 }
 
 type Handler struct {
-	users        Users
-	catalog      Catalog
-	username     string
-	mapURL       string
-	privacyURL   string
-	logger       *slog.Logger
-	albumMu      sync.Mutex
-	reviewAlbums map[int64]string
+	users              Users
+	catalog            Catalog
+	username           string
+	mapURL             string
+	privacyURL         string
+	profilePhoto       []byte
+	profilePhotoMu     sync.RWMutex
+	profilePhotoFileID string
+	logger             *slog.Logger
+	albumMu            sync.Mutex
+	reviewAlbums       map[int64]string
 }
 
 func New(users Users, catalog Catalog, logger *slog.Logger) *Handler {
@@ -144,6 +148,11 @@ func (h *Handler) WithPrivacyURL(privacyURL string) *Handler {
 
 func (h *Handler) WithMapURL(mapURL string) *Handler {
 	h.mapURL = mapURL
+	return h
+}
+
+func (h *Handler) WithProfilePhoto(photo []byte) *Handler {
+	h.profilePhoto = photo
 	return h
 }
 
@@ -1880,7 +1889,9 @@ func (h *Handler) showProfile(ctx context.Context, b *bot.Bot, userID int64, lan
 		return
 	}
 	h.logger.InfoContext(ctx, "загружен профиль автора", "event", "author_profile_loaded", "user_id", userID)
-	h.send(ctx, b, userID, profileView(lang, prof))
+	v := profileView(lang, prof)
+	v.photoBytes = h.profilePhoto
+	h.send(ctx, b, userID, v)
 }
 
 func (h *Handler) showUserRatings(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -1945,14 +1956,32 @@ func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.
 		return
 	}
 	v := profileView(lang, prof)
-	if q.Message.Message != nil {
+	v.photoBytes = h.profilePhoto
+	if m := q.Message.Message; m != nil {
+		isPhoto := len(m.Photo) > 0 || (m.Text == "" && m.Caption != "")
+		if isPhoto {
+			if utf8.RuneCountInString(v.text) > maxCaptionRunes {
+				h.send(ctx, b, userID, v)
+				return
+			}
+			if _, eErr := b.EditMessageCaption(ctx, &bot.EditMessageCaptionParams{
+				ChatID:      m.Chat.ID,
+				MessageID:   m.ID,
+				Caption:     v.text,
+				ParseMode:   models.ParseModeHTML,
+				ReplyMarkup: v.markup,
+			}); eErr != nil && !messageNotModified(eErr) {
+				h.logger.WarnContext(ctx, "не удалось обновить профиль", ErrorAttrs(eErr, "event", "edit_profile_failed", "user_id", userID)...)
+			}
+			return
+		}
 		if _, eErr := b.EditMessageText(ctx, &bot.EditMessageTextParams{
-			ChatID:      q.Message.Message.Chat.ID,
-			MessageID:   q.Message.Message.ID,
+			ChatID:      m.Chat.ID,
+			MessageID:   m.ID,
 			Text:        v.text,
 			ParseMode:   models.ParseModeHTML,
 			ReplyMarkup: v.markup,
-		}); eErr != nil {
+		}); eErr != nil && !messageNotModified(eErr) {
 			h.logger.WarnContext(ctx, "не удалось обновить профиль", ErrorAttrs(eErr, "event", "edit_profile_failed", "user_id", userID)...)
 		}
 		return
@@ -2088,31 +2117,99 @@ func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
 			h.recordEvent(ctx, chatID, domain.EventWidgetFallback, "unsupported", false)
 		}
 	}
-	if v.photo != "" && utf8.RuneCountInString(v.text) <= maxCaptionRunes {
-		pParams := &bot.SendPhotoParams{
-			ChatID:    chatID,
-			Photo:     &models.InputFileString{Data: v.photo},
-			Caption:   v.text,
-			ParseMode: models.ParseModeHTML,
-		}
-		if v.markup != nil {
-			pParams.ReplyMarkup = v.markup
-		}
-		if _, err := b.SendPhoto(ctx, pParams); err == nil {
-			return
-		} else {
-			if strings.Contains(v.text, "<tg-time") {
-				pParams.Caption = stripTgTime(v.text)
-				if _, retryErr := b.SendPhoto(ctx, pParams); retryErr == nil {
-					return
-				} else {
-					err = retryErr
-				}
-			}
-			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", ErrorAttrs(err, "event", "photo_card_fallback", "user_id", chatID)...)
-		}
+	if h.sendPhotoView(ctx, b, chatID, v) {
+		return
 	}
 	h.sendText(ctx, b, chatID, v)
+}
+
+func (h *Handler) sendPhotoView(ctx context.Context, b *bot.Bot, chatID int64, v view) bool {
+	if utf8.RuneCountInString(v.text) > maxCaptionRunes {
+		return false
+	}
+	if v.photo != "" {
+		if _, err := h.sendPhotoWithInput(ctx, b, chatID, func() models.InputFile {
+			return &models.InputFileString{Data: v.photo}
+		}, v); err == nil {
+			return true
+		} else {
+			h.logger.WarnContext(ctx, "не удалось отправить карточку с фото", ErrorAttrs(err, "event", "photo_card_fallback", "user_id", chatID)...)
+		}
+		return false
+	}
+	if len(v.photoBytes) == 0 {
+		return false
+	}
+	if cachedID := h.cachedProfilePhotoID(); cachedID != "" {
+		if _, err := h.sendPhotoWithInput(ctx, b, chatID, func() models.InputFile {
+			return &models.InputFileString{Data: cachedID}
+		}, v); err == nil {
+			return true
+		} else {
+			h.logger.WarnContext(ctx, "не удалось отправить кэшированное фото профиля", ErrorAttrs(err, "event", "profile_photo_cache_miss", "user_id", chatID)...)
+			h.clearProfilePhotoID(cachedID)
+		}
+	}
+	msg, err := h.sendPhotoWithInput(ctx, b, chatID, func() models.InputFile {
+		return &models.InputFileUpload{Filename: "logo.jpg", Data: bytes.NewReader(v.photoBytes)}
+	}, v)
+	if err != nil {
+		h.logger.WarnContext(ctx, "не удалось отправить фото профиля", ErrorAttrs(err, "event", "profile_photo_fallback", "user_id", chatID)...)
+		return false
+	}
+	if msg != nil && len(msg.Photo) > 0 {
+		h.cacheProfilePhotoID(msg.Photo[len(msg.Photo)-1].FileID)
+	}
+	return true
+}
+
+func (h *Handler) sendPhotoWithInput(ctx context.Context, b *bot.Bot, chatID int64, makePhoto func() models.InputFile, v view) (*models.Message, error) {
+	pParams := &bot.SendPhotoParams{
+		ChatID:    chatID,
+		Photo:     makePhoto(),
+		Caption:   v.text,
+		ParseMode: models.ParseModeHTML,
+	}
+	if v.markup != nil {
+		pParams.ReplyMarkup = v.markup
+	}
+	msg, err := b.SendPhoto(ctx, pParams)
+	if err == nil {
+		return msg, nil
+	}
+	if strings.Contains(v.text, "<tg-time") {
+		pParams.Photo = makePhoto()
+		pParams.Caption = stripTgTime(v.text)
+		if retryMsg, retryErr := b.SendPhoto(ctx, pParams); retryErr == nil {
+			return retryMsg, nil
+		} else {
+			err = retryErr
+		}
+	}
+	return nil, err
+}
+
+func (h *Handler) cachedProfilePhotoID() string {
+	h.profilePhotoMu.RLock()
+	defer h.profilePhotoMu.RUnlock()
+	return h.profilePhotoFileID
+}
+
+func (h *Handler) cacheProfilePhotoID(fileID string) {
+	if fileID == "" {
+		return
+	}
+	h.profilePhotoMu.Lock()
+	h.profilePhotoFileID = fileID
+	h.profilePhotoMu.Unlock()
+}
+
+func (h *Handler) clearProfilePhotoID(fileID string) {
+	h.profilePhotoMu.Lock()
+	if h.profilePhotoFileID == fileID {
+		h.profilePhotoFileID = ""
+	}
+	h.profilePhotoMu.Unlock()
 }
 
 func (h *Handler) sendText(ctx context.Context, b *bot.Bot, chatID int64, v view) bool {

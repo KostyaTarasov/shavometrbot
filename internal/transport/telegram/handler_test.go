@@ -41,6 +41,8 @@ type fakeBotServer struct {
 	editTextErrDesc    string
 	editCaptionStatus  int
 	editCaptionErrDesc string
+	sendPhotoFileID    string
+	sendPhotoErrFn     func(map[string]any) string
 	myNames            map[string]string // имена, которые отдаёт getMyName, по коду языка
 	bot                *bot.Bot
 }
@@ -53,10 +55,15 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			body := map[string]any{}
 			ct := r.Header.Get("Content-Type")
 			if strings.HasPrefix(ct, "multipart/form-data") {
-				if err := r.ParseMultipartForm(1 << 20); err == nil && r.MultipartForm != nil {
+				if err := r.ParseMultipartForm(2 << 20); err == nil && r.MultipartForm != nil {
 					for k, vals := range r.MultipartForm.Value {
 						if len(vals) > 0 {
 							body[k] = vals[0]
+						}
+					}
+					for k, files := range r.MultipartForm.File {
+						if len(files) > 0 {
+							body[k+"_filename"] = files[0].Filename
 						}
 					}
 				}
@@ -75,9 +82,20 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			editTextErr := fb.editTextErrDesc
 			editCapStatus := fb.editCaptionStatus
 			editCapErr := fb.editCaptionErrDesc
+			photoFileID := fb.sendPhotoFileID
+			photoErrFn := fb.sendPhotoErrFn
 			langCode, _ := body["language_code"].(string)
 			myName := fb.myNames[langCode]
 			fb.mu.Unlock()
+			if method == "sendPhoto" && photoErrFn != nil {
+				if desc := photoErrFn(body); desc != "" {
+					return &http.Response{
+						StatusCode: http.StatusBadRequest,
+						Header:     http.Header{"Content-Type": []string{"application/json"}},
+						Body:       io.NopCloser(strings.NewReader(`{"ok":false,"error_code":400,"description":` + jsonQuote(desc) + `}`)),
+					}, nil
+				}
+			}
 			if method == "sendWidget" && wStatus != 0 {
 				return &http.Response{
 					StatusCode: wStatus,
@@ -121,7 +139,11 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 				resp = `{"ok":true,"result":{"name":` + jsonQuote(myName) + `}}`
 			}
 			if strings.HasPrefix(method, "send") || strings.HasPrefix(method, "editMessage") {
-				resp = `{"ok":true,"result":{"message_id":1,"date":1,"chat":{"id":1,"type":"private"}}}`
+				if method == "sendPhoto" && photoFileID != "" {
+					resp = `{"ok":true,"result":{"message_id":1,"date":1,"chat":{"id":1,"type":"private"},"photo":[{"file_id":` + jsonQuote(photoFileID) + `,"file_unique_id":"u1","width":1024,"height":1024}]}}`
+				} else {
+					resp = `{"ok":true,"result":{"message_id":1,"date":1,"chat":{"id":1,"type":"private"}}}`
+				}
 			}
 			return &http.Response{
 				StatusCode: http.StatusOK,
@@ -3105,5 +3127,95 @@ func TestHandlerCardInlineStars(t *testing.T) {
 	errCalls := tap(textPlaceMsg, "spc:999:3")
 	if len(errCalls) != 2 || errCalls[0].method != "answerCallbackQuery" || errCalls[0].body["text"] != nil || errCalls[1].method != "sendMessage" {
 		t.Fatalf("ошибка каталога должна отвечать пустым answerCallbackQuery и отправлять ошибку: %+v", errCalls)
+	}
+}
+
+func TestHandlerProfilePhoto(t *testing.T) {
+	fb := newFakeBotServer(t)
+	fb.sendPhotoFileID = "logo_file_1"
+	users := &stubUsers{lang: domain.LangRU, useWidget: true}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithProfilePhoto([]byte("jpeg-bytes"))
+
+	openProfile := func() []apiCall {
+		before := len(fb.listCalls())
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			Message: &models.Message{
+				Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				From: &models.User{ID: 10},
+				Text: tr(domain.LangRU).btnProfile,
+			},
+		})
+		return fb.listCalls()[before:]
+	}
+
+	first := openProfile()
+	if len(first) != 1 || first[0].method != "sendPhoto" || first[0].body["photo_filename"] != "logo.jpg" ||
+		!strings.Contains(fmt.Sprint(first[0].body["caption"]), "Твой профиль") ||
+		!strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), `"myr"`) {
+		t.Fatalf("первый показ профиля должен загрузить logo.jpg с подписью и кнопками: %+v", first)
+	}
+
+	second := openProfile()
+	if len(second) != 1 || second[0].method != "sendPhoto" || second[0].body["photo"] != "logo_file_1" || second[0].body["photo_filename"] != nil {
+		t.Fatalf("повторный показ профиля должен использовать кэшированный file_id: %+v", second)
+	}
+
+	fb.mu.Lock()
+	fb.sendPhotoFileID = "logo_file_2"
+	fb.sendPhotoErrFn = func(body map[string]any) string {
+		if body["photo"] == "logo_file_1" {
+			return "Bad Request: wrong file identifier"
+		}
+		return ""
+	}
+	fb.mu.Unlock()
+
+	recovered := openProfile()
+	if len(recovered) != 2 || recovered[0].method != "sendPhoto" || recovered[0].body["photo"] != "logo_file_1" ||
+		recovered[1].method != "sendPhoto" || recovered[1].body["photo_filename"] != "logo.jpg" ||
+		h.cachedProfilePhotoID() != "logo_file_2" {
+		t.Fatalf("при устаревшем file_id ожидалась повторная загрузка и обновление кэша: calls=%+v cached=%q", recovered, h.cachedProfilePhotoID())
+	}
+
+	fb.mu.Lock()
+	fb.sendPhotoErrFn = nil
+	fb.mu.Unlock()
+
+	beforeToggle := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:   "q_pub_photo",
+			From: models.User{ID: 10},
+			Data: "pubname",
+			Message: models.MaybeInaccessibleMessage{
+				Type: models.MaybeInaccessibleMessageTypeMessage,
+				Message: &models.Message{
+					ID:      88,
+					Date:    1,
+					Chat:    models.Chat{ID: 10, Type: models.ChatTypePrivate},
+					Caption: "👤 Твой профиль в Шавометре",
+					Photo:   []models.PhotoSize{{FileID: "logo_file_2"}},
+				},
+			},
+		},
+	})
+	toggleCalls := fb.listCalls()[beforeToggle:]
+	if len(toggleCalls) != 2 || toggleCalls[0].method != "answerCallbackQuery" ||
+		toggleCalls[1].method != "editMessageCaption" ||
+		!strings.Contains(fmt.Sprint(toggleCalls[1].body["caption"]), "включено") ||
+		!strings.Contains(fmt.Sprint(toggleCalls[1].body["reply_markup"]), `"pubname"`) {
+		t.Fatalf("переключение имени на фото-профиле должно обновлять editMessageCaption: %+v", toggleCalls)
+	}
+
+	fb.mu.Lock()
+	fb.sendPhotoErrFn = func(map[string]any) string {
+		return "Bad Request: photo upload failed"
+	}
+	fb.mu.Unlock()
+
+	fallback := openProfile()
+	lastFallback := fallback[len(fallback)-1]
+	if len(fallback) != 3 || lastFallback.method != "sendMessage" || !strings.Contains(fmt.Sprint(lastFallback.body["text"]), "Твой профиль") {
+		t.Fatalf("при ошибке sendPhoto ожидался фоллбэк на текст: %+v", fallback)
 	}
 }

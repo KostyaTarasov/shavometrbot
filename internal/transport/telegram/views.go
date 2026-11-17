@@ -19,6 +19,7 @@ import (
 type view struct {
 	text         string
 	photo        string
+	photoBytes   []byte
 	markup       models.ReplyMarkup
 	widgetMarkup models.ReplyMarkup
 	widget       *widgetSpec

@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/KostyaTarasov/shavometrbot/assets"
 	"github.com/KostyaTarasov/shavometrbot/internal/adapters/postgres"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
@@ -80,7 +81,7 @@ func run(logger *slog.Logger) error {
 
 	cat := catalog.New(store)
 	users := user.New(store, adminIDs)
-	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL)
+	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL).WithProfilePhoto(assets.Logo)
 	if mapURL != nil {
 		handler.WithMapURL(mapURL.String())
 	}
