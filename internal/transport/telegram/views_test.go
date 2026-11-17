@@ -930,3 +930,10 @@ func TestPlaceAndDishViewInlineStars(t *testing.T) {
 		})
 	}
 }
+
+func TestSavedPlacesViewEmptyHasNoTopButton(t *testing.T) {
+	v := savedPlacesView(domain.LangRU, nil)
+	if v.text != tr(domain.LangRU).savedPlacesEmpty || v.markup != nil {
+		t.Fatalf("пустой список сохранённых не должен содержать инлайн-кнопки: text=%q markup=%v", v.text, v.markup)
+	}
+}

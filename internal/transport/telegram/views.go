@@ -442,10 +442,7 @@ func searchTextLength(s string) int {
 func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 	t := tr(lang)
 	if len(places) == 0 {
-		return view{
-			text:   t.savedPlacesEmpty,
-			markup: inline(button(t.btnTop, "top")),
-		}
+		return view{text: t.savedPlacesEmpty}
 	}
 	lines := []string{t.savedPlacesTitle, ""}
 	var rows [][]models.InlineKeyboardButton
