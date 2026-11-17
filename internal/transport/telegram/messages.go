@@ -106,7 +106,6 @@ type texts struct {
 	publishPlaceText        string
 	btnSkipAddress          string
 	btnShareLocation        string
-	btnRefreshLocation      string
 	btnPublishPlace         string
 	pickPlaceCityText       string
 	noPlaceCitiesText       string
@@ -149,7 +148,6 @@ type texts struct {
 	searchEmptyText         string
 	searchPlaceUnrated      string
 	btnNearby               string
-	btnRetryNearby          string
 	btnTop                  string
 	btnChooseCity           string
 	chooseCityText          string
@@ -371,9 +369,10 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Город для поиска и добавления — <b>%s</b>.",
 		welcomeText: "👋 Привет! Я <b>Шавометр</b> 🌯\n" +
 			"Покажу, где шаурма вкуснее\n\n" +
-			"📍 Нажми <b>Рядом со мной</b> снизу\n" +
-			"🔍 Или напиши название заведения",
-		deepLinkMenuHint: "📍 Нажми <b>Рядом со мной</b> снизу — покажу шаурму поблизости",
+			"🔍 Нажми <b>Найти шаурму</b> снизу\n" +
+			"✍️ Или напиши название заведения\n\n" +
+			"<i>Кнопка попросит геопозицию: она нужна только для поиска рядом и хранится в памяти бота до 10 минут.</i>",
+		deepLinkMenuHint: "🔍 Нажми <b>Найти шаурму</b> снизу и поделись геопозицией — покажу шаурму поблизости. Точка хранится в памяти бота до 10 минут",
 		helpText:         "Выбери действие в меню снизу, напиши название заведения или отправь геопозицию 📍",
 		commandHelpText: "🌯 <b>Справка по Шавометру</b>\n\n" +
 			"• <b>Поиск по названию</b> — просто напиши название заведения или блюда в чат\n" +
@@ -417,8 +416,7 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 По запросу «%s» ничего не нашлось.\nНет в списке? Добавь заведение!",
 		searchPlaceUnrated: "• %s (%s) — пока без оценок",
 
-		btnNearby:              "📍 Рядом со мной",
-		btnRetryNearby:         "📍 Повторить поиск",
+		btnNearby:              "🔍 Найти шаурму",
 		btnTop:                 "🏆 Лучшие",
 		btnChooseCity:          "🏙 Выбрать город",
 		chooseCityText:         "Выбери город из списка ниже.",
@@ -642,14 +640,13 @@ var locales = map[domain.Lang]texts{
 		placeWords:             [3]string{"место", "места", "мест"},
 		btnSkipAddress:         "Без адреса",
 		btnShareLocation:       "📍 Отправить геопозицию",
-		btnRefreshLocation:     "📍 Обновить геопозицию",
 		btnPublishPlace:        "Опубликовать заведение",
 		pickPlaceCityText:      "Выбери город заведения или введи его название. Бот запомнит выбор.",
 		noPlaceCitiesText:      "В каталоге пока нет городов.",
 		noPlaceCityMatchesText: "Город не найден. Попробуй другое название.",
 		placeLocationStepText:  "Чтобы добавить точку, сначала выбери город и открой шаг с адресом.",
 		placeDraftExpiredText:  "Черновик истёк. Начни добавление заново.",
-		nearbyExpiredText:      "Поиск истёк. Начни новый поиск и отправь геопозицию ещё раз.",
+		nearbyExpiredText:      "Поиск истёк. Нажми «🔍 Найти шаурму» внизу.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nУкажи публичный адрес заведения или выбери его точку через 📎 → Геопозиция. Можно продолжить без адреса.",
 		publishPlaceText:       "Опубликовать «%s» в городе <b>%s</b>? Адрес и точка заведения будут видны всем.",
 		askNearbyText:          "Нажми внизу <b>«📍 Отправить геопозицию»</b>.\n\nБот найдёт заведения рядом. Для повторного поиска точка хранится в памяти сервера до 10 минут.\n\nБез геопозиции можно выбрать город.",
@@ -658,9 +655,10 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Your city for search and new places is <b>%s</b>.",
 		welcomeText: "👋 Hi! I'm <b>Shavometr</b> 🌯\n" +
 			"I'll show you where shawarma is best\n\n" +
-			"📍 Tap <b>Nearby</b> below\n" +
-			"🔍 Or type a place name",
-		deepLinkMenuHint: "📍 Tap <b>Nearby</b> below to see shawarma spots around you",
+			"🔍 Tap <b>Find shawarma</b> below\n" +
+			"✍️ Or type a place name\n\n" +
+			"<i>The button asks for your location: it is used only to search nearby and kept in bot memory for up to 10 minutes.</i>",
+		deepLinkMenuHint: "🔍 Tap <b>Find shawarma</b> below and share your location to see shawarma spots around you. It stays in bot memory for up to 10 minutes",
 		helpText:         "Choose an action below, type a place name, or send your location 📍",
 		commandHelpText: "🌯 <b>Shavometr Help</b>\n\n" +
 			"• <b>Search by name</b> — type any place or dish name directly in chat\n" +
@@ -705,8 +703,7 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 Nothing found for \"%s\".\nDidn't find it? Add the place!",
 		searchPlaceUnrated: "• %s (%s) — no ratings yet",
 
-		btnNearby:              "📍 Nearby",
-		btnRetryNearby:         "📍 Search again",
+		btnNearby:              "🔍 Find shawarma",
 		btnTop:                 "🏆 Best",
 		btnChooseCity:          "🏙 Choose city",
 		chooseCityText:         "Choose a city from the list below.",
@@ -930,14 +927,13 @@ var locales = map[domain.Lang]texts{
 		placeWords:             [3]string{"place", "places", "places"},
 		btnSkipAddress:         "Skip address",
 		btnShareLocation:       "📍 Share location",
-		btnRefreshLocation:     "📍 Refresh location",
 		btnPublishPlace:        "Publish place",
 		pickPlaceCityText:      "Choose the city or type its name. The bot will remember your choice.",
 		noPlaceCitiesText:      "The catalog has no cities yet.",
 		noPlaceCityMatchesText: "City not found. Try another name.",
 		placeLocationStepText:  "To add a pin, select the city first and open the address step.",
 		placeDraftExpiredText:  "The draft expired. Start adding the place again.",
-		nearbyExpiredText:      "The search expired. Start a new search and share your location again.",
+		nearbyExpiredText:      "The search expired. Tap “🔍 Find shawarma” below.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nEnter the place’s public address or pin the place via 📎 → Location. You can skip the address.",
 		publishPlaceText:       "Publish “%s” in <b>%s</b>? The place’s address and pin will be visible to everyone.",
 		askNearbyText:          "Tap <b>“📍 Share location”</b> below.\n\nThe bot will find places nearby. It keeps your location in server memory for up to 10 minutes for repeat searches.\n\nYou can also choose a city without sharing your location.",
@@ -946,9 +942,10 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "ძიებისა და დამატებისთვის არჩეული ქალაქია <b>%s</b>.",
 		welcomeText: "👋 გამარჯობა! მე ვარ <b>შავომეტრი</b> 🌯\n" +
 			"გაჩვენებ, სად არის უკეთესი შაურმა\n\n" +
-			"📍 დააჭირე <b>ჩემთან ახლოს</b> ქვემოთ\n" +
-			"🔍 ან მომწერე ობიექტის სახელი",
-		deepLinkMenuHint: "📍 დააჭირე <b>ჩემთან ახლოს</b> ქვემოთ ახლომდებარე შაურმის სანახავად",
+			"🔍 დააჭირე <b>შაურმის ძებნა</b> ქვემოთ\n" +
+			"✍️ ან მომწერე ობიექტის სახელი\n\n" +
+			"<i>ღილაკი მდებარეობას მოითხოვს: ის მხოლოდ ახლოს ძიებისთვის გამოიყენება და ბოტის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება.</i>",
+		deepLinkMenuHint: "🔍 დააჭირე <b>შაურმის ძებნა</b> ქვემოთ და გააზიარე მდებარეობა ახლომდებარე შაურმის სანახავად. ის ბოტის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება",
 		helpText:         "აირჩიე მოქმედება ქვედა მენიუში, მომწერე სახელი ან გააგზავნე მდებარეობა 📍",
 		commandHelpText: "🌯 <b>შავომეტრის დახმარება</b>\n\n" +
 			"• <b>ძებნა სახელით</b> — უბრალოდ მომწერე ობიექტის ან კერძის სახელი ჩატში\n" +
@@ -993,8 +990,7 @@ var locales = map[domain.Lang]texts{
 		searchEmptyText:    "🔍 «%s»-ით ვერაფერი მოიძებნა.\nვერ იპოვე? დაამატე ობიექტი!",
 		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
 
-		btnNearby:              "📍 ჩემთან ახლოს",
-		btnRetryNearby:         "📍 ხელახლა ძიება",
+		btnNearby:              "🔍 შაურმის ძებნა",
 		btnTop:                 "🏆 საუკეთესო",
 		btnChooseCity:          "🏙 ქალაქის არჩევა",
 		chooseCityText:         "აირჩიე ქალაქი ქვემოთ მოცემული სიიდან.",
@@ -1218,14 +1214,13 @@ var locales = map[domain.Lang]texts{
 		placeWords:             [3]string{"ადგილი", "ადგილი", "ადგილი"},
 		btnSkipAddress:         "მისამართის გარეშე",
 		btnShareLocation:       "📍 მდებარეობის გაგზავნა",
-		btnRefreshLocation:     "📍 მდებარეობის განახლება",
 		btnPublishPlace:        "ობიექტის გამოქვეყნება",
 		pickPlaceCityText:      "აირჩიე ქალაქი ან აკრიფე მისი სახელი. ბოტი დაიმახსოვრებს არჩევანს.",
 		noPlaceCitiesText:      "კატალოგში ჯერ არ არის ქალაქები.",
 		noPlaceCityMatchesText: "ქალაქი ვერ მოიძებნა. სცადე სხვა სახელი.",
 		placeLocationStepText:  "წერტილის დასამატებლად ჯერ აირჩიე ქალაქი და გადადი მისამართის ეტაპზე.",
 		placeDraftExpiredText:  "მონახაზის ვადა ამოიწურა. თავიდან დაიწყე დამატება.",
-		nearbyExpiredText:      "ძიების ვადა ამოიწურა. დაიწყე ახალი ძიება და ხელახლა გააგზავნე მდებარეობა.",
+		nearbyExpiredText:      "ძიების ვადა ამოიწურა. დააჭირე „🔍 შაურმის ძებნა“ ქვემოთ.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nმიუთითე ობიექტის საჯარო მისამართი ან მონიშნე ის რუკაზე 📎 → მდებარეობა. შეგიძლია მისამართის გამოტოვება.",
 		publishPlaceText:       "გამოვაქვეყნოთ «%s» ქალაქში <b>%s</b>? ობიექტის მისამართი და მდებარეობა ყველასთვის ხილული იქნება.",
 		askNearbyText:          "ქვემოთ დააჭირე <b>„📍 მდებარეობის გაგზავნა“</b>.\n\nბოტი ახლომდებარე ობიექტებს იპოვის. განმეორებითი ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება.\n\nმდებარეობის გაგზავნის გარეშე შეგიძლია ქალაქი აირჩიო.",

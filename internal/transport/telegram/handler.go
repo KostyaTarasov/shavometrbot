@@ -304,12 +304,10 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		switch d.Step {
 		case domain.StepPlaceWhere:
 			h.placeAt(ctx, b, userID, lang, d, p, msg.Venue)
-		case domain.StepNearby:
-			h.nearby(ctx, b, userID, lang, p, "")
 		case domain.StepPlaceCity, domain.StepPlaceName, domain.StepConfirmPlace:
 			h.send(ctx, b, userID, view{text: t.placeLocationStepText})
 		default:
-			h.requestNearby(ctx, b, userID, lang)
+			h.nearby(ctx, b, userID, lang, p, "")
 		}
 		return
 	}
@@ -1696,7 +1694,7 @@ func (h *Handler) onShowList(ctx context.Context, b *bot.Bot, q *models.Callback
 	case "nt", "nc":
 		point, ok := h.users.NearbyPoint(userID, arg)
 		if !ok {
-			h.updateListText(ctx, b, q, nearbyExpiredView(lang))
+			h.updateListText(ctx, b, q, view{text: tr(lang).nearbyExpiredText})
 			return
 		}
 		expand := action == "nt"

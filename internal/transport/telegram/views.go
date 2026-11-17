@@ -87,7 +87,7 @@ func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
 	return &models.ReplyKeyboardMarkup{
 		Keyboard: [][]models.KeyboardButton{
-			{{Text: t.btnNearby}, {Text: t.btnTop}},
+			{{Text: t.btnNearby, RequestLocation: true}},
 			{{Text: t.btnAdd}, {Text: t.btnProfile}},
 		},
 		ResizeKeyboard:        true,
@@ -253,15 +253,10 @@ func listControls(lang domain.Lang, data listWidgetData) [][]models.InlineKeyboa
 	return rows
 }
 
-func nearbyExpiredView(lang domain.Lang) view {
-	t := tr(lang)
-	return view{text: t.nearbyExpiredText, markup: inline(button(t.btnRetryNearby, "nearby"))}
-}
-
 func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, extended, compact bool) view {
 	t := tr(lang)
 	if len(places) == 0 {
-		return view{text: t.nearbyEmpty, markup: inline(button(t.btnChooseCity, "cities"), button(t.btnRefreshLocation, "nearby"), button(t.btnAdd, "ap"))}
+		return view{text: t.nearbyEmpty, markup: inline(button(t.btnChooseCity, "cities"), button(t.btnAdd, "ap"))}
 	}
 	if total < len(places) {
 		total = len(places)
@@ -271,13 +266,12 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 		title = t.nearbyExtTitle
 	}
 	widget := nearbyListWidget(lang, ref, places, total, extended)
-	refreshRow := button(t.btnRefreshLocation, "nearby")
 	if compact {
 		text := fmt.Sprintf(t.nearbyMapSummaryFmt, title, total, plural(lang, total, t.placeWords))
 		if unrated := countUnrated(places); unrated > 0 {
 			text += fmt.Sprintf(t.nearbyUnratedHint, unrated, plural(lang, unrated, t.placeWords))
 		}
-		rows := [][]models.InlineKeyboardButton{button(t.btnShowList, "nt:"+ref), refreshRow}
+		rows := [][]models.InlineKeyboardButton{button(t.btnShowList, "nt:"+ref)}
 		return view{text: text, markup: inline(rows...), widgetMarkup: inline(rows...), widget: widget}
 	}
 	page := places
@@ -291,10 +285,10 @@ func nearbyView(lang domain.Lang, ref string, places []domain.Place, total int, 
 	v := view{text: text}
 	if ref != "" {
 		rows = append(rows, listControls(lang, listWidgetData{Mode: widget.list.mode, Ref: ref, Tab: "p", Total: total})...)
-		v.widgetMarkup = inline(button(t.btnShowList, "nt:"+ref), refreshRow)
+		v.widgetMarkup = inline(button(t.btnShowList, "nt:"+ref))
 		v.widget = widget
 	}
-	v.markup = inline(append(rows, refreshRow)...)
+	v.markup = inline(rows...)
 	return v
 }
 

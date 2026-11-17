@@ -210,7 +210,7 @@ func TestLangViewAndMenu(t *testing.T) {
 	}
 	menu := mainMenu(domain.LangEN)
 	pmenu := profileView(domain.LangEN, domain.AuthorProfile{}).markup.(*models.ReplyKeyboardMarkup)
-	if len(menu.Keyboard) != 2 || !isProfileButton(menu.Keyboard[1][1].Text) || len(pmenu.Keyboard) != 2 || !isLangButton(pmenu.Keyboard[0][1].Text) || menu.InputFieldPlaceholder == "" {
+	if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 1 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation || !isProfileButton(menu.Keyboard[1][1].Text) || len(pmenu.Keyboard) != 2 || !isLangButton(pmenu.Keyboard[0][1].Text) || menu.InputFieldPlaceholder == "" {
 		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v / %+v", menu, pmenu)
 	}
 }

@@ -1896,8 +1896,8 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 			CallbackQuery: &models.CallbackQuery{ID: "nearby_other_user", From: models.User{ID: 11}, Data: callback},
 		})
 		calls = fb.listCalls()
-		if last := calls[len(calls)-1]; last.body["text"] != tr(domain.LangRU).nearbyExpiredText || !strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"callback_data":"nearby"`) {
-			t.Fatalf("чужая ссылка должна предлагать новый поиск: %+v", last)
+		if last := calls[len(calls)-1]; last.body["text"] != tr(domain.LangRU).nearbyExpiredText {
+			t.Fatalf("чужая ссылка должна отправлять к новому поиску: %+v", last)
 		}
 	}
 
@@ -1940,7 +1940,7 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 	}
 }
 
-func TestHandlerExpiredNearbyOffersNewLocation(t *testing.T) {
+func TestHandlerExpiredNearbyPointsToMenu(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
 	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -1951,9 +1951,8 @@ func TestHandlerExpiredNearbyOffersNewLocation(t *testing.T) {
 		ID: "nearby_expired_widget", From: from, Chat: &chat, MessageID: 42, Data: data,
 	}})
 	calls := fb.listCalls()
-	if len(calls) != 2 || calls[0].method != "answerWidgetQuery" || calls[1].method != "editMessageReplyMarkup" ||
-		calls[1].body["message_id"] != "42" || !strings.Contains(fmt.Sprint(calls[1].body["reply_markup"]), `"callback_data":"nearby"`) {
-		t.Fatalf("повтор поиска должен появиться под истёкшим виджетом: %+v", calls)
+	if len(calls) != 1 || calls[0].method != "answerWidgetQuery" || !strings.Contains(fmt.Sprint(calls[0].body), tr(domain.LangRU).nearbyExpiredText) {
+		t.Fatalf("истёкший виджет должен показать подсказку без новых сообщений: %+v", calls)
 	}
 	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{
 		ID: "nearby_expired_text", From: from, Data: data,
@@ -1961,7 +1960,7 @@ func TestHandlerExpiredNearbyOffersNewLocation(t *testing.T) {
 	}})
 	calls = fb.listCalls()
 	if last := calls[len(calls)-1]; last.method != "editMessageText" || last.body["message_id"] != "43" ||
-		last.body["text"] != tr(domain.LangRU).nearbyExpiredText || !strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"callback_data":"nearby"`) {
+		last.body["text"] != tr(domain.LangRU).nearbyExpiredText || strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"callback_data":"nearby"`) {
 		t.Fatalf("истёкший текстовый список должен обновиться на месте: %+v", last)
 	}
 	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{
@@ -2216,8 +2215,7 @@ func TestHandlerNearbyReusesPointUntilRefreshOrCancel(t *testing.T) {
 	msg := tr(domain.LangRU)
 	send(msg.btnNearby, nil)
 	send("", &models.Location{Latitude: 41.64, Longitude: 41.63})
-	if last := send(msg.btnNearby, nil); last.body["text"] != msg.nearbyEmpty ||
-		!strings.Contains(fmt.Sprint(last.body["reply_markup"]), msg.btnRefreshLocation) {
+	if last := send(msg.btnNearby, nil); last.body["text"] != msg.nearbyEmpty {
 		t.Fatalf("повтор пустого поиска должен использовать сохранённую точку: %+v", last)
 	}
 	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "refresh", From: from, Data: "nearby"}})
@@ -2254,9 +2252,9 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 		h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "tap", From: models.User{ID: 10}, Data: data}})
 	}
 	loc := &models.Location{Latitude: 41.64, Longitude: 41.63}
-	send("", loc)
+	send("/nearby", nil)
 	if users.dialog.Step != domain.StepNearby || users.dialog.Point != nil || len(fb.listCalls()) != 1 {
-		t.Fatalf("первая точка должна открыть запрос согласия: %+v", users.dialog)
+		t.Fatalf("команда без точки должна открыть запрос геопозиции: %+v", users.dialog)
 	}
 	if keyboard := fmt.Sprint(fb.listCalls()[0].body["reply_markup"]); !strings.Contains(keyboard, tr(domain.LangRU).btnChooseCity) ||
 		!strings.Contains(keyboard, "request_location") || strings.Contains(keyboard, tr(domain.LangRU).btnAdd) {
@@ -2267,11 +2265,10 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 	if reply := fmt.Sprint(calls[len(calls)-1].body["reply_markup"]); users.dialog.Step != domain.StepNone || !strings.Contains(reply, "c:1") {
 		t.Fatalf("кнопка «Выбрать город» не открыла список из запроса геопозиции: %s", reply)
 	}
-	send("/nearby", nil)
 	send("", loc)
 	calls = fb.listCalls()
 	if reply := fmt.Sprint(calls[len(calls)-1].body["reply_markup"]); !strings.Contains(reply, "cities") {
-		t.Fatalf("пустой поиск рядом не предлагает выбрать город: %s", reply)
+		t.Fatalf("геопозиция с кнопки меню должна сразу искать рядом: %s", reply)
 	}
 	if users.dialog.Step != domain.StepNone || users.dialog.Point != nil {
 		t.Fatalf("поиск не должен сохранять точку в диалоге: %+v", users.dialog)

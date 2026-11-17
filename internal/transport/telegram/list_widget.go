@@ -398,20 +398,7 @@ func parseOpenWidgetQuery(data string) (string, int64, bool) {
 func (h *Handler) onListWidgetPage(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, lang domain.Lang, lq listQuery) {
 	data, err := h.loadListPage(ctx, q.From.ID, lang, lq)
 	if errors.Is(err, errNearbyExpired) {
-		v := nearbyExpiredView(lang)
-		h.answerWidget(ctx, b, q.ID, buildListErrorData(v.text))
-		if q.Chat != nil && q.Chat.Type == models.ChatTypePrivate && q.Chat.ID == q.From.ID {
-			if q.MessageID > 0 {
-				_, editErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
-					ChatID: q.Chat.ID, MessageID: q.MessageID, ReplyMarkup: v.markup,
-				})
-				if editErr == nil || messageNotModified(editErr) {
-					return
-				}
-				h.logger.WarnContext(ctx, "не удалось обновить кнопки поиска рядом", ErrorAttrs(editErr, "event", "nearby_retry_edit_failed")...)
-			}
-			h.sendText(ctx, b, q.From.ID, v)
-		}
+		h.answerWidget(ctx, b, q.ID, buildListErrorData(tr(lang).nearbyExpiredText))
 		return
 	}
 	if err != nil {
@@ -474,7 +461,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 	userID := q.From.ID
 	data, err := h.loadListPage(ctx, userID, lang, lq)
 	if errors.Is(err, errNearbyExpired) {
-		h.updateListText(ctx, b, q, nearbyExpiredView(lang))
+		h.updateListText(ctx, b, q, view{text: t.nearbyExpiredText})
 		return
 	}
 	if err != nil {
@@ -482,7 +469,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 		return
 	}
 	title := t.nearbyTitle
-	footer := [][]models.InlineKeyboardButton{button(t.btnRefreshLocation, "nearby"), button(t.btnAdd, "ap")}
+	footer := [][]models.InlineKeyboardButton{button(t.btnAdd, "ap")}
 	mapKey := "nearby"
 	switch lq.mode {
 	case "c":
