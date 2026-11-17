@@ -871,8 +871,8 @@ func TestBestOpensRememberedCity(t *testing.T) {
 		t.Fatalf("поиск рядом не запомнил город найденных мест: %d", cat.preferred)
 	}
 	last := send(msg.btnTop)
-	if !strings.Contains(fmt.Sprint(last.body["text"]), "Тбилиси") || !strings.Contains(fmt.Sprint(last.body["reply_markup"]), "cities") {
-		t.Fatalf("с запомненным городом «Лучшие» должны открыть его топ с кнопкой смены города: %+v", last)
+	if !strings.Contains(fmt.Sprint(last.body["text"]), "Тбилиси") || strings.Contains(fmt.Sprint(last.body["reply_markup"]), "cities") {
+		t.Fatalf("с запомненным городом «Лучшие» должны открыть его топ без кнопки другого города: %+v", last)
 	}
 }
 
@@ -1133,6 +1133,23 @@ func TestHandlerListWidgetCityAndQueries(t *testing.T) {
 	calls = fb.listCalls()
 	if len(calls) != 7 || calls[6].method != "sendMessage" {
 		t.Fatalf("для старого клиента ожидался обычный sendMessage: %+v", calls)
+	}
+}
+
+func TestHandlerProfilePicksMyCity(t *testing.T) {
+	fb := newFakeBotServer(t)
+	cat := &stubCatalog{}
+	h := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	from := models.User{ID: 10}
+	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "q", From: from, Data: "mycity"}})
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	if markup := fmt.Sprint(last.body["reply_markup"]); last.method != "sendMessage" || !strings.Contains(markup, "usec:1") {
+		t.Fatalf("ожидался выбор своего города: %+v", last)
+	}
+	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "q2", From: from, Data: "usec:1"}})
+	if cat.preferred != 1 {
+		t.Fatalf("город не сохранён: %d", cat.preferred)
 	}
 }
 
@@ -1707,7 +1724,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	})
 	calls := fb.listCalls()
 	supMarkup, _ := calls[1].body["reply_markup"].(string)
-	if strings.Contains(supMarkup, "p:5") || !strings.Contains(supMarkup, "cities") || !strings.Contains(supMarkup, "ct:1") || !strings.Contains(supMarkup, "city=1") || !strings.Contains(supMarkup, "lang=ru") {
+	if strings.Contains(supMarkup, "p:5") || strings.Contains(supMarkup, "cities") || !strings.Contains(supMarkup, "ct:1") || !strings.Contains(supMarkup, "city=1") || !strings.Contains(supMarkup, "lang=ru") {
 		t.Fatalf("под компактным виджетом нужна кнопка открытия текстового списка: %s", supMarkup)
 	}
 
@@ -1953,7 +1970,7 @@ func TestHandlerTextCatalogTabsAndPages(t *testing.T) {
 	dishes := click("l:c:1:d:1:0")
 	markup = fmt.Sprint(dishes.body["reply_markup"])
 	if dishes.method != "editMessageText" || dishes.body["message_id"] != "42" || !strings.Contains(fmt.Sprint(dishes.body["text"]), "Кафе &amp; гриль") ||
-		!strings.Contains(markup, "d:101") || !strings.Contains(markup, "l:c:1:p:1:0") || !strings.Contains(markup, "cities") {
+		!strings.Contains(markup, "d:101") || !strings.Contains(markup, "l:c:1:p:1:0") || strings.Contains(markup, "cities") {
 		t.Fatalf("ожидалась текстовая вкладка блюд с кнопками: %+v", dishes)
 	}
 	fb.editTextErrDesc = "Bad Request: message is not modified"
@@ -2242,16 +2259,10 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 1 {
 		t.Fatalf("бот не подставил сохранённый город: %+v", users.dialog)
 	}
-	send(tr(domain.LangRU).btnChangeCity, nil)
-	send("Батуми", nil)
-	tap("addc:2")
-	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 2 {
-		t.Fatalf("город не сменился: %+v", users.dialog)
-	}
-	tap("usec:1")
+	tap("usec:2")
 	send("/add", nil)
-	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 1 {
-		t.Fatalf("город из каталога не подставился при добавлении: %+v", users.dialog)
+	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 2 {
+		t.Fatalf("город из профиля не подставился при добавлении: %+v", users.dialog)
 	}
 
 }

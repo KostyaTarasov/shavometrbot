@@ -103,7 +103,6 @@ type texts struct {
 	preferredCitySavedText  string
 	cmdPrivacyDesc          string
 	publishPlaceText        string
-	btnChangeCity           string
 	btnSkipAddress          string
 	btnShareLocation        string
 	btnRefreshLocation      string
@@ -156,6 +155,8 @@ type texts struct {
 	nearbyLoadingText       string
 	btnAdd                  string
 	btnLang                 string
+	btnMyCity               string
+	pickMyCityText          string
 	btnProfile              string
 	btnRateLater            string
 	btnCancelReminder       string
@@ -194,7 +195,6 @@ type texts struct {
 	btnBackCard             string
 	btnBackDishCard         string
 	btnCancel               string
-	btnAllCities            string
 	btnShowList             string
 	btnCollapseList         string
 	btnOnlyConfirmed        string
@@ -421,6 +421,8 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "Ищу заведения рядом…",
 		btnAdd:                 "🌯 Новое место",
 		btnLang:                "🌐 Язык",
+		btnMyCity:              "🏙 Мой город",
+		pickMyCityText:         "🏙 <b>Мой город</b>\n\nБот ищет и добавляет заведения в этом городе. Выбери его из списка.",
 		btnProfile:             "👤 Профиль",
 		btnRateLater:           "🔔 Оценить позже",
 		btnCancelReminder:      "🔕 Не напоминать",
@@ -459,7 +461,6 @@ var locales = map[domain.Lang]texts{
 		btnBackCard:            "← К карточке",
 		btnBackDishCard:        "← К блюду",
 		btnCancel:              "✖️ Отмена",
-		btnAllCities:           "🏙 Другой город",
 		btnShowList:            "Показать списком",
 		btnCollapseList:        "Свернуть список",
 		btnOnlyConfirmed:       "Только с шаурмой в меню",
@@ -634,7 +635,6 @@ var locales = map[domain.Lang]texts{
 		wWaitHint:              "Подожди пару секунд…",
 		ratingWords:            [3]string{"оценка", "оценки", "оценок"},
 		placeWords:             [3]string{"место", "места", "мест"},
-		btnChangeCity:          "Сменить город",
 		btnSkipAddress:         "Без адреса",
 		btnShareLocation:       "📍 Отправить геопозицию",
 		btnRefreshLocation:     "📍 Обновить геопозицию",
@@ -708,6 +708,8 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "Looking for places nearby…",
 		btnAdd:                 "🌯 New place",
 		btnLang:                "🌐 Language",
+		btnMyCity:              "🏙 My city",
+		pickMyCityText:         "🏙 <b>My city</b>\n\nThe bot searches and adds places in this city. Choose it from the list.",
 		btnProfile:             "👤 Profile",
 		btnRateLater:           "🔔 Rate later",
 		btnCancelReminder:      "🔕 Don't remind me",
@@ -746,7 +748,6 @@ var locales = map[domain.Lang]texts{
 		btnBackCard:            "← To card",
 		btnBackDishCard:        "← To dish",
 		btnCancel:              "✖️ Cancel",
-		btnAllCities:           "🏙 Other city",
 		btnShowList:            "Show as list",
 		btnCollapseList:        "Collapse list",
 		btnOnlyConfirmed:       "Only with shawarma on the menu",
@@ -921,7 +922,6 @@ var locales = map[domain.Lang]texts{
 		wWaitHint:              "Wait a moment…",
 		ratingWords:            [3]string{"rating", "ratings", "ratings"},
 		placeWords:             [3]string{"place", "places", "places"},
-		btnChangeCity:          "Change city",
 		btnSkipAddress:         "Skip address",
 		btnShareLocation:       "📍 Share location",
 		btnRefreshLocation:     "📍 Refresh location",
@@ -995,6 +995,8 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "ვეძებ ობიექტებს ახლომახლო…",
 		btnAdd:                 "🌯 ახალი ადგილი",
 		btnLang:                "🌐 ენა",
+		btnMyCity:              "🏙 ჩემი ქალაქი",
+		pickMyCityText:         "🏙 <b>ჩემი ქალაქი</b>\n\nბოტი ამ ქალაქში ეძებს და ამატებს ობიექტებს. აირჩიე სიიდან.",
 		btnProfile:             "👤 პროფილი",
 		btnRateLater:           "🔔 მოგვიანებით შეფასება",
 		btnCancelReminder:      "🔕 არ შემახსენო",
@@ -1033,7 +1035,6 @@ var locales = map[domain.Lang]texts{
 		btnBackCard:            "← ბარათზე",
 		btnBackDishCard:        "← კერძზე",
 		btnCancel:              "✖️ გაუქმება",
-		btnAllCities:           "🏙 სხვა ქალაქი",
 		btnShowList:            "სიის ჩვენება",
 		btnCollapseList:        "სიის დაკეცვა",
 		btnOnlyConfirmed:       "მხოლოდ მენიუში შაურმით",
@@ -1208,7 +1209,6 @@ var locales = map[domain.Lang]texts{
 		wWaitHint:              "მოიცადე…",
 		ratingWords:            [3]string{"შეფასება", "შეფასება", "შეფასება"},
 		placeWords:             [3]string{"ადგილი", "ადგილი", "ადგილი"},
-		btnChangeCity:          "ქალაქის შეცვლა",
 		btnSkipAddress:         "მისამართის გარეშე",
 		btnShareLocation:       "📍 მდებარეობის გაგზავნა",
 		btnRefreshLocation:     "📍 მდებარეობის განახლება",

@@ -232,7 +232,7 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 				}
 				return
 			}
-			if strings.HasPrefix(q.Data, "ct:") || strings.HasPrefix(q.Data, "nt:") || strings.HasPrefix(q.Data, "cc:") || strings.HasPrefix(q.Data, "nc:") || strings.HasPrefix(q.Data, "cp:") {
+			if strings.HasPrefix(q.Data, "ct:") || strings.HasPrefix(q.Data, "nt:") || strings.HasPrefix(q.Data, "cc:") || strings.HasPrefix(q.Data, "nc:") || strings.HasPrefix(q.Data, "cp:") || strings.HasPrefix(q.Data, "cu:") {
 				h.onShowList(ctx, b, q, lang)
 				return
 			}
@@ -386,10 +386,6 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case domain.StepPlaceCity:
 		h.pickPlaceCity(ctx, b, userID, lang, text)
 	case domain.StepPlaceWhere:
-		if text == t.btnChangeCity {
-			h.pickPlaceCity(ctx, b, userID, lang, "")
-			return
-		}
 		if text == t.btnSkipAddress {
 			text = ""
 		}
@@ -496,6 +492,13 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.send(ctx, b, userID, langView(lang))
 	case "cities":
 		h.cities(ctx, b, userID, lang)
+	case "mycity":
+		v, err := h.citiesPage(ctx, lang, 0, true)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, v)
 	case "me":
 		h.showProfile(ctx, b, userID, lang)
 	case "myr":
@@ -928,7 +931,7 @@ func (h *Handler) addMapButton(v *view, lang domain.Lang, key, value string) {
 }
 
 func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
-	v, err := h.citiesPage(ctx, lang, 0)
+	v, err := h.citiesPage(ctx, lang, 0, false)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
@@ -936,13 +939,13 @@ func (h *Handler) cities(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	h.send(ctx, b, userID, v)
 }
 
-func (h *Handler) citiesPage(ctx context.Context, lang domain.Lang, page int) (view, error) {
+func (h *Handler) citiesPage(ctx context.Context, lang domain.Lang, page int, pick bool) (view, error) {
 	cities, page, total, err := h.catalog.CitiesPage(ctx, page, catalog.ListLimit)
 	if err != nil {
 		return view{}, err
 	}
-	v := citiesView(lang, cities, page, total)
-	if page == 0 && len(cities) > 0 {
+	v := citiesView(lang, cities, page, total, pick)
+	if !pick && page == 0 && len(cities) > 0 {
 		v.widget = citiesListWidget(lang, cities, total)
 		v.widgetMarkup = inline(button(tr(lang).btnNearby, "nearby"))
 	}
@@ -1005,7 +1008,7 @@ func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		return
 	}
 	if len(cities) > 0 {
-		h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).searchCitiesTitle, html.EscapeString(query)), markup: inline(cityRows(lang, cities)...)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(tr(lang).searchCitiesTitle, html.EscapeString(query)), markup: inline(cityRows(lang, cities, "c")...)})
 		if len(places) == 0 && len(dishes) == 0 {
 			return
 		}
@@ -1624,12 +1627,12 @@ func (h *Handler) onShowList(ctx context.Context, b *bot.Bot, q *models.Callback
 	userID := q.From.ID
 	action, arg, _ := strings.Cut(q.Data, ":")
 	switch action {
-	case "cp":
+	case "cp", "cu":
 		page, err := strconv.Atoi(arg)
 		if err != nil || page < 0 {
 			return
 		}
-		v, err := h.citiesPage(ctx, lang, page)
+		v, err := h.citiesPage(ctx, lang, page, action == "cu")
 		if err != nil {
 			h.fail(ctx, b, userID, lang, err)
 			return

@@ -156,7 +156,7 @@ func locationKeyboard(lang domain.Lang) *models.ReplyKeyboardMarkup {
 func placeLocationKeyboard(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
 	k := stepKeyboard(lang, t.phPlaceWhere)
-	k.Keyboard = append([][]models.KeyboardButton{{{Text: t.btnChangeCity}, {Text: t.btnSkipAddress}}}, k.Keyboard...)
+	k.Keyboard = append([][]models.KeyboardButton{{{Text: t.btnSkipAddress}}}, k.Keyboard...)
 	return k
 }
 
@@ -286,29 +286,33 @@ func countUnrated(places []domain.Place) int {
 	return n
 }
 
-func citiesView(lang domain.Lang, cities []domain.CityStat, page, total int) view {
+func citiesView(lang domain.Lang, cities []domain.CityStat, page, total int, pick bool) view {
 	t := tr(lang)
 	if len(cities) == 0 {
 		return view{text: t.citiesEmpty}
 	}
-	rows := cityRows(lang, cities)
+	action, navAction, text := "c", "cp", t.citiesTitle
+	if pick {
+		action, navAction, text = "usec", "cu", t.pickMyCityText
+	}
+	rows := cityRows(lang, cities, action)
 	var nav []models.InlineKeyboardButton
 	if page > 0 {
-		nav = append(nav, models.InlineKeyboardButton{Text: "‹", CallbackData: "cp:" + strconv.Itoa(page-1)})
+		nav = append(nav, models.InlineKeyboardButton{Text: "‹", CallbackData: navAction + ":" + strconv.Itoa(page-1)})
 	}
 	if (page+1)*catalog.ListLimit < total {
-		nav = append(nav, models.InlineKeyboardButton{Text: "›", CallbackData: "cp:" + strconv.Itoa(page+1)})
+		nav = append(nav, models.InlineKeyboardButton{Text: "›", CallbackData: navAction + ":" + strconv.Itoa(page+1)})
 	}
 	if len(nav) > 0 {
 		rows = append(rows, nav)
 	}
-	return view{text: t.citiesTitle, markup: inline(rows...)}
+	return view{text: text, markup: inline(rows...)}
 }
 
-func cityRows(lang domain.Lang, cities []domain.CityStat) [][]models.InlineKeyboardButton {
+func cityRows(lang domain.Lang, cities []domain.CityStat, action string) [][]models.InlineKeyboardButton {
 	rows := make([][]models.InlineKeyboardButton, 0, len(cities))
 	for _, c := range cities {
-		rows = append(rows, button(c.Name+" · "+cityPlacesLabel(lang, c.Places), "c:"+strconv.FormatInt(c.ID, 10)))
+		rows = append(rows, button(c.Name+" · "+cityPlacesLabel(lang, c.Places), action+":"+strconv.FormatInt(c.ID, 10)))
 	}
 	return rows
 }
@@ -342,16 +346,15 @@ func placeCitiesView(lang domain.Lang, cities []domain.CityStat, searched bool) 
 func cityView(lang domain.Lang, botUsername string, c domain.City, places []domain.Place, total int, compact bool) view {
 	t := tr(lang)
 	if len(places) == 0 {
-		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"), button(t.btnAllCities, "cities"))}
+		return view{text: fmt.Sprintf(t.cityEmpty, html.EscapeString(c.Name)), markup: inline(button(t.btnAdd, "ap"))}
 	}
 	if total < len(places) {
 		total = len(places)
 	}
 	ref := strconv.FormatInt(c.ID, 10)
-	footer := cityListFooter(lang)
 	widget := cityListWidget(lang, c, places, total)
 	if compact {
-		rows := append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)
+		rows := [][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}
 		return view{
 			text:         fmt.Sprintf(t.cityMapSummaryFmt, html.EscapeString(c.Name), total, plural(lang, total, t.placeWords)),
 			markup:       inline(rows...),
@@ -363,14 +366,10 @@ func cityView(lang domain.Lang, botUsername string, c domain.City, places []doma
 	rows = append(rows, listControls(lang, listWidgetData{Mode: "c", Ref: ref, Tab: "p", Total: total})...)
 	return view{
 		text:         text,
-		markup:       inline(append(rows, footer...)...),
-		widgetMarkup: inline(append([][]models.InlineKeyboardButton{button(t.btnShowList, "ct:"+ref)}, footer...)...),
+		markup:       inline(rows...),
+		widgetMarkup: inline(button(t.btnShowList, "ct:"+ref)),
 		widget:       widget,
 	}
-}
-
-func cityListFooter(lang domain.Lang) [][]models.InlineKeyboardButton {
-	return [][]models.InlineKeyboardButton{button(tr(lang).btnAllCities, "cities")}
 }
 
 func searchViews(lang domain.Lang, query string, places []domain.Place, dishes []domain.Dish) []view {
@@ -490,7 +489,10 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 			button(t.btnComparePlaces, "cmp"),
 			[]models.InlineKeyboardButton{
 				{Text: pubBtn, CallbackData: "pubname"},
+			},
+			[]models.InlineKeyboardButton{
 				{Text: t.btnLang, CallbackData: "langmenu"},
+				{Text: t.btnMyCity, CallbackData: "mycity"},
 			},
 		),
 	}

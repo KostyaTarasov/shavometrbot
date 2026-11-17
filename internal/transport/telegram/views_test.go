@@ -153,7 +153,7 @@ func TestCitiesViewShowsEmptyCities(t *testing.T) {
 		{City: domain.City{ID: 1, Name: "Москва"}, Places: 12},
 		{City: domain.City{ID: 2, Name: "Тбилиси"}, Places: 3},
 		{City: domain.City{ID: 3, Name: "Ереван"}},
-	}, 0, 3)
+	}, 0, 3, false)
 	if strings.Contains(v.text, "скобках") || !strings.Contains(v.text, "На кнопке — число заведений") {
 		t.Fatalf("некорректная подпись списка городов: %s", v.text)
 	}
@@ -172,15 +172,17 @@ func TestCitiesViewPages(t *testing.T) {
 		name  string
 		page  int
 		total int
+		pick  bool
 		want  []string
 	}{
 		{name: "все на одной странице", page: 0, total: 20},
 		{name: "первая из двух", page: 0, total: 23, want: []string{"cp:1"}},
 		{name: "последняя", page: 1, total: 23, want: []string{"cp:0"}},
 		{name: "средняя", page: 1, total: 45, want: []string{"cp:0", "cp:2"}},
+		{name: "выбор своего города", page: 1, total: 45, pick: true, want: []string{"cu:0", "cu:2"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			rows := citiesView(domain.LangRU, cities, tt.page, tt.total).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			rows := citiesView(domain.LangRU, cities, tt.page, tt.total, tt.pick).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 			var got []string
 			if len(rows) > 1 {
 				for _, btn := range rows[len(rows)-1] {
@@ -266,10 +268,12 @@ func TestCityNavigationRows(t *testing.T) {
 		for _, compact := range []bool{false, true} {
 			v := cityView(lang, "shavometrbot", city, []domain.Place{{ID: 1, Name: "Шаурма"}}, 1, compact)
 			for _, markup := range []models.ReplyMarkup{v.markup, v.widgetMarkup} {
-				rows := markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-				last := rows[len(rows)-1]
-				if len(last) != 1 || last[0].CallbackData != "cities" {
-					t.Fatalf("%s: неверное расположение кнопок города: %v", lang, rows)
+				for _, row := range markup.(*models.InlineKeyboardMarkup).InlineKeyboard {
+					for _, btn := range row {
+						if btn.CallbackData == "cities" {
+							t.Fatalf("%s: в «Лучших» не нужна кнопка другого города: %v", lang, row)
+						}
+					}
 				}
 			}
 		}

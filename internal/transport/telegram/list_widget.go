@@ -492,7 +492,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 			return
 		}
 		title = fmt.Sprintf(t.cityTitle, html.EscapeString(city.Name))
-		footer = cityListFooter(lang)
+		footer = nil
 		mapKey = ""
 		if city.HasMapPlaces {
 			mapKey = "city"
