@@ -198,14 +198,20 @@ func TestCitiesViewPages(t *testing.T) {
 }
 
 func TestLangViewAndMenu(t *testing.T) {
-	v := langView(domain.LangKA)
+	v := langView(domain.LangKA, false)
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][2].CallbackData != "lang:ka" {
 		t.Fatalf("неожиданная клавиатура языка: %+v", rows)
 	}
+	pv := langView(domain.LangEN, true)
+	pRows := pv.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(pRows) != 1 || pRows[0][0].CallbackData != "lang:ru:p" {
+		t.Fatalf("ожидалась пометка профиля в выборе языка: %+v", pRows)
+	}
 	menu := mainMenu(domain.LangEN)
-	if len(menu.Keyboard) != 2 || !isProfileButton(menu.Keyboard[1][1].Text) || !hasCallbackButton(profileView(domain.LangEN, domain.AuthorProfile{}).markup, "langmenu") || menu.InputFieldPlaceholder == "" {
-		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v", menu)
+	pmenu := profileView(domain.LangEN, domain.AuthorProfile{}).markup.(*models.ReplyKeyboardMarkup)
+	if len(menu.Keyboard) != 2 || !isProfileButton(menu.Keyboard[1][1].Text) || len(pmenu.Keyboard) != 2 || !isLangButton(pmenu.Keyboard[0][1].Text) || menu.InputFieldPlaceholder == "" {
+		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v / %+v", menu, pmenu)
 	}
 }
 
@@ -522,9 +528,15 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		if !strings.Contains(empty.text, tr(lang).profileBadgesEmpty) {
 			t.Fatalf("%s: ожидалась подсказка о первом бейдже в пустом профиле: %s", lang, empty.text)
 		}
-		row := empty.markup.(*models.InlineKeyboardMarkup).InlineKeyboard[0]
-		if len(row) != 2 || row[0].CallbackData != "myr" || row[1].CallbackData != "mys" || row[1].Text != tr(lang).btnOpenSaved {
-			t.Fatalf("%s: оценки и сохранённые заведения должны быть в одной строке: %v", lang, row)
+		kbd := empty.markup.(*models.ReplyKeyboardMarkup)
+		if len(kbd.Keyboard) != 2 ||
+			len(kbd.Keyboard[0]) != 3 || kbd.Keyboard[0][0].Text != tr(lang).btnPublicNameOff || kbd.Keyboard[0][1].Text != tr(lang).btnLang || kbd.Keyboard[0][2].Text != tr(lang).btnMyCity ||
+			len(kbd.Keyboard[1]) != 3 || kbd.Keyboard[1][0].Text != tr(lang).btnBackMain || kbd.Keyboard[1][1].Text != tr(lang).btnMyRatings || kbd.Keyboard[1][2].Text != tr(lang).btnOpenSaved {
+			t.Fatalf("%s: неожиданная нижняя клавиатура профиля: %+v", lang, kbd.Keyboard)
+		}
+		onKbd := profileView(lang, domain.AuthorProfile{PublicName: true}).markup.(*models.ReplyKeyboardMarkup)
+		if onKbd.Keyboard[0][0].Text != tr(lang).btnPublicNameOn {
+			t.Fatalf("%s: при включённом имени ожидалась подпись %q, получено %q", lang, tr(lang).btnPublicNameOn, onKbd.Keyboard[0][0].Text)
 		}
 	}
 
@@ -598,10 +610,17 @@ func TestComparisonViewsAndCallbackDataLimit(t *testing.T) {
 	prevID := maxID - 1
 
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
-		prof := profileView(lang, domain.AuthorProfile{RatingsCount: 2})
-		assertCallbackDataLimit(t, prof)
-		if !viewHasCallback(prof, "cmp") {
-			t.Fatalf("%s: в профиле ожидалась кнопка cmp", lang)
+		one := userRatingsView(lang, []domain.UserRating{{Place: true, ID: 1, Name: "А", Context: "Тбилиси", Score: 45}})
+		if viewHasCallback(one, "cmp") {
+			t.Fatalf("%s: при одном оценённом заведении кнопка cmp не нужна", lang)
+		}
+		two := userRatingsView(lang, []domain.UserRating{
+			{Place: true, ID: 1, Name: "А", Context: "Тбилиси", Score: 45},
+			{Place: true, ID: 2, Name: "Б", Context: "Тбилиси", Score: 44},
+		})
+		assertCallbackDataLimit(t, two)
+		if !viewHasCallback(two, "cmp") {
+			t.Fatalf("%s: в списке оценок при ≥2 заведениях ожидалась кнопка cmp", lang)
 		}
 
 		empty := placeComparisonEmptyView(lang)

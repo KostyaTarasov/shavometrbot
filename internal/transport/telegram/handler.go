@@ -364,9 +364,22 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.cancelledText, markup: mainMenu(lang)})
 		return
-	case command == "/lang" || isLangButton(text):
+	case command == "/lang":
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, langView(lang))
+		h.send(ctx, b, userID, langView(lang, false))
+		return
+	case isLangButton(text):
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, langView(lang, true))
+		return
+	case isMyCityButton(text):
+		h.reset(ctx, userID)
+		v, err := h.citiesPage(ctx, lang, 0, true)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.send(ctx, b, userID, v)
 		return
 	case isCitiesButton(text):
 		if d.Step == domain.StepNearby {
@@ -379,13 +392,25 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.best(ctx, b, userID, lang)
 		return
-	case command == "/saved":
+	case command == "/saved" || isSavedButton(text):
 		h.reset(ctx, userID)
 		h.savedPlaces(ctx, b, userID, lang)
 		return
 	case command == "/me" || isProfileButton(text):
 		h.reset(ctx, userID)
 		h.showProfile(ctx, b, userID, lang)
+		return
+	case isMyRatingsButton(text):
+		h.reset(ctx, userID)
+		h.showUserRatings(ctx, b, userID, lang)
+		return
+	case isPublicNameButton(text):
+		h.reset(ctx, userID)
+		h.onPublicNameButton(ctx, b, userID, lang)
+		return
+	case isBackMainButton(text):
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.backToMainText, markup: mainMenu(lang)})
 		return
 	case command == "/add" || isAddButton(text):
 		h.startPlace(ctx, b, userID, lang)
@@ -496,9 +521,13 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		}
 		h.logger.InfoContext(ctx, "изменён язык", "event", "language_changed", "user_id", userID, "lang", newLang)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: tr(newLang).langSavedText, markup: mainMenu(newLang)})
+		var menu models.ReplyMarkup = mainMenu(newLang)
+		if extra == "p" {
+			menu = h.profileReplyMarkup(ctx, userID, newLang)
+		}
+		h.send(ctx, b, userID, view{text: tr(newLang).langSavedText, markup: menu})
 	case "langmenu":
-		h.send(ctx, b, userID, langView(lang))
+		h.send(ctx, b, userID, langView(lang, true))
 	case "cities":
 		h.cities(ctx, b, userID, lang)
 	case "mycity":
@@ -555,7 +584,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			return
 		}
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.preferredCitySavedText, html.EscapeString(city.Name)), markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.preferredCitySavedText, html.EscapeString(city.Name)), markup: h.profileReplyMarkup(ctx, userID, lang)})
 	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
 	case "wmode":
@@ -1937,22 +1966,47 @@ func (h *Handler) applyPlaceComparison(ctx context.Context, b *bot.Bot, userID i
 	h.send(ctx, b, userID, placeComparisonSavedView(lang, winner, loser))
 }
 
-func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
-	userID := q.From.ID
+func (h *Handler) profileReplyMarkup(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
+	prof, err := h.users.Profile(ctx, userID)
+	if err != nil {
+		return profileMenu(lang, false)
+	}
+	return profileMenu(lang, prof.PublicName)
+}
+
+func (h *Handler) flipPublicName(ctx context.Context, userID int64, lang domain.Lang) (string, bool, error) {
 	enabled, err := h.users.TogglePublicName(ctx, userID)
 	if err != nil {
-		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
-		h.fail(ctx, b, userID, lang, err)
-		return
+		return "", false, err
 	}
 	toast := tr(lang).toastPubNameOff
 	if enabled {
 		toast = tr(lang).toastPubNameOn
 	}
+	h.logger.InfoContext(ctx, "изменён показ имени первооткрывателя", "event", "public_name_toggled", "user_id", userID, "enabled", enabled)
+	return toast, enabled, nil
+}
+
+func (h *Handler) onPublicNameButton(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	toast, enabled, err := h.flipPublicName(ctx, userID, lang)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.send(ctx, b, userID, view{text: toast, markup: profileMenu(lang, enabled)})
+}
+
+func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
+	userID := q.From.ID
+	toast, _, err := h.flipPublicName(ctx, userID, lang)
+	if err != nil {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
 	if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast}); err != nil {
 		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", userID)...)
 	}
-	h.logger.InfoContext(ctx, "изменён показ имени первооткрывателя", "event", "public_name_toggled", "user_id", userID, "enabled", enabled)
 	prof, err := h.users.Profile(ctx, userID)
 	if err != nil {
 		return
@@ -1967,22 +2021,20 @@ func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.
 				return
 			}
 			if _, eErr := b.EditMessageCaption(ctx, &bot.EditMessageCaptionParams{
-				ChatID:      m.Chat.ID,
-				MessageID:   m.ID,
-				Caption:     v.text,
-				ParseMode:   models.ParseModeHTML,
-				ReplyMarkup: v.markup,
+				ChatID:    m.Chat.ID,
+				MessageID: m.ID,
+				Caption:   v.text,
+				ParseMode: models.ParseModeHTML,
 			}); eErr != nil && !messageNotModified(eErr) {
 				h.logger.WarnContext(ctx, "не удалось обновить профиль", ErrorAttrs(eErr, "event", "edit_profile_failed", "user_id", userID)...)
 			}
 			return
 		}
 		if _, eErr := b.EditMessageText(ctx, &bot.EditMessageTextParams{
-			ChatID:      m.Chat.ID,
-			MessageID:   m.ID,
-			Text:        v.text,
-			ParseMode:   models.ParseModeHTML,
-			ReplyMarkup: v.markup,
+			ChatID:    m.Chat.ID,
+			MessageID: m.ID,
+			Text:      v.text,
+			ParseMode: models.ParseModeHTML,
 		}); eErr != nil && !messageNotModified(eErr) {
 			h.logger.WarnContext(ctx, "не удалось обновить профиль", ErrorAttrs(eErr, "event", "edit_profile_failed", "user_id", userID)...)
 		}

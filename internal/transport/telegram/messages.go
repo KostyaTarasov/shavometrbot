@@ -182,6 +182,8 @@ type texts struct {
 	btnPublicNameOn         string
 	btnPublicNameOff        string
 	btnBackProfile          string
+	btnBackMain             string
+	backToMainText          string
 	btnMap                  string
 	btnPlacesMap            string
 	btnWalk                 string
@@ -443,11 +445,13 @@ var locales = map[domain.Lang]texts{
 		btnAllDishesFmt:        "🍽 Все блюда (%d)",
 		btnSavePlace:           "Сохранить",
 		btnSavedPlace:          "✓ Сохранено",
-		btnMyRatings:           "Мои оценки",
-		btnOpenSaved:           "Сохранённые",
-		btnPublicNameOn:        "🧭 Показывать моё имя",
-		btnPublicNameOff:       "🙈 Скрыть моё имя",
+		btnMyRatings:           "📋 Оценки",
+		btnOpenSaved:           "🔖 Сохранено",
+		btnPublicNameOn:        "👁 Имя: вкл",
+		btnPublicNameOff:       "🙈 Имя: выкл",
 		btnBackProfile:         "← В профиль",
+		btnBackMain:            "← Назад",
+		backToMainText:         "Главное меню",
 		btnMap:                 "🗺 На карте",
 		btnPlacesMap:           "🗺 Карта мест",
 		btnWalk:                "🚶 Пешком",
@@ -730,11 +734,13 @@ var locales = map[domain.Lang]texts{
 		btnAllDishesFmt:        "🍽 All dishes (%d)",
 		btnSavePlace:           "Save",
 		btnSavedPlace:          "✓ Saved",
-		btnMyRatings:           "My ratings",
-		btnOpenSaved:           "Saved",
-		btnPublicNameOn:        "🧭 Show my name",
-		btnPublicNameOff:       "🙈 Hide my name",
+		btnMyRatings:           "📋 Ratings",
+		btnOpenSaved:           "🔖 Saved",
+		btnPublicNameOn:        "👁 Name: on",
+		btnPublicNameOff:       "🙈 Name: off",
 		btnBackProfile:         "← Back to profile",
+		btnBackMain:            "← Back",
+		backToMainText:         "Main menu",
 		btnMap:                 "🗺 On map",
 		btnPlacesMap:           "🗺 Map of places",
 		btnWalk:                "🚶 Walking directions",
@@ -1017,11 +1023,13 @@ var locales = map[domain.Lang]texts{
 		btnAllDishesFmt:        "🍽 ყველა კერძი (%d)",
 		btnSavePlace:           "შენახვა",
 		btnSavedPlace:          "✓ შენახულია",
-		btnMyRatings:           "ჩემი შეფასებები",
-		btnOpenSaved:           "შენახული",
-		btnPublicNameOn:        "🧭 სახელის ჩვენება",
-		btnPublicNameOff:       "🙈 სახელის დამალვა",
+		btnMyRatings:           "📋 შეფასებები",
+		btnOpenSaved:           "🔖 შენახული",
+		btnPublicNameOn:        "👁 სახელი ✓",
+		btnPublicNameOff:       "🙈 სახელი ✕",
 		btnBackProfile:         "← პროფილზე",
+		btnBackMain:            "← უკან",
+		backToMainText:         "მთავარი მენიუ",
 		btnMap:                 "🗺 რუკაზე",
 		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
 		btnWalk:                "🚶 ფეხით მისვლა",
@@ -1233,60 +1241,60 @@ func tr(lang domain.Lang) texts {
 	return locales[domain.LangRU]
 }
 
-func isCitiesButton(text string) bool {
+func isLocaleButton(text string, pick func(texts) string) bool {
 	for _, t := range locales {
-		if text == t.btnChooseCity {
+		if text == pick(t) {
 			return true
 		}
 	}
 	return false
+}
+
+func isCitiesButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnChooseCity })
 }
 
 func isTopButton(text string) bool {
-	for _, t := range locales {
-		if text == t.btnTop {
-			return true
-		}
-	}
-	return false
+	return isLocaleButton(text, func(t texts) string { return t.btnTop })
 }
 
 func isAddButton(text string) bool {
-	for _, t := range locales {
-		if text == t.btnAdd {
-			return true
-		}
-	}
-	return false
+	return isLocaleButton(text, func(t texts) string { return t.btnAdd })
 }
 
 func isLangButton(text string) bool {
-	for _, t := range locales {
-		if text == t.btnLang {
-			return true
-		}
-	}
-	return false
+	return isLocaleButton(text, func(t texts) string { return t.btnLang })
 }
 
 func isProfileButton(text string) bool {
-	for _, t := range locales {
-		if text == t.btnProfile {
-			return true
-		}
-	}
-	return false
+	return isLocaleButton(text, func(t texts) string { return t.btnProfile })
+}
+
+func isMyRatingsButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnMyRatings })
+}
+
+func isSavedButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnOpenSaved })
+}
+
+func isPublicNameButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnPublicNameOn }) ||
+		isLocaleButton(text, func(t texts) string { return t.btnPublicNameOff })
+}
+
+func isMyCityButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnMyCity })
+}
+
+func isBackMainButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnBackMain })
 }
 
 func isNearbyButton(text string) bool {
-	return text == tr(domain.LangRU).btnNearby || text == tr(domain.LangEN).btnNearby || text == tr(domain.LangKA).btnNearby
+	return isLocaleButton(text, func(t texts) string { return t.btnNearby })
 }
 
 func isCancelButton(text string) bool {
-	for _, t := range locales {
-		if text == t.btnCancel {
-			return true
-		}
-	}
-	return false
+	return isLocaleButton(text, func(t texts) string { return t.btnCancel })
 }

@@ -242,6 +242,15 @@ func (s *stubUsers) Stats(context.Context, int64) (domain.UserStats, error) {
 	return s.stats, nil
 }
 
+func (s *stubUsers) SetLang(_ context.Context, _ int64, raw string) (domain.Lang, error) {
+	lang, err := domain.ParseLang(raw)
+	if err != nil {
+		return "", err
+	}
+	s.lang = lang
+	return lang, nil
+}
+
 func (s *stubUsers) ResolveLang(_ context.Context, _ int64, code string) domain.Lang {
 	if s.lang != "" {
 		return s.lang
@@ -1172,6 +1181,10 @@ func TestHandlerProfilePicksMyCity(t *testing.T) {
 	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "q2", From: from, Data: "usec:1"}})
 	if cat.preferred != 1 {
 		t.Fatalf("город не сохранён: %d", cat.preferred)
+	}
+	calls = fb.listCalls()
+	if last := calls[len(calls)-1]; !strings.Contains(fmt.Sprint(last.body["reply_markup"]), tr(domain.LangRU).btnBackMain) {
+		t.Fatalf("после выбора города из профиля ожидалась нижняя панель профиля: %+v", last)
 	}
 }
 
@@ -2352,18 +2365,74 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 func TestHandlerProfileMenuButton(t *testing.T) {
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
 		fb := newFakeBotServer(t)
-		h := New(&stubUsers{lang: lang}, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-		h.Handle(t.Context(), fb.bot, &models.Update{
-			Message: &models.Message{
-				Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
-				From: &models.User{ID: 10},
-				Text: tr(lang).btnProfile,
+		users := &stubUsers{lang: lang}
+		cat := &stubCatalog{
+			places: []domain.Place{{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"}},
+			userRatings: []domain.UserRating{
+				{Place: true, ID: 5, Name: "Шаурма №1", Context: "Тбилиси", Score: 45},
+				{Place: true, ID: 6, Name: "Шаурма №2", Context: "Тбилиси", Score: 44},
 			},
-		})
-		calls := fb.listCalls()
-		if len(calls) != 1 || !strings.Contains(fmt.Sprintf("%+v", calls), `"myr"`) {
-			t.Fatalf("%s: кнопка меню не открыла профиль: %+v", lang, calls)
+			saved: map[int64]bool{5: true},
 		}
+		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		press := func(text string) apiCall {
+			before := len(fb.listCalls())
+			h.Handle(t.Context(), fb.bot, &models.Update{
+				Message: &models.Message{
+					Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+					From: &models.User{ID: 10},
+					Text: text,
+				},
+			})
+			calls := fb.listCalls()[before:]
+			if len(calls) != 1 {
+				t.Fatalf("%s (%q): ожидался 1 вызов API, получено %+v", lang, text, calls)
+			}
+			return calls[0]
+		}
+		trL := tr(lang)
+		profCall := press(trL.btnProfile)
+		if markup := fmt.Sprint(profCall.body["reply_markup"]); !strings.Contains(markup, trL.btnMyRatings) || !strings.Contains(markup, trL.btnBackMain) {
+			t.Fatalf("%s: кнопка меню не открыла нижнюю панель профиля: %+v", lang, profCall)
+		}
+		if call := press(trL.btnMyRatings); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") || !strings.Contains(fmt.Sprint(call.body["reply_markup"]), `"cmp"`) {
+			t.Fatalf("%s: кнопка оценок не показала список с переходом к сравнению: %+v", lang, call)
+		}
+		if call := press(trL.btnOpenSaved); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") {
+			t.Fatalf("%s: кнопка сохранённых не показала список: %+v", lang, call)
+		}
+		toggleCall := press(trL.btnPublicNameOff)
+		if !strings.Contains(fmt.Sprint(toggleCall.body["text"]), trL.toastPubNameOn) || !strings.Contains(fmt.Sprint(toggleCall.body["reply_markup"]), trL.btnPublicNameOn) {
+			t.Fatalf("%s: переключение имени должно обновлять кнопку на %q: %+v", lang, trL.btnPublicNameOn, toggleCall)
+		}
+		if call := press(trL.btnMyCity); !strings.Contains(fmt.Sprint(call.body["reply_markup"]), "usec:1") {
+			t.Fatalf("%s: кнопка города не открыла список выбора: %+v", lang, call)
+		}
+		if call := press(trL.btnLang); !strings.Contains(fmt.Sprint(call.body["reply_markup"]), "lang:ru:p") {
+			t.Fatalf("%s: кнопка языка в профиле должна помечать возврат в профиль: %+v", lang, call)
+		}
+		backCall := press(trL.btnBackMain)
+		if markup := fmt.Sprint(backCall.body["reply_markup"]); !strings.Contains(markup, trL.btnNearby) || !strings.Contains(markup, trL.btnProfile) {
+			t.Fatalf("%s: кнопка Назад не вернула главное меню: %+v", lang, backCall)
+		}
+	}
+
+	fb := newFakeBotServer(t)
+	h := New(&stubUsers{lang: domain.LangRU}, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_lang_prof", From: models.User{ID: 10}, Data: "lang:en:p"},
+	})
+	calls := fb.listCalls()
+	if last := calls[len(calls)-1]; !strings.Contains(fmt.Sprint(last.body["reply_markup"]), tr(domain.LangEN).btnBackMain) {
+		t.Fatalf("смена языка из профиля должна оставлять в нижней панели профиля на новом языке: %+v", last)
+	}
+	beforeCmdLang := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_lang_cmd", From: models.User{ID: 10}, Data: "lang:ru"},
+	})
+	cmdCalls := fb.listCalls()[beforeCmdLang:]
+	if last := cmdCalls[len(cmdCalls)-1]; !strings.Contains(fmt.Sprint(last.body["reply_markup"]), tr(domain.LangRU).btnNearby) {
+		t.Fatalf("смена языка через /lang должна возвращать главное меню: %+v", last)
 	}
 }
 
@@ -3151,8 +3220,8 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	first := openProfile()
 	if len(first) != 1 || first[0].method != "sendPhoto" || first[0].body["photo_filename"] != "logo.jpg" ||
 		!strings.Contains(fmt.Sprint(first[0].body["caption"]), "Твой профиль") ||
-		!strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), `"myr"`) {
-		t.Fatalf("первый показ профиля должен загрузить logo.jpg с подписью и кнопками: %+v", first)
+		!strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), tr(domain.LangRU).btnMyRatings) {
+		t.Fatalf("первый показ профиля должен загрузить logo.jpg с подписью и нижней клавиатурой: %+v", first)
 	}
 
 	second := openProfile()
@@ -3203,8 +3272,8 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	if len(toggleCalls) != 2 || toggleCalls[0].method != "answerCallbackQuery" ||
 		toggleCalls[1].method != "editMessageCaption" ||
 		!strings.Contains(fmt.Sprint(toggleCalls[1].body["caption"]), "включено") ||
-		!strings.Contains(fmt.Sprint(toggleCalls[1].body["reply_markup"]), `"pubname"`) {
-		t.Fatalf("переключение имени на фото-профиле должно обновлять editMessageCaption: %+v", toggleCalls)
+		toggleCalls[1].body["reply_markup"] != nil {
+		t.Fatalf("переключение имени на старом фото-профиле должно обновлять editMessageCaption без inline-кнопок: %+v", toggleCalls)
 	}
 
 	fb.mu.Lock()

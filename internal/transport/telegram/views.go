@@ -96,13 +96,34 @@ func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	}
 }
 
-func langView(lang domain.Lang) view {
+func profileMenu(lang domain.Lang, publicName bool) *models.ReplyKeyboardMarkup {
+	t := tr(lang)
+	pubBtn := t.btnPublicNameOff
+	if publicName {
+		pubBtn = t.btnPublicNameOn
+	}
+	return &models.ReplyKeyboardMarkup{
+		Keyboard: [][]models.KeyboardButton{
+			{{Text: pubBtn}, {Text: t.btnLang}, {Text: t.btnMyCity}},
+			{{Text: t.btnBackMain}, {Text: t.btnMyRatings}, {Text: t.btnOpenSaved}},
+		},
+		ResizeKeyboard:        true,
+		IsPersistent:          true,
+		InputFieldPlaceholder: t.searchPlaceholder,
+	}
+}
+
+func langView(lang domain.Lang, inProfile bool) view {
+	suffix := ""
+	if inProfile {
+		suffix = ":p"
+	}
 	return view{
 		text: tr(lang).askLangText,
 		markup: inline([]models.InlineKeyboardButton{
-			{Text: btnLangRU, CallbackData: "lang:ru"},
-			{Text: btnLangEN, CallbackData: "lang:en"},
-			{Text: btnLangKA, CallbackData: "lang:ka"},
+			{Text: btnLangRU, CallbackData: "lang:ru" + suffix},
+			{Text: btnLangEN, CallbackData: "lang:en" + suffix},
+			{Text: btnLangKA, CallbackData: "lang:ka" + suffix},
 		}),
 	}
 }
@@ -469,10 +490,8 @@ func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 	t := tr(lang)
 	pubState := t.pubNameOff
-	pubBtn := t.btnPublicNameOn
 	if prof.PublicName {
 		pubState = t.pubNameOn
-		pubBtn = t.btnPublicNameOff
 	}
 	level, nextMin := prof.Rank()
 	nextRank := ""
@@ -481,21 +500,8 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 	}
 	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatProfileBadges(lang, prof.Badges()), prof.RatingsCount, prof.PlacesAdded, prof.PioneeredCount, prof.SavedCount, pubState)
 	return view{
-		text: text,
-		markup: inline(
-			[]models.InlineKeyboardButton{
-				{Text: t.btnMyRatings, CallbackData: "myr"},
-				{Text: t.btnOpenSaved, CallbackData: "mys"},
-			},
-			button(t.btnComparePlaces, "cmp"),
-			[]models.InlineKeyboardButton{
-				{Text: pubBtn, CallbackData: "pubname"},
-			},
-			[]models.InlineKeyboardButton{
-				{Text: t.btnLang, CallbackData: "langmenu"},
-				{Text: t.btnMyCity, CallbackData: "mycity"},
-			},
-		),
+		text:   text,
+		markup: profileMenu(lang, prof.PublicName),
 	}
 }
 
@@ -596,16 +602,21 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 	}
 	lines := []string{t.myRatingsTitle, ""}
 	var rows [][]models.InlineKeyboardButton
+	ratedPlaces := 0
 	for _, r := range items {
 		prefix, cbPrefix := btnDishPrefix, "d:"
 		if r.Place {
 			prefix, cbPrefix = btnPlacePrefix, "p:"
+			ratedPlaces++
 		}
 		name := r.DisplayName(lang)
 		ctxName := r.DisplayContext(lang)
 		lines = append(lines, fmt.Sprintf(userRatingLine, prefix, html.EscapeString(name), html.EscapeString(ctxName), r.Score))
 		label := fmt.Sprintf("%s%s · %s ★%s", prefix, name, ctxName, r.Score)
 		rows = append(rows, button(label, cbPrefix+strconv.FormatInt(r.ID, 10)))
+	}
+	if ratedPlaces >= 2 {
+		rows = append([][]models.InlineKeyboardButton{button(t.btnComparePlaces, "cmp")}, rows...)
 	}
 	rows = append(rows, button(t.btnBackProfile, "me"))
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
