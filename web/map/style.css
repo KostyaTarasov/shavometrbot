@@ -45,8 +45,8 @@ main {
 h1, h2, p { margin: 0; }
 h1 { font-size: 1.5rem; line-height: 1.2; margin-bottom: 0.25rem; }
 h2 { font-size: 1.175rem; line-height: 1.3; }
-header p, .status, .location-status, .place-address, .range { color: var(--muted); font-size: 0.9rem; }
-.status, .location-status { margin-top: 0.65rem; }
+header p, .status, .place-address, .range { color: var(--muted); font-size: 0.9rem; }
+.status { margin-top: 0.65rem; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--location); outline-offset: 2px; }
@@ -165,7 +165,36 @@ button { cursor: pointer; }
 .actions .primary { border-color: transparent; color: var(--accent-text); background: var(--accent); }
 
 #list { margin-top: 0.65rem; border-top: 1px solid var(--border); }
-#list-title { padding-top: 0.65rem; font-size: 1rem; font-weight: 650; }
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.6rem;
+  padding-top: 0.65rem;
+}
+#list-title { font-size: 1rem; font-weight: 650; min-width: 0; }
+.sort-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.375rem;
+  padding: 0.35rem 0.72rem;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px #251c200d;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+.sort-btn:hover { border-color: color-mix(in srgb, var(--border) 60%, var(--text)); }
+.sort-btn:active { transform: scale(0.97); background: var(--background); }
+.sort-icon { width: 0.95rem; height: 0.95rem; color: var(--muted); flex-shrink: 0; }
 #pinned-list { margin-top: 0.55rem; }
 ul { margin: 0; padding: 0; list-style: none; }
 li { border-top: 1px solid var(--border); }

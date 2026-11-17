@@ -27,6 +27,7 @@
       route: 'Пешком', card: 'Карточка в боте', unrated: 'Пока без оценок',
       uncertain: 'Неизвестно, есть ли шаурма в меню', straight: 'по прямой', metres: 'м', kilometres: 'км',
       rate: 'Оценить', myRating: 'Моя оценка: ★ {score}', saving: 'Сохраняю…', ratingSaved: '✓ Сохранено',
+      deleting: 'Удаляю…', ratingDeleted: '✓ Оценка удалена',
       rateAuth: 'Сессия устарела. Открой карту заново из бота.', rateMissing: 'Заведение не найдено.',
       rateLimit: 'Достигнут дневной лимит оценок.', rateUnavailable: 'Не удалось сохранить оценку. Попробуй ещё раз.',
     },
@@ -48,6 +49,7 @@
       route: 'Walking directions', card: 'Open in the bot', unrated: 'Not yet rated',
       uncertain: 'Unknown whether shawarma is on the menu', straight: 'straight-line distance', metres: 'm', kilometres: 'km',
       rate: 'Rate', myRating: 'My rating: ★ {score}', saving: 'Saving…', ratingSaved: '✓ Saved',
+      deleting: 'Removing…', ratingDeleted: '✓ Rating removed',
       rateAuth: 'Session expired. Reopen the map from the bot.', rateMissing: 'Place not found.',
       rateLimit: 'Daily rating limit reached.', rateUnavailable: 'Could not save rating. Try again.',
     },
@@ -69,6 +71,7 @@
       route: 'ფეხით მარშრუტი', card: 'ბოტში გახსნა', unrated: 'ჯერ შეფასება არ აქვს',
       uncertain: 'უცნობია, არის თუ არა შაურმა მენიუში', straight: 'პირდაპირი მანძილი', metres: 'მ', kilometres: 'კმ',
       rate: 'შეფასება', myRating: 'ჩემი შეფასება: ★ {score}', saving: 'ინახება…', ratingSaved: '✓ შენახულია',
+      deleting: 'იშლება…', ratingDeleted: '✓ შეფასება წაიშალა',
       rateAuth: 'სესია ამოიწურა. გახსენი რუკა თავიდან ბოტიდან.', rateMissing: 'ობიექტი ვერ მოიძებნა.',
       rateLimit: 'დღიური შეფასებების ლიმიტი ამოიწურა.', rateUnavailable: 'შეფასების შენახვა ვერ მოხერხდა. სცადე კიდევ ერთხელ.',
     },
@@ -97,7 +100,7 @@
   let pinnedPlaces = []
   let unpinnedPlaces = []
   let sortIndex = 0
-  const sortModes = nearby ? ['distance', 'rating'] : ['rating', 'reviews']
+  let sortModes = nearby ? ['distance', 'rating', 'reviews'] : ['rating', 'reviews']
   const sortLabels = { distance: text.sortDistance, rating: text.sortRating, reviews: text.sortReviews }
   const countOf = place => place.count || 0
   const scoreOf = place => countOf(place) ? place.score : 0
@@ -138,9 +141,13 @@
     status.hidden = !value
   }
 
-  function setLocationStatus(value) {
-    $('location-status').textContent = value
-    $('location-status').hidden = !value
+  function distanceMetres(lat1, lon1, lat2, lon2) {
+    const rad = Math.PI / 180
+    const dLat = (lat2 - lat1) * rad
+    const dLon = (lon2 - lon1) * rad
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2
+    return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
   }
 
   function coordinate(lat, lon) {
@@ -293,7 +300,7 @@
 
   function sortList() {
     const order = sortIndex ? comparators[sortModes[sortIndex]] : () => 0
-    sortButton.textContent = sortLabels[sortModes[sortIndex]] + ' ↕'
+    $('sort-label').textContent = sortLabels[sortModes[sortIndex]]
     for (const [items, container] of [[pinnedPlaces, $('pinned-list')], [unpinnedPlaces, $('unpinned-list')]]) {
       for (const place of [...items].sort(order)) {
         const ref = placeRefs.get(place.id)
@@ -302,29 +309,34 @@
     }
   }
 
-  async function ratePlace(place, starScore) {
+  async function sendRating(place, starScore) {
     const initData = getInitData()
     if (!initData || ratingInFlight) return
+    const removing = starScore === 0
     ratingInFlight = true
     setRateDisabled(true)
     const feedback = $('rate-feedback')
     feedback.dataset.state = ''
-    feedback.textContent = text.saving
+    feedback.textContent = removing ? text.deleting : text.saving
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
     try {
-      const response = await fetch(new URL('./api/rate', location.href), {
-        method: 'POST',
+      const endpoint = new URL('./api/rate', location.href)
+      const options = {
+        method: removing ? 'DELETE' : 'POST',
         mode: 'same-origin',
         cache: 'no-store',
         credentials: 'omit',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Telegram-Init-Data': initData,
-        },
-        body: JSON.stringify({ place_id: place.id, score: starScore }),
+        headers: { 'X-Telegram-Init-Data': initData },
         signal: controller.signal,
-      })
+      }
+      if (removing) {
+        endpoint.search = new URLSearchParams({ place_id: place.id })
+      } else {
+        options.headers['Content-Type'] = 'application/json'
+        options.body = JSON.stringify({ place_id: place.id, score: starScore })
+      }
+      const response = await fetch(endpoint, options)
       if (!response.ok) {
         if (chosen?.id === place.id) {
           feedback.dataset.state = 'error'
@@ -335,7 +347,7 @@
       const updated = await response.json()
       if (Number.isInteger(updated?.score)) place.score = updated.score
       if (Number.isInteger(updated?.count)) place.count = updated.count
-      if (Number.isInteger(updated?.my_score)) place.my_score = updated.my_score
+      place.my_score = Number.isInteger(updated?.my_score) ? updated.my_score : 0
       if (typeof updated?.uncertain === 'boolean') place.uncertain = updated.uncertain
       const ref = placeRefs.get(place.id)
       if (ref) {
@@ -347,7 +359,7 @@
       if (chosen?.id === place.id) {
         select(place)
         feedback.dataset.state = 'saved'
-        feedback.textContent = text.ratingSaved
+        feedback.textContent = removing ? text.ratingDeleted : text.ratingSaved
       }
     } catch {
       if (chosen?.id === place.id) {
@@ -366,7 +378,7 @@
     if (!button || !chosen || ratingInFlight) return
     const starScore = Number(button.dataset.score)
     if (!Number.isInteger(starScore) || starScore < 10 || starScore > 50) return
-    ratePlace(chosen, starScore)
+    sendRating(chosen, chosen.my_score === starScore ? 0 : starScore)
   })
 
   sortButton.addEventListener('click', () => {
@@ -412,7 +424,6 @@
       map?.remove()
       map = undefined
       stage.hidden = true
-      setLocationStatus('')
       setStatus(text.mapError)
     }
     timer = setTimeout(failMap, 12000)
@@ -481,10 +492,29 @@
     }
   }
 
+  function applyUserLocation(value) {
+    if (!value || !coordinate(value.latitude, value.longitude)) return
+    let updatedDistance = false
+    for (const place of pinnedPlaces) {
+      if (Number.isFinite(place.distance_m)) continue
+      place.distance_m = distanceMetres(value.latitude, value.longitude, place.lat, place.lon)
+      updatedDistance = true
+      const ref = placeRefs.get(place.id)
+      if (ref) ref.listRange.textContent = formatRangeText(place, true)
+    }
+    if (!sortModes.includes('distance')) {
+      const currentMode = sortModes[sortIndex]
+      sortModes = ['rating', 'distance', 'reviews']
+      sortIndex = Math.max(0, sortModes.indexOf(currentMode))
+    }
+    if (updatedDistance && chosen && hasCoordinates(chosen)) select(chosen)
+  }
+
   function showPosition() {
     const activeMap = map
     const done = value => {
       if (activeMap !== map || !map || !value || !coordinate(value.latitude, value.longitude)) return
+      applyUserLocation(value)
       const point = [value.longitude, value.latitude]
       if (!map.getBounds().contains(point)) return
       if (!position) {
@@ -496,7 +526,6 @@
         position = new window.maplibregl.Marker({ element })
       }
       position.setLngLat(point).addTo(map)
-      setLocationStatus(text.here)
     }
     const manager = telegram()?.LocationManager
     if (telegram()?.isVersionAtLeast?.('8.0') && manager) {

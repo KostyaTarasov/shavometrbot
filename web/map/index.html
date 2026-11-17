@@ -22,7 +22,6 @@
       <div id="stage" class="stage" hidden>
         <div id="map" class="map" role="region"></div>
       </div>
-      <p id="location-status" class="location-status" role="status" hidden></p>
       <article id="selected" class="selected" aria-labelledby="place-name" hidden>
         <h2 id="place-name" tabindex="-1"></h2>
         <p id="place-address" class="place-address" hidden></p>
@@ -47,8 +46,15 @@
         </div>
       </article>
       <section id="list" aria-labelledby="list-title">
-        <h2 id="list-title"></h2>
-        <button id="sort" class="chip" type="button"></button>
+        <div class="list-head">
+          <h2 id="list-title"></h2>
+          <button id="sort" class="sort-btn" type="button">
+            <svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 3v10M5 3 2.75 5.25M5 3l2.25 2.25M11 13V3M11 13l-2.25-2.25M11 13l2.25-2.25"/>
+            </svg>
+            <span id="sort-label"></span>
+          </button>
+        </div>
         <ul id="pinned-list"></ul>
         <div id="unpinned" class="unpinned" hidden>
           <p id="unpinned-title" class="unpinned-title"></p>
