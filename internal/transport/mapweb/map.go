@@ -37,6 +37,7 @@ type userSource interface {
 type mapPlace struct {
 	ID        int64        `json:"id"`
 	Name      string       `json:"name"`
+	LatinName string       `json:"en_name,omitempty"`
 	Address   string       `json:"address,omitempty"`
 	Lat       *float64     `json:"lat,omitempty"`
 	Lon       *float64     `json:"lon,omitempty"`
@@ -314,6 +315,7 @@ func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[in
 		item := mapPlace{
 			ID:        place.ID,
 			Name:      place.Name,
+			LatinName: place.LatinName(),
 			Address:   place.Address,
 			Score:     place.Rating.Score,
 			MyScore:   myScores[place.ID],

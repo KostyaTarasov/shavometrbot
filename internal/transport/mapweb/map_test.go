@@ -43,7 +43,7 @@ func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []do
 	if id != 2 {
 		return domain.City{}, nil, domain.ErrNotFound
 	}
-	places := []domain.Place{{ID: 900, Name: "В каталоге, без точки"}}
+	places := []domain.Place{{ID: 900, Name: "В каталоге, без точки"}, {ID: 901, Name: "ფუდმენი", Aliases: []string{"Foodman"}}}
 	for id := int64(105); id > 0; id-- {
 		places = append(places, domain.Place{
 			ID: id, CityID: 2, Name: "Шаурма", Point: &domain.Point{Lat: 40.003, Lon: 45.004},
@@ -197,9 +197,10 @@ func TestMapAccessAndResponse(t *testing.T) {
 				}
 				return
 			}
-			if data.City != "Тбилиси" || len(data.Places) != 106 || data.Places[0].Score != 46 ||
+			if data.City != "Тбилиси" || len(data.Places) != 107 || data.Places[0].Score != 46 ||
 				data.Places[0].Lat == nil || *data.Places[0].Lat != 40.003 ||
 				data.Places[105].ID != 900 || data.Places[105].Lat != nil || data.Places[105].Lon != nil ||
+				data.Places[106].ID != 901 || data.Places[106].LatinName != "Foodman" ||
 				strings.Contains(res.Body.String(), "40.001") ||
 				strings.Contains(res.Body.String(), "Личное поле") {
 				t.Fatalf("incorrect map data: city=%q, count=%d", data.City, len(data.Places))

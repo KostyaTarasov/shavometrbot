@@ -264,7 +264,8 @@ func (s *Service) AddPlace(ctx context.Context, userID, cityID int64, name, addr
 	if err := s.canContribute(ctx, userID); err != nil {
 		return 0, err
 	}
-	return s.repo.AddPlace(ctx, domain.Place{CityID: cityID, Name: name, Address: address, Point: p}, userID, s.now())
+	aliases := domain.TransliterateAliases(name, nil, maxNameLen)
+	return s.repo.AddPlace(ctx, domain.Place{CityID: cityID, Name: name, Aliases: aliases, Address: address, Point: p}, userID, s.now())
 }
 
 func (s *Service) SimilarPlaces(ctx context.Context, cityID int64, name, address string, p *domain.Point) ([]domain.Place, error) {
@@ -331,7 +332,7 @@ func cleanOSMAliases(name string, aliases []string) []string {
 			seen[key] = true
 		}
 	}
-	return cleaned
+	return domain.TransliterateAliases(name, cleaned, maxNameLen)
 }
 
 func (s *Service) PrepareDish(ctx context.Context, placeID int64, name string) (string, *domain.Dish, error) {

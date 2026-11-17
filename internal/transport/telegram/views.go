@@ -408,12 +408,13 @@ func searchViews(lang domain.Lang, query string, places []domain.Place, dishes [
 	}
 	if len(places) > 0 {
 		for _, p := range places {
+			displayName := p.DisplayName(lang)
 			city := html.EscapeString(truncateUTF8Bytes(p.CityName, 600))
-			line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(p.Name), city)
-			label := btnPlacePrefix + p.Name + " · " + p.CityName
+			line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(displayName), city)
+			label := btnPlacePrefix + displayName + " · " + p.CityName
 			if p.Rating.Count > 0 {
-				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), city, ratingBadge(lang, p.Rating))
-				label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
+				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(displayName), city, ratingBadge(lang, p.Rating))
+				label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, displayName, p.CityName, p.Rating.Score)
 			}
 			if p.NeedsShawarmaConfirmation() {
 				line += listSubSep + t.osmShawarmaUncertain
@@ -423,8 +424,9 @@ func searchViews(lang domain.Lang, query string, places []domain.Place, dishes [
 	}
 	if len(dishes) > 0 {
 		for _, d := range dishes {
-			line := fmt.Sprintf(searchDishLine, html.EscapeString(dishLineSummary(lang, d)), html.EscapeString(d.PlaceName), html.EscapeString(truncateUTF8Bytes(d.CityName, 600)))
-			add(t.dishesTitle, line, btnDishPrefix+dishSummary(d)+" · "+d.PlaceName, "d:"+strconv.FormatInt(d.ID, 10))
+			placeName := d.DisplayPlaceName(lang)
+			line := fmt.Sprintf(searchDishLine, html.EscapeString(dishLineSummary(lang, d)), html.EscapeString(placeName), html.EscapeString(truncateUTF8Bytes(d.CityName, 600)))
+			add(t.dishesTitle, line, btnDishPrefix+dishSummary(d)+" · "+placeName, "d:"+strconv.FormatInt(d.ID, 10))
 		}
 	}
 	return append(messages, view{text: strings.Join(lines, "\n"), markup: inline(rows...)})
@@ -448,11 +450,12 @@ func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 	lines := []string{t.savedPlacesTitle, ""}
 	var rows [][]models.InlineKeyboardButton
 	for _, p := range places {
-		line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(p.Name), html.EscapeString(p.CityName))
-		label := btnPlacePrefix + p.Name + " · " + p.CityName
+		displayName := p.DisplayName(lang)
+		line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(displayName), html.EscapeString(p.CityName))
+		label := btnPlacePrefix + displayName + " · " + p.CityName
 		if p.Rating.Count > 0 {
-			line = fmt.Sprintf(searchPlaceRated, html.EscapeString(p.Name), html.EscapeString(p.CityName), ratingBadge(lang, p.Rating))
-			label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, p.Name, p.CityName, p.Rating.Score)
+			line = fmt.Sprintf(searchPlaceRated, html.EscapeString(displayName), html.EscapeString(p.CityName), ratingBadge(lang, p.Rating))
+			label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, displayName, p.CityName, p.Rating.Score)
 		}
 		if p.NeedsShawarmaConfirmation() {
 			line += listSubSep + t.osmShawarmaUncertain
@@ -545,17 +548,19 @@ func placeComparisonView(lang domain.Lang, a, b domain.UserRating) view {
 	idA := strconv.FormatInt(a.ID, 10)
 	idB := strconv.FormatInt(b.ID, 10)
 	version := domain.ComparisonVersion(a, b)
+	nameA := a.DisplayName(lang)
+	nameB := b.DisplayName(lang)
 	lines := []string{
 		t.compareTitle,
 		"",
-		fmt.Sprintf(comparePlaceLine, 1, html.EscapeString(a.Name), html.EscapeString(a.Context), a.Score),
-		fmt.Sprintf(comparePlaceLine, 2, html.EscapeString(b.Name), html.EscapeString(b.Context), b.Score),
+		fmt.Sprintf(comparePlaceLine, 1, html.EscapeString(nameA), html.EscapeString(a.Context), a.Score),
+		fmt.Sprintf(comparePlaceLine, 2, html.EscapeString(nameB), html.EscapeString(b.Context), b.Score),
 	}
 	return view{
 		text: strings.Join(lines, "\n"),
 		markup: inline(
-			button(fmt.Sprintf(compareChoiceBtnFmt, a.Name, a.Score), "cmw:"+idA+":"+idB+":"+version),
-			button(fmt.Sprintf(compareChoiceBtnFmt, b.Name, b.Score), "cmw:"+idB+":"+idA+":"+version),
+			button(fmt.Sprintf(compareChoiceBtnFmt, nameA, a.Score), "cmw:"+idA+":"+idB+":"+version),
+			button(fmt.Sprintf(compareChoiceBtnFmt, nameB, b.Score), "cmw:"+idB+":"+idA+":"+version),
 			button(t.btnCompareTieNext, "cmn:"+idA+":"+idB),
 			button(t.btnBackProfile, "me"),
 		),
@@ -569,8 +574,8 @@ func placeComparisonSavedView(lang domain.Lang, winner, loser domain.UserRating)
 	lines := []string{
 		t.compareSavedTitle,
 		"",
-		fmt.Sprintf(compareWinnerLine, html.EscapeString(winner.Name), html.EscapeString(winner.Context), winner.Score),
-		fmt.Sprintf(compareLoserLine, html.EscapeString(loser.Name), html.EscapeString(loser.Context), loser.Score),
+		fmt.Sprintf(compareWinnerLine, html.EscapeString(winner.DisplayName(lang)), html.EscapeString(winner.Context), winner.Score),
+		fmt.Sprintf(compareLoserLine, html.EscapeString(loser.DisplayName(lang)), html.EscapeString(loser.Context), loser.Score),
 	}
 	return view{
 		text: strings.Join(lines, "\n"),
@@ -596,8 +601,10 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 		if r.Place {
 			prefix, cbPrefix = btnPlacePrefix, "p:"
 		}
-		lines = append(lines, fmt.Sprintf(userRatingLine, prefix, html.EscapeString(r.Name), html.EscapeString(r.Context), r.Score))
-		label := fmt.Sprintf("%s%s · %s ★%s", prefix, r.Name, r.Context, r.Score)
+		name := r.DisplayName(lang)
+		ctxName := r.DisplayContext(lang)
+		lines = append(lines, fmt.Sprintf(userRatingLine, prefix, html.EscapeString(name), html.EscapeString(ctxName), r.Score))
+		label := fmt.Sprintf("%s%s · %s ★%s", prefix, name, ctxName, r.Score)
 		rows = append(rows, button(label, cbPrefix+strconv.FormatInt(r.ID, 10)))
 	}
 	rows = append(rows, button(t.btnBackProfile, "me"))
@@ -611,7 +618,7 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 		where += ", " + p.Address
 	}
 	lines := []string{
-		fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
+		fmt.Sprintf(placeCardTitle, html.EscapeString(p.DisplayName(lang))),
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
 		ratingText(lang, p.Rating, p.LastRatedAt),
 	}
@@ -681,7 +688,7 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 func placeModerationView(lang domain.Lang, p domain.Place) view {
 	t := tr(lang)
 	id := strconv.FormatInt(p.ID, 10)
-	lines, _ := appendReviews(lang, []string{fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)), t.btnModeration}, p.Reviews)
+	lines, _ := appendReviews(lang, []string{fmt.Sprintf(placeCardTitle, html.EscapeString(p.DisplayName(lang))), t.btnModeration}, p.Reviews)
 	rows := [][]models.InlineKeyboardButton{
 		{
 			{Text: t.btnHide, CallbackData: "hpask:" + id, Style: btnStyleDanger},
@@ -697,20 +704,21 @@ func placeModerationView(lang domain.Lang, p domain.Place) view {
 func placeActionsView(lang domain.Lang, botUsername string, p domain.Place, myScore domain.Score) view {
 	t := tr(lang)
 	id := strconv.FormatInt(p.ID, 10)
+	displayName := p.DisplayName(lang)
 	rows := [][]models.InlineKeyboardButton{button(t.btnRateLater, "rm:"+id)}
 	if myScore > 0 {
 		rows[0] = myRatingButtons(lang, "rvp:"+id, "xpask:"+id)
 	}
-	shareText := fmt.Sprintf(sharePlaceText, p.Name, p.CityName)
+	shareText := fmt.Sprintf(sharePlaceText, displayName, p.CityName)
 	if p.Rating.Count > 0 {
-		shareText = fmt.Sprintf(sharePlaceRated, p.Name, p.CityName, p.Rating.Score)
+		shareText = fmt.Sprintf(sharePlaceRated, displayName, p.CityName, p.Rating.Score)
 	}
 	mapLinks := []models.InlineKeyboardButton{
 		{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)},
 		{Text: t.btnYandexReviews, URL: yandexMapsURLForPlace(p)},
 	}
 	return view{
-		text: fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
+		text: fmt.Sprintf(placeCardTitle, html.EscapeString(displayName)),
 		markup: inline(append(rows,
 			mapLinks,
 			[]models.InlineKeyboardButton{
@@ -730,7 +738,7 @@ func yandexReviewsEditView(lang domain.Lang, p domain.Place) view {
 	}
 	return view{
 		text: strings.Join([]string{
-			fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
+			fmt.Sprintf(placeCardTitle, html.EscapeString(p.DisplayName(lang))),
 			fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
 			t.askYandexReviewsText,
 		}, "\n"),
@@ -746,7 +754,7 @@ func dishView(lang domain.Lang, d domain.Dish, myScore domain.Score, admin, inli
 	}
 	lines := []string{
 		fmt.Sprintf(dishCardTitle, html.EscapeString(title)),
-		fmt.Sprintf(dishCardPlace, html.EscapeString(d.PlaceName)),
+		fmt.Sprintf(dishCardPlace, html.EscapeString(d.DisplayPlaceName(lang))),
 		ratingText(lang, d.Rating, d.LastRatedAt),
 	}
 	if d.Price != nil && d.PriceUpdatedAt != nil && !d.PriceUpdatedAt.IsZero() {
@@ -811,7 +819,7 @@ func dishActionsView(lang domain.Lang, botUsername string, d domain.Dish, myScor
 		markup: inline(append(rows,
 			button(priceLabel, "up:"+id),
 			[]models.InlineKeyboardButton{
-				shareButton(lang, botUsername, string(domain.DeepLinkDish), d.ID, fmt.Sprintf(shareDishText, dishSummary(d), d.PlaceName)),
+				shareButton(lang, botUsername, string(domain.DeepLinkDish), d.ID, fmt.Sprintf(shareDishText, dishSummary(d), d.DisplayPlaceName(lang))),
 				{Text: t.btnReport, CallbackData: "fgd:" + id},
 			},
 			button(t.btnBackDishCard, "d:"+id),
@@ -827,9 +835,10 @@ const (
 func placeDishesView(lang domain.Lang, p domain.Place, dishes []domain.Dish, page int) view {
 	t := tr(lang)
 	id := strconv.FormatInt(p.ID, 10)
+	displayName := p.DisplayName(lang)
 	if len(dishes) == 0 {
 		return view{
-			text:   fmt.Sprintf(t.placeDishesTitle, html.EscapeString(p.Name)) + t.dishesEmpty,
+			text:   fmt.Sprintf(t.placeDishesTitle, html.EscapeString(displayName)) + t.dishesEmpty,
 			markup: inline(button(t.btnAddDish, "ad:"+id), button(t.btnBack, "p:"+id)),
 		}
 	}
@@ -845,7 +854,7 @@ func placeDishesView(lang domain.Lang, p domain.Place, dishes []domain.Dish, pag
 	if end > len(dishes) {
 		end = len(dishes)
 	}
-	header := fmt.Sprintf(t.placeDishesTitle, html.EscapeString(p.Name))
+	header := fmt.Sprintf(t.placeDishesTitle, html.EscapeString(displayName))
 	if pages > 1 {
 		header += fmt.Sprintf(pageHeaderSuffix, page+1, pages)
 	}
@@ -917,7 +926,7 @@ func reminderSetView(lang domain.Lang, p domain.Place, morning bool) view {
 		text = t.reminderSetMorningText
 	}
 	return view{
-		text:   fmt.Sprintf(text, html.EscapeString(p.Name)),
+		text:   fmt.Sprintf(text, html.EscapeString(p.DisplayName(lang))),
 		markup: inline(button(t.btnCancelReminder, "rmx:"+strconv.FormatInt(p.ID, 10))),
 	}
 }
@@ -1141,9 +1150,10 @@ func mergeView(lang domain.Lang, source domain.Place, places []domain.Place) vie
 		if p.ID == source.ID {
 			continue
 		}
-		label := p.Name
+		displayName := p.DisplayName(lang)
+		label := displayName
 		if p.Rating.Count > 0 {
-			label = fmt.Sprintf("%s ★%s", p.Name, p.Rating.Score)
+			label = fmt.Sprintf("%s ★%s", displayName, p.Rating.Score)
 		}
 		rows = append(rows, button(label, "mto:"+sourceID+":"+strconv.FormatInt(p.ID, 10)))
 	}
@@ -1151,23 +1161,25 @@ func mergeView(lang domain.Lang, source domain.Place, places []domain.Place) vie
 		return view{text: t.mergeNoTargetsText, markup: inline(button(t.btnBack, "p:"+sourceID))}
 	}
 	rows = append(rows, button(t.btnCancel, "p:"+sourceID))
-	return view{text: fmt.Sprintf(t.askMergeTargetText, html.EscapeString(source.Name)), markup: inline(rows...)}
+	return view{text: fmt.Sprintf(t.askMergeTargetText, html.EscapeString(source.DisplayName(lang))), markup: inline(rows...)}
 }
 
 func duplicatePlacesView(lang domain.Lang, name string, city domain.City, address string, candidates []domain.Place, draftID string) view {
 	t := tr(lang)
-	lines := []string{fmt.Sprintf(t.publishPlaceText, html.EscapeString(name), html.EscapeString(city.Name))}
+	displayInput := domain.Place{Name: name}.DisplayName(lang)
+	lines := []string{fmt.Sprintf(t.publishPlaceText, html.EscapeString(displayInput), html.EscapeString(city.Name))}
 	if address != "" {
 		lines = append(lines, html.EscapeString(address))
 	}
 	if len(candidates) > 0 {
-		lines = append(lines, "", fmt.Sprintf(t.duplicatePlacesText, html.EscapeString(name)), "")
+		lines = append(lines, "", fmt.Sprintf(t.duplicatePlacesText, html.EscapeString(displayInput)), "")
 	}
 	var rows [][]models.InlineKeyboardButton
 	for i, p := range candidates {
-		line := fmt.Sprintf(t.placeLineUnrated, i+1, html.EscapeString(p.Name))
+		displayCandidate := p.DisplayName(lang)
+		line := fmt.Sprintf(t.placeLineUnrated, i+1, html.EscapeString(displayCandidate))
 		if p.Rating.Count > 0 {
-			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(p.Name), ratingBadge(lang, p.Rating))
+			line = fmt.Sprintf(placeLineRated, i+1, html.EscapeString(displayCandidate), ratingBadge(lang, p.Rating))
 		}
 		if p.Distance > 0 {
 			line += fmt.Sprintf(distanceSuffix, distance(lang, p.Distance))
@@ -1177,7 +1189,7 @@ func duplicatePlacesView(lang domain.Lang, name string, city domain.City, addres
 		}
 		lines = append(lines, line)
 		btn := models.InlineKeyboardButton{
-			Text:         fmt.Sprintf(t.btnDupMatchPrefix, p.Name),
+			Text:         fmt.Sprintf(t.btnDupMatchPrefix, displayCandidate),
 			CallbackData: "dupopen:" + strconv.FormatInt(p.ID, 10),
 		}
 		if len(candidates) == 1 {
@@ -1301,7 +1313,7 @@ func rateCompareStepView(lang domain.Lang, placeID int64, placeName string, pivo
 	sameData := fmt.Sprintf("rps:%s:%d", idStr, pivot.Score)
 	worseData := fmt.Sprintf("rcm:%s:%d:%d:%d", idStr, low, worseHigh, worseStep)
 	return view{
-		text: fmt.Sprintf(t.rateCompareAskText, html.EscapeString(placeName), html.EscapeString(pivot.Name), html.EscapeString(pivot.Context), pivot.Score),
+		text: fmt.Sprintf(t.rateCompareAskText, html.EscapeString(placeName), html.EscapeString(pivot.DisplayName(lang)), html.EscapeString(pivot.Context), pivot.Score),
 		markup: inline(
 			button(t.btnCompareBetter, betterData),
 			button(fmt.Sprintf(t.btnCompareSameFmt, pivot.Score), sameData),

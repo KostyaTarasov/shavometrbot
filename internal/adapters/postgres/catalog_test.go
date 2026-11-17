@@ -582,7 +582,7 @@ func TestCatalogQueries(t *testing.T) {
 		t.Fatalf("повторный импорт OSM: %v, %v", ok, err)
 	}
 	updatedAlias, err := s.SearchPlaces(ctx, item.Aliases[0], 0, prior, 10)
-	if err != nil || len(updatedAlias) != 1 || updatedAlias[0].ID != osm.ID || updatedAlias[0].NeedsShawarmaConfirmation() {
+	if err != nil || len(updatedAlias) != 1 || updatedAlias[0].ID != osm.ID || updatedAlias[0].NeedsShawarmaConfirmation() || len(updatedAlias[0].Aliases) != 1 || updatedAlias[0].Aliases[0] != item.Aliases[0] {
 		t.Fatalf("поиск по обновлённому названию: %+v, %v", updatedAlias, err)
 	}
 	if outdated, err := s.SearchPlaces(ctx, "wrap spot", 0, prior, 10); err != nil || len(outdated) != 0 {

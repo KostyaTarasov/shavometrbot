@@ -625,7 +625,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			return
 		}
 		h.setDialog(ctx, userID, domain.Dialog{Step: domain.StepDishName, TargetID: place.ID})
-		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishNameText, html.EscapeString(place.Name)), markup: stepKeyboard(lang, t.phDishName)})
+		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askDishNameText, html.EscapeString(place.DisplayName(lang))), markup: stepKeyboard(lang, t.phDishName)})
 	case "up":
 		dish, err := h.catalog.Dish(ctx, id)
 		if err != nil {
@@ -640,7 +640,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.startRate(ctx, b, userID, lang, true, place.ID, place.Name)
+		h.startRate(ctx, b, userID, lang, true, place.ID, place.DisplayName(lang))
 	case "rd":
 		dish, err := h.catalog.Dish(ctx, id)
 		if err != nil {
@@ -675,7 +675,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.send(ctx, b, userID, deleteRatingConfirmView(lang, true, place.ID, place.Name))
+		h.send(ctx, b, userID, deleteRatingConfirmView(lang, true, place.ID, place.DisplayName(lang)))
 	case "xdask":
 		dish, err := h.catalog.Dish(ctx, id)
 		if err != nil {
@@ -735,7 +735,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 					h.fail(ctx, b, userID, lang, err)
 					return
 				}
-				h.send(ctx, b, userID, reportReasonsView(lang, true, place.ID, place.Name))
+				h.send(ctx, b, userID, reportReasonsView(lang, true, place.ID, place.DisplayName(lang)))
 				return
 			}
 			dish, err := h.catalog.Dish(ctx, id)
@@ -794,7 +794,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 			h.fail(ctx, b, userID, lang, err)
 			return
 		}
-		h.send(ctx, b, userID, hideConfirmView(lang, true, place.ID, place.Name))
+		h.send(ctx, b, userID, hideConfirmView(lang, true, place.ID, place.DisplayName(lang)))
 	case "hdask":
 		dish, err := h.catalog.Dish(ctx, id)
 		if err != nil {
@@ -1134,9 +1134,9 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 			placeCard, hasPlace = p, true
 			if p.ID != id {
 				id = p.ID
-				name = p.Name
 				myScore, _ = h.catalog.UserPlaceScore(ctx, userID, p.ID)
 			}
+			name = p.DisplayName(lang)
 		}
 		_, canCompare, _ = h.catalog.PickPlacePivot(ctx, userID, id, domain.MinScore, domain.MaxScore)
 	}
@@ -1193,6 +1193,7 @@ func (h *Handler) onRateCompare(ctx context.Context, b *bot.Bot, q *models.Callb
 		return
 	}
 	h.reset(ctx, userID)
+	displayName := place.DisplayName(lang)
 	if step < maxCompareSteps && low < high {
 		pivot, found, pErr := h.catalog.PickPlacePivot(ctx, userID, place.ID, low, high)
 		if pErr != nil {
@@ -1200,19 +1201,19 @@ func (h *Handler) onRateCompare(ctx context.Context, b *bot.Bot, q *models.Callb
 			return
 		}
 		if found {
-			h.updateRateText(ctx, b, q, rateCompareStepView(lang, place.ID, place.Name, pivot, low, high, step), false)
+			h.updateRateText(ctx, b, q, rateCompareStepView(lang, place.ID, displayName, pivot, low, high, step), false)
 			return
 		}
 		if step == 0 {
 			if m := q.Message.Message; m != nil && m.Widget == nil && m.Text != "" {
-				h.updateRateText(ctx, b, q, rateView(lang, place.Name, "p", place.ID, h.userTargetScore(ctx, userID, true, place.ID), false), false)
+				h.updateRateText(ctx, b, q, rateView(lang, displayName, "p", place.ID, h.userTargetScore(ctx, userID, true, place.ID), false), false)
 				return
 			}
-			h.promptRate(ctx, b, userID, lang, true, place.ID, place.Name)
+			h.promptRate(ctx, b, userID, lang, true, place.ID, displayName)
 			return
 		}
 	}
-	h.updateRateText(ctx, b, q, rateCompareResultView(lang, place.ID, place.Name, low, high), false)
+	h.updateRateText(ctx, b, q, rateCompareResultView(lang, place.ID, displayName, low, high), false)
 }
 
 func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reason domain.ReportReason) {
@@ -1225,8 +1226,8 @@ func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang dom
 		h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", "place", "target_id", p.ID, "reason", string(reason), "is_new", fresh)
 		h.send(ctx, b, userID, view{text: tr(lang).reportSavedText})
 		if fresh {
-			h.notifyAdmins(ctx, b, true, p.ID, func(at texts) string {
-				return fmt.Sprintf(at.modReportPlaceText, html.EscapeString(p.Name), html.EscapeString(p.CityName), html.EscapeString(reportReasonLabel(at, reason)))
+			h.notifyAdmins(ctx, b, true, p.ID, func(adminLang domain.Lang, at texts) string {
+				return fmt.Sprintf(at.modReportPlaceText, html.EscapeString(p.DisplayName(adminLang)), html.EscapeString(p.CityName), html.EscapeString(reportReasonLabel(at, reason)))
 			})
 		}
 		return
@@ -1239,8 +1240,8 @@ func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	h.logger.InfoContext(ctx, "отправлена жалоба", "event", "report_submitted", "user_id", userID, "target", "dish", "target_id", d.ID, "reason", string(reason), "is_new", fresh)
 	h.send(ctx, b, userID, view{text: tr(lang).reportSavedText})
 	if fresh {
-		h.notifyAdmins(ctx, b, false, d.ID, func(at texts) string {
-			return fmt.Sprintf(at.modReportDishText, html.EscapeString(d.Name), html.EscapeString(d.PlaceName), html.EscapeString(reportReasonLabel(at, reason)))
+		h.notifyAdmins(ctx, b, false, d.ID, func(adminLang domain.Lang, at texts) string {
+			return fmt.Sprintf(at.modReportDishText, html.EscapeString(d.Name), html.EscapeString(d.DisplayPlaceName(adminLang)), html.EscapeString(reportReasonLabel(at, reason)))
 		})
 	}
 }
@@ -1315,8 +1316,8 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.showPlace(ctx, b, userID, lang, id)
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 	cleanName := strings.Join(strings.Fields(name), " ")
-	h.notifyAdmins(ctx, b, true, id, func(t texts) string {
-		return fmt.Sprintf(t.modNewPlaceText, html.EscapeString(cleanName), html.EscapeString(d.City.Name))
+	h.notifyAdmins(ctx, b, true, id, func(adminLang domain.Lang, t texts) string {
+		return fmt.Sprintf(t.modNewPlaceText, html.EscapeString(domain.Place{Name: cleanName}.DisplayName(adminLang)), html.EscapeString(d.City.Name))
 	})
 }
 
@@ -1398,14 +1399,14 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	if freshPhoto {
 		if place {
 			if p, _, err := h.catalog.Place(ctx, id); err == nil {
-				h.notifyAdmins(ctx, b, true, p.ID, func(t texts) string {
-					return fmt.Sprintf(t.modPhotoPlaceText, html.EscapeString(p.Name), html.EscapeString(p.CityName))
+				h.notifyAdmins(ctx, b, true, p.ID, func(adminLang domain.Lang, t texts) string {
+					return fmt.Sprintf(t.modPhotoPlaceText, html.EscapeString(p.DisplayName(adminLang)), html.EscapeString(p.CityName))
 				})
 			}
 		} else {
 			if d, err := h.catalog.Dish(ctx, id); err == nil {
-				h.notifyAdmins(ctx, b, false, d.ID, func(t texts) string {
-					return fmt.Sprintf(t.modPhotoDishText, html.EscapeString(d.Name), html.EscapeString(d.PlaceName))
+				h.notifyAdmins(ctx, b, false, d.ID, func(adminLang domain.Lang, t texts) string {
+					return fmt.Sprintf(t.modPhotoDishText, html.EscapeString(d.Name), html.EscapeString(d.DisplayPlaceName(adminLang)))
 				})
 			}
 		}
@@ -1458,20 +1459,21 @@ func (h *Handler) isHandledReviewAlbum(userID int64, groupID string) bool {
 	return groupID != "" && h.reviewAlbums[userID] == groupID
 }
 
-func (h *Handler) notifyAdmins(ctx context.Context, b *bot.Bot, place bool, targetID int64, buildText func(texts) string) {
+func (h *Handler) notifyAdmins(ctx context.Context, b *bot.Bot, place bool, targetID int64, buildText func(domain.Lang, texts) string) {
 	cbPrefix := "d:"
 	if place {
 		cbPrefix = "p:"
 	}
 	cbData := cbPrefix + strconv.FormatInt(targetID, 10)
 	for _, adminID := range h.users.AdminIDs() {
-		t := tr(h.users.ResolveLang(ctx, adminID, "ru"))
+		adminLang := h.users.ResolveLang(ctx, adminID, "ru")
+		t := tr(adminLang)
 		btnText := t.btnModOpenDish
 		if place {
 			btnText = t.btnModOpenPlace
 		}
 		h.send(ctx, b, adminID, view{
-			text:   buildText(t),
+			text:   buildText(adminLang, t),
 			markup: inline([]models.InlineKeyboardButton{{Text: btnText, CallbackData: cbData, Style: btnStylePrimary}}),
 		})
 	}
@@ -1492,7 +1494,7 @@ func (h *Handler) showLocation(ctx context.Context, b *bot.Bot, userID int64, la
 			ChatID:    userID,
 			Latitude:  place.Point.Lat,
 			Longitude: place.Point.Lon,
-			Title:     place.Name,
+			Title:     place.DisplayName(lang),
 			Address:   place.Address,
 		}); err != nil {
 			h.logger.ErrorContext(ctx, "не удалось отправить точку заведения", ErrorAttrs(err, "event", "send_venue_failed", "user_id", userID)...)

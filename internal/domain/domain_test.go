@@ -142,3 +142,99 @@ func TestNewBadges(t *testing.T) {
 		}
 	}
 }
+
+func TestPlaceDisplayName(t *testing.T) {
+	tests := []struct {
+		name  string
+		place Place
+		lang  Lang
+		want  string
+	}{
+		{
+			name:  "грузинское название без алиасов на русском",
+			place: Place{Name: "შაურმა ბასა"},
+			lang:  LangRU,
+			want:  "შაურმა ბასა (Shaurma Basa)",
+		},
+		{
+			name:  "грузинское название без алиасов на английском",
+			place: Place{Name: "შაურმა ბასა"},
+			lang:  LangEN,
+			want:  "შაურმა ბასა (Shaurma Basa)",
+		},
+		{
+			name:  "грузинское название на грузинском без скобок",
+			place: Place{Name: "შაურმა ბასა", Aliases: []string{"Shaurma Basa"}},
+			lang:  LangKA,
+			want:  "შაურმა ბასა",
+		},
+		{
+			name:  "официальный OSM алиас важнее транслита",
+			place: Place{Name: "ფუდმენი", Aliases: []string{"Пудмени", "Foodman", "Pudmeni"}},
+			lang:  LangRU,
+			want:  "ფუდმენი (Foodman)",
+		},
+		{
+			name:  "латиница не получает пару",
+			place: Place{Name: "Marge", Aliases: []string{"მარგე"}},
+			lang:  LangRU,
+			want:  "Marge",
+		},
+		{
+			name:  "кириллица не получает пару",
+			place: Place{Name: "Марге", Aliases: []string{"Marge", "მარგე"}},
+			lang:  LangEN,
+			want:  "Марге",
+		},
+		{
+			name:  "смешанное название не дублируется",
+			place: Place{Name: "მაგდა (Magda)", Aliases: []string{"Magda"}},
+			lang:  LangRU,
+			want:  "მაგდა (Magda)",
+		},
+	}
+	for _, tt := range tests {
+		if got := tt.place.DisplayName(tt.lang); got != tt.want {
+			t.Errorf("%s: получено %q, ожидалось %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestTransliterateAliases(t *testing.T) {
+	tests := []struct {
+		name    string
+		inName  string
+		aliases []string
+		want    []string
+	}{
+		{
+			name:    "грузинское название добавляет латиницу и кириллицу",
+			inName:  "მარგე",
+			aliases: []string{"Marge"},
+			want:    []string{"Marge", "Марге"},
+		},
+		{
+			name:    "официальный английский остаётся первым перед транслитом",
+			inName:  "ფუდმენი",
+			aliases: []string{"Foodman"},
+			want:    []string{"Foodman", "Pudmeni", "Пудмени"},
+		},
+		{
+			name:    "грузинский алиас у кириллического названия тоже транслитерируется",
+			inName:  "Марге",
+			aliases: []string{"მარგე", "Marge"},
+			want:    []string{"მარგე", "Marge"},
+		},
+		{
+			name:    "негрузинское название без грузинских алиасов не меняется",
+			inName:  "Shawarma House",
+			aliases: []string{"Шаурма Хаус"},
+			want:    []string{"Шаурма Хаус"},
+		},
+	}
+	for _, tt := range tests {
+		if got := TransliterateAliases(tt.inName, tt.aliases, 100); !slices.Equal(got, tt.want) {
+			t.Errorf("%s: получено %v, ожидалось %v", tt.name, got, tt.want)
+		}
+	}
+}

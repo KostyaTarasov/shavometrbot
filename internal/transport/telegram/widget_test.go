@@ -348,3 +348,23 @@ func TestListControlsOnlyConfirmedToggle(t *testing.T) {
 		}
 	}
 }
+
+func TestGeorgianPlaceWidgets(t *testing.T) {
+	place := domain.Place{
+		ID:       9,
+		Name:     "შაურმა ბასა",
+		CityName: "Тбилиси",
+	}
+	if spec := placeWidget(domain.LangRU, place, 0); spec.title != "შაურმა ბასა (Shaurma Basa)" {
+		t.Fatalf("заголовок виджета оценки на ru: %q", spec.title)
+	}
+	if spec := placeWidget(domain.LangKA, place, 0); spec.title != "შაურმა ბასა" {
+		t.Fatalf("заголовок виджета оценки на ka: %q", spec.title)
+	}
+	if rows := placeListRows(domain.LangEN, []domain.Place{place}, false); rows[0].Name != "შაურმა ბასა (Shaurma Basa)" {
+		t.Fatalf("элемент списка на en: %q", rows[0].Name)
+	}
+	if rows := placeListRows(domain.LangKA, []domain.Place{place}, false); rows[0].Name != "შაურმა ბასა" {
+		t.Fatalf("элемент списка на ka: %q", rows[0].Name)
+	}
+}

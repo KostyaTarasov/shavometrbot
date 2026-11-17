@@ -1388,3 +1388,53 @@ func TestUserPlaceScores(t *testing.T) {
 		})
 	}
 }
+
+func TestGeorgianPlaceAliases(t *testing.T) {
+	tests := []struct {
+		name      string
+		inName    string
+		inAliases []string
+		want      []string
+	}{
+		{
+			name:      "импорт OSM с грузинским именем и официальным name:en",
+			inName:    "ფუდმენი",
+			inAliases: []string{"Foodman"},
+			want:      []string{"Foodman", "Pudmeni", "Пудмени"},
+		},
+		{
+			name:   "ручное добавление грузинского заведения",
+			inName: "შაურმა ბასა",
+			want:   []string{"Shaurma Basa", "Шаурма Баса"},
+		},
+		{
+			name:   "ручное добавление латинского заведения без дублей",
+			inName: "Shawarma House",
+			want:   []string{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			svc := New(repo)
+			if tt.inAliases != nil {
+				_, err := svc.ImportOSM(t.Context(), domain.GeoCity{OSMType: "R", OSMID: 1, CountryCode: "GE", Name: "Тбилиси"}, []domain.OSMPlace{
+					{OSMType: "N", OSMID: 1, Name: tt.inName, Aliases: tt.inAliases, Point: domain.Point{Lat: 41.7, Lon: 44.8}},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Equal(repo.osmAliases, tt.want) {
+					t.Fatalf("алиасы OSM: получено %v, ожидалось %v", repo.osmAliases, tt.want)
+				}
+				return
+			}
+			if _, err := svc.AddPlace(t.Context(), 1, 7, tt.inName, "", nil); err != nil {
+				t.Fatal(err)
+			}
+			if len(repo.places) != 1 || !slices.Equal(repo.places[0].Aliases, tt.want) {
+				t.Fatalf("алиасы AddPlace: получено %+v, ожидалось %v", repo.places, tt.want)
+			}
+		})
+	}
+}

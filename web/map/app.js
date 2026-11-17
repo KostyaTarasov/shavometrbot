@@ -164,6 +164,8 @@
     return coordinate(place.lat, place.lon)
   }
 
+  const placeName = place => (lang !== 'ka' && place.en_name) ? place.name + ' (' + place.en_name + ')' : place.name
+
   function formatRangeText(place, pinned) {
     const parts = pinned
       ? [rating(place), Number.isFinite(place.distance_m) ? formatDistance(place.distance_m) : '']
@@ -173,7 +175,7 @@
 
   function updatePin(pin, place) {
     pin.textContent = rating(place) || (place.uncertain ? '?' : '●')
-    pin.setAttribute('aria-label', [place.name, rating(place), place.uncertain ? text.uncertain : ''].filter(Boolean).join(', '))
+    pin.setAttribute('aria-label', [placeName(place), rating(place), place.uncertain ? text.uncertain : ''].filter(Boolean).join(', '))
   }
 
   function setRateDisabled(disabled) {
@@ -190,7 +192,7 @@
       if (ref.pin) ref.pin.setAttribute('aria-pressed', active)
     }
     $('selected').hidden = false
-    $('place-name').textContent = place.name
+    $('place-name').textContent = placeName(place)
     $('place-address').textContent = place.address || ''
     $('place-address').hidden = !place.address
     const scoreDisplay = rating(place)
@@ -250,7 +252,7 @@
     button.type = 'button'
     main.className = 'list-main'
     name.className = 'list-name'
-    name.textContent = place.name
+    name.textContent = placeName(place)
     main.append(name)
     if (!pinned && place.address) {
       const sub = document.createElement('span')

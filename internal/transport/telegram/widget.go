@@ -68,7 +68,7 @@ func placeWidget(lang domain.Lang, p domain.Place, myScore domain.Score) *widget
 	return &widgetSpec{
 		kind:    "p",
 		id:      p.ID,
-		title:   p.Name,
+		title:   p.DisplayName(lang),
 		sub:     where,
 		avg:     int(p.Rating.Score),
 		count:   p.Rating.Count,
@@ -86,7 +86,7 @@ func dishWidget(lang domain.Lang, d domain.Dish, myScore domain.Score) *widgetSp
 		kind:    "d",
 		id:      d.ID,
 		title:   title,
-		sub:     d.PlaceName,
+		sub:     d.DisplayPlaceName(lang),
 		avg:     int(d.Rating.Score),
 		count:   d.Rating.Count,
 		myScore: int(myScore),
@@ -242,7 +242,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 			h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: kind, id: id, errText: h.widgetErrorText(lang, err), lang: lang}, false))
 			return
 		}
-		id, name = p.ID, p.Name
+		id, name = p.ID, p.DisplayName(lang)
 	} else {
 		d, err := h.catalog.Dish(ctx, id)
 		if err != nil {

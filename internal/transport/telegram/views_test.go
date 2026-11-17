@@ -948,3 +948,35 @@ func TestSavedPlacesViewEmptyHasNoTopButton(t *testing.T) {
 		t.Fatalf("пустой список сохранённых не должен содержать инлайн-кнопки: text=%q markup=%v", v.text, v.markup)
 	}
 }
+
+func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
+	place := domain.Place{
+		ID:       5,
+		Name:     "ფუდმენი",
+		Aliases:  []string{"Foodman", "Пудмени"},
+		CityName: "Тбилиси",
+		Point:    &domain.Point{Lat: 41.72, Lon: 44.78},
+	}
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN} {
+		card := placeView(lang, place, nil, 0, false, false, false)
+		if !strings.Contains(card.text, "ფუდმენი (Foodman)") {
+			t.Fatalf("lang=%s: ожидалась пара в карточке: %s", lang, card.text)
+		}
+		inlineItem := inlinePlaceResult(lang, "shavometrbot", place)
+		if inlineItem.Title != "ფუდმენი (Foodman)" {
+			t.Fatalf("lang=%s: ожидалась пара в inline title: %q", lang, inlineItem.Title)
+		}
+	}
+	kaCard := placeView(domain.LangKA, place, nil, 0, false, false, false)
+	if strings.Contains(kaCard.text, "(Foodman)") || !strings.Contains(kaCard.text, "ფუდმენი") {
+		t.Fatalf("lang=ka не должна добавлять латинскую пару: %s", kaCard.text)
+	}
+	yandexURL := yandexMapsURLForPlace(place)
+	if strings.Contains(yandexURL, "Foodman") || !strings.Contains(yandexURL, url.QueryEscape("ფუდმენი, Тбилиси")) {
+		t.Fatalf("URL Яндекс Карт должен искать только по оригинальному названию: %s", yandexURL)
+	}
+	googleURL := googleMapsURLForPlace(place)
+	if strings.Contains(googleURL, "Foodman") || !strings.Contains(googleURL, url.QueryEscape("ფუდმენი, Тбилиси")) {
+		t.Fatalf("URL Google Карт должен искать только по оригинальному названию: %s", googleURL)
+	}
+}

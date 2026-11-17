@@ -96,6 +96,7 @@ type Place struct {
 	CityID            int64
 	CityName          string
 	Name              string
+	Aliases           []string
 	Address           string
 	YandexReviewsURL  string
 	Point             *Point
@@ -118,6 +119,7 @@ type Dish struct {
 	ID             int64
 	PlaceID        int64
 	PlaceName      string
+	PlaceAliases   []string
 	CityID         int64
 	CityName       string
 	Name           string
@@ -145,6 +147,7 @@ type UserRating struct {
 	Place     bool
 	ID        int64
 	Name      string
+	Aliases   []string
 	Context   string
 	Score     Score
 	UpdatedAt time.Time

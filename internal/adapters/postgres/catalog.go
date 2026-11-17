@@ -18,11 +18,11 @@ const nearbyPointFilter = `p.lat BETWEEN $1 - $3 AND $1 + $3
 		OR ($2 - $4 <= -180 AND p.lon BETWEEN $2 - $4 + 360 AND 180)
 		OR ($2 + $4 >= 180 AND p.lon BETWEEN -180 AND $2 + $4 - 360))`
 
-const placeColumns = `p.id, p.city_id, c.name, p.name, p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
+const placeColumns = `p.id, p.city_id, c.name, p.name, coalesce(p.osm_aliases, '{}'), p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
 	p.osm_shawarma_tagged, coalesce(round(avg(r.score))::int, 0), count(r.score), min(r.created_at), max(r.updated_at),
 	p.yandex_reviews_url`
 
-const dishColumns = `d.id, d.place_id, p.name, p.city_id, c.name, d.name, d.price_minor, d.currency,
+const dishColumns = `d.id, d.place_id, p.name, coalesce(p.osm_aliases, '{}'), p.city_id, c.name, d.name, d.price_minor, d.currency,
 	coalesce(co.currency_minor, 2), d.price_updated_at, coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
 
 const placeJoins = `FROM places p
@@ -76,8 +76,9 @@ func (s *Store) AddPlace(ctx context.Context, p domain.Place, userID int64, now 
 		lat, lon = &p.Point.Lat, &p.Point.Lon
 	}
 	var id int64
-	err := s.pool.QueryRow(ctx, `INSERT INTO places (city_id, name, address, lat, lon, created_by, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, p.CityID, p.Name, p.Address, lat, lon, userID, now).Scan(&id)
+	err := s.pool.QueryRow(ctx, `INSERT INTO places (city_id, name, osm_aliases, address, lat, lon, created_by, created_at)
+		VALUES ($1, $2, coalesce($3::text[], '{}'), $4, $5, $6, $7, $8) RETURNING id`,
+		p.CityID, p.Name, p.Aliases, p.Address, lat, lon, userID, now).Scan(&id)
 	return id, err
 }
 
@@ -184,7 +185,7 @@ func (s *Store) NearbyDishesPage(ctx context.Context, p domain.Point, byRating b
 		WHERE d.hidden_at IS NULL AND p.hidden_at IS NULL
 			AND `+nearbyPointFilter+`
 			AND dist.m <= $5
-		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor, dist.m
+		GROUP BY d.id, p.name, p.osm_aliases, p.city_id, c.name, co.currency_minor, dist.m
 		ORDER BY CASE WHEN NOT $6 THEN dist.m END ASC NULLS LAST,
 			count(r.score) = 0, `+bayesianOrder(9, 10)+`, count(r.score) DESC, dist.m ASC, d.name, d.id
 		LIMIT $7 OFFSET $8`, p.Lat, p.Lon, dLat, dLon, radiusM, byRating, limit, offset, prior.Weight, int64(prior.Score))
@@ -283,7 +284,7 @@ func (s *Store) CityDishesPage(ctx context.Context, cityID int64, byCount bool, 
 		LEFT JOIN LATERAL (SELECT currency_minor FROM countries WHERE currency = d.currency LIMIT 1) co ON true
 		LEFT JOIN dish_ratings r ON r.dish_id = d.id
 		WHERE p.city_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
+		GROUP BY d.id, p.name, p.osm_aliases, p.city_id, c.name, co.currency_minor
 		ORDER BY CASE WHEN $2 THEN count(r.score) ELSE 0 END DESC,
 			count(r.score) = 0, `+bayesianOrder(5, 6)+`, count(r.score) DESC, d.name, d.id
 		LIMIT $3 OFFSET $4`, cityID, byCount, limit, offset, prior.Weight, int64(prior.Score))
@@ -372,7 +373,7 @@ const dishSelect = `SELECT ` + dishColumns + `
 func (s *Store) Dishes(ctx context.Context, placeID int64, prior domain.RankPrior) ([]domain.Dish, error) {
 	rows, err := s.pool.Query(ctx, dishSelect+`
 		WHERE d.place_id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
+		GROUP BY d.id, p.name, p.osm_aliases, p.city_id, c.name, co.currency_minor
 		ORDER BY count(r.score) = 0, `+bayesianOrder(2, 3)+`, count(r.score) DESC, d.name, d.id`,
 		placeID, prior.Weight, int64(prior.Score))
 	if err != nil {
@@ -384,7 +385,7 @@ func (s *Store) Dishes(ctx context.Context, placeID int64, prior domain.RankPrio
 func (s *Store) FindDishByName(ctx context.Context, placeID int64, name string) (*domain.Dish, error) {
 	rows, err := s.pool.Query(ctx, dishSelect+`
 		WHERE d.place_id = $1 AND lower(d.name) = lower($2) AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
+		GROUP BY d.id, p.name, p.osm_aliases, p.city_id, c.name, co.currency_minor
 		LIMIT 1`, placeID, name)
 	if err != nil {
 		return nil, err
@@ -402,7 +403,7 @@ func (s *Store) FindDishByName(ctx context.Context, placeID int64, name string) 
 func (s *Store) Dish(ctx context.Context, id int64) (domain.Dish, error) {
 	rows, err := s.pool.Query(ctx, dishSelect+`
 		WHERE d.id = $1 AND d.hidden_at IS NULL AND p.hidden_at IS NULL
-		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor`, id)
+		GROUP BY d.id, p.name, p.osm_aliases, p.city_id, c.name, co.currency_minor`, id)
 	if err != nil {
 		return domain.Dish{}, err
 	}
@@ -628,7 +629,7 @@ func (s *Store) SearchDishes(ctx context.Context, query string, preferredCityID 
 	rows, err := s.pool.Query(ctx, dishSelect+`
 		WHERE d.hidden_at IS NULL AND p.hidden_at IS NULL
 			AND (d.name ILIKE $1 ESCAPE '\' OR (char_length($2) >= 3 AND word_similarity($2, d.name) >= 0.35))
-		GROUP BY d.id, p.name, p.city_id, c.name, co.currency_minor
+		GROUP BY d.id, p.name, p.osm_aliases, p.city_id, c.name, co.currency_minor
 		ORDER BY (p.city_id = $3) DESC,
 			(d.name ILIKE $1 ESCAPE '\') DESC,
 			word_similarity($2, d.name) DESC,
@@ -853,7 +854,7 @@ func (s *Store) TakeDueRatingReminders(ctx context.Context, now time.Time, limit
 			)
 			RETURNING user_id, place_id
 		)
-		SELECT d.user_id, u.lang, p.id, p.name
+		SELECT d.user_id, u.lang, p.id, p.name, coalesce(p.osm_aliases, '{}')
 		FROM due d
 		JOIN users u ON u.telegram_id = d.user_id
 		JOIN places p ON p.id = d.place_id AND p.hidden_at IS NULL
@@ -867,10 +868,13 @@ func (s *Store) TakeDueRatingReminders(ctx context.Context, now time.Time, limit
 	for rows.Next() {
 		var r domain.RatingReminder
 		var lang string
-		if err := rows.Scan(&r.UserID, &lang, &r.PlaceID, &r.PlaceName); err != nil {
+		var placeName string
+		var aliases []string
+		if err := rows.Scan(&r.UserID, &lang, &r.PlaceID, &placeName, &aliases); err != nil {
 			return nil, err
 		}
 		r.Lang = domain.Lang(lang)
+		r.PlaceName = domain.Place{Name: placeName, Aliases: aliases}.DisplayName(r.Lang)
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -932,15 +936,15 @@ func (s *Store) PlacePioneer(ctx context.Context, placeID int64) (string, []doma
 }
 
 func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error) {
-	rows, err := s.pool.Query(ctx, `SELECT is_place, id, name, ctx_name, score
+	rows, err := s.pool.Query(ctx, `SELECT is_place, id, name, aliases, ctx_name, score
 		FROM (
-			SELECT TRUE AS is_place, p.id AS id, p.name AS name, c.name AS ctx_name, pr.score AS score, pr.updated_at AS updated_at
+			SELECT TRUE AS is_place, p.id AS id, p.name AS name, coalesce(p.osm_aliases, '{}') AS aliases, c.name AS ctx_name, pr.score AS score, pr.updated_at AS updated_at
 			FROM place_ratings pr
 			JOIN places p ON p.id = pr.place_id
 			JOIN cities c ON c.id = p.city_id
 			WHERE pr.user_id = $1 AND p.hidden_at IS NULL
 			UNION ALL
-			SELECT FALSE AS is_place, d.id AS id, d.name AS name, p.name AS ctx_name, dr.score AS score, dr.updated_at AS updated_at
+			SELECT FALSE AS is_place, d.id AS id, d.name AS name, coalesce(p.osm_aliases, '{}') AS aliases, p.name AS ctx_name, dr.score AS score, dr.updated_at AS updated_at
 			FROM dish_ratings dr
 			JOIN dishes d ON d.id = dr.dish_id
 			JOIN places p ON p.id = d.place_id
@@ -955,7 +959,7 @@ func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]dom
 	var out []domain.UserRating
 	for rows.Next() {
 		var r domain.UserRating
-		if err := rows.Scan(&r.Place, &r.ID, &r.Name, &r.Context, &r.Score); err != nil {
+		if err := rows.Scan(&r.Place, &r.ID, &r.Name, &r.Aliases, &r.Context, &r.Score); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -964,7 +968,7 @@ func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]dom
 }
 
 func (s *Store) UserPlaceRatings(ctx context.Context, userID int64) ([]domain.UserRating, error) {
-	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, c.name, pr.score, pr.updated_at
+	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, coalesce(p.osm_aliases, '{}'), c.name, pr.score, pr.updated_at
 		FROM place_ratings pr
 		JOIN places p ON p.id = pr.place_id
 		JOIN cities c ON c.id = p.city_id
@@ -977,7 +981,7 @@ func (s *Store) UserPlaceRatings(ctx context.Context, userID int64) ([]domain.Us
 	var out []domain.UserRating
 	for rows.Next() {
 		r := domain.UserRating{Place: true}
-		if err := rows.Scan(&r.ID, &r.Name, &r.Context, &r.Score, &r.UpdatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Aliases, &r.Context, &r.Score, &r.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("чтение оценки заведения пользователя: %w", err)
 		}
 		out = append(out, r)
@@ -1140,10 +1144,10 @@ func scanPlacesPage(rows pgx.Rows, withTotal bool) ([]domain.Place, int, error) 
 		var lat, lon *float64
 		var err error
 		if withTotal {
-			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
+			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Aliases, &p.Address, &lat, &lon, &p.OSMID,
 				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.YandexReviewsURL, &p.Distance, &total)
 		} else {
-			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Address, &lat, &lon, &p.OSMID,
+			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Aliases, &p.Address, &lat, &lon, &p.OSMID,
 				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.YandexReviewsURL, &p.Distance)
 		}
 		if err != nil {
@@ -1173,10 +1177,10 @@ func scanDishesPage(rows pgx.Rows, withExtra bool) ([]domain.Dish, int, error) {
 		var digits int
 		var err error
 		if withExtra {
-			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
+			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.PlaceAliases, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
 				&d.Rating.Score, &d.Rating.Count, &d.LastRatedAt, &d.Distance, &total)
 		} else {
-			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
+			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.PlaceAliases, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
 				&d.Rating.Score, &d.Rating.Count, &d.LastRatedAt)
 		}
 		if err != nil {

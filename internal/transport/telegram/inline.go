@@ -63,9 +63,10 @@ func inlineResults(lang domain.Lang, botUsername string, places []domain.Place, 
 
 func inlinePlaceResult(lang domain.Lang, botUsername string, p domain.Place) *models.InlineQueryResultArticle {
 	t := tr(lang)
-	title := p.Name
+	displayName := p.DisplayName(lang)
+	title := displayName
 	if p.Rating.Count > 0 {
-		title = fmt.Sprintf(inlineTitleRatedFmt, p.Name, p.Rating.Score)
+		title = fmt.Sprintf(inlineTitleRatedFmt, displayName, p.Rating.Score)
 	}
 	where := p.CityName
 	if p.Address != "" {
@@ -84,7 +85,7 @@ func inlinePlaceResult(lang domain.Lang, botUsername string, p domain.Place) *mo
 		descParts = append(descParts, t.osmShawarmaUncertain)
 	}
 	lines := []string{
-		fmt.Sprintf(placeCardTitle, html.EscapeString(p.Name)),
+		fmt.Sprintf(placeCardTitle, html.EscapeString(displayName)),
 		fmt.Sprintf(placeCardWhere, html.EscapeString(where)),
 		ratingText(lang, p.Rating, p.LastRatedAt),
 	}
@@ -122,13 +123,14 @@ func inlineDishResult(lang domain.Lang, botUsername string, d domain.Dish) *mode
 	if d.Rating.Count > 0 {
 		title = fmt.Sprintf(inlineTitleRatedFmt, title, d.Rating.Score)
 	}
-	descParts := []string{d.PlaceName, d.CityName}
+	placeName := d.DisplayPlaceName(lang)
+	descParts := []string{placeName, d.CityName}
 	if d.Rating.Count > 0 {
 		descParts = append(descParts, ratingBadge(lang, d.Rating))
 	} else {
 		descParts = append(descParts, t.noRatings)
 	}
-	placeWhere := d.PlaceName
+	placeWhere := placeName
 	if d.CityName != "" {
 		placeWhere += inlineAddrSep + d.CityName
 	}

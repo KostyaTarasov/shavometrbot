@@ -157,7 +157,7 @@ func cityListRows(lang domain.Lang, cities []domain.CityStat) []listWidgetRow {
 func placeListRows(lang domain.Lang, places []domain.Place, withDistance bool) []listWidgetRow {
 	out := make([]listWidgetRow, 0, len(places))
 	for _, p := range places {
-		name := p.Name
+		name := p.DisplayName(lang)
 		menuUnknown := p.NeedsShawarmaConfirmation()
 		var parts []string
 		if withDistance {
@@ -204,7 +204,7 @@ func dishListRows(lang domain.Lang, dishes []domain.Dish, withDistance bool) []l
 			parts = append(parts, distance(lang, d.Distance))
 		}
 		if d.PlaceName != "" {
-			parts = append(parts, d.PlaceName)
+			parts = append(parts, d.DisplayPlaceName(lang))
 		}
 		out = append(out, listWidgetRow{
 			ID:    d.ID,
