@@ -176,6 +176,7 @@ type texts struct {
 	btnSetPrice             string
 	btnAllDishesFmt         string
 	btnSavePlace            string
+	btnSaveFavPlace         string
 	btnSavedPlace           string
 	btnMyRatings            string
 	btnOpenSaved            string
@@ -379,7 +380,7 @@ var locales = map[domain.Lang]texts{
 			"• <b>Инлайн-режим</b> — набери <code>@shavometrbot</code> в любом чате, чтобы поделиться карточкой места или блюда\n" +
 			"• /nearby — шаурмичные рядом по геопозиции\n" +
 			"• /top — города и лучшие места\n" +
-			"• /saved — сохранённые заведения «Хочу попробовать»\n" +
+			"• /saved — сохранённые места\n" +
 			"• /me — твой профиль, оценки и значок первооткрывателя\n" +
 			"• /add — добавить новое заведение\n" +
 			"• /lang — сменить язык (RU / EN / GE)\n" +
@@ -398,7 +399,7 @@ var locales = map[domain.Lang]texts{
 		botDesc:            "🌯 Где шаурма вкуснее?\nСпроси Шавометр\n\n📍 Найди шаурмичные рядом\n🍽 Узнай, что заказать\n❤️ Добавь любимое место\n⭐️ Поставь свою оценку",
 		cmdNearbyDesc:      "Шаурмичные рядом со мной",
 		cmdTopDesc:         "Лучшие заведения города",
-		cmdSavedDesc:       "Сохранённые заведения",
+		cmdSavedDesc:       "Сохранённые места",
 		cmdMeDesc:          "Мой профиль и оценки",
 		cmdAddDesc:         "Добавить заведение",
 		cmdLangDesc:        "Сменить язык интерфейса",
@@ -443,14 +444,15 @@ var locales = map[domain.Lang]texts{
 		btnUpdatePrice:         "💰 Обновить цену",
 		btnSetPrice:            "💰 Указать цену",
 		btnAllDishesFmt:        "🍽 Все блюда (%d)",
-		btnSavePlace:           "Сохранить",
+		btnSavePlace:           "Хочу сходить",
+		btnSaveFavPlace:        "В избранное",
 		btnSavedPlace:          "✓ Сохранено",
 		btnMyRatings:           "📋 Оценки",
-		btnOpenSaved:           "🔖 Сохранено",
+		btnOpenSaved:           "🔖 Закладки",
 		btnPublicNameOn:        "👁 Имя: вкл",
 		btnPublicNameOff:       "🙈 Имя: выкл",
 		btnBackProfile:         "← В профиль",
-		btnBackMain:            "← Назад",
+		btnBackMain:            "⬅️ Назад",
 		backToMainText:         "Главное меню",
 		btnMap:                 "🗺 На карте",
 		btnPlacesMap:           "🗺 Карта мест",
@@ -517,24 +519,22 @@ var locales = map[domain.Lang]texts{
 		dishSavedText:          "✅ Блюдо добавлено",
 		dishPriceUpdatedText:   "✅ Цена блюда обновлена",
 		priceUpdatedLine:       "💰 Цена обновлена <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
-		toastPlaceSaved:        "🔖 Добавлено в «Хочу попробовать»",
-		toastPlaceUnsaved:      "Убрано из сохранённых",
+		toastPlaceSaved:        "🔖 Добавлено в сохранённые места",
+		toastPlaceUnsaved:      "Убрано из сохранённых мест",
 		toastRatingSavedFmt:    "✅ Оценка %s сохранена",
-		savedPlacesTitle:       "🔖 <b>Хочу попробовать</b>",
-		savedPlacesEmpty:       "🔖 Список «Хочу попробовать» пока пуст.\nОткрой карточку заведения и нажми «Сохранить».",
+		savedPlacesTitle:       "🔖 <b>Сохранённые места</b>",
+		savedPlacesEmpty:       "🔖 Сохранённых мест пока нет.\nОткрой карточку заведения и нажми «Хочу сходить» или «В избранное».",
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
-		profileText: "👤 <b>Твой профиль в Шавометре</b>\n\n" +
-			"🎖 Звание: <b>%s</b>%s\n" +
+		profileText: "👤 <b>Твой профиль</b>\n\n" +
+			"🎖 <b>%s</b>%s\n" +
 			"🏅 Бейджи: %s\n" +
-			"⭐ Поставлено оценок: <b>%d</b>\n" +
-			"➕ Добавлено заведений: <b>%d</b>\n" +
-			"🧭 Открыто мест первым: <b>%d</b>\n" +
-			"🔖 Хочу попробовать: <b>%d</b>\n\n" +
-			"Показ твоего имени и бейджей в отзывах и у первооткрывателя: <b>%s</b>",
+			"⭐ Оценок: <b>%d</b> · ➕ Мест: <b>%d</b>\n" +
+			"🧭 Первым: <b>%d</b> · 🔖 Закладки: <b>%d</b>\n" +
+			"👁 Имя в отзывах: <b>%s</b>",
 		rankNames:               [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
-		nextRankFmt:             " · дальше «%s» с %d оценок",
+		nextRankFmt:             " · «%s» с %d",
 		badgeNames:              [domain.BadgeCount]string{"Первооткрыватель", "Фотоохотник", "Автор отзывов", "Знаток меню", "Путешественник", "Картограф"},
-		profileBadgesEmpty:      "пока нет — оцени место первым или добавь фото к отзыву",
+		profileBadgesEmpty:      "пока нет",
 		badgeUnlockedOneFmt:     "🎉 <b>Новый бейдж:</b> %s",
 		badgeUnlockedManyFmt:    "🎉 <b>Новые бейджи:</b> %s",
 		btnComparePlaces:        "⚖️ Сравнить места",
@@ -667,7 +667,7 @@ var locales = map[domain.Lang]texts{
 			"• <b>Inline mode</b> — type <code>@shavometrbot</code> in any chat to share a place or dish card\n" +
 			"• /nearby — find shawarma spots near your location\n" +
 			"• /top — browse cities and top-rated places\n" +
-			"• /saved — your saved \"Want to try\" places\n" +
+			"• /saved — your saved places\n" +
 			"• /me — your profile, ratings, and pioneer badge\n" +
 			"• /add — add a new shawarma spot\n" +
 			"• /lang — switch language (RU / EN / GE)\n" +
@@ -687,7 +687,7 @@ var locales = map[domain.Lang]texts{
 		botDesc:            "🌯 Where is the best shawarma? Ask Shavometr. Find shawarma spots nearby in Tbilisi and other cities, check ratings and prices, add your favorite place and leave a score.",
 		cmdNearbyDesc:      "Shawarma spots nearby",
 		cmdTopDesc:         "Best places in your city",
-		cmdSavedDesc:       "Want to try list",
+		cmdSavedDesc:       "Saved places",
 		cmdMeDesc:          "My profile and ratings",
 		cmdAddDesc:         "Add a new place",
 		cmdLangDesc:        "Switch interface language",
@@ -732,14 +732,15 @@ var locales = map[domain.Lang]texts{
 		btnUpdatePrice:         "💰 Update price",
 		btnSetPrice:            "💰 Add price",
 		btnAllDishesFmt:        "🍽 All dishes (%d)",
-		btnSavePlace:           "Save",
+		btnSavePlace:           "Want to try",
+		btnSaveFavPlace:        "Favorite",
 		btnSavedPlace:          "✓ Saved",
 		btnMyRatings:           "📋 Ratings",
 		btnOpenSaved:           "🔖 Saved",
 		btnPublicNameOn:        "👁 Name: on",
 		btnPublicNameOff:       "🙈 Name: off",
 		btnBackProfile:         "← Back to profile",
-		btnBackMain:            "← Back",
+		btnBackMain:            "⬅️ Back",
 		backToMainText:         "Main menu",
 		btnMap:                 "🗺 On map",
 		btnPlacesMap:           "🗺 Map of places",
@@ -806,24 +807,22 @@ var locales = map[domain.Lang]texts{
 		dishSavedText:          "✅ Dish added",
 		dishPriceUpdatedText:   "✅ Dish price updated",
 		priceUpdatedLine:       "💰 Price updated <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
-		toastPlaceSaved:        "🔖 Added to Want to try",
-		toastPlaceUnsaved:      "Removed from Want to try",
+		toastPlaceSaved:        "🔖 Added to saved places",
+		toastPlaceUnsaved:      "Removed from saved places",
 		toastRatingSavedFmt:    "✅ Saved rating %s",
-		savedPlacesTitle:       "🔖 <b>Want to try</b>",
-		savedPlacesEmpty:       "🔖 Your \"Want to try\" list is empty.\nOpen any place card and tap \"Save\".",
+		savedPlacesTitle:       "🔖 <b>Saved places</b>",
+		savedPlacesEmpty:       "🔖 Your saved places list is empty.\nOpen any place card and tap \"Want to try\" or \"Favorite\".",
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
-		profileText: "👤 <b>Your Shavometr Profile</b>\n\n" +
-			"🎖 Rank: <b>%s</b>%s\n" +
+		profileText: "👤 <b>Your profile</b>\n\n" +
+			"🎖 <b>%s</b>%s\n" +
 			"🏅 Badges: %s\n" +
-			"⭐ Ratings given: <b>%d</b>\n" +
-			"➕ Places added: <b>%d</b>\n" +
-			"🧭 Pioneered places: <b>%d</b>\n" +
-			"🔖 Want to try: <b>%d</b>\n\n" +
-			"Show your name and badges in reviews and as a pioneer: <b>%s</b>",
+			"⭐ Ratings: <b>%d</b> · ➕ Places: <b>%d</b>\n" +
+			"🧭 First: <b>%d</b> · 🔖 Saved: <b>%d</b>\n" +
+			"👁 Name in reviews: <b>%s</b>",
 		rankNames:               [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
-		nextRankFmt:             " · next: %s at %d ratings",
+		nextRankFmt:             " · %s at %d",
 		badgeNames:              [domain.BadgeCount]string{"Pioneer", "Photo hunter", "Reviewer", "Menu critic", "Traveler", "Mapper"},
-		profileBadgesEmpty:      "none yet — rate an unrated place first or attach a photo to a review",
+		profileBadgesEmpty:      "none yet",
 		badgeUnlockedOneFmt:     "🎉 <b>New badge:</b> %s",
 		badgeUnlockedManyFmt:    "🎉 <b>New badges:</b> %s",
 		btnComparePlaces:        "⚖️ Compare places",
@@ -956,7 +955,7 @@ var locales = map[domain.Lang]texts{
 			"• <b>ინლაინ რეჟიმი</b> — აკრიფე <code>@shavometrbot</code> ნებისმიერ ჩატში ბარათის გასაზიარებლად\n" +
 			"• /nearby — საშაურმეები ახლოს მდებარეობით\n" +
 			"• /top — ქალაქები და საუკეთესო ობიექტები\n" +
-			"• /saved — შენახული ობიექტები «მინდა გავსინჯო»\n" +
+			"• /saved — შენახული ობიექტები\n" +
 			"• /me — შენი პროფილი, შეფასებები და პირველაღმომჩენის ნიშანი\n" +
 			"• /add — ახალი ობიექტის დამატება\n" +
 			"• /lang — ენის შეცვლა (RU / EN / GE)\n" +
@@ -1021,14 +1020,15 @@ var locales = map[domain.Lang]texts{
 		btnUpdatePrice:         "💰 ფასის განახლება",
 		btnSetPrice:            "💰 ფასის მითითება",
 		btnAllDishesFmt:        "🍽 ყველა კერძი (%d)",
-		btnSavePlace:           "შენახვა",
+		btnSavePlace:           "მინდა ვცადო",
+		btnSaveFavPlace:        "რჩეულში",
 		btnSavedPlace:          "✓ შენახულია",
-		btnMyRatings:           "📋 შეფასებები",
-		btnOpenSaved:           "🔖 შენახული",
+		btnMyRatings:           "📋 შეფასება",
+		btnOpenSaved:           "🔖 რჩეული",
 		btnPublicNameOn:        "👁 სახელი ✓",
 		btnPublicNameOff:       "🙈 სახელი ✕",
 		btnBackProfile:         "← პროფილზე",
-		btnBackMain:            "← უკან",
+		btnBackMain:            "⬅️ უკან",
 		backToMainText:         "მთავარი მენიუ",
 		btnMap:                 "🗺 რუკაზე",
 		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
@@ -1095,24 +1095,22 @@ var locales = map[domain.Lang]texts{
 		dishSavedText:          "✅ კერძი დამატებულია",
 		dishPriceUpdatedText:   "✅ კერძის ფასი განახლდა",
 		priceUpdatedLine:       "💰 ფასი განახლდა <tg-time unix=\"%d\" format=\"d\">%s</tg-time>",
-		toastPlaceSaved:        "🔖 დაემატა შენახულებში",
-		toastPlaceUnsaved:      "წაიშალა შენახულებიდან",
+		toastPlaceSaved:        "🔖 დაემატა შენახულ ობიექტებში",
+		toastPlaceUnsaved:      "წაიშალა შენახული ობიექტებიდან",
 		toastRatingSavedFmt:    "✅ შეფასება %s შენახულია",
-		savedPlacesTitle:       "🔖 <b>მინდა გავსინჯო</b>",
-		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «შენახვა».",
+		savedPlacesTitle:       "🔖 <b>შენახული ობიექტები</b>",
+		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «მინდა ვცადო» ან «რჩეულში».",
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",
-		profileText: "👤 <b>შენი პროფილი შავომეტრში</b>\n\n" +
-			"🎖 წოდება: <b>%s</b>%s\n" +
+		profileText: "👤 <b>შენი პროფილი</b>\n\n" +
+			"🎖 <b>%s</b>%s\n" +
 			"🏅 ნიშნები: %s\n" +
-			"⭐ შეფასებები: <b>%d</b>\n" +
-			"➕ დამატებული ობიექტები: <b>%d</b>\n" +
-			"🧭 პირველი შეფასება: <b>%d</b>\n" +
-			"🔖 შენახული: <b>%d</b>\n\n" +
-			"სახელისა და ნიშნების ჩვენება მიმოხილვებში და პირველაღმომჩენად: <b>%s</b>",
+			"⭐ შეფასება: <b>%d</b> · ➕ ობიექტი: <b>%d</b>\n" +
+			"🧭 პირველი: <b>%d</b> · 🔖 რჩეული: <b>%d</b>\n" +
+			"👁 სახელი მიმოხილვებში: <b>%s</b>",
 		rankNames:               [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
-		nextRankFmt:             " · შემდეგი: «%s» %d შეფასებიდან",
+		nextRankFmt:             " · «%s» %d-დან",
 		badgeNames:              [domain.BadgeCount]string{"პირველაღმომჩენი", "ფოტომონადირე", "მიმომხილველი", "მენიუს მცოდნე", "მოგზაური", "კარტოგრაფი"},
-		profileBadgesEmpty:      "ჯერ არ გაქვს — პირველმა შეაფასე ობიექტი ან დაურთე ფოტო მიმოხილვას",
+		profileBadgesEmpty:      "ჯერ არა",
 		badgeUnlockedOneFmt:     "🎉 <b>ახალი ნიშანი:</b> %s",
 		badgeUnlockedManyFmt:    "🎉 <b>ახალი ნიშნები:</b> %s",
 		btnComparePlaces:        "⚖️ ობიექტების შედარება",

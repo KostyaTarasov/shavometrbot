@@ -441,9 +441,9 @@ func TestProfileViewRank(t *testing.T) {
 		ratings int
 		want    string
 	}{
-		{ratings: 3, want: "🎖 Звание: <b>Новичок</b> · дальше «Дегустатор» с 5 оценок\n"},
-		{ratings: 20, want: "🎖 Звание: <b>Знаток</b> · дальше «Гуру шаурмы» с 50 оценок\n"},
-		{ratings: 70, want: "🎖 Звание: <b>Гуру шаурмы</b>\n"},
+		{ratings: 3, want: "🎖 <b>Новичок</b> · «Дегустатор» с 5\n"},
+		{ratings: 20, want: "🎖 <b>Знаток</b> · «Гуру шаурмы» с 50\n"},
+		{ratings: 70, want: "🎖 <b>Гуру шаурмы</b>\n"},
 	}
 	for _, tt := range tests {
 		if v := profileView(domain.LangRU, domain.AuthorProfile{RatingsCount: tt.ratings}); !strings.Contains(v.text, tt.want) {
@@ -853,19 +853,20 @@ func TestPlaceAndDishViewInlineStars(t *testing.T) {
 	wantLabels := []string{"⭐1", "⭐2", "⭐3", "⭐4", "⭐5"}
 
 	placeTests := []struct {
-		name        string
-		myScore     domain.Score
-		saved       bool
-		inlineStars bool
-		wantPrimary int
-		wantRow2CBs []string
+		name         string
+		myScore      domain.Score
+		saved        bool
+		inlineStars  bool
+		wantPrimary  int
+		wantSaveText string
+		wantReview   bool
 	}{
-		{name: "виджет без оценки", myScore: 0, saved: false, inlineStars: false, wantRow2CBs: []string{"sv:5", "ad:5"}},
-		{name: "виджет с оценкой без сохранения", myScore: 40, saved: false, inlineStars: false, wantRow2CBs: []string{"ad:5"}},
-		{name: "без виджета без оценки", myScore: 0, saved: false, inlineStars: true, wantPrimary: 0, wantRow2CBs: []string{"sv:5", "ad:5"}},
-		{name: "без виджета с целой оценкой без сохранения", myScore: 40, saved: false, inlineStars: true, wantPrimary: 4, wantRow2CBs: []string{"rvp:5", "ad:5"}},
-		{name: "без виджета с оценкой и сохранением", myScore: 40, saved: true, inlineStars: true, wantPrimary: 4, wantRow2CBs: []string{"sv:5", "ad:5"}},
-		{name: "без виджета с дробной оценкой", myScore: 45, saved: false, inlineStars: true, wantPrimary: 0, wantRow2CBs: []string{"rvp:5", "ad:5"}},
+		{name: "виджет без оценки", myScore: 0, saved: false, inlineStars: false, wantSaveText: tRU.btnSavePlace},
+		{name: "виджет с оценкой без сохранения", myScore: 40, saved: false, inlineStars: false, wantSaveText: tRU.btnSaveFavPlace},
+		{name: "без виджета без оценки", myScore: 0, saved: false, inlineStars: true, wantPrimary: 0, wantSaveText: tRU.btnSavePlace},
+		{name: "без виджета с целой оценкой без сохранения", myScore: 40, saved: false, inlineStars: true, wantPrimary: 4, wantSaveText: tRU.btnSaveFavPlace, wantReview: true},
+		{name: "без виджета с оценкой и сохранением", myScore: 40, saved: true, inlineStars: true, wantPrimary: 4, wantSaveText: tRU.btnSavedPlace, wantReview: true},
+		{name: "без виджета с дробной оценкой", myScore: 45, saved: false, inlineStars: true, wantPrimary: 0, wantSaveText: tRU.btnSaveFavPlace, wantReview: true},
 	}
 	for _, tc := range placeTests {
 		t.Run("place/"+tc.name, func(t *testing.T) {
@@ -895,16 +896,27 @@ func TestPlaceAndDishViewInlineStars(t *testing.T) {
 					}
 				}
 			}
-			if len(rows[1]) != len(tc.wantRow2CBs) {
-				t.Fatalf("ряд 2 = %+v, ожидалось %v", rows[1], tc.wantRow2CBs)
+			wantRow2CBs := []string{"sv:5", "ad:5"}
+			if len(rows[1]) != len(wantRow2CBs) {
+				t.Fatalf("ряд 2 = %+v, ожидалось %v", rows[1], wantRow2CBs)
 			}
-			for i, wantCB := range tc.wantRow2CBs {
+			for i, wantCB := range wantRow2CBs {
 				if rows[1][i].CallbackData != wantCB {
 					t.Fatalf("ряд 2[%d] = %+v, ожидалось %q", i, rows[1][i], wantCB)
 				}
 			}
+			if rows[1][0].Text != tc.wantSaveText {
+				t.Fatalf("подпись кнопки сохранения = %q, ожидалось %q", rows[1][0].Text, tc.wantSaveText)
+			}
 			if rows[2][0].CallbackData != "loc:5" || rows[3][0].CallbackData != "morep:5" {
 				t.Fatalf("остальные ряды изменились: %+v", rows[2:])
+			}
+			if tc.wantReview {
+				if len(rows) < 5 || len(rows[4]) != 1 || rows[4][0].CallbackData != "rvp:5" {
+					t.Fatalf("ожидалась кнопка отзыва rvp:5 после morep: %+v", rows)
+				}
+			} else if len(rows) > 4 && rows[4][0].CallbackData == "rvp:5" {
+				t.Fatalf("лишняя кнопка отзыва rvp:5: %+v", rows)
 			}
 		})
 	}

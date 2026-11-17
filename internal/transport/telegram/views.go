@@ -648,6 +648,9 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 		rateLabel = t.btnChangeRating
 	}
 	saveLabel := t.btnSavePlace
+	if myScore > 0 {
+		saveLabel = t.btnSaveFavPlace
+	}
 	if saved {
 		saveLabel = t.btnSavedPlace
 	}
@@ -657,12 +660,7 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 	}
 	rows := [][]models.InlineKeyboardButton{
 		firstRow,
-		{},
-	}
-	if myScore == 0 || saved {
-		rows[1] = append(rows[1], models.InlineKeyboardButton{Text: saveLabel, CallbackData: "sv:" + id})
-	} else if inlineStars {
-		rows[1] = append(rows[1], models.InlineKeyboardButton{Text: t.btnAddReview, CallbackData: "rvp:" + id})
+		{{Text: saveLabel, CallbackData: "sv:" + id}},
 	}
 	if p.Point != nil {
 		rows = append(rows, []models.InlineKeyboardButton{
@@ -671,6 +669,9 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 		})
 	}
 	rows = append(rows, button(t.btnMore, "morep:"+id))
+	if inlineStars && myScore > 0 {
+		rows = append(rows, button(t.btnAddReview, "rvp:"+id))
+	}
 	dishesButton := models.InlineKeyboardButton{Text: t.btnAddDish, CallbackData: "ad:" + id}
 	if len(dishes) == 0 {
 		lines = append(lines, t.dishesEmpty)

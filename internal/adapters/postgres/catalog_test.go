@@ -363,8 +363,8 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RatePlace(ctx, dupPlace, 4, 40, since, 20, now); err != nil {
 		t.Fatal(err)
 	}
-	if saved, err := s.IsPlaceSaved(ctx, 4, dupPlace); err != nil || saved {
-		t.Fatalf("оценка должна снимать закладку: %v, %v", saved, err)
+	if saved, err := s.IsPlaceSaved(ctx, 4, dupPlace); err != nil || !saved {
+		t.Fatalf("оценка не должна снимать закладку: %v, %v", saved, err)
 	}
 	if _, _, err := s.UpsertUser(ctx, domain.User{ID: 3, FirstName: "Гость"}, domain.LangEN, "", now); err != nil {
 		t.Fatal(err)

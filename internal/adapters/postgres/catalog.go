@@ -1123,9 +1123,6 @@ func (s *Store) rate(ctx context.Context, t ratingTable, target string, id, user
 		if _, err := tx.Exec(ctx, `DELETE FROM rating_reminders WHERE user_id = $1 AND place_id = $2`, userID, id); err != nil {
 			return fmt.Errorf("отмена напоминания после оценки: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM saved_places WHERE user_id = $1 AND place_id = $2`, userID, id); err != nil {
-			return fmt.Errorf("снятие закладки после оценки: %w", err)
-		}
 	}
 	return tx.Commit(ctx)
 }
