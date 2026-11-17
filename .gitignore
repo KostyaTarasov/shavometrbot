@@ -3,6 +3,7 @@
 .vscode/
 .vs/
 .cursor/
+.clinerules
 .DS_Store
 bin/
 coverage.out
