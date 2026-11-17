@@ -3029,7 +3029,7 @@ func TestHandlerCardInlineStars(t *testing.T) {
 	fb.rejectTgTime = false
 	fb.editTextErrDesc = "Bad Request: message is not modified"
 	fb.mu.Unlock()
-	notModCalls := tap(textPlaceMsg, "spc:5:5")
+	notModCalls := tap(textPlaceMsg, "spc:5:4")
 	if len(notModCalls) != 2 || notModCalls[1].method != "editMessageText" {
 		t.Fatalf("message is not modified не должен вызывать фоллбэк sendMessage: %+v", notModCalls)
 	}
@@ -3075,6 +3075,25 @@ func TestHandlerCardInlineStars(t *testing.T) {
 		t.Fatalf("ожидалось отдельное уведомление о новом бейдже: %+v", badgeCalls)
 	}
 	users.profileFn = nil
+
+	delPlaceCalls := tap(textPlaceMsg, "spc:5:5")
+	if len(delPlaceCalls) != 2 || delPlaceCalls[0].method != "answerCallbackQuery" ||
+		delPlaceCalls[0].body["text"] != tr(domain.LangRU).ratingDeletedText ||
+		delPlaceCalls[1].method != "editMessageText" ||
+		cat.placeScores[5] != 0 ||
+		strings.Contains(fmt.Sprint(delPlaceCalls[1].body["text"]), "Моя оценка:") ||
+		strings.Contains(fmt.Sprint(delPlaceCalls[1].body["reply_markup"]), `"style":"primary"`) {
+		t.Fatalf("повторное нажатие на ту же оценку места должно удалять её на месте: calls=%+v scores=%+v", delPlaceCalls, cat.placeScores)
+	}
+
+	delDishCalls := tap(photoDishMsg, "sdc:9:4")
+	if len(delDishCalls) != 2 || delDishCalls[0].method != "answerCallbackQuery" ||
+		delDishCalls[0].body["text"] != tr(domain.LangRU).ratingDeletedText ||
+		delDishCalls[1].method != "editMessageCaption" ||
+		cat.dishScores[9] != 0 ||
+		strings.Contains(fmt.Sprint(delDishCalls[1].body["caption"]), "Моя оценка:") {
+		t.Fatalf("повторное нажатие на ту же оценку блюда должно удалять её на фото-карточке: calls=%+v scores=%+v", delDishCalls, cat.dishScores)
+	}
 
 	for _, badData := range []string{"spc:5:0", "spc:5:6", "spc:0:3", "sdc:7:bad"} {
 		badCalls := tap(textPlaceMsg, badData)

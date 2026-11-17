@@ -1701,10 +1701,12 @@ func (h *Handler) onRateCard(ctx context.Context, b *bot.Bot, q *models.Callback
 		return
 	}
 	score := domain.Score(n * 10)
-	beforeBadges, badgesOK := h.userBadges(ctx, userID)
 	isPlace := action == "spc"
-	rate := h.catalog.RateDish
-	target := "dish"
+	rate, target := h.catalog.RateDish, "dish"
+	var (
+		myScore  domain.Score
+		scoreErr error
+	)
 	if isPlace {
 		p, _, err := h.catalog.Place(ctx, id)
 		if err != nil {
@@ -1713,9 +1715,16 @@ func (h *Handler) onRateCard(ctx context.Context, b *bot.Bot, q *models.Callback
 			return
 		}
 		id = p.ID
-		rate = h.catalog.RatePlace
-		target = "place"
+		rate, target = h.catalog.RatePlace, "place"
+		myScore, scoreErr = h.catalog.UserPlaceScore(ctx, userID, id)
+	} else {
+		myScore, scoreErr = h.catalog.UserDishScore(ctx, userID, id)
 	}
+	if scoreErr == nil && myScore == score {
+		h.deleteCardRating(ctx, b, q, lang, isPlace, id)
+		return
+	}
+	beforeBadges, badgesOK := h.userBadges(ctx, userID)
 	if err := rate(ctx, userID, id, score); err != nil {
 		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
 		h.fail(ctx, b, userID, lang, err)
@@ -1738,6 +1747,38 @@ func (h *Handler) onRateCard(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score))
 	}
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
+}
+
+func (h *Handler) deleteCardRating(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang, isPlace bool, id int64) {
+	userID := q.From.ID
+	target, remove, show := "dish", h.catalog.DeleteDishRating, h.showDish
+	if isPlace {
+		target, remove, show = "place", h.catalog.DeletePlaceRating, h.showPlace
+	}
+	err := remove(ctx, userID, id)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	if err == nil {
+		h.logger.InfoContext(ctx, "оценка удалена автором", "event", "rating_deleted", "user_id", userID, "target", target, "target_id", id)
+	}
+	toast := tr(lang).ratingDeletedText
+	if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast}); err != nil {
+		h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", userID)...)
+	}
+	h.reset(ctx, userID)
+	updated := false
+	if m := q.Message.Message; m != nil && m.ID > 0 && m.Chat.ID == userID && m.Chat.Type == models.ChatTypePrivate && m.Widget == nil {
+		if v, ok := h.inlineCardView(ctx, userID, lang, isPlace, id); ok {
+			updated = h.updateCardMessage(ctx, b, q, v)
+		}
+	}
+	if !updated {
+		h.send(ctx, b, userID, view{text: toast, markup: mainMenu(lang)})
+		show(ctx, b, userID, lang, id)
+	}
 }
 
 func (h *Handler) inlineCardView(ctx context.Context, userID int64, lang domain.Lang, isPlace bool, id int64) (view, bool) {
