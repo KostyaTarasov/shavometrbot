@@ -1040,21 +1040,33 @@ func yandexMapsURLForPlace(p domain.Place) string {
 	if p.YandexReviewsURL != "" {
 		return p.YandexReviewsURL
 	}
+	if p.Point != nil {
+		coords := strconv.FormatFloat(p.Point.Lon, 'f', -1, 64) + "," + strconv.FormatFloat(p.Point.Lat, 'f', -1, 64)
+		params := url.Values{
+			"ll":  {coords},
+			"sll": {coords},
+			"z":   {"17"},
+		}
+		if q := placeQueryText(p.Name, p.CityName); q != "" {
+			params.Set("text", q)
+		}
+		return yandexMapsBaseURL + "?" + params.Encode()
+	}
 	return yandexMapsSearchURL + placeSearchQuery(p)
 }
 
 func placeSearchQuery(p domain.Place) string {
+	return url.QueryEscape(placeQueryText(p.Name, p.Address, p.CityName))
+}
+
+func placeQueryText(items ...string) string {
 	var parts []string
-	if p.Name != "" {
-		parts = append(parts, p.Name)
+	for _, s := range items {
+		if s != "" {
+			parts = append(parts, s)
+		}
 	}
-	if p.Address != "" {
-		parts = append(parts, p.Address)
-	}
-	if p.CityName != "" {
-		parts = append(parts, p.CityName)
-	}
-	return url.QueryEscape(strings.Join(parts, ", "))
+	return strings.Join(parts, ", ")
 }
 
 func walkingButton(lang domain.Lang, point domain.Point) models.InlineKeyboardButton {

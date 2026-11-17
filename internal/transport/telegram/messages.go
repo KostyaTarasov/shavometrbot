@@ -68,6 +68,7 @@ const (
 	btnStylePrimary     = "primary"
 	btnStyleDanger      = "danger"
 	googleMapsSearchURL = "https://www.google.com/maps/search/?api=1&query="
+	yandexMapsBaseURL   = "https://yandex.ru/maps/"
 	yandexMapsSearchURL = "https://yandex.ru/maps/?text="
 	wCityHdrFmt         = "🏆 %s"
 	listSubSep          = " · "

@@ -3,6 +3,7 @@ package telegram
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -704,10 +705,20 @@ func TestCommandHelpUsesGELanguageLabel(t *testing.T) {
 }
 
 func TestPlaceActionsYandexLinkFallsBackToSearch(t *testing.T) {
-	place := domain.Place{ID: 1, Name: "Шаурма", CityName: "Тбилиси"}
+	place := domain.Place{ID: 1, Name: "Шаурма", Address: "ул. Абая, 1", CityName: "Тбилиси"}
 	rows := placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows[1]) != 2 || rows[1][1].Text != tr(domain.LangRU).btnYandexReviews || !strings.HasPrefix(rows[1][1].URL, yandexMapsSearchURL) {
-		t.Fatalf("без ссылки ожидался поиск в Яндекс Картах: %v", rows[1])
+	if len(rows[1]) != 2 || rows[1][1].Text != tr(domain.LangRU).btnYandexReviews || !strings.HasPrefix(rows[1][1].URL, yandexMapsSearchURL) || !strings.Contains(rows[1][1].URL, url.QueryEscape("ул. Абая, 1")) {
+		t.Fatalf("без точки ожидался поиск с адресом в Яндекс Картах: %v", rows[1])
+	}
+	place.Point = &domain.Point{Lat: 41.716, Lon: 44.796}
+	rows = placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	parsed, err := url.Parse(rows[1][1].URL)
+	if err != nil {
+		t.Fatalf("некорректный URL Яндекс Карт: %v", err)
+	}
+	q := parsed.Query()
+	if q.Get("ll") != "44.796,41.716" || q.Get("sll") != "44.796,41.716" || q.Get("z") != "17" || q.Get("text") != "Шаурма, Тбилиси" {
+		t.Fatalf("с точкой ожидались lon,lat в ll/sll, z=17 и запрос без адреса OSM: url=%q query=%v", rows[1][1].URL, q)
 	}
 	place.YandexReviewsURL = "https://yandex.ru/maps/org/shawarma/123456789/reviews/"
 	rows = placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
