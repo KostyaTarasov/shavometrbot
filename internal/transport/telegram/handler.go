@@ -321,7 +321,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			return
 		}
 		h.resetWidgetProbe(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.welcomeText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.welcomeText, markup: h.mainMenuFor(ctx, userID, lang)})
 		return
 	}
 	switch {
@@ -343,7 +343,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		return
 	case command == "/help":
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.commandHelpText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.commandHelpText, markup: h.mainMenuFor(ctx, userID, lang)})
 		return
 	case command == "/privacy":
 		h.users.ClearNearby(userID)
@@ -360,7 +360,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case command == "/cancel" || isCancelButton(text):
 		h.users.ClearNearby(userID)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.cancelledText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.cancelledText, markup: h.mainMenuFor(ctx, userID, lang)})
 		return
 	case command == "/lang":
 		h.reset(ctx, userID)
@@ -381,7 +381,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		return
 	case isCitiesButton(text):
 		if d.Step == domain.StepNearby {
-			h.send(ctx, b, userID, view{text: t.chooseCityText, markup: mainMenu(lang)})
+			h.send(ctx, b, userID, view{text: t.chooseCityText, markup: h.mainMenuFor(ctx, userID, lang)})
 		}
 		h.reset(ctx, userID)
 		h.cities(ctx, b, userID, lang)
@@ -408,7 +408,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		return
 	case isBackMainButton(text):
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.backToMainText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.backToMainText, markup: h.mainMenuFor(ctx, userID, lang)})
 		return
 	case command == "/add" || isAddButton(text):
 		h.startPlace(ctx, b, userID, lang)
@@ -428,7 +428,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case domain.StepYandexReviews:
 		if !h.users.IsAdmin(userID) {
 			h.reset(ctx, userID)
-			h.send(ctx, b, userID, view{text: statsForbiddenText, markup: mainMenu(lang)})
+			h.send(ctx, b, userID, view{text: statsForbiddenText, markup: h.mainMenuFor(ctx, userID, lang)})
 			return
 		}
 		if err := h.catalog.SetYandexReviewsURL(ctx, userID, d.TargetID, text); err != nil {
@@ -439,7 +439,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			return
 		}
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.yandexUpdatedText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.yandexUpdatedText, markup: h.mainMenuFor(ctx, userID, lang)})
 		h.onModeration(ctx, b, userID, lang, "modp", d.TargetID, "")
 	case domain.StepDishName:
 		cleanName, existing, err := h.catalog.PrepareDish(ctx, d.TargetID, text)
@@ -462,7 +462,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		h.logger.InfoContext(ctx, "добавлено блюдо", "event", "dish_added", "user_id", userID, "place_id", d.TargetID, "dish_id", id)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.dishSavedText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.dishSavedText, markup: h.mainMenuFor(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, d.TargetID)
 	case domain.StepDishPriceUpdate:
 		if err := h.catalog.UpdateDishPrice(ctx, userID, d.TargetID, text); err != nil {
@@ -471,7 +471,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		h.logger.InfoContext(ctx, "обновлена цена блюда", "event", "dish_price_updated", "user_id", userID, "dish_id", d.TargetID)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.dishPriceUpdatedText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.dishPriceUpdatedText, markup: h.mainMenuFor(ctx, userID, lang)})
 		h.showDish(ctx, b, userID, lang, d.TargetID)
 	case domain.StepPlaceReview, domain.StepDishReview:
 		if msg.MediaGroupID != "" && h.isHandledReviewAlbum(userID, msg.MediaGroupID) {
@@ -493,7 +493,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			return
 		}
 		if text == "" || strings.HasPrefix(text, "/") {
-			h.send(ctx, b, userID, view{text: t.helpText, markup: mainMenu(lang)})
+			h.send(ctx, b, userID, view{text: t.helpText, markup: h.mainMenuFor(ctx, userID, lang)})
 			return
 		}
 		h.search(ctx, b, userID, lang, text)
@@ -510,7 +510,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 	case "x":
 		h.users.ClearNearby(userID)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.cancelledText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.cancelledText, markup: h.mainMenuFor(ctx, userID, lang)})
 	case "lang":
 		newLang, err := h.users.SetLang(ctx, userID, idText)
 		if err != nil {
@@ -519,7 +519,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		}
 		h.logger.InfoContext(ctx, "изменён язык", "event", "language_changed", "user_id", userID, "lang", newLang)
 		h.reset(ctx, userID)
-		var menu models.ReplyMarkup = mainMenu(newLang)
+		var menu models.ReplyMarkup = h.mainMenuFor(ctx, userID, newLang)
 		if extra == "p" {
 			menu = h.profileReplyMarkup(ctx, userID, newLang)
 		}
@@ -639,11 +639,11 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.createPlace(ctx, b, userID, lang, d, d.PlaceName)
 	case "dupopen":
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.dupOpenedText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.dupOpenedText, markup: h.mainMenuFor(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, id)
 	case "dupd":
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.dupDishOpenedText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.dupDishOpenedText, markup: h.mainMenuFor(ctx, userID, lang)})
 		h.showDish(ctx, b, userID, lang, id)
 	case "ad":
 		place, _, err := h.catalog.Place(ctx, id)
@@ -724,7 +724,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			h.logger.InfoContext(ctx, "оценка удалена автором", "event", "rating_deleted", "user_id", userID, "target", target, "target_id", id)
 		}
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.ratingDeletedText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.ratingDeletedText, markup: h.mainMenuFor(ctx, userID, lang)})
 		show(ctx, b, userID, lang, id)
 	case "rm":
 		place, _, err := h.catalog.Place(ctx, id)
@@ -749,7 +749,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			return
 		}
 		h.logger.InfoContext(ctx, "отменено напоминание об оценке", "event", "reminder_cancelled", "user_id", userID, "place_id", id)
-		h.send(ctx, b, userID, view{text: t.reminderCancelledText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.reminderCancelledText, markup: h.mainMenuFor(ctx, userID, lang)})
 	case "loc":
 		h.showLocation(ctx, b, userID, lang, id)
 	case "php", "phd":
@@ -783,7 +783,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			return
 		}
 		h.logger.InfoContext(ctx, "данные пользователя удалены", "event", "user_deleted", "user_id", userID)
-		h.send(ctx, b, userID, view{text: t.deletedMeText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.deletedMeText, markup: h.mainMenuFor(ctx, userID, lang)})
 	case "modp", "hpask", "hdask", "hp", "hd", "unhp", "mp", "mto", "hmp", "hmd":
 		h.onModeration(ctx, b, userID, lang, action, id, extra)
 	}
@@ -844,7 +844,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		}
 		h.logger.InfoContext(ctx, "заведение возвращено в каталог", "event", "place_unhidden", "user_id", userID, "place_id", id)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.placeUnhiddenText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.placeUnhiddenText, markup: h.mainMenuFor(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, id)
 	case "hd":
 		dish, err := h.catalog.Dish(ctx, id)
@@ -858,7 +858,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		}
 		h.logger.InfoContext(ctx, "блюдо скрыто", "event", "dish_hidden", "user_id", userID, "dish_id", id, "place_id", dish.PlaceID)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.dishHiddenText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.dishHiddenText, markup: h.mainMenuFor(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, dish.PlaceID)
 	case "mp":
 		place, _, err := h.catalog.Place(ctx, id)
@@ -888,7 +888,7 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 		}
 		h.logger.InfoContext(ctx, "заведения объединены", "event", "place_merged", "user_id", userID, "place_id", targetID, "duplicate_id", id)
 		h.reset(ctx, userID)
-		h.send(ctx, b, userID, view{text: t.placeMergedText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.placeMergedText, markup: h.mainMenuFor(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, targetID)
 	case "hmp", "hmd":
 		authorID, err := strconv.ParseInt(extra, 10, 64)
@@ -904,14 +904,14 @@ func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, la
 			return
 		}
 		h.logger.InfoContext(ctx, "отзыв скрыт", "event", "review_hidden", "user_id", userID, "target_id", id)
-		h.send(ctx, b, userID, view{text: t.reviewHiddenText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: t.reviewHiddenText, markup: h.mainMenuFor(ctx, userID, lang)})
 		show(ctx, b, userID, lang, id)
 	}
 }
 
 func (h *Handler) nearby(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, p domain.Point, ref string) {
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, view{text: tr(lang).nearbyLoadingText, markup: mainMenu(lang)})
+	h.send(ctx, b, userID, view{text: tr(lang).nearbyLoadingText, markup: h.mainMenuFor(ctx, userID, lang)})
 	v, err := h.loadNearbyView(ctx, userID, lang, p, ref, false)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
@@ -945,23 +945,32 @@ func (h *Handler) loadNearbyView(ctx context.Context, userID int64, lang domain.
 		v.widget = nil
 	}
 	if panelOnly {
+		title := tr(lang).nearbyTitle
+		if extended {
+			title = tr(lang).nearbyExtTitle
+		}
+		v.text = title
 		v.markup = inline()
 	}
 	if len(places) > 0 {
-		h.addMapButton(&v, lang, "nearby", ref)
+		h.addMapButton(&v, lang, "nearby", ref, panelOnly)
 	}
 	return v, nil
 }
 
-func (h *Handler) addMapButton(v *view, lang domain.Lang, key, value string) {
+func (h *Handler) addMapButton(v *view, lang domain.Lang, key, value string, primary bool) {
 	if h.mapURL == "" || value == "" {
 		return
 	}
 	query := url.Values{key: {value}, "lang": {string(lang)}}
-	row := []models.InlineKeyboardButton{{
+	btn := models.InlineKeyboardButton{
 		Text:   tr(lang).btnPlacesMap,
 		WebApp: &models.WebAppInfo{URL: h.mapURL + "?" + query.Encode()},
-	}}
+	}
+	if primary {
+		btn.Style = btnStylePrimary
+	}
+	row := []models.InlineKeyboardButton{btn}
 	if text, ok := v.markup.(*models.InlineKeyboardMarkup); ok {
 		text.InlineKeyboard = append([][]models.InlineKeyboardButton{row}, text.InlineKeyboard...)
 	}
@@ -1343,7 +1352,7 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	}
 	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.City.ID)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: mainMenu(lang)})
+	h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: h.mainMenuFor(ctx, userID, lang)})
 	h.showPlace(ctx, b, userID, lang, id)
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 	cleanName := strings.Join(strings.Fields(name), " ")
@@ -1424,7 +1433,7 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 	}
 	h.logger.InfoContext(ctx, "сохранён отзыв", "event", "review_saved", "user_id", userID, "target", target, "target_id", id)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, view{text: tr(lang).reviewSavedText, markup: mainMenu(lang)})
+	h.send(ctx, b, userID, view{text: tr(lang).reviewSavedText, markup: h.mainMenuFor(ctx, userID, lang)})
 	show(ctx, b, userID, lang, id)
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 	if freshPhoto {
@@ -1582,14 +1591,14 @@ func (h *Handler) openDeepLink(ctx context.Context, b *bot.Bot, userID int64, la
 		err = h.showDishErr(ctx, b, userID, lang, link.ID)
 	}
 	if errors.Is(err, domain.ErrNotFound) {
-		h.send(ctx, b, userID, view{text: tr(lang).welcomeText, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: tr(lang).welcomeText, markup: h.mainMenuFor(ctx, userID, lang)})
 		return
 	}
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.send(ctx, b, userID, view{text: tr(lang).deepLinkMenuHint, markup: mainMenu(lang)})
+	h.send(ctx, b, userID, view{text: tr(lang).deepLinkMenuHint, markup: h.mainMenuFor(ctx, userID, lang)})
 }
 
 func (h *Handler) RunBackground(ctx context.Context, b *bot.Bot) {
@@ -1658,10 +1667,11 @@ func (h *Handler) loadCityView(ctx context.Context, userID int64, lang domain.La
 	compact := (!textOnly && h.mapURL != "" && c.HasMapPlaces && len(places) > 0) || panelOnly
 	v := cityView(lang, h.username, c, places, total, compact)
 	if panelOnly {
+		v.text = fmt.Sprintf(tr(lang).cityTitle, html.EscapeString(c.Name))
 		v.markup = inline()
 	}
 	if c.HasMapPlaces || panelOnly {
-		h.addMapButton(&v, lang, "city", strconv.FormatInt(c.ID, 10))
+		h.addMapButton(&v, lang, "city", strconv.FormatInt(c.ID, 10), panelOnly)
 	}
 	if textOnly {
 		v.widget = nil
@@ -1822,7 +1832,7 @@ func (h *Handler) deleteCardRating(ctx context.Context, b *bot.Bot, q *models.Ca
 		}
 	}
 	if !updated {
-		h.send(ctx, b, userID, view{text: toast, markup: mainMenu(lang)})
+		h.send(ctx, b, userID, view{text: toast, markup: h.mainMenuFor(ctx, userID, lang)})
 		show(ctx, b, userID, lang, id)
 	}
 }
@@ -1990,6 +2000,17 @@ func (h *Handler) applyPlaceComparison(ctx context.Context, b *bot.Bot, userID i
 	h.logger.InfoContext(ctx, "сохранено попарное сравнение", "event", "place_comparison_saved", "user_id", userID, "winner_id", winner.ID, "loser_id", loser.ID)
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, placeComparisonSavedView(lang, winner, loser))
+}
+
+func (h *Handler) nearbyMenuURL(ctx context.Context, userID int64, lang domain.Lang) string {
+	if h.mapURL == "" || userID <= 0 || !h.inlineCardStars(ctx, userID) {
+		return ""
+	}
+	return h.mapURL + "?" + url.Values{"mode": {"nearby"}, "lang": {string(lang)}}.Encode()
+}
+
+func (h *Handler) mainMenuFor(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
+	return mainMenuWithNearby(lang, h.nearbyMenuURL(ctx, userID, lang))
 }
 
 func (h *Handler) profileReplyMarkup(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {

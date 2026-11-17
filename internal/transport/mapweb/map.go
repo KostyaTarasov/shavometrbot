@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"math"
 	"net/http"
 	"net/url"
 	"sort"
@@ -144,6 +145,11 @@ type reviewResponse struct {
 	Reviews []mapReview `json:"reviews"`
 }
 
+type nearbyRequest struct {
+	Lat *float64 `json:"lat"`
+	Lon *float64 `json:"lon"`
+}
+
 func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string) http.Handler {
 	secret := hmac.New(sha256.New, []byte("WebAppData"))
 	_, _ = secret.Write([]byte(token))
@@ -157,6 +163,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	})
 	mux.Handle("GET /privacy.css", http.FileServerFS(assets))
 	mux.HandleFunc("GET /api/places", handlePlaces(catalog, users, botUsername, key))
+	mux.HandleFunc("POST /api/nearby", handleNearbyPlaces(catalog, botUsername, key))
 	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, botUsername, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
@@ -182,10 +189,6 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
-		result := placesResponse{BotUsername: botUsername, Places: []mapPlace{}}
-		var cityID int64
-		var viewerID int64
-		var distances map[int64]int
 		switch {
 		case len(query["city"]) == 1:
 			id, parseErr := strconv.ParseInt(query.Get("city"), 10, 64)
@@ -193,8 +196,7 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 				http.Error(w, "Invalid city", http.StatusBadRequest)
 				return
 			}
-			cityID = id
-			viewerID = optionalViewerID(r, key)
+			writeCityPlaces(ctx, w, catalog, botUsername, id, optionalViewerID(r, key), nil)
 		case len(query["nearby"]) == 1:
 			ref := query.Get("nearby")
 			if ref == "" || len(ref) > 128 {
@@ -215,46 +217,80 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 				http.Error(w, "Nearby search expired", http.StatusGone)
 				return
 			}
-			viewerID = tgUser.ID
-			nearby, _, nearbyErr := catalog.Nearby(ctx, point)
-			if nearbyErr != nil {
-				http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			if len(nearby) != 0 {
-				cityID = nearby[0].CityID
-				distances = make(map[int64]int, len(nearby))
-				for _, place := range nearby {
-					if place.CityID == cityID {
-						distances[place.ID] = place.Distance
-					}
-				}
-			}
+			writeNearbyPlaces(ctx, w, catalog, botUsername, tgUser.ID, point)
 		default:
 			http.Error(w, "Invalid map request", http.StatusBadRequest)
+		}
+	}
+}
+
+func handleNearbyPlaces(catalog catalogSource, botUsername string, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
 			return
 		}
-		if cityID != 0 {
-			city, places, cityErr := catalog.CityMap(ctx, cityID)
-			if errors.Is(cityErr, domain.ErrNotFound) {
-				http.Error(w, "City not found", http.StatusNotFound)
-				return
-			}
-			if cityErr != nil {
-				http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			var myScores map[int64]domain.Score
-			if viewerID > 0 {
-				if scores, scoresErr := catalog.UserPlaceScores(ctx, viewerID); scoresErr == nil {
-					myScores = scores
-				}
-			}
-			result.City = city.Name
-			result.Places = cityMarkers(places, distances, myScores)
+		var req nearbyRequest
+		if !decodeJSON(w, r, &req, 512) {
+			return
 		}
-		writeJSON(w, result, "Map temporarily unavailable")
+		if req.Lat == nil || req.Lon == nil ||
+			math.IsNaN(*req.Lat) || math.IsNaN(*req.Lon) ||
+			*req.Lat < -90 || *req.Lat > 90 || *req.Lon < -180 || *req.Lon > 180 {
+			http.Error(w, "Invalid coordinates", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		writeNearbyPlaces(ctx, w, catalog, botUsername, tgUser.ID, domain.Point{Lat: *req.Lat, Lon: *req.Lon})
 	}
+}
+
+func writeNearbyPlaces(ctx context.Context, w http.ResponseWriter, catalog catalogSource, botUsername string, viewerID int64, point domain.Point) {
+	nearby, _, nearbyErr := catalog.Nearby(ctx, point)
+	if nearbyErr != nil {
+		if errors.Is(nearbyErr, domain.ErrValidation) {
+			http.Error(w, "Invalid coordinates", http.StatusBadRequest)
+			return
+		}
+		http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if len(nearby) == 0 {
+		writeJSON(w, placesResponse{BotUsername: botUsername, Places: []mapPlace{}}, "Map temporarily unavailable")
+		return
+	}
+	cityID := nearby[0].CityID
+	distances := make(map[int64]int, len(nearby))
+	for _, place := range nearby {
+		if place.CityID == cityID {
+			distances[place.ID] = place.Distance
+		}
+	}
+	writeCityPlaces(ctx, w, catalog, botUsername, cityID, viewerID, distances)
+}
+
+func writeCityPlaces(ctx context.Context, w http.ResponseWriter, catalog catalogSource, botUsername string, cityID, viewerID int64, distances map[int64]int) {
+	result := placesResponse{BotUsername: botUsername, Places: []mapPlace{}}
+	city, places, cityErr := catalog.CityMap(ctx, cityID)
+	if errors.Is(cityErr, domain.ErrNotFound) {
+		http.Error(w, "City not found", http.StatusNotFound)
+		return
+	}
+	if cityErr != nil {
+		http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	var myScores map[int64]domain.Score
+	if viewerID > 0 {
+		if scores, scoresErr := catalog.UserPlaceScores(ctx, viewerID); scoresErr == nil {
+			myScores = scores
+		}
+	}
+	result.City = city.Name
+	result.Places = cityMarkers(places, distances, myScores)
+	writeJSON(w, result, "Map temporarily unavailable")
 }
 
 func handlePlaceDetail(catalog catalogSource, botUsername string, key []byte) http.HandlerFunc {

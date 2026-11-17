@@ -84,10 +84,18 @@ func formatRatioPercent(part, whole int64) string {
 }
 
 func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
+	return mainMenuWithNearby(lang, "")
+}
+
+func mainMenuWithNearby(lang domain.Lang, nearbyURL string) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
+	nearbyBtn := models.KeyboardButton{Text: t.btnNearby, RequestLocation: true}
+	if nearbyURL != "" {
+		nearbyBtn = models.KeyboardButton{Text: t.btnNearby, WebApp: &models.WebAppInfo{URL: nearbyURL}}
+	}
 	return &models.ReplyKeyboardMarkup{
 		Keyboard: [][]models.KeyboardButton{
-			{{Text: t.btnNearby, RequestLocation: true}},
+			{nearbyBtn},
 			{{Text: t.btnAdd}, {Text: t.btnProfile}},
 		},
 		ResizeKeyboard:        true,
@@ -492,7 +500,7 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 	if nextMin > 0 {
 		nextRank = fmt.Sprintf(t.nextRankFmt, t.rankNames[level+1], nextMin)
 	}
-	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatProfileBadges(lang, prof.Badges()), prof.RatingsCount, prof.PioneeredCount, pubState)
+	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatProfileBadges(lang, prof.Badges()), prof.RatingsCount, pubState)
 	return view{
 		text:   text,
 		markup: profileMenu(lang, prof.PublicName),

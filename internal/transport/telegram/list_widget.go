@@ -491,7 +491,7 @@ func (h *Handler) onListTextPage(ctx context.Context, b *bot.Bot, q *models.Call
 	rows = append(rows, listControls(lang, data)...)
 	v := view{text: text, markup: inline(append(rows, footer...)...)}
 	if mapKey != "" {
-		h.addMapButton(&v, lang, mapKey, lq.ref)
+		h.addMapButton(&v, lang, mapKey, lq.ref, false)
 	}
 	h.updateListText(ctx, b, q, v)
 }

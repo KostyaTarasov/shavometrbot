@@ -1807,6 +1807,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	oldMarkup := fmt.Sprint(oldCall.body["reply_markup"])
 	oldText := fmt.Sprint(oldCall.body["text"])
 	if oldCall.method != "sendMessage" || strings.Contains(oldMarkup, "p:5") || strings.Contains(oldText, "Шаурма №1") ||
+		strings.Contains(oldText, "Найдено") || !strings.Contains(oldMarkup, `"style":"primary"`) ||
 		strings.Contains(oldMarkup, "ct:1") || !strings.Contains(oldMarkup, `city=1\u0026lang=ru`) {
 		t.Fatalf("старый клиент при включённой карте должен получить компактную сводку только с кнопкой панели: %+v", oldCall)
 	}
@@ -1941,6 +1942,7 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 	oldNearbyMarkup := fmt.Sprint(oldNearby.body["reply_markup"])
 	oldNearbyText := fmt.Sprint(oldNearby.body["text"])
 	if oldNearby.method != "sendMessage" || strings.Contains(oldNearbyMarkup, "p:5") || strings.Contains(oldNearbyText, "Шаурма №1") ||
+		strings.Contains(oldNearbyText, "Найдено") || strings.Contains(oldNearbyText, "без оценок") || !strings.Contains(oldNearbyMarkup, `"style":"primary"`) ||
 		strings.Contains(oldNearbyMarkup, data) || !strings.Contains(oldNearbyMarkup, mapRef) {
 		t.Fatalf("старый клиент рядом с картой должен получить компактное сообщение только с кнопкой панели: %+v", oldNearby)
 	}
@@ -2316,6 +2318,9 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 	send("/add", nil)
 	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 1 {
 		t.Fatalf("бот не подставил сохранённый город: %+v", users.dialog)
+	}
+	if calls := fb.listCalls(); !strings.Contains(fmt.Sprint(calls[len(calls)-1].body["text"]), "Добавляем новое место") {
+		t.Fatalf("подсказка добавления места должна явно называть добавление: %+v", calls[len(calls)-1])
 	}
 	tap("usec:2")
 	send("/add", nil)
@@ -3309,5 +3314,50 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	lastFallback := fallback[len(fallback)-1]
 	if len(fallback) != 3 || lastFallback.method != "sendMessage" || !strings.Contains(fmt.Sprint(lastFallback.body["text"]), "Твой профиль") {
 		t.Fatalf("при ошибке sendPhoto ожидался фоллбэк на текст: %+v", fallback)
+	}
+}
+
+func TestHandlerMainMenuNearbyWebAppOnOldClient(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, useWidget: true}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+
+	sendBack := func() string {
+		before := len(fb.listCalls())
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			Message: &models.Message{
+				Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				From: &models.User{ID: 10},
+				Text: tr(domain.LangRU).btnBackMain,
+			},
+		})
+		calls := fb.listCalls()[before:]
+		return fmt.Sprint(calls[len(calls)-1].body["reply_markup"])
+	}
+
+	widgetMenu := sendBack()
+	if !strings.Contains(widgetMenu, `"request_location":true`) || strings.Contains(widgetMenu, "mode=nearby") {
+		t.Fatalf("клиент с виджетами должен получать RequestLocation на кнопке поиска: %s", widgetMenu)
+	}
+
+	users.useWidget = false
+	oldMenu := sendBack()
+	if strings.Contains(oldMenu, `"request_location":true`) || !strings.Contains(oldMenu, "https://map.example.test/?") || !strings.Contains(oldMenu, "mode=nearby") {
+		t.Fatalf("клиент без виджетов должен получать WebApp на кнопке поиска: %s", oldMenu)
+	}
+
+	hNoMap := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	beforeNoMap := len(fb.listCalls())
+	hNoMap.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: tr(domain.LangRU).btnBackMain,
+		},
+	})
+	noMapCalls := fb.listCalls()[beforeNoMap:]
+	noMapMenu := fmt.Sprint(noMapCalls[len(noMapCalls)-1].body["reply_markup"])
+	if !strings.Contains(noMapMenu, `"request_location":true`) {
+		t.Fatalf("без mapURL даже старый клиент должен получать RequestLocation: %s", noMapMenu)
 	}
 }

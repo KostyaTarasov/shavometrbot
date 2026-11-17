@@ -5,6 +5,8 @@
   const telegram = () => window.Telegram?.WebApp
   const query = new URLSearchParams(location.search)
   const nearby = query.get('nearby')
+  const nearbyMode = query.get('mode') === 'nearby'
+  const isNearbyView = Boolean(nearby) || nearbyMode
   const city = query.get('city')
   const placeParam = Number(query.get('place'))
   const dishParam = Number(query.get('dish'))
@@ -23,6 +25,9 @@
       unpinnedHeading: 'Без точки на карте', noPin: 'без метки',
       noPinNote: 'Точка на карте не указана.',
       loading: 'Загружаю…', mapLoading: 'Загружаю карту…',
+      locating: 'Определяю геопозицию…',
+      locationDenied: 'Не удалось получить геопозицию. Разреши доступ к геолокации или выбери город в боте.',
+      retryLocation: 'Повторить',
       mapError: 'Карта не загрузилась. Заведения и оценки доступны ниже.',
       here: 'Ты здесь',
       empty: 'В этой выдаче пока нет заведений.',
@@ -68,6 +73,9 @@
       unpinnedHeading: 'Not on the map', noPin: 'no pin',
       noPinNote: 'No map pin set yet.',
       loading: 'Loading…', mapLoading: 'Loading the map…',
+      locating: 'Getting your location…',
+      locationDenied: 'Could not get your location. Allow location access or choose a city in the bot.',
+      retryLocation: 'Retry',
       mapError: 'Map could not load. Places and rating controls stay available below.',
       here: 'You are here',
       empty: 'There are no places in these results yet.',
@@ -113,6 +121,9 @@
       unpinnedHeading: 'რუკაზე წერტილის გარეშე', noPin: 'ნიშნულის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
       loading: 'იტვირთება…', mapLoading: 'რუკა იტვირთება…',
+      locating: 'მდებარეობის დადგენა…',
+      locationDenied: 'მდებარეობის მიღება ვერ მოხერხდა. დაუშვი წვდომა ან აირჩიე ქალაქი ბოტში.',
+      retryLocation: 'თავიდან',
       mapError: 'რუკა ვერ ჩაიტვირთა. ობიექტები და შეფასება ქვემოთაა.',
       here: 'შენ აქ ხარ',
       empty: 'ამ შედეგებში ობიექტები ჯერ არ არის.',
@@ -164,6 +175,7 @@
   const ARC_LEN = Math.PI * ARC_R
 
   const status = $('status')
+  const retryLocationBtn = $('retry-location')
   const stage = $('stage')
   const filter = $('filter')
   const sortButton = $('sort')
@@ -173,6 +185,7 @@
 
   let map
   let position
+  let userCoords = null
   let chosen
   let chosenDetail
   let activeDishID = initialDishID
@@ -184,7 +197,7 @@
   let unpinnedPlaces = []
   let hideUncertain = false
   let sortIndex = 0
-  let sortModes = nearby ? ['distance', 'rating', 'reviews'] : ['rating', 'reviews']
+  let sortModes = isNearbyView ? ['distance', 'rating', 'reviews'] : ['rating', 'reviews']
   const sortLabels = { distance: text.sortDistance, rating: text.sortRating, reviews: text.sortReviews }
   const countOf = place => place.count || 0
   const scoreOf = place => countOf(place) ? place.score : 0
@@ -207,6 +220,8 @@
   $('dish-price-input').placeholder = text.dishPricePh
   $('dish-add-submit').textContent = text.dishAddSubmit
   $('dish-add-cancel').textContent = text.cancel
+  retryLocationBtn.textContent = text.retryLocation
+  retryLocationBtn.addEventListener('click', () => loadPlaces())
   filter.textContent = text.onlyConfirmed
 
   function connectTelegram() {
@@ -1261,7 +1276,7 @@
         (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
       stage.hidden = false
       const bounds = new gl.LngLatBounds()
-      const nearbyPlaces = nearby ? places.filter(place => Number.isFinite(place.distance_m)) : []
+      const nearbyPlaces = isNearbyView ? places.filter(place => Number.isFinite(place.distance_m)) : []
       for (const place of nearbyPlaces.length ? nearbyPlaces : places) {
         bounds.extend([place.lon, place.lat])
       }
@@ -1326,10 +1341,69 @@
     if (updatedDistance && chosen && hasCoordinates(chosen)) renderSelectedCard()
   }
 
+  function waitTelegramReady() {
+    if (telegram()) return Promise.resolve()
+    const script = document.querySelector('script[src^="https://telegram.org/"]')
+    if (!script) return Promise.resolve()
+    return new Promise(resolve => {
+      let settled = false
+      const finish = () => {
+        if (settled) return
+        settled = true
+        resolve()
+      }
+      script.addEventListener('load', finish, { once: true })
+      script.addEventListener('error', finish, { once: true })
+      setTimeout(finish, 1500)
+    })
+  }
+
+  function requestUserLocation() {
+    return new Promise(resolve => {
+      let settled = false
+      const finish = value => {
+        if (settled) return
+        settled = true
+        if (value && coordinate(value.latitude, value.longitude)) {
+          resolve({ latitude: value.latitude, longitude: value.longitude })
+          return
+        }
+        resolve(null)
+      }
+      const fallbackBrowser = () => {
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(result => finish(result.coords), () => finish(null), { timeout: 8000, maximumAge: 60000 })
+        } else {
+          finish(null)
+        }
+      }
+      const manager = telegram()?.LocationManager
+      if (telegram()?.isVersionAtLeast?.('8.0') && manager) {
+        try {
+          manager.init(() => {
+            if (manager.isLocationAvailable) {
+              manager.getLocation(value => {
+                if (value && coordinate(value.latitude, value.longitude)) finish(value)
+                else fallbackBrowser()
+              })
+            } else {
+              fallbackBrowser()
+            }
+          })
+        } catch {
+          fallbackBrowser()
+        }
+      } else {
+        fallbackBrowser()
+      }
+    })
+  }
+
   function showPosition() {
     const activeMap = map
     const done = value => {
       if (activeMap !== map || !map || !value || !coordinate(value.latitude, value.longitude)) return
+      userCoords = value
       applyUserLocation(value)
       const point = [value.longitude, value.latitude]
       if (!map.getBounds().contains(point)) return
@@ -1343,14 +1417,11 @@
       }
       position.setLngLat(point).addTo(map)
     }
-    const manager = telegram()?.LocationManager
-    if (telegram()?.isVersionAtLeast?.('8.0') && manager) {
-      manager.init(() => manager.isLocationAvailable
-        ? manager.getLocation(done)
-        : done(null))
-    } else if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(result => done(result.coords), () => done(null), { timeout: 8000 })
+    if (userCoords) {
+      done(userCoords)
+      return
     }
+    requestUserLocation().then(done)
   }
 
   async function bootSinglePlace() {
@@ -1390,9 +1461,68 @@
     }
   }
 
+  function renderPlacesData(data) {
+    const pinned = []
+    const unpinned = []
+    for (const place of Array.isArray(data.places) ? data.places : []) {
+      if (!Number.isSafeInteger(place?.id) || place.id <= 0 || typeof place.name !== 'string' || !place.name.trim()) continue
+      if (hasCoordinates(place)) pinned.push(place)
+      else if (place.lat == null && place.lon == null) unpinned.push(place)
+    }
+    if (!pinned.length && !unpinned.length) {
+      setStatus(text.empty)
+      return
+    }
+    const summaryParts = []
+    if (typeof data.city === 'string' && data.city) summaryParts.push(data.city)
+    if (pinned.length && unpinned.length) summaryParts.push(text.unpinnedSummary.replace('{n}', countFmt.format(unpinned.length)))
+    if (summaryParts.length) {
+      $('summary').textContent = summaryParts.join(' · ')
+      $('summary').hidden = false
+    }
+    pinnedPlaces = pinned
+    unpinnedPlaces = unpinned
+    visibleList(pinned, unpinned)
+    sortList()
+    filter.hidden = !pinned.concat(unpinned).some(place => place.uncertain)
+    select(pinned[0] || unpinned[0])
+    $('places').hidden = false
+    if (!pinned.length) {
+      stage.hidden = true
+      $('osm-attr').hidden = true
+      setStatus('')
+      return
+    }
+    setStatus(text.mapLoading)
+    loadMap(pinned)
+  }
+
   async function loadPlaces() {
+    retryLocationBtn.hidden = true
     if (singlePlaceID) {
       await bootSinglePlace()
+      return
+    }
+    if (nearbyMode) {
+      setStatus(text.locating)
+      await waitTelegramReady()
+      const coords = await requestUserLocation()
+      if (!coords) {
+        setStatus(text.locationDenied)
+        retryLocationBtn.hidden = false
+        return
+      }
+      userCoords = coords
+      setStatus(text.loading)
+      try {
+        const data = await apiRequest('./api/nearby', {
+          method: 'POST',
+          body: { lat: coords.latitude, lon: coords.longitude },
+        })
+        renderPlacesData(data)
+      } catch (err) {
+        setStatus(errorMessage(err, text.unavailable))
+      }
       return
     }
     if (Boolean(city) === Boolean(nearby)) {
@@ -1404,39 +1534,7 @@
       const data = await apiRequest('./api/places', {
         search: nearby ? { nearby } : { city },
       })
-      const pinned = []
-      const unpinned = []
-      for (const place of Array.isArray(data.places) ? data.places : []) {
-        if (!Number.isSafeInteger(place?.id) || place.id <= 0 || typeof place.name !== 'string' || !place.name.trim()) continue
-        if (hasCoordinates(place)) pinned.push(place)
-        else if (place.lat == null && place.lon == null) unpinned.push(place)
-      }
-      if (!pinned.length && !unpinned.length) {
-        setStatus(text.empty)
-        return
-      }
-      const summaryParts = []
-      if (typeof data.city === 'string' && data.city) summaryParts.push(data.city)
-      if (pinned.length && unpinned.length) summaryParts.push(text.unpinnedSummary.replace('{n}', countFmt.format(unpinned.length)))
-      if (summaryParts.length) {
-        $('summary').textContent = summaryParts.join(' · ')
-        $('summary').hidden = false
-      }
-      pinnedPlaces = pinned
-      unpinnedPlaces = unpinned
-      visibleList(pinned, unpinned)
-      sortList()
-      filter.hidden = !pinned.concat(unpinned).some(place => place.uncertain)
-      select(pinned[0] || unpinned[0])
-      $('places').hidden = false
-      if (!pinned.length) {
-        stage.hidden = true
-        $('osm-attr').hidden = true
-        setStatus('')
-        return
-      }
-      setStatus(text.mapLoading)
-      loadMap(pinned)
+      renderPlacesData(data)
     } catch (err) {
       setStatus(errorMessage(err, text.unavailable))
     }

@@ -613,3 +613,43 @@ func TestPlaceDetailAndPanelActions(t *testing.T) {
 		t.Fatalf("отзыв на заведение: code=%d text=%q body=%s", rec.Code, cat.reviewText, rec.Body)
 	}
 }
+
+func TestNearbyPlacesEndpoint(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	now := time.Now()
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, now)
+	cat := &catalogFixture{scores: map[int64]domain.Score{1: 45}}
+	handler := New(assets, cat, nil, "shavometrbot", token)
+
+	unauth := httptest.NewRecorder()
+	handler.ServeHTTP(unauth, httptest.NewRequest("POST", "/api/nearby", strings.NewReader(`{"lat":40.001,"lon":45.002}`)))
+	if unauth.Code != http.StatusUnauthorized {
+		t.Fatalf("без initData ожидался 401, получено %d", unauth.Code)
+	}
+
+	for _, bad := range []string{`{}`, `{"lat":40.0}`, `{"lat":95,"lon":45}`, `{"lat":40,"lon":-181}`} {
+		req := httptest.NewRequest("POST", "/api/nearby", strings.NewReader(bad))
+		req.Header.Set("X-Telegram-Init-Data", valid)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("некорректные координаты %s: ожидался 400, получено %d", bad, rec.Code)
+		}
+	}
+
+	req := httptest.NewRequest("POST", "/api/nearby", strings.NewReader(`{"lat":40.001,"lon":45.002}`))
+	req.Header.Set("X-Telegram-Init-Data", valid)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/nearby status=%d body=%s", rec.Code, rec.Body)
+	}
+	var resp placesResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.City != "Тбилиси" || len(resp.Places) < 2 || resp.Places[0].ID != 1 || resp.Places[0].MyScore != 45 || resp.Places[0].Distance == nil || *resp.Places[0].Distance != 0 {
+		t.Fatalf("неожиданный ответ POST /api/nearby: %+v", resp)
+	}
+}

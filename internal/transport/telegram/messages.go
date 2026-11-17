@@ -386,7 +386,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — политика данных и удаление аккаунта\n" +
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
-		privacyText:        "🔒 <b>Политика данных Шавометра</b>\n\nБот хранит Telegram ID, имя, язык, выбранный город, оценки, отзывы, фото и жалобы. Геопозиция для «Рядом» хранится в памяти сервера до 10 минут, /cancel очищает её сразу. Город, найденный по первому поиску «Рядом», запоминается как текущий; его можно сменить в списке городов. Координаты при этом не сохраняются. Данные не продаются и не передаются рекламным сетям.\n\n/delete_me удаляет профиль, оценки и отзывы из рабочей базы. Запросы о доступе и исправлении данных — на k.a.tarasov@yandex.ru.",
+		privacyText:        "🔒 <b>Политика данных Шавометра</b>\n\nБот хранит Telegram ID, имя, язык, выбранный город, оценки, отзывы, фото и жалобы. Геопозиция для «Рядом» хранится в памяти сервера до 10 минут, /cancel очищает её сразу (при прямом открытии карты — используется только для ответа и не сохраняется). Город, найденный по первому поиску «Рядом», запоминается как текущий; его можно сменить в списке городов. Координаты при этом не сохраняются. Данные не продаются и не передаются рекламным сетям.\n\n/delete_me удаляет профиль, оценки и отзывы из рабочей базы. Запросы о доступе и исправлении данных — на k.a.tarasov@yandex.ru.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
 		cmdPrivacyDesc:     "Политика данных и удаление аккаунта",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
@@ -446,7 +446,7 @@ var locales = map[domain.Lang]texts{
 		btnSaveFavPlace:        "В избранное",
 		btnSavedPlace:          "✓ Сохранено",
 		btnMyRatings:           "📋 Оценки",
-		btnOpenSaved:           "🔖 Закладки",
+		btnOpenSaved:           "📌 Метки",
 		btnPublicNameOn:        "👁 Имя: вкл",
 		btnPublicNameOff:       "🙈 Имя: выкл",
 		btnBackProfile:         "← В профиль",
@@ -527,7 +527,7 @@ var locales = map[domain.Lang]texts{
 		profileText: "👤 <b>Твой профиль</b>\n\n" +
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 Бейджи: %s\n" +
-			"⭐ Оценок: <b>%d</b> · 🧭 Первым: <b>%d</b>\n" +
+			"⭐ Оценок: <b>%d</b>\n" +
 			"👁 Имя в отзывах: <b>%s</b>",
 		rankNames:               [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
 		nextRankFmt:             " · «%s» с %d",
@@ -641,13 +641,13 @@ var locales = map[domain.Lang]texts{
 		btnSkipAddress:         "Без адреса",
 		btnShareLocation:       "📍 Отправить геопозицию",
 		btnPublishPlace:        "Опубликовать заведение",
-		pickPlaceCityText:      "Выбери город заведения или введи его название. Бот запомнит выбор.",
+		pickPlaceCityText:      "Добавляем новое место — выбери или напиши город.",
 		noPlaceCitiesText:      "В каталоге пока нет городов.",
 		noPlaceCityMatchesText: "Город не найден. Попробуй другое название.",
 		placeLocationStepText:  "Чтобы добавить точку, сначала выбери город и открой шаг с адресом.",
 		placeDraftExpiredText:  "Черновик истёк. Начни добавление заново.",
 		nearbyExpiredText:      "Поиск истёк. Нажми «🔍 Найти шаурму» внизу.",
-		askPlaceWhereText:      "📍 <b>%s</b>\nУкажи публичный адрес заведения или выбери его точку через 📎 → Геопозиция. Можно продолжить без адреса.",
+		askPlaceWhereText:      "📍 <b>%s</b>\nДобавляем новое место — напиши адрес или отметь на карте (📎 → Геопозиция).",
 		publishPlaceText:       "Опубликовать «%s» в городе <b>%s</b>? Адрес и точка заведения будут видны всем.",
 		askNearbyText:          "Нажми внизу <b>«📍 Отправить геопозицию»</b>.\n\nБот найдёт заведения рядом. Для повторного поиска точка хранится в памяти сервера до 10 минут.\n\nБез геопозиции можно выбрать город.",
 	},
@@ -671,7 +671,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — privacy policy and data deletion\n" +
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
-		privacyText:        "🔒 <b>Shavometr Privacy Policy</b>\n\nThe bot stores your Telegram ID, name, language, chosen city, ratings, reviews, photos and reports. Your location for Nearby stays in server memory for up to 10 minutes, and /cancel clears it at once. The city found by your first Nearby search is remembered as your current one; you can change it in the city list. Coordinates are not saved. Data is not sold or passed to ad networks.\n\n/delete_me removes your profile, ratings and reviews from the live database. To request access to or correction of your data, write to k.a.tarasov@yandex.ru.",
+		privacyText:        "🔒 <b>Shavometr Privacy Policy</b>\n\nThe bot stores your Telegram ID, name, language, chosen city, ratings, reviews, photos and reports. Your location for Nearby stays in server memory for up to 10 minutes, and /cancel clears it at once (when opened directly in the map panel, it is used for that response only and not stored). The city found by your first Nearby search is remembered as your current one; you can change it in the city list. Coordinates are not saved. Data is not sold or passed to ad networks.\n\n/delete_me removes your profile, ratings and reviews from the live database. To request access to or correction of your data, write to k.a.tarasov@yandex.ru.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
 		cmdPrivacyDesc:     "Privacy policy and account deletion",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
@@ -732,7 +732,7 @@ var locales = map[domain.Lang]texts{
 		btnSaveFavPlace:        "Favorite",
 		btnSavedPlace:          "✓ Saved",
 		btnMyRatings:           "📋 Ratings",
-		btnOpenSaved:           "🔖 Saved",
+		btnOpenSaved:           "📌 Saved",
 		btnPublicNameOn:        "👁 Name: on",
 		btnPublicNameOff:       "🙈 Name: off",
 		btnBackProfile:         "← Back to profile",
@@ -813,7 +813,7 @@ var locales = map[domain.Lang]texts{
 		profileText: "👤 <b>Your profile</b>\n\n" +
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 Badges: %s\n" +
-			"⭐ Ratings: <b>%d</b> · 🧭 First: <b>%d</b>\n" +
+			"⭐ Ratings: <b>%d</b>\n" +
 			"👁 Name in reviews: <b>%s</b>",
 		rankNames:               [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
 		nextRankFmt:             " · %s at %d",
@@ -927,13 +927,13 @@ var locales = map[domain.Lang]texts{
 		btnSkipAddress:         "Skip address",
 		btnShareLocation:       "📍 Share location",
 		btnPublishPlace:        "Publish place",
-		pickPlaceCityText:      "Choose the city or type its name. The bot will remember your choice.",
+		pickPlaceCityText:      "Adding a new place — choose or type the city.",
 		noPlaceCitiesText:      "The catalog has no cities yet.",
 		noPlaceCityMatchesText: "City not found. Try another name.",
 		placeLocationStepText:  "To add a pin, select the city first and open the address step.",
 		placeDraftExpiredText:  "The draft expired. Start adding the place again.",
 		nearbyExpiredText:      "The search expired. Tap “🔍 Find shawarma” below.",
-		askPlaceWhereText:      "📍 <b>%s</b>\nEnter the place’s public address or pin the place via 📎 → Location. You can skip the address.",
+		askPlaceWhereText:      "📍 <b>%s</b>\nAdding a new place — enter the address or pin it on the map (📎 → Location).",
 		publishPlaceText:       "Publish “%s” in <b>%s</b>? The place’s address and pin will be visible to everyone.",
 		askNearbyText:          "Tap <b>“📍 Share location”</b> below.\n\nThe bot will find places nearby. It keeps your location in server memory for up to 10 minutes for repeat searches.\n\nYou can also choose a city without sharing your location.",
 	},
@@ -957,7 +957,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — მონაცემთა პოლიტიკა და წაშლა\n" +
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
-		privacyText:        "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\nბოტი ინახავს Telegram ID-ს, სახელს, ენას, არჩეულ ქალაქს, შეფასებებს, მიმოხილვებს, ფოტოებსა და საჩივრებს. „ახლოს“ ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება, /cancel მას მაშინვე შლის. პირველი „ახლოს“ ძიებით ნაპოვნი ქალაქი მიმდინარედ ინახება; მისი შეცვლა ქალაქების სიაში შეიძლება. კოორდინატები არ ინახება. მონაცემები არ იყიდება და სარეკლამო ქსელებს არ გადაეცემა.\n\n/delete_me პროფილს, შეფასებებსა და მიმოხილვებს სამუშაო ბაზიდან შლის. მონაცემებზე წვდომის ან მათი გასწორების მოთხოვნისთვის მოგვწერეთ k.a.tarasov@yandex.ru-ზე.",
+		privacyText:        "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\nბოტი ინახავს Telegram ID-ს, სახელს, ენას, არჩეულ ქალაქს, შეფასებებს, მიმოხილვებს, ფოტოებსა და საჩივრებს. „ახლოს“ ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება, /cancel მას მაშინვე შლის (რუკის პანელში პირდაპირი გახსნისას მხოლოდ პასუხისთვის გამოიყენება და არ ინახება). პირველი „ახლოს“ ძიებით ნაპოვნი ქალაქი მიმდინარედ ინახება; მისი შეცვლა ქალაქების სიაში შეიძლება. კოორდინატები არ ინახება. მონაცემები არ იყიდება და სარეკლამო ქსელებს არ გადაეცემა.\n\n/delete_me პროფილს, შეფასებებსა და მიმოხილვებს სამუშაო ბაზიდან შლის. მონაცემებზე წვდომის ან მათი გასწორების მოთხოვნისთვის მოგვწერეთ k.a.tarasov@yandex.ru-ზე.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
 		cmdPrivacyDesc:     "მონაცემთა პოლიტიკა და ანგარიშის წაშლა",
 		deletedMeText:      "✅ შენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
@@ -1018,7 +1018,7 @@ var locales = map[domain.Lang]texts{
 		btnSaveFavPlace:        "რჩეულში",
 		btnSavedPlace:          "✓ შენახულია",
 		btnMyRatings:           "📋 შეფასება",
-		btnOpenSaved:           "🔖 რჩეული",
+		btnOpenSaved:           "📌 ჩემი",
 		btnPublicNameOn:        "👁 სახელი ✓",
 		btnPublicNameOff:       "🙈 სახელი ✕",
 		btnBackProfile:         "← პროფილზე",
@@ -1099,7 +1099,7 @@ var locales = map[domain.Lang]texts{
 		profileText: "👤 <b>შენი პროფილი</b>\n\n" +
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 ნიშნები: %s\n" +
-			"⭐ შეფასება: <b>%d</b> · 🧭 პირველი: <b>%d</b>\n" +
+			"⭐ შეფასება: <b>%d</b>\n" +
 			"👁 სახელი მიმოხილვებში: <b>%s</b>",
 		rankNames:               [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
 		nextRankFmt:             " · «%s» %d-დან",
@@ -1213,13 +1213,13 @@ var locales = map[domain.Lang]texts{
 		btnSkipAddress:         "მისამართის გარეშე",
 		btnShareLocation:       "📍 მდებარეობის გაგზავნა",
 		btnPublishPlace:        "ობიექტის გამოქვეყნება",
-		pickPlaceCityText:      "აირჩიე ქალაქი ან აკრიფე მისი სახელი. ბოტი დაიმახსოვრებს არჩევანს.",
+		pickPlaceCityText:      "ვამატებთ ახალ ობიექტს — აირჩიე ან აკრიფე ქალაქი.",
 		noPlaceCitiesText:      "კატალოგში ჯერ არ არის ქალაქები.",
 		noPlaceCityMatchesText: "ქალაქი ვერ მოიძებნა. სცადე სხვა სახელი.",
 		placeLocationStepText:  "წერტილის დასამატებლად ჯერ აირჩიე ქალაქი და გადადი მისამართის ეტაპზე.",
 		placeDraftExpiredText:  "მონახაზის ვადა ამოიწურა. თავიდან დაიწყე დამატება.",
 		nearbyExpiredText:      "ძიების ვადა ამოიწურა. დააჭირე „🔍 შაურმის ძებნა“ ქვემოთ.",
-		askPlaceWhereText:      "📍 <b>%s</b>\nმიუთითე ობიექტის საჯარო მისამართი ან მონიშნე ის რუკაზე 📎 → მდებარეობა. შეგიძლია მისამართის გამოტოვება.",
+		askPlaceWhereText:      "📍 <b>%s</b>\nვამატებთ ახალ ობიექტს — მოგვწერე მისამართი ან მონიშნე რუკაზე (📎 → მდებარეობა).",
 		publishPlaceText:       "გამოვაქვეყნოთ «%s» ქალაქში <b>%s</b>? ობიექტის მისამართი და მდებარეობა ყველასთვის ხილული იქნება.",
 		askNearbyText:          "ქვემოთ დააჭირე <b>„📍 მდებარეობის გაგზავნა“</b>.\n\nბოტი ახლომდებარე ობიექტებს იპოვის. განმეორებითი ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება.\n\nმდებარეობის გაგზავნის გარეშე შეგიძლია ქალაქი აირჩიო.",
 	},
