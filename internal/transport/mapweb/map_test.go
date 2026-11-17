@@ -20,16 +20,20 @@ import (
 )
 
 type catalogFixture struct {
-	nearbyCalls  int
-	scores       map[int64]domain.Score
-	scoresErr    error
-	rateErr      error
-	placeErr     error
-	place        domain.Place
-	ratedUserID  int64
-	ratedPlaceID int64
-	ratedScore   domain.Score
-	rateCalls    int
+	nearbyCalls   int
+	scores        map[int64]domain.Score
+	scoresErr     error
+	rateErr       error
+	deleteErr     error
+	placeErr      error
+	place         domain.Place
+	ratedUserID   int64
+	ratedPlaceID  int64
+	ratedScore    domain.Score
+	rateCalls     int
+	deletedUserID int64
+	deletedPlace  int64
+	deleteCalls   int
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -77,6 +81,13 @@ func (c *catalogFixture) RatePlace(_ context.Context, userID, placeID int64, sco
 	c.ratedPlaceID = placeID
 	c.ratedScore = score
 	return c.rateErr
+}
+
+func (c *catalogFixture) DeletePlaceRating(_ context.Context, userID, placeID int64) error {
+	c.deleteCalls++
+	c.deletedUserID = userID
+	c.deletedPlace = placeID
+	return c.deleteErr
 }
 
 func (c *catalogFixture) UserPlaceScores(_ context.Context, _ int64) (map[int64]domain.Score, error) {
@@ -328,6 +339,89 @@ func TestRatePlace(t *testing.T) {
 			}
 			if len(users.events) != 1 || users.events[0] != domain.EventRatingSaved || users.eventDetail != "map" || users.eventFlag {
 				t.Fatalf("unexpected event: %v detail=%q flag=%v", users.events, users.eventDetail, users.eventFlag)
+			}
+		})
+	}
+}
+
+func TestDeletePlaceRating(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	now := time.Now()
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, now)
+	expired := signInitData(t, token, `{"id":42,"first_name":"Костя"}`, now.Add(-time.Hour))
+
+	cases := []struct {
+		name        string
+		data        string
+		query       string
+		registerErr error
+		deleteErr   error
+		placeErr    error
+		place       domain.Place
+		wantStatus  int
+		wantScore   domain.Score
+		wantCount   int
+		wantUncert  bool
+	}{
+		{name: "no auth", query: "?place_id=10", wantStatus: 401},
+		{name: "expired auth", data: expired, query: "?place_id=10", wantStatus: 401},
+		{name: "missing place_id", data: valid, query: "", wantStatus: 400},
+		{name: "invalid place_id", data: valid, query: "?place_id=0", wantStatus: 400},
+		{name: "register failure", data: valid, query: "?place_id=10", registerErr: errors.New("db"), wantStatus: 503},
+		{name: "delete db err", data: valid, query: "?place_id=10", deleteErr: errors.New("db"), wantStatus: 503},
+		{name: "place not found", data: valid, query: "?place_id=10", deleteErr: domain.ErrNotFound, placeErr: domain.ErrNotFound, wantStatus: 404},
+		{
+			name:       "already absent rating returns updated place",
+			data:       valid,
+			query:      "?place_id=10",
+			deleteErr:  domain.ErrNotFound,
+			place:      domain.Place{ID: 10, OSMID: 99, Rating: domain.Rating{Score: 0, Count: 0}},
+			wantStatus: 200,
+			wantUncert: true,
+		},
+		{
+			name:       "success",
+			data:       valid,
+			query:      "?place_id=10",
+			place:      domain.Place{ID: 10, OSMID: 99, Rating: domain.Rating{Score: 44, Count: 2}, FirstRatedAt: &now},
+			wantStatus: 200,
+			wantScore:  44,
+			wantCount:  2,
+			wantUncert: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &catalogFixture{
+				deleteErr: tc.deleteErr,
+				placeErr:  tc.placeErr,
+				place:     tc.place,
+			}
+			users := &userFixture{registerErr: tc.registerErr}
+			handler := New(assets, cat, users, "shavometrbot", token)
+			req := httptest.NewRequest("DELETE", "/api/rate"+tc.query, nil)
+			if tc.data != "" {
+				req.Header.Set("X-Telegram-Init-Data", tc.data)
+			}
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tc.wantStatus || res.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("status=%d (want %d) cache=%q body=%s", res.Code, tc.wantStatus, res.Header().Get("Cache-Control"), res.Body)
+			}
+			if res.Code != http.StatusOK {
+				return
+			}
+			var got rateResponse
+			if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil {
+				t.Fatalf("unmarshal response: %v (%s)", err, res.Body)
+			}
+			if got.PlaceID != 10 || got.Score != tc.wantScore || got.Count != tc.wantCount || got.MyScore != 0 || got.Uncertain != tc.wantUncert {
+				t.Fatalf("unexpected response: %+v", got)
+			}
+			if cat.deleteCalls != 1 || cat.deletedUserID != 42 || cat.deletedPlace != 10 {
+				t.Fatalf("unexpected DeletePlaceRating call: calls=%d user=%d place=%d", cat.deleteCalls, cat.deletedUserID, cat.deletedPlace)
 			}
 		})
 	}

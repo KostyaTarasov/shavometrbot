@@ -24,6 +24,7 @@ type catalogSource interface {
 	Nearby(context.Context, domain.Point) ([]domain.Place, bool, error)
 	Place(context.Context, int64) (domain.Place, []domain.Dish, error)
 	RatePlace(context.Context, int64, int64, domain.Score) error
+	DeletePlaceRating(context.Context, int64, int64) error
 	UserPlaceScores(context.Context, int64) (map[int64]domain.Score, error)
 }
 
@@ -79,6 +80,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.Handle("GET /privacy.css", http.FileServerFS(assets))
 	mux.HandleFunc("GET /api/places", handlePlaces(catalog, users, botUsername, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
+	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -214,12 +216,7 @@ func handleRate(catalog catalogSource, users userSource, key []byte) http.Handle
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
-		if users == nil {
-			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		if _, _, err := users.Register(ctx, tgUser, "src_map"); err != nil {
-			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+		if !registerRateUser(ctx, w, users, tgUser) {
 			return
 		}
 		if err := catalog.RatePlace(ctx, tgUser.ID, req.PlaceID, req.Score); err != nil {
@@ -236,29 +233,75 @@ func handleRate(catalog catalogSource, users userSource, key []byte) http.Handle
 			return
 		}
 		_ = users.RecordEvent(ctx, tgUser.ID, domain.EventRatingSaved, "map", false)
-		place, _, err := catalog.Place(ctx, req.PlaceID)
-		if err != nil {
-			if errors.Is(err, domain.ErrNotFound) {
-				http.Error(w, "Place not found", http.StatusNotFound)
+		writeRateResponse(ctx, w, catalog, req.PlaceID, req.Score)
+	}
+}
+
+func handleDeleteRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now())
+		if !ok {
+			http.Error(w, "Open the map from Telegram", http.StatusUnauthorized)
+			return
+		}
+		placeID, err := strconv.ParseInt(r.URL.Query().Get("place_id"), 10, 64)
+		if err != nil || placeID <= 0 {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerRateUser(ctx, w, users, tgUser) {
+			return
+		}
+		if err := catalog.DeletePlaceRating(ctx, tgUser.ID, placeID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			if errors.Is(err, domain.ErrValidation) {
+				http.Error(w, "Invalid request", http.StatusBadRequest)
 				return
 			}
 			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		body, err := json.Marshal(rateResponse{
-			PlaceID:   place.ID,
-			Score:     place.Rating.Score,
-			Count:     place.Rating.Count,
-			MyScore:   req.Score,
-			Uncertain: place.NeedsShawarmaConfirmation(),
-		})
-		if err != nil {
-			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+		writeRateResponse(ctx, w, catalog, placeID, 0)
+	}
+}
+
+func registerRateUser(ctx context.Context, w http.ResponseWriter, users userSource, tgUser domain.User) bool {
+	if users == nil {
+		http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+		return false
+	}
+	if _, _, err := users.Register(ctx, tgUser, "src_map"); err != nil {
+		http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+		return false
+	}
+	return true
+}
+
+func writeRateResponse(ctx context.Context, w http.ResponseWriter, catalog catalogSource, placeID int64, myScore domain.Score) {
+	place, _, err := catalog.Place(ctx, placeID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			http.Error(w, "Place not found", http.StatusNotFound)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(body)
+		http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+		return
 	}
+	body, err := json.Marshal(rateResponse{
+		PlaceID:   place.ID,
+		Score:     place.Rating.Score,
+		Count:     place.Rating.Count,
+		MyScore:   myScore,
+		Uncertain: place.NeedsShawarmaConfirmation(),
+	})
+	if err != nil {
+		http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(body)
 }
 
 func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[int64]domain.Score) []mapPlace {
