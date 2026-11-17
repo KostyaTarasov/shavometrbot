@@ -84,18 +84,10 @@ func formatRatioPercent(part, whole int64) string {
 }
 
 func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
-	return mainMenuWithNearby(lang, "")
-}
-
-func mainMenuWithNearby(lang domain.Lang, nearbyURL string) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
-	nearbyBtn := models.KeyboardButton{Text: t.btnNearby, RequestLocation: true}
-	if nearbyURL != "" {
-		nearbyBtn = models.KeyboardButton{Text: t.btnNearby, WebApp: &models.WebAppInfo{URL: nearbyURL}}
-	}
 	return &models.ReplyKeyboardMarkup{
 		Keyboard: [][]models.KeyboardButton{
-			{nearbyBtn},
+			{{Text: t.btnNearby, RequestLocation: true}},
 			{{Text: t.btnAdd}, {Text: t.btnProfile}},
 		},
 		ResizeKeyboard:        true,

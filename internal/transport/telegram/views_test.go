@@ -213,11 +213,6 @@ func TestLangViewAndMenu(t *testing.T) {
 	if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 1 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation || !isProfileButton(menu.Keyboard[1][1].Text) || len(pmenu.Keyboard) != 2 || !isLangButton(pmenu.Keyboard[0][1].Text) || menu.InputFieldPlaceholder == "" {
 		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v / %+v", menu, pmenu)
 	}
-	webMenu := mainMenuWithNearby(domain.LangRU, "https://map.example.test/?mode=nearby&lang=ru")
-	if len(webMenu.Keyboard) != 2 || len(webMenu.Keyboard[0]) != 1 || webMenu.Keyboard[0][0].RequestLocation ||
-		webMenu.Keyboard[0][0].WebApp == nil || webMenu.Keyboard[0][0].WebApp.URL != "https://map.example.test/?mode=nearby&lang=ru" {
-		t.Fatalf("кнопка поиска рядом для панели должна открывать WebApp без RequestLocation: %+v", webMenu)
-	}
 }
 
 func TestSearchView(t *testing.T) {

@@ -3317,12 +3317,13 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	}
 }
 
-func TestHandlerMainMenuNearbyWebAppOnOldClient(t *testing.T) {
+func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	fb := newFakeBotServer(t)
-	users := &stubUsers{lang: domain.LangRU, useWidget: true}
-	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+	users := &stubUsers{lang: domain.LangRU, useWidget: true, admin: true}
+	cat := &stubCatalog{places: []domain.Place{{ID: 5, Name: "Шаурма №1", Distance: 150, Point: &domain.Point{Lat: 41.71, Lon: 44.82}}}}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 
-	sendBack := func() string {
+	sendBack := func() []apiCall {
 		before := len(fb.listCalls())
 		h.Handle(t.Context(), fb.bot, &models.Update{
 			Message: &models.Message{
@@ -3331,33 +3332,74 @@ func TestHandlerMainMenuNearbyWebAppOnOldClient(t *testing.T) {
 				Text: tr(domain.LangRU).btnBackMain,
 			},
 		})
-		calls := fb.listCalls()[before:]
-		return fmt.Sprint(calls[len(calls)-1].body["reply_markup"])
+		return fb.listCalls()[before:]
 	}
 
-	widgetMenu := sendBack()
-	if !strings.Contains(widgetMenu, `"request_location":true`) || strings.Contains(widgetMenu, "mode=nearby") {
-		t.Fatalf("клиент с виджетами должен получать RequestLocation на кнопке поиска: %s", widgetMenu)
+	widgetCalls := sendBack()
+	if len(widgetCalls) != 1 || widgetCalls[0].method != "sendMessage" ||
+		!strings.Contains(fmt.Sprint(widgetCalls[0].body["reply_markup"]), `"request_location":true`) {
+		t.Fatalf("клиент с виджетами не должен менять кнопку меню и должен сохранять RequestLocation: %+v", widgetCalls)
 	}
 
 	users.useWidget = false
-	oldMenu := sendBack()
-	if strings.Contains(oldMenu, `"request_location":true`) || !strings.Contains(oldMenu, "https://map.example.test/?") || !strings.Contains(oldMenu, "mode=nearby") {
-		t.Fatalf("клиент без виджетов должен получать WebApp на кнопке поиска: %s", oldMenu)
+	oldCalls := sendBack()
+	if len(oldCalls) != 2 || oldCalls[0].method != "setChatMenuButton" || oldCalls[1].method != "sendMessage" ||
+		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "mode=nearby") ||
+		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "lang=ru") ||
+		!strings.Contains(fmt.Sprint(oldCalls[1].body["reply_markup"]), `"request_location":true`) {
+		t.Fatalf("клиент без виджетов должен получить MenuButtonWebApp и сохранить RequestLocation в меню: %+v", oldCalls)
 	}
 
-	hNoMap := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	beforeNoMap := len(fb.listCalls())
-	hNoMap.Handle(t.Context(), fb.bot, &models.Update{
+	repeatCalls := sendBack()
+	if len(repeatCalls) != 1 || repeatCalls[0].method != "sendMessage" {
+		t.Fatalf("повторный запрос не должен повторно вызывать setChatMenuButton: %+v", repeatCalls)
+	}
+
+	beforeLoc := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{
 		Message: &models.Message{
-			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
-			From: &models.User{ID: 10},
-			Text: tr(domain.LangRU).btnBackMain,
+			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From:     &models.User{ID: 10},
+			Location: &models.Location{Latitude: 41.7151, Longitude: 44.8271},
 		},
 	})
-	noMapCalls := fb.listCalls()[beforeNoMap:]
-	noMapMenu := fmt.Sprint(noMapCalls[len(noMapCalls)-1].body["reply_markup"])
-	if !strings.Contains(noMapMenu, `"request_location":true`) {
-		t.Fatalf("без mapURL даже старый клиент должен получать RequestLocation: %s", noMapMenu)
+	locCalls := fb.listCalls()[beforeLoc:]
+	if len(locCalls) != 1 || locCalls[0].method != "sendMessage" ||
+		strings.Contains(fmt.Sprint(locCalls[0].body["text"]), "Найдено") ||
+		strings.Contains(fmt.Sprint(locCalls[0].body["text"]), "без оценок") ||
+		!strings.Contains(fmt.Sprint(locCalls[0].body["reply_markup"]), `"style":"primary"`) ||
+		!strings.Contains(fmt.Sprint(locCalls[0].body["reply_markup"]), "nearby=") {
+		t.Fatalf("геопозиция из меню без виджетов должна слать одно чистое сообщение с синей кнопкой карты: %+v", locCalls)
+	}
+
+	beforeLang := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_lang", From: models.User{ID: 10}, Data: "lang:en"},
+	})
+	langCalls := fb.listCalls()[beforeLang:]
+	hasEnMenu := false
+	for _, c := range langCalls {
+		if c.method == "setChatMenuButton" && strings.Contains(fmt.Sprint(c.body["menu_button"]), "lang=en") {
+			hasEnMenu = true
+		}
+	}
+	if !hasEnMenu {
+		t.Fatalf("смена языка должна обновить MenuButtonWebApp на lang=en: %+v", langCalls)
+	}
+
+	users.useWidget = true
+	beforeMode := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_wmode", From: models.User{ID: 10}, Data: "wmode:2"},
+	})
+	modeCalls := fb.listCalls()[beforeMode:]
+	hasResetMenu := false
+	for _, c := range modeCalls {
+		if c.method == "setChatMenuButton" && strings.Contains(fmt.Sprint(c.body["menu_button"]), `"type":"default"`) {
+			hasResetMenu = true
+		}
+	}
+	if !hasResetMenu {
+		t.Fatalf("переключение на режим с виджетами должно сбрасывать MenuButton на default: %+v", modeCalls)
 	}
 }
