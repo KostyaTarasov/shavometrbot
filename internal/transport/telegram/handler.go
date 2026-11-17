@@ -938,10 +938,14 @@ func (h *Handler) loadNearbyView(ctx context.Context, userID int64, lang domain.
 			}
 		}
 	}
+	panelOnly := !textOnly && h.mapURL != "" && h.inlineCardStars(ctx, userID) && len(places) > 0 && ref != ""
 	compact := !textOnly && h.mapURL != "" && len(places) > 0 && ref != ""
 	v := nearbyView(lang, ref, places, total, extended, compact)
 	if textOnly {
 		v.widget = nil
+	}
+	if panelOnly {
+		v.markup = inline()
 	}
 	if len(places) > 0 {
 		h.addMapButton(&v, lang, "nearby", ref)
@@ -1650,9 +1654,13 @@ func (h *Handler) loadCityView(ctx context.Context, userID int64, lang domain.La
 		}
 	}
 	h.logger.InfoContext(ctx, "загружен топ города", "event", "city_top_loaded", "user_id", userID, "city_id", id, "result_count", len(places))
-	compact := !textOnly && h.mapURL != "" && c.HasMapPlaces && len(places) > 0
+	panelOnly := !textOnly && h.mapURL != "" && h.inlineCardStars(ctx, userID) && len(places) > 0
+	compact := (!textOnly && h.mapURL != "" && c.HasMapPlaces && len(places) > 0) || panelOnly
 	v := cityView(lang, h.username, c, places, total, compact)
-	if c.HasMapPlaces {
+	if panelOnly {
+		v.markup = inline()
+	}
+	if c.HasMapPlaces || panelOnly {
 		h.addMapButton(&v, lang, "city", strconv.FormatInt(c.ID, 10))
 	}
 	if textOnly {
@@ -1827,14 +1835,29 @@ func (h *Handler) inlineCardView(ctx context.Context, userID int64, lang domain.
 		}
 		saved, _ := h.catalog.IsPlaceSaved(ctx, userID, place.ID)
 		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
-		return placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), true), true
+		v := placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), true)
+		usePanelCard(&v, lang, h.panelPlaceURL(lang, place.ID, 0), "morep:"+strconv.FormatInt(place.ID, 10), "")
+		return v, true
 	}
 	dish, err := h.catalog.Dish(ctx, id)
 	if err != nil {
 		return view{}, false
 	}
 	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
-	return dishView(lang, dish, myScore, h.users.IsAdmin(userID), true), true
+	v := dishView(lang, dish, myScore, h.users.IsAdmin(userID), true)
+	usePanelCard(&v, lang, h.panelPlaceURL(lang, dish.PlaceID, dish.ID), "mored:"+strconv.FormatInt(dish.ID, 10), "p:"+strconv.FormatInt(dish.PlaceID, 10))
+	return v, true
+}
+
+func (h *Handler) panelPlaceURL(lang domain.Lang, placeID, dishID int64) string {
+	if h.mapURL == "" || placeID <= 0 {
+		return ""
+	}
+	query := url.Values{"place": {strconv.FormatInt(placeID, 10)}, "lang": {string(lang)}}
+	if dishID > 0 {
+		query.Set("dish", strconv.FormatInt(dishID, 10))
+	}
+	return h.mapURL + "?" + query.Encode()
 }
 
 func (h *Handler) updateCardMessage(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, v view) bool {
@@ -1897,7 +1920,12 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 	myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", place.ID)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "place", false)
-	h.send(ctx, b, userID, placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID)))
+	inlineStars := h.inlineCardStars(ctx, userID)
+	v := placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), inlineStars)
+	if inlineStars {
+		usePanelCard(&v, lang, h.panelPlaceURL(lang, place.ID, 0), "morep:"+strconv.FormatInt(place.ID, 10), "")
+	}
+	h.send(ctx, b, userID, v)
 	return nil
 }
 
@@ -2095,7 +2123,12 @@ func (h *Handler) showDishErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "dish", false)
-	h.send(ctx, b, userID, dishView(lang, dish, myScore, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID)))
+	inlineStars := h.inlineCardStars(ctx, userID)
+	v := dishView(lang, dish, myScore, h.users.IsAdmin(userID), inlineStars)
+	if inlineStars {
+		usePanelCard(&v, lang, h.panelPlaceURL(lang, dish.PlaceID, dish.ID), "mored:"+strconv.FormatInt(dish.ID, 10), "p:"+strconv.FormatInt(dish.PlaceID, 10))
+	}
+	h.send(ctx, b, userID, v)
 	return nil
 }
 

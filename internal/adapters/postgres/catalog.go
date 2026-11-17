@@ -1033,21 +1033,33 @@ func (s *Store) UserPlaceScore(ctx context.Context, placeID, userID int64) (doma
 
 func (s *Store) UserPlaceScores(ctx context.Context, userID int64) (map[int64]domain.Score, error) {
 	rows, err := s.pool.Query(ctx, `SELECT place_id, score FROM place_ratings WHERE user_id = $1`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("оценки заведений пользователя: %w", err)
+	return scanScoreMap(rows, err, "оценки заведений пользователя")
+}
+
+func (s *Store) UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error) {
+	rows, err := s.pool.Query(ctx, `SELECT dr.dish_id, dr.score
+		FROM dish_ratings dr
+		JOIN dishes d ON d.id = dr.dish_id
+		WHERE dr.user_id = $1 AND d.place_id = $2 AND d.hidden_at IS NULL`, userID, placeID)
+	return scanScoreMap(rows, err, "оценки блюд пользователя в заведении")
+}
+
+func scanScoreMap(rows pgx.Rows, queryErr error, label string) (map[int64]domain.Score, error) {
+	if queryErr != nil {
+		return nil, fmt.Errorf("%s: %w", label, queryErr)
 	}
 	defer rows.Close()
 	scores := make(map[int64]domain.Score)
 	for rows.Next() {
-		var placeID int64
+		var targetID int64
 		var score domain.Score
-		if err := rows.Scan(&placeID, &score); err != nil {
-			return nil, fmt.Errorf("чтение оценки заведения пользователя: %w", err)
+		if err := rows.Scan(&targetID, &score); err != nil {
+			return nil, fmt.Errorf("%s: %w", label, err)
 		}
-		scores[placeID] = score
+		scores[targetID] = score
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("обход оценок заведений пользователя: %w", err)
+		return nil, fmt.Errorf("%s: %w", label, err)
 	}
 	return scores, nil
 }

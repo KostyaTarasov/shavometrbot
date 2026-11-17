@@ -23,27 +23,40 @@
         <div id="map" class="map" role="region"></div>
       </div>
       <article id="selected" class="selected" aria-labelledby="place-name" hidden>
-        <h2 id="place-name" tabindex="-1"></h2>
-        <p id="place-address" class="place-address" hidden></p>
+        <div class="selected-head">
+          <div class="selected-titles">
+            <h2 id="place-name" tabindex="-1"></h2>
+            <p id="place-address" class="place-address" hidden></p>
+          </div>
+          <button id="save-place" class="bookmark-btn" type="button" aria-pressed="false" hidden></button>
+        </div>
         <p id="place-stats" class="place-stats"></p>
+        <p id="place-pioneer" class="place-pioneer" hidden></p>
         <p id="place-status" class="place-status" hidden></p>
-        <div id="rate-box" class="rate-box" hidden>
-          <div class="rate-head">
-            <span id="rate-label" class="rate-label"></span>
-            <span id="rate-feedback" class="rate-feedback" role="status"></span>
-          </div>
-          <div id="rate-stars" class="rate-stars">
-            <button type="button" class="rate-star" data-score="10" aria-pressed="false">★ 1</button>
-            <button type="button" class="rate-star" data-score="20" aria-pressed="false">★ 2</button>
-            <button type="button" class="rate-star" data-score="30" aria-pressed="false">★ 3</button>
-            <button type="button" class="rate-star" data-score="40" aria-pressed="false">★ 4</button>
-            <button type="button" class="rate-star" data-score="50" aria-pressed="false">★ 5</button>
-          </div>
-        </div>
+        <div id="place-rate-slot" class="rate-slot"></div>
         <div class="actions">
-          <a id="route" class="primary" target="_blank" rel="noreferrer"></a>
-          <a id="card" target="_blank" rel="noreferrer"></a>
+          <a id="route" class="primary" target="_blank" rel="noreferrer" hidden></a>
+          <a id="google-link" target="_blank" rel="noreferrer"></a>
+          <a id="yandex-link" target="_blank" rel="noreferrer"></a>
         </div>
+        <section id="place-reviews-slot" class="subpanel"></section>
+        <section id="dishes-section" class="subpanel">
+          <div class="subpanel-head">
+            <h3 id="dishes-title"></h3>
+            <button id="toggle-add-dish" class="chip-action" type="button"></button>
+          </div>
+          <form id="add-dish-form" class="inline-form" hidden>
+            <input id="dish-name-input" type="text" maxlength="80" autocomplete="off" required>
+            <input id="dish-price-input" type="text" maxlength="32" inputmode="decimal" autocomplete="off">
+            <div class="inline-form-actions">
+              <button id="dish-add-submit" class="btn-save" type="submit"></button>
+              <button id="dish-add-cancel" class="btn-ghost" type="button"></button>
+            </div>
+            <p id="add-dish-feedback" class="form-feedback" role="status"></p>
+          </form>
+          <p id="dishes-empty" class="muted-note" hidden></p>
+          <ul id="dishes-list" class="dishes-list"></ul>
+        </section>
       </article>
       <section id="list" aria-labelledby="list-title">
         <div class="list-head">
@@ -61,7 +74,7 @@
           <ul id="unpinned-list" class="unpinned-list"></ul>
         </div>
       </section>
-      <p class="attribution">© <a id="osm-license" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, ODbL</p>
+      <p id="osm-attr" class="attribution">© <a id="osm-license" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, ODbL</p>
     </section>
   </main>
 </body>

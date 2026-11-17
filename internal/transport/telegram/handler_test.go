@@ -346,7 +346,7 @@ func (s *stubUsers) Profile(context.Context, int64) (domain.AuthorProfile, error
 	if s.profileFn != nil {
 		return s.profileFn(), nil
 	}
-	return domain.AuthorProfile{RatingsCount: 3, PioneeredCount: 1, SavedCount: 1, PublicName: s.publicName}, nil
+	return domain.AuthorProfile{RatingsCount: 3, PioneeredCount: 1, PublicName: s.publicName}, nil
 }
 
 func (s *stubUsers) ClaimBadgeNotifications(_ context.Context, _ int64, badges []domain.Badge) ([]domain.Badge, error) {
@@ -1751,6 +1751,9 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 		places: []domain.Place{
 			{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1", Rating: domain.Rating{Score: 48, Count: 12}},
 		},
+		dishes: []domain.Dish{
+			{ID: 9, PlaceID: 5, Name: "Классическая", Rating: domain.Rating{Score: 47, Count: 3}},
+		},
 	}
 	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 
@@ -1804,8 +1807,31 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	oldMarkup := fmt.Sprint(oldCall.body["reply_markup"])
 	oldText := fmt.Sprint(oldCall.body["text"])
 	if oldCall.method != "sendMessage" || strings.Contains(oldMarkup, "p:5") || strings.Contains(oldText, "Шаурма №1") ||
-		!strings.Contains(oldMarkup, "ct:1") || !strings.Contains(oldMarkup, `city=1\u0026lang=ru`) {
-		t.Fatalf("старый клиент при включённой карте должен получить компактную сводку с картой и кнопкой списка: %+v", oldCall)
+		strings.Contains(oldMarkup, "ct:1") || !strings.Contains(oldMarkup, `city=1\u0026lang=ru`) {
+		t.Fatalf("старый клиент при включённой карте должен получить компактную сводку только с кнопкой панели: %+v", oldCall)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_place_panel", From: models.User{ID: 10}, Data: "p:5"},
+	})
+	calls = fb.listCalls()
+	panelPlaceCall := calls[len(calls)-1]
+	panelPlaceMarkup := fmt.Sprint(panelPlaceCall.body["reply_markup"])
+	if panelPlaceCall.method != "sendMessage" || !strings.Contains(panelPlaceMarkup, `lang=ru\u0026place=5`) ||
+		!strings.Contains(panelPlaceMarkup, "morep:5") || strings.Contains(panelPlaceMarkup, "spc:") || strings.Contains(panelPlaceMarkup, "sv:5") {
+		t.Fatalf("карточка заведения на старом клиенте при включённой панели должна вести в панель: %+v", panelPlaceCall)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_dish_panel", From: models.User{ID: 10}, Data: "d:9"},
+	})
+	calls = fb.listCalls()
+	panelDishCall := calls[len(calls)-1]
+	panelDishMarkup := fmt.Sprint(panelDishCall.body["reply_markup"])
+	if panelDishCall.method != "sendMessage" || !strings.Contains(panelDishMarkup, `dish=9\u0026lang=ru\u0026place=5`) ||
+		!strings.Contains(panelDishMarkup, "mored:9") || !strings.Contains(panelDishMarkup, `"callback_data":"p:5"`) ||
+		strings.Contains(panelDishMarkup, "sdc:") {
+		t.Fatalf("карточка блюда на старом клиенте при включённой панели должна вести в панель: %+v", panelDishCall)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -1915,8 +1941,8 @@ func TestHandlerNearbyWidgetTextList(t *testing.T) {
 	oldNearbyMarkup := fmt.Sprint(oldNearby.body["reply_markup"])
 	oldNearbyText := fmt.Sprint(oldNearby.body["text"])
 	if oldNearby.method != "sendMessage" || strings.Contains(oldNearbyMarkup, "p:5") || strings.Contains(oldNearbyText, "Шаурма №1") ||
-		!strings.Contains(oldNearbyMarkup, data) || !strings.Contains(oldNearbyMarkup, mapRef) {
-		t.Fatalf("старый клиент рядом с картой должен получить компактное сообщение: %+v", oldNearby)
+		strings.Contains(oldNearbyMarkup, data) || !strings.Contains(oldNearbyMarkup, mapRef) {
+		t.Fatalf("старый клиент рядом с картой должен получить компактное сообщение только с кнопкой панели: %+v", oldNearby)
 	}
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		CallbackQuery: &models.CallbackQuery{

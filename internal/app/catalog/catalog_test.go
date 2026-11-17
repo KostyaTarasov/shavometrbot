@@ -13,48 +13,49 @@ import (
 
 type fakeRepo struct {
 	Repository
-	places             []domain.Place
-	dishes             []domain.Dish
-	cities             []domain.CityStat
-	ratings            []domain.Score
-	osmAliases         []string
-	city               domain.GeoCity
-	hidden             []int64
-	deleted            [][2]int64
-	reminderDue        time.Time
-	reminderErr        error
-	dueNow             time.Time
-	dueLimit           int
-	redirectedID       int64
-	unhidden           []int64
-	merged             [2]int64
-	upsertCityID       int64
-	dailyRatings       int
-	contributions      int
-	reportExists       bool
-	reportSince        time.Time
-	reviewSaves        int
-	priceUpdates       int
-	reports            []string
-	review             string
-	photo              string
-	lastCityID         int64
-	searchQuery        string
-	searchCityID       int64
-	nearbyRadii        []int
-	prior              domain.RankPrior
-	saved              map[int64]bool
-	ratedPlaces        map[int64]bool
-	ratedDishes        map[int64]bool
-	pioneer            string
-	pioneerBadges      []domain.Badge
-	userRatings        []domain.UserRating
-	placeRatings       []domain.UserRating
-	userPlaceScores    map[int64]domain.Score
-	userPlaceScoresErr error
-	updatedPrice       *domain.Money
-	updatedBy          int64
-	lastSince          time.Time
+	places              []domain.Place
+	dishes              []domain.Dish
+	cities              []domain.CityStat
+	ratings             []domain.Score
+	osmAliases          []string
+	city                domain.GeoCity
+	hidden              []int64
+	deleted             [][2]int64
+	reminderDue         time.Time
+	reminderErr         error
+	dueNow              time.Time
+	dueLimit            int
+	redirectedID        int64
+	unhidden            []int64
+	merged              [2]int64
+	upsertCityID        int64
+	dailyRatings        int
+	contributions       int
+	reportExists        bool
+	reportSince         time.Time
+	reviewSaves         int
+	priceUpdates        int
+	reports             []string
+	review              string
+	photo               string
+	lastCityID          int64
+	searchQuery         string
+	searchCityID        int64
+	nearbyRadii         []int
+	prior               domain.RankPrior
+	saved               map[int64]bool
+	ratedPlaces         map[int64]bool
+	ratedDishes         map[int64]bool
+	pioneer             string
+	pioneerBadges       []domain.Badge
+	userRatings         []domain.UserRating
+	placeRatings        []domain.UserRating
+	userPlaceScores     map[int64]domain.Score
+	userPlaceScoresErr  error
+	userPlaceDishScores map[int64]domain.Score
+	updatedPrice        *domain.Money
+	updatedBy           int64
+	lastSince           time.Time
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -128,6 +129,10 @@ func (f *fakeRepo) UserPlaceRatings(context.Context, int64) ([]domain.UserRating
 
 func (f *fakeRepo) UserPlaceScores(context.Context, int64) (map[int64]domain.Score, error) {
 	return f.userPlaceScores, f.userPlaceScoresErr
+}
+
+func (f *fakeRepo) UserPlaceDishScores(context.Context, int64, int64) (map[int64]domain.Score, error) {
+	return f.userPlaceDishScores, nil
 }
 
 func (f *fakeRepo) UpdateComparedPlaceScores(_ context.Context, _ int64, winner, loser domain.UserRating, now time.Time) error {

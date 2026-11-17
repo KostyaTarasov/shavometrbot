@@ -156,6 +156,9 @@ func TestCatalogQueries(t *testing.T) {
 	if sc, err := s.UserDishScore(ctx, dish, 2); err != nil || sc != 50 {
 		t.Fatalf("UserDishScore: %d, %v", sc, err)
 	}
+	if dishScores, err := s.UserPlaceDishScores(ctx, 2, near); err != nil || len(dishScores) != 1 || dishScores[dish] != 50 {
+		t.Fatalf("UserPlaceDishScores: %v, %v", dishScores, err)
+	}
 	if sc, err := s.UserPlaceScore(ctx, near, 999); err != nil || sc != 0 {
 		t.Fatalf("UserPlaceScore без оценки: %d, %v", sc, err)
 	}

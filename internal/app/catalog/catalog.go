@@ -92,6 +92,7 @@ type Repository interface {
 	PlacePioneer(ctx context.Context, placeID int64) (string, []domain.Badge, error)
 	UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error)
 	UserPlaceScores(ctx context.Context, userID int64) (map[int64]domain.Score, error)
+	UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error)
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
 	UserPlaceRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
@@ -786,6 +787,13 @@ func (s *Service) UserPlaceScores(ctx context.Context, userID int64) (map[int64]
 		return nil, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
 	}
 	return s.repo.UserPlaceScores(ctx, userID)
+}
+
+func (s *Service) UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error) {
+	if userID <= 0 || placeID <= 0 {
+		return map[int64]domain.Score{}, nil
+	}
+	return s.repo.UserPlaceDishScores(ctx, userID, placeID)
 }
 
 func (s *Service) UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error) {

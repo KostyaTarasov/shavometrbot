@@ -221,7 +221,6 @@ type AuthorProfile struct {
 	RatingsCount      int
 	PlacesAdded       int
 	PioneeredCount    int
-	SavedCount        int
 	PhotoReviewsCount int
 	TextReviewsCount  int
 	DishRatingsCount  int

@@ -541,6 +541,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 	}
 
 	full := profileView(domain.LangRU, domain.AuthorProfile{
+		RatingsCount:      7,
 		PioneeredCount:    1,
 		PhotoReviewsCount: 1,
 		TextReviewsCount:  3,
@@ -548,7 +549,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		CitiesRatedCount:  2,
 		PlacesAdded:       3,
 	})
-	wantProfile := "🏅 Бейджи: 🧭 Первооткрыватель · 📸 Фотоохотник · ✍️ Автор отзывов · 🍽 Знаток меню · 🗺 Путешественник · 📍 Картограф\n"
+	wantProfile := "🏅 Бейджи: 🧭 Первооткрыватель · 📸 Фотоохотник · ✍️ Автор отзывов · 🍽 Знаток меню · 🗺 Путешественник · 📍 Картограф\n⭐ Оценок: <b>7</b> · 🧭 Первым: <b>1</b>\n"
 	if !strings.Contains(full.text, wantProfile) {
 		t.Fatalf("неожиданная строка бейджей профиля: %s", full.text)
 	}

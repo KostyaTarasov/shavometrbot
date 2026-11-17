@@ -206,12 +206,11 @@ func (s *Store) AuthorProfile(ctx context.Context, userID int64) (domain.AuthorP
 	var placeRatingsCount int
 	err := s.pool.QueryRow(ctx, `SELECT u.public_name,
 			(SELECT count(*) FROM place_ratings pr JOIN places p ON p.id = pr.place_id WHERE pr.user_id = $1 AND p.hidden_at IS NULL),
-			(SELECT count(*) FROM saved_places sp JOIN places p ON p.id = sp.place_id WHERE sp.user_id = $1 AND p.hidden_at IS NULL),
 			bp.places_added, bp.pioneered_count, bp.photo_reviews_count, bp.text_reviews_count, bp.dish_ratings_count, bp.cities_rated_count
 		FROM users u
 		CROSS JOIN LATERAL (`+authorBadgeSubquery("$1")+`) bp
 		WHERE u.telegram_id = $1`, userID).Scan(
-		&prof.PublicName, &placeRatingsCount, &prof.SavedCount,
+		&prof.PublicName, &placeRatingsCount,
 		&prof.PlacesAdded, &prof.PioneeredCount, &prof.PhotoReviewsCount,
 		&prof.TextReviewsCount, &prof.DishRatingsCount, &prof.CitiesRatedCount,
 	)

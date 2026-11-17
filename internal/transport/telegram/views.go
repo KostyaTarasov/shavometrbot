@@ -492,7 +492,7 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 	if nextMin > 0 {
 		nextRank = fmt.Sprintf(t.nextRankFmt, t.rankNames[level+1], nextMin)
 	}
-	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatProfileBadges(lang, prof.Badges()), prof.RatingsCount, prof.PlacesAdded, prof.PioneeredCount, prof.SavedCount, pubState)
+	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatProfileBadges(lang, prof.Badges()), prof.RatingsCount, prof.PioneeredCount, pubState)
 	return view{
 		text:   text,
 		markup: profileMenu(lang, prof.PublicName),
@@ -689,6 +689,45 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 		rows = append(rows, button(t.btnModeration, "modp:"+id))
 	}
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
+}
+
+func usePanelCard(v *view, lang domain.Lang, panelURL, moreCB, backCB string) {
+	if panelURL == "" {
+		return
+	}
+	t := tr(lang)
+	rows := [][]models.InlineKeyboardButton{
+		{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}},
+	}
+	secondRow := []models.InlineKeyboardButton{{Text: t.btnMore, CallbackData: moreCB}}
+	if backCB != "" {
+		secondRow = []models.InlineKeyboardButton{
+			{Text: t.btnBack, CallbackData: backCB},
+			{Text: t.btnMore, CallbackData: moreCB},
+		}
+	}
+	rows = append(rows, secondRow)
+	if existing, ok := v.markup.(*models.InlineKeyboardMarkup); ok {
+		for _, row := range existing.InlineKeyboard {
+			if keepPanelCardRow(row) {
+				rows = append(rows, row)
+			}
+		}
+	}
+	v.markup = inline(rows...)
+}
+
+func keepPanelCardRow(row []models.InlineKeyboardButton) bool {
+	if len(row) == 0 {
+		return false
+	}
+	cb := row[0].CallbackData
+	for _, prefix := range []string{"php:", "phd:", "modp:", "hdask:", "hmd:"} {
+		if strings.HasPrefix(cb, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func placeModerationView(lang domain.Lang, p domain.Place) view {

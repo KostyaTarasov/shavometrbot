@@ -22,18 +22,29 @@ import (
 type catalogFixture struct {
 	nearbyCalls   int
 	scores        map[int64]domain.Score
+	dishScores    map[int64]domain.Score
 	scoresErr     error
 	rateErr       error
 	deleteErr     error
 	placeErr      error
+	dishErr       error
+	actionErr     error
 	place         domain.Place
+	dishes        []domain.Dish
+	dish          domain.Dish
+	saved         bool
 	ratedUserID   int64
 	ratedPlaceID  int64
+	ratedDishID   int64
 	ratedScore    domain.Score
 	rateCalls     int
 	deletedUserID int64
 	deletedPlace  int64
+	deletedDish   int64
 	deleteCalls   int
+	addedDishName string
+	addedPrice    string
+	reviewText    string
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -70,15 +81,49 @@ func (c *catalogFixture) Place(_ context.Context, id int64) (domain.Place, []dom
 		return domain.Place{}, nil, c.placeErr
 	}
 	if c.place.ID != 0 {
-		return c.place, nil, nil
+		return c.place, c.dishes, nil
 	}
-	return domain.Place{ID: id, Rating: domain.Rating{Score: 45, Count: 3}}, nil, nil
+	return domain.Place{ID: id, Rating: domain.Rating{Score: 45, Count: 3}}, c.dishes, nil
+}
+
+func (c *catalogFixture) Dish(_ context.Context, id int64) (domain.Dish, error) {
+	if c.dishErr != nil {
+		return domain.Dish{}, c.dishErr
+	}
+	if c.dish.ID != 0 {
+		return c.dish, nil
+	}
+	return domain.Dish{ID: id, Name: "Классика", Rating: domain.Rating{Score: 44, Count: 2}}, nil
+}
+
+func (c *catalogFixture) AddDish(_ context.Context, _, _ int64, name, price string) (int64, error) {
+	if c.actionErr != nil {
+		return 0, c.actionErr
+	}
+	c.addedDishName, c.addedPrice = name, price
+	return 77, nil
+}
+
+func (c *catalogFixture) UpdateDishPrice(_ context.Context, _, _ int64, price string) error {
+	if c.actionErr != nil {
+		return c.actionErr
+	}
+	c.addedPrice = price
+	return nil
 }
 
 func (c *catalogFixture) RatePlace(_ context.Context, userID, placeID int64, score domain.Score) error {
 	c.rateCalls++
 	c.ratedUserID = userID
 	c.ratedPlaceID = placeID
+	c.ratedScore = score
+	return c.rateErr
+}
+
+func (c *catalogFixture) RateDish(_ context.Context, userID, dishID int64, score domain.Score) error {
+	c.rateCalls++
+	c.ratedUserID = userID
+	c.ratedDishID = dishID
 	c.ratedScore = score
 	return c.rateErr
 }
@@ -90,11 +135,58 @@ func (c *catalogFixture) DeletePlaceRating(_ context.Context, userID, placeID in
 	return c.deleteErr
 }
 
+func (c *catalogFixture) DeleteDishRating(_ context.Context, userID, dishID int64) error {
+	c.deleteCalls++
+	c.deletedUserID = userID
+	c.deletedDish = dishID
+	return c.deleteErr
+}
+
+func (c *catalogFixture) SavePlaceReview(_ context.Context, _, _ int64, review, _ string) (bool, error) {
+	if c.actionErr != nil {
+		return false, c.actionErr
+	}
+	c.reviewText = review
+	return false, nil
+}
+
+func (c *catalogFixture) SaveDishReview(_ context.Context, _, _ int64, review, _ string) (bool, error) {
+	if c.actionErr != nil {
+		return false, c.actionErr
+	}
+	c.reviewText = review
+	return false, nil
+}
+
+func (c *catalogFixture) ToggleSavedPlace(_ context.Context, _, _ int64) (bool, error) {
+	if c.actionErr != nil {
+		return false, c.actionErr
+	}
+	c.saved = !c.saved
+	return c.saved, nil
+}
+
+func (c *catalogFixture) IsPlaceSaved(_ context.Context, _, _ int64) (bool, error) {
+	return c.saved, nil
+}
+
+func (c *catalogFixture) UserPlaceScore(_ context.Context, _, placeID int64) (domain.Score, error) {
+	return c.scores[placeID], nil
+}
+
 func (c *catalogFixture) UserPlaceScores(_ context.Context, _ int64) (map[int64]domain.Score, error) {
 	if c.scoresErr != nil {
 		return nil, c.scoresErr
 	}
 	return c.scores, nil
+}
+
+func (c *catalogFixture) UserDishScore(_ context.Context, _, dishID int64) (domain.Score, error) {
+	return c.dishScores[dishID], nil
+}
+
+func (c *catalogFixture) UserPlaceDishScores(_ context.Context, _, _ int64) (map[int64]domain.Score, error) {
+	return c.dishScores, nil
 }
 
 type userFixture struct {
@@ -268,7 +360,8 @@ func TestRatePlace(t *testing.T) {
 		{name: "zero place", data: valid, body: `{"place_id":0,"score":40}`, wantStatus: 400},
 		{name: "score too low", data: valid, body: `{"place_id":10,"score":5}`, wantStatus: 400},
 		{name: "score too high", data: valid, body: `{"place_id":10,"score":60}`, wantStatus: 400},
-		{name: "score not multiple of 10", data: valid, body: `{"place_id":10,"score":45}`, wantStatus: 400},
+		{name: "both place and dish rejected", data: valid, body: `{"place_id":10,"dish_id":2,"score":45}`, wantStatus: 400},
+		{name: "tenths score valid", data: valid, body: `{"place_id":10,"score":45}`, place: domain.Place{ID: 10, Rating: domain.Rating{Score: 45, Count: 1}}, wantStatus: 200, wantScore: 45, wantCount: 1, wantMyScore: 45, wantUncert: false},
 		{name: "float score rejected", data: valid, body: `{"place_id":10,"score":45.5}`, wantStatus: 400},
 		{name: "register failure", data: valid, body: `{"place_id":10,"score":40}`, registerErr: errors.New("db"), wantStatus: 503},
 		{name: "place not found", data: valid, body: `{"place_id":10,"score":40}`, rateErr: domain.ErrNotFound, wantStatus: 404},
@@ -440,5 +533,83 @@ func TestPrivacyPageIsPublic(t *testing.T) {
 		if res.Code != http.StatusOK || res.Body.String() != want {
 			t.Fatalf("%s: status=%d body=%s", path, res.Code, res.Body)
 		}
+	}
+}
+
+func TestPlaceDetailAndPanelActions(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	now := time.Now()
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, now)
+	cat := &catalogFixture{
+		scores:     map[int64]domain.Score{10: 43},
+		dishScores: map[int64]domain.Score{5: 47},
+		saved:      true,
+		place: domain.Place{
+			ID:               10,
+			CityName:         "Тбилиси",
+			Name:             "Шаурма №1",
+			Address:          "Руставели 1",
+			PioneerName:      "Костя",
+			YandexReviewsURL: "https://yandex.ru/maps/org/shaurma/1/reviews/",
+			Rating:           domain.Rating{Score: 46, Count: 4},
+			Reviews:          []domain.Review{{Author: "Анна", Score: 50, Text: "Топ"}},
+		},
+		dishes: []domain.Dish{
+			{
+				ID:     5,
+				Name:   "Классическая",
+				Price:  &domain.Money{Minor: 1400, Currency: "GEL", Digits: 2},
+				Rating: domain.Rating{Score: 48, Count: 2},
+			},
+		},
+	}
+	users := &userFixture{}
+	handler := New(assets, cat, users, "shavometrbot", token)
+
+	res := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/api/place?id=10", nil)
+	req.Header.Set("X-Telegram-Init-Data", valid)
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET /api/place status=%d body=%s", res.Code, res.Body)
+	}
+	var detail placeDetailResponse
+	if err := json.Unmarshal(res.Body.Bytes(), &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Place.MyScore != 43 || !detail.Saved || len(detail.Dishes) != 1 || detail.Dishes[0].MyScore != 47 || detail.Dishes[0].Price != "14 ₾" {
+		t.Fatalf("неожиданный ответ /api/place: %+v", detail)
+	}
+
+	post := func(path, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", path, strings.NewReader(body))
+		r.Header.Set("X-Telegram-Init-Data", valid)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, r)
+		return rec
+	}
+
+	if rec := post("/api/rate", `{"dish_id":5,"score":46}`); rec.Code != http.StatusOK || cat.ratedDishID != 5 || cat.ratedScore != 46 {
+		t.Fatalf("оценка блюда в панели: code=%d dish=%d score=%d body=%s", rec.Code, cat.ratedDishID, cat.ratedScore, rec.Body)
+	}
+	delReq := httptest.NewRequest("DELETE", "/api/rate?dish_id=5", nil)
+	delReq.Header.Set("X-Telegram-Init-Data", valid)
+	delRec := httptest.NewRecorder()
+	handler.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusOK || cat.deletedDish != 5 {
+		t.Fatalf("удаление оценки блюда: code=%d dish=%d body=%s", delRec.Code, cat.deletedDish, delRec.Body)
+	}
+	if rec := post("/api/place/save", `{"place_id":10}`); rec.Code != http.StatusOK || cat.saved {
+		t.Fatalf("переключение закладки: code=%d saved=%v body=%s", rec.Code, cat.saved, rec.Body)
+	}
+	if rec := post("/api/dishes", `{"place_id":10,"name":"Сырная","price":"16"}`); rec.Code != http.StatusOK || cat.addedDishName != "Сырная" || cat.addedPrice != "16" {
+		t.Fatalf("добавление блюда: code=%d name=%q price=%q body=%s", rec.Code, cat.addedDishName, cat.addedPrice, rec.Body)
+	}
+	if rec := post("/api/dishes/price", `{"dish_id":5,"price":"15.50"}`); rec.Code != http.StatusOK || cat.addedPrice != "15.50" {
+		t.Fatalf("обновление цены: code=%d price=%q body=%s", rec.Code, cat.addedPrice, rec.Body)
+	}
+	if rec := post("/api/review", `{"place_id":10,"text":"Отличный лаваш"}`); rec.Code != http.StatusOK || cat.reviewText != "Отличный лаваш" {
+		t.Fatalf("отзыв на заведение: code=%d text=%q body=%s", rec.Code, cat.reviewText, rec.Body)
 	}
 }

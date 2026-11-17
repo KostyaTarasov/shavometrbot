@@ -185,6 +185,7 @@ type texts struct {
 	backToMainText          string
 	btnMap                  string
 	btnPlacesMap            string
+	btnOpenPanel            string
 	btnWalk                 string
 	btnMore                 string
 	btnGoogleReviews        string
@@ -369,10 +370,9 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Город для поиска и добавления — <b>%s</b>.",
 		welcomeText: "👋 Привет! Я <b>Шавометр</b> 🌯\n" +
 			"Покажу, где шаурма вкуснее\n\n" +
-			"🔍 Нажми <b>Найти шаурму</b> снизу\n" +
-			"✍️ Или напиши название заведения\n\n" +
-			"<i>Кнопка попросит геопозицию: она нужна только для поиска рядом и хранится в памяти бота до 10 минут.</i>",
-		deepLinkMenuHint: "🔍 Нажми <b>Найти шаурму</b> снизу и поделись геопозицией — покажу шаурму поблизости. Точка хранится в памяти бота до 10 минут",
+			"🔍 Нажми <b>Найти шаурму</b> снизу — найду места рядом по геопозиции\n" +
+			"✍️ Или напиши название заведения",
+		deepLinkMenuHint: "Меню снизу — поиск рядом или по названию 🌯",
 		helpText:         "Выбери действие в меню снизу, напиши название заведения или отправь геопозицию 📍",
 		commandHelpText: "🌯 <b>Справка по Шавометру</b>\n\n" +
 			"• <b>Поиск по названию</b> — просто напиши название заведения или блюда в чат\n" +
@@ -454,6 +454,7 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "Главное меню",
 		btnMap:                 "🗺 На карте",
 		btnPlacesMap:           "🗺 Карта мест",
+		btnOpenPanel:           "🗺 Открыть в панели",
 		btnWalk:                "🚶 Пешком",
 		btnMore:                "⋯ Ещё",
 		btnGoogleReviews:       "⭐ Google Maps",
@@ -526,8 +527,7 @@ var locales = map[domain.Lang]texts{
 		profileText: "👤 <b>Твой профиль</b>\n\n" +
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 Бейджи: %s\n" +
-			"⭐ Оценок: <b>%d</b> · ➕ Мест: <b>%d</b>\n" +
-			"🧭 Первым: <b>%d</b> · 🔖 Закладки: <b>%d</b>\n" +
+			"⭐ Оценок: <b>%d</b> · 🧭 Первым: <b>%d</b>\n" +
 			"👁 Имя в отзывах: <b>%s</b>",
 		rankNames:               [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
 		nextRankFmt:             " · «%s» с %d",
@@ -655,10 +655,9 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Your city for search and new places is <b>%s</b>.",
 		welcomeText: "👋 Hi! I'm <b>Shavometr</b> 🌯\n" +
 			"I'll show you where shawarma is best\n\n" +
-			"🔍 Tap <b>Find shawarma</b> below\n" +
-			"✍️ Or type a place name\n\n" +
-			"<i>The button asks for your location: it is used only to search nearby and kept in bot memory for up to 10 minutes.</i>",
-		deepLinkMenuHint: "🔍 Tap <b>Find shawarma</b> below and share your location to see shawarma spots around you. It stays in bot memory for up to 10 minutes",
+			"🔍 Tap <b>Find shawarma</b> below to search nearby by location\n" +
+			"✍️ Or type a place name",
+		deepLinkMenuHint: "Menu below — search nearby or by name 🌯",
 		helpText:         "Choose an action below, type a place name, or send your location 📍",
 		commandHelpText: "🌯 <b>Shavometr Help</b>\n\n" +
 			"• <b>Search by name</b> — type any place or dish name directly in chat\n" +
@@ -741,6 +740,7 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "Main menu",
 		btnMap:                 "🗺 On map",
 		btnPlacesMap:           "🗺 Map of places",
+		btnOpenPanel:           "🗺 Open panel",
 		btnWalk:                "🚶 Walking directions",
 		btnMore:                "⋯ More",
 		btnGoogleReviews:       "⭐ Google Maps",
@@ -813,8 +813,7 @@ var locales = map[domain.Lang]texts{
 		profileText: "👤 <b>Your profile</b>\n\n" +
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 Badges: %s\n" +
-			"⭐ Ratings: <b>%d</b> · ➕ Places: <b>%d</b>\n" +
-			"🧭 First: <b>%d</b> · 🔖 Saved: <b>%d</b>\n" +
+			"⭐ Ratings: <b>%d</b> · 🧭 First: <b>%d</b>\n" +
 			"👁 Name in reviews: <b>%s</b>",
 		rankNames:               [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
 		nextRankFmt:             " · %s at %d",
@@ -942,10 +941,9 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "ძიებისა და დამატებისთვის არჩეული ქალაქია <b>%s</b>.",
 		welcomeText: "👋 გამარჯობა! მე ვარ <b>შავომეტრი</b> 🌯\n" +
 			"გაჩვენებ, სად არის უკეთესი შაურმა\n\n" +
-			"🔍 დააჭირე <b>შაურმის ძებნა</b> ქვემოთ\n" +
-			"✍️ ან მომწერე ობიექტის სახელი\n\n" +
-			"<i>ღილაკი მდებარეობას მოითხოვს: ის მხოლოდ ახლოს ძიებისთვის გამოიყენება და ბოტის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება.</i>",
-		deepLinkMenuHint: "🔍 დააჭირე <b>შაურმის ძებნა</b> ქვემოთ და გააზიარე მდებარეობა ახლომდებარე შაურმის სანახავად. ის ბოტის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება",
+			"🔍 დააჭირე <b>შაურმის ძებნა</b> ქვემოთ — ვიპოვი ახლოს მდებარეობით\n" +
+			"✍️ ან მომწერე ობიექტის სახელი",
+		deepLinkMenuHint: "ქვედა მენიუ — ძებნა ახლოს ან სახელით 🌯",
 		helpText:         "აირჩიე მოქმედება ქვედა მენიუში, მომწერე სახელი ან გააგზავნე მდებარეობა 📍",
 		commandHelpText: "🌯 <b>შავომეტრის დახმარება</b>\n\n" +
 			"• <b>ძებნა სახელით</b> — უბრალოდ მომწერე ობიექტის ან კერძის სახელი ჩატში\n" +
@@ -1028,6 +1026,7 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "მთავარი მენიუ",
 		btnMap:                 "🗺 რუკაზე",
 		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
+		btnOpenPanel:           "🗺 პანელში გახსნა",
 		btnWalk:                "🚶 ფეხით მისვლა",
 		btnMore:                "⋯ მეტი",
 		btnGoogleReviews:       "⭐ Google Maps",
@@ -1100,8 +1099,7 @@ var locales = map[domain.Lang]texts{
 		profileText: "👤 <b>შენი პროფილი</b>\n\n" +
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 ნიშნები: %s\n" +
-			"⭐ შეფასება: <b>%d</b> · ➕ ობიექტი: <b>%d</b>\n" +
-			"🧭 პირველი: <b>%d</b> · 🔖 რჩეული: <b>%d</b>\n" +
+			"⭐ შეფასება: <b>%d</b> · 🧭 პირველი: <b>%d</b>\n" +
 			"👁 სახელი მიმოხილვებში: <b>%s</b>",
 		rankNames:               [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
 		nextRankFmt:             " · «%s» %d-დან",

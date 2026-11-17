@@ -23,9 +23,21 @@ type catalogSource interface {
 	CityMap(context.Context, int64) (domain.City, []domain.Place, error)
 	Nearby(context.Context, domain.Point) ([]domain.Place, bool, error)
 	Place(context.Context, int64) (domain.Place, []domain.Dish, error)
-	RatePlace(context.Context, int64, int64, domain.Score) error
-	DeletePlaceRating(context.Context, int64, int64) error
+	Dish(context.Context, int64) (domain.Dish, error)
+	AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error)
+	UpdateDishPrice(ctx context.Context, userID, dishID int64, price string) error
+	RatePlace(ctx context.Context, userID, placeID int64, score domain.Score) error
+	RateDish(ctx context.Context, userID, dishID int64, score domain.Score) error
+	DeletePlaceRating(ctx context.Context, userID, placeID int64) error
+	DeleteDishRating(ctx context.Context, userID, dishID int64) error
+	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) (bool, error)
+	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) (bool, error)
+	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
+	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
+	UserPlaceScore(ctx context.Context, userID, placeID int64) (domain.Score, error)
 	UserPlaceScores(context.Context, int64) (map[int64]domain.Score, error)
+	UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error)
+	UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error)
 }
 
 type userSource interface {
@@ -48,23 +60,88 @@ type mapPlace struct {
 	Uncertain bool         `json:"uncertain,omitempty"`
 }
 
+type mapReview struct {
+	Author string       `json:"author,omitempty"`
+	Score  domain.Score `json:"score"`
+	Text   string       `json:"text,omitempty"`
+}
+
+type mapDish struct {
+	ID             int64        `json:"id"`
+	Name           string       `json:"name"`
+	Price          string       `json:"price,omitempty"`
+	PriceUpdatedAt int64        `json:"price_updated_at,omitempty"`
+	Score          domain.Score `json:"score,omitempty"`
+	MyScore        domain.Score `json:"my_score,omitempty"`
+	Count          int          `json:"count"`
+	Reviews        []mapReview  `json:"reviews,omitempty"`
+}
+
 type placesResponse struct {
 	BotUsername string     `json:"bot_username"`
 	City        string     `json:"city,omitempty"`
 	Places      []mapPlace `json:"places"`
 }
 
+type placeDetailResponse struct {
+	BotUsername      string      `json:"bot_username,omitempty"`
+	Place            mapPlace    `json:"place"`
+	City             string      `json:"city,omitempty"`
+	Saved            bool        `json:"saved"`
+	PioneerName      string      `json:"pioneer_name,omitempty"`
+	YandexReviewsURL string      `json:"yandex_reviews_url,omitempty"`
+	Reviews          []mapReview `json:"reviews"`
+	Dishes           []mapDish   `json:"dishes"`
+}
+
 type rateRequest struct {
 	PlaceID int64        `json:"place_id"`
+	DishID  int64        `json:"dish_id,omitempty"`
 	Score   domain.Score `json:"score"`
 }
 
 type rateResponse struct {
-	PlaceID   int64        `json:"place_id"`
+	PlaceID   int64        `json:"place_id,omitempty"`
+	DishID    int64        `json:"dish_id,omitempty"`
 	Score     domain.Score `json:"score"`
 	Count     int          `json:"count"`
 	MyScore   domain.Score `json:"my_score"`
-	Uncertain bool         `json:"uncertain"`
+	Uncertain bool         `json:"uncertain,omitempty"`
+}
+
+type savePlaceRequest struct {
+	PlaceID int64 `json:"place_id"`
+}
+
+type savePlaceResponse struct {
+	PlaceID int64 `json:"place_id"`
+	Saved   bool  `json:"saved"`
+}
+
+type addDishRequest struct {
+	PlaceID int64  `json:"place_id"`
+	Name    string `json:"name"`
+	Price   string `json:"price"`
+}
+
+type addDishResponse struct {
+	DishID int64     `json:"dish_id"`
+	Dishes []mapDish `json:"dishes"`
+}
+
+type updatePriceRequest struct {
+	DishID int64  `json:"dish_id"`
+	Price  string `json:"price"`
+}
+
+type reviewRequest struct {
+	PlaceID int64  `json:"place_id,omitempty"`
+	DishID  int64  `json:"dish_id,omitempty"`
+	Text    string `json:"text"`
+}
+
+type reviewResponse struct {
+	Reviews []mapReview `json:"reviews"`
 }
 
 func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string) http.Handler {
@@ -80,8 +157,13 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	})
 	mux.Handle("GET /privacy.css", http.FileServerFS(assets))
 	mux.HandleFunc("GET /api/places", handlePlaces(catalog, users, botUsername, key))
+	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, botUsername, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
+	mux.HandleFunc("POST /api/place/save", handleSavePlace(catalog, users, key))
+	mux.HandleFunc("POST /api/dishes", handleAddDish(catalog, users, key))
+	mux.HandleFunc("POST /api/dishes/price", handleUpdateDishPrice(catalog, users, key))
+	mux.HandleFunc("POST /api/review", handleReview(catalog, users, key))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -112,11 +194,7 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 				return
 			}
 			cityID = id
-			if rawInit := r.Header.Get("X-Telegram-Init-Data"); rawInit != "" {
-				if tgUser, ok := telegramUser(rawInit, key, time.Now()); ok {
-					viewerID = tgUser.ID
-				}
-			}
+			viewerID = optionalViewerID(r, key)
 		case len(query["nearby"]) == 1:
 			ref := query.Get("nearby")
 			if ref == "" || len(ref) > 128 {
@@ -175,134 +253,449 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 			result.City = city.Name
 			result.Places = cityMarkers(places, distances, myScores)
 		}
-		body, err := json.Marshal(result)
-		if err != nil {
-			http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(body)
+		writeJSON(w, result, "Map temporarily unavailable")
 	}
 }
 
-func handleRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+func handlePlaceDetail(catalog catalogSource, botUsername string, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now())
-		if !ok {
-			http.Error(w, "Open the map from Telegram", http.StatusUnauthorized)
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, 1024)
-		dec := json.NewDecoder(r.Body)
-		dec.DisallowUnknownFields()
-		var req rateRequest
-		if err := dec.Decode(&req); err != nil {
-			var maxErr *http.MaxBytesError
-			if errors.As(err, &maxErr) {
-				http.Error(w, "Request too large", http.StatusRequestEntityTooLarge)
-				return
-			}
-			http.Error(w, "Invalid request", http.StatusBadRequest)
-			return
-		}
-		var extra any
-		if err := dec.Decode(&extra); err != io.EOF {
-			http.Error(w, "Invalid request", http.StatusBadRequest)
-			return
-		}
-		if req.PlaceID <= 0 || req.Score < domain.MinScore || req.Score > domain.MaxScore || req.Score%10 != 0 {
-			http.Error(w, "Invalid rating", http.StatusBadRequest)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
-		defer cancel()
-		if !registerRateUser(ctx, w, users, tgUser) {
-			return
-		}
-		if err := catalog.RatePlace(ctx, tgUser.ID, req.PlaceID, req.Score); err != nil {
-			switch {
-			case errors.Is(err, domain.ErrNotFound):
-				http.Error(w, "Place not found", http.StatusNotFound)
-			case errors.Is(err, domain.ErrRateLimit):
-				http.Error(w, "Daily rating limit reached", http.StatusTooManyRequests)
-			case errors.Is(err, domain.ErrValidation):
-				http.Error(w, "Invalid rating", http.StatusBadRequest)
-			default:
-				http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
-			}
-			return
-		}
-		_ = users.RecordEvent(ctx, tgUser.ID, domain.EventRatingSaved, "map", false)
-		writeRateResponse(ctx, w, catalog, req.PlaceID, req.Score)
-	}
-}
-
-func handleDeleteRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now())
-		if !ok {
-			http.Error(w, "Open the map from Telegram", http.StatusUnauthorized)
-			return
-		}
-		placeID, err := strconv.ParseInt(r.URL.Query().Get("place_id"), 10, 64)
+		placeID, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
 		if err != nil || placeID <= 0 {
 			http.Error(w, "Invalid request", http.StatusBadRequest)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
-		if !registerRateUser(ctx, w, users, tgUser) {
+		place, dishes, err := catalog.Place(ctx, placeID)
+		if err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid request", "Place temporarily unavailable")
 			return
 		}
-		if err := catalog.DeletePlaceRating(ctx, tgUser.ID, placeID); err != nil && !errors.Is(err, domain.ErrNotFound) {
-			if errors.Is(err, domain.ErrValidation) {
-				http.Error(w, "Invalid request", http.StatusBadRequest)
-				return
+		viewerID := optionalViewerID(r, key)
+		var (
+			myScore    domain.Score
+			saved      bool
+			dishScores map[int64]domain.Score
+		)
+		if viewerID > 0 {
+			if sc, scErr := catalog.UserPlaceScore(ctx, viewerID, place.ID); scErr == nil {
+				myScore = sc
 			}
-			http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
-			return
+			if sv, svErr := catalog.IsPlaceSaved(ctx, viewerID, place.ID); svErr == nil {
+				saved = sv
+			}
+			if ds, dsErr := catalog.UserPlaceDishScores(ctx, viewerID, place.ID); dsErr == nil {
+				dishScores = ds
+			}
 		}
-		writeRateResponse(ctx, w, catalog, placeID, 0)
+		item := toMapPlace(place, myScore, nil)
+		writeJSON(w, placeDetailResponse{
+			BotUsername:      botUsername,
+			Place:            item,
+			City:             place.CityName,
+			Saved:            saved,
+			PioneerName:      place.PioneerName,
+			YandexReviewsURL: place.YandexReviewsURL,
+			Reviews:          buildMapReviews(place.Reviews),
+			Dishes:           buildMapDishes(dishes, dishScores),
+		}, "Place temporarily unavailable")
 	}
 }
 
-func registerRateUser(ctx context.Context, w http.ResponseWriter, users userSource, tgUser domain.User) bool {
-	if users == nil {
-		http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+func handleRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		var req rateRequest
+		if !decodeJSON(w, r, &req, 1024) {
+			return
+		}
+		if (req.PlaceID > 0) == (req.DishID > 0) || req.PlaceID < 0 || req.DishID < 0 || req.Score < domain.MinScore || req.Score > domain.MaxScore {
+			http.Error(w, "Invalid rating", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Rating temporarily unavailable") {
+			return
+		}
+		if req.DishID > 0 {
+			if err := catalog.RateDish(ctx, tgUser.ID, req.DishID, req.Score); err != nil {
+				writeCatalogErr(w, err, "Dish not found", "Invalid rating", "Rating temporarily unavailable")
+				return
+			}
+			_ = users.RecordEvent(ctx, tgUser.ID, domain.EventRatingSaved, "map", false)
+			writeDishRateResponse(ctx, w, catalog, req.DishID, req.Score)
+			return
+		}
+		if err := catalog.RatePlace(ctx, tgUser.ID, req.PlaceID, req.Score); err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid rating", "Rating temporarily unavailable")
+			return
+		}
+		_ = users.RecordEvent(ctx, tgUser.ID, domain.EventRatingSaved, "map", false)
+		writePlaceRateResponse(ctx, w, catalog, req.PlaceID, req.Score)
+	}
+}
+
+func handleDeleteRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		q := r.URL.Query()
+		placeRaw, dishRaw := q.Get("place_id"), q.Get("dish_id")
+		if (placeRaw != "") == (dishRaw != "") {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if dishRaw != "" {
+			dishID, err := strconv.ParseInt(dishRaw, 10, 64)
+			if err != nil || dishID <= 0 {
+				http.Error(w, "Invalid request", http.StatusBadRequest)
+				return
+			}
+			if !registerMapUser(ctx, w, users, tgUser, "Rating temporarily unavailable") {
+				return
+			}
+			if err := catalog.DeleteDishRating(ctx, tgUser.ID, dishID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+				writeCatalogErr(w, err, "Dish not found", "Invalid request", "Rating temporarily unavailable")
+				return
+			}
+			writeDishRateResponse(ctx, w, catalog, dishID, 0)
+			return
+		}
+		placeID, err := strconv.ParseInt(placeRaw, 10, 64)
+		if err != nil || placeID <= 0 {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		if !registerMapUser(ctx, w, users, tgUser, "Rating temporarily unavailable") {
+			return
+		}
+		if err := catalog.DeletePlaceRating(ctx, tgUser.ID, placeID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			writeCatalogErr(w, err, "Place not found", "Invalid request", "Rating temporarily unavailable")
+			return
+		}
+		writePlaceRateResponse(ctx, w, catalog, placeID, 0)
+	}
+}
+
+func handleSavePlace(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		var req savePlaceRequest
+		if !decodeJSON(w, r, &req, 1024) {
+			return
+		}
+		if req.PlaceID <= 0 {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Action temporarily unavailable") {
+			return
+		}
+		saved, err := catalog.ToggleSavedPlace(ctx, tgUser.ID, req.PlaceID)
+		if err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid request", "Action temporarily unavailable")
+			return
+		}
+		writeJSON(w, savePlaceResponse{PlaceID: req.PlaceID, Saved: saved}, "Action temporarily unavailable")
+	}
+}
+
+func handleAddDish(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		var req addDishRequest
+		if !decodeJSON(w, r, &req, 2048) {
+			return
+		}
+		if req.PlaceID <= 0 || strings.TrimSpace(req.Name) == "" {
+			http.Error(w, "Invalid dish", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Action temporarily unavailable") {
+			return
+		}
+		dishID, err := catalog.AddDish(ctx, tgUser.ID, req.PlaceID, req.Name, req.Price)
+		if err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid dish", "Action temporarily unavailable")
+			return
+		}
+		_, dishes, err := catalog.Place(ctx, req.PlaceID)
+		if err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid request", "Action temporarily unavailable")
+			return
+		}
+		dishScores, _ := catalog.UserPlaceDishScores(ctx, tgUser.ID, req.PlaceID)
+		writeJSON(w, addDishResponse{DishID: dishID, Dishes: buildMapDishes(dishes, dishScores)}, "Action temporarily unavailable")
+	}
+}
+
+func handleUpdateDishPrice(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		var req updatePriceRequest
+		if !decodeJSON(w, r, &req, 1024) {
+			return
+		}
+		if req.DishID <= 0 || strings.TrimSpace(req.Price) == "" {
+			http.Error(w, "Invalid price", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Action temporarily unavailable") {
+			return
+		}
+		if err := catalog.UpdateDishPrice(ctx, tgUser.ID, req.DishID, req.Price); err != nil {
+			writeCatalogErr(w, err, "Dish not found", "Invalid price", "Action temporarily unavailable")
+			return
+		}
+		dish, err := catalog.Dish(ctx, req.DishID)
+		if err != nil {
+			writeCatalogErr(w, err, "Dish not found", "Invalid request", "Action temporarily unavailable")
+			return
+		}
+		myScore, _ := catalog.UserDishScore(ctx, tgUser.ID, dish.ID)
+		writeJSON(w, toMapDish(dish, myScore), "Action temporarily unavailable")
+	}
+}
+
+func handleReview(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		var req reviewRequest
+		if !decodeJSON(w, r, &req, 2048) {
+			return
+		}
+		if (req.PlaceID > 0) == (req.DishID > 0) || req.PlaceID < 0 || req.DishID < 0 || strings.TrimSpace(req.Text) == "" {
+			http.Error(w, "Invalid review", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Action temporarily unavailable") {
+			return
+		}
+		if req.DishID > 0 {
+			if _, err := catalog.SaveDishReview(ctx, tgUser.ID, req.DishID, req.Text, ""); err != nil {
+				writeCatalogErr(w, err, "Dish not found", "Invalid review", "Action temporarily unavailable")
+				return
+			}
+			dish, err := catalog.Dish(ctx, req.DishID)
+			if err != nil {
+				writeCatalogErr(w, err, "Dish not found", "Invalid request", "Action temporarily unavailable")
+				return
+			}
+			writeJSON(w, reviewResponse{Reviews: buildMapReviews(dish.Reviews)}, "Action temporarily unavailable")
+			return
+		}
+		if _, err := catalog.SavePlaceReview(ctx, tgUser.ID, req.PlaceID, req.Text, ""); err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid review", "Action temporarily unavailable")
+			return
+		}
+		place, _, err := catalog.Place(ctx, req.PlaceID)
+		if err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid request", "Action temporarily unavailable")
+			return
+		}
+		writeJSON(w, reviewResponse{Reviews: buildMapReviews(place.Reviews)}, "Action temporarily unavailable")
+	}
+}
+
+func optionalViewerID(r *http.Request, key []byte) int64 {
+	if rawInit := r.Header.Get("X-Telegram-Init-Data"); rawInit != "" {
+		if tgUser, ok := telegramUser(rawInit, key, time.Now()); ok {
+			return tgUser.ID
+		}
+	}
+	return 0
+}
+
+func authTelegramUser(w http.ResponseWriter, r *http.Request, key []byte) (domain.User, bool) {
+	tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now())
+	if !ok {
+		http.Error(w, "Open the map from Telegram", http.StatusUnauthorized)
+		return domain.User{}, false
+	}
+	return tgUser, true
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			http.Error(w, "Request too large", http.StatusRequestEntityTooLarge)
+			return false
+		}
+		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return false
 	}
-	if _, _, err := users.Register(ctx, tgUser, "src_map"); err != nil {
-		http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return false
 	}
 	return true
 }
 
-func writeRateResponse(ctx context.Context, w http.ResponseWriter, catalog catalogSource, placeID int64, myScore domain.Score) {
-	place, _, err := catalog.Place(ctx, placeID)
+func registerMapUser(ctx context.Context, w http.ResponseWriter, users userSource, tgUser domain.User, unavailableMsg string) bool {
+	if users == nil {
+		http.Error(w, unavailableMsg, http.StatusServiceUnavailable)
+		return false
+	}
+	if _, _, err := users.Register(ctx, tgUser, "src_map"); err != nil {
+		http.Error(w, unavailableMsg, http.StatusServiceUnavailable)
+		return false
+	}
+	return true
+}
+
+func writeCatalogErr(w http.ResponseWriter, err error, notFoundMsg, validationMsg, fallbackMsg string) {
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		http.Error(w, notFoundMsg, http.StatusNotFound)
+	case errors.Is(err, domain.ErrRateLimit), errors.Is(err, domain.ErrContributionLimit):
+		http.Error(w, "Daily limit reached", http.StatusTooManyRequests)
+	case errors.Is(err, domain.ErrValidation):
+		http.Error(w, validationMsg, http.StatusBadRequest)
+	default:
+		http.Error(w, fallbackMsg, http.StatusServiceUnavailable)
+	}
+}
+
+func writeJSON(w http.ResponseWriter, payload any, unavailableMsg string) {
+	body, err := json.Marshal(payload)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			http.Error(w, "Place not found", http.StatusNotFound)
-			return
-		}
-		http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+		http.Error(w, unavailableMsg, http.StatusServiceUnavailable)
 		return
 	}
-	body, err := json.Marshal(rateResponse{
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(body)
+}
+
+func writePlaceRateResponse(ctx context.Context, w http.ResponseWriter, catalog catalogSource, placeID int64, myScore domain.Score) {
+	place, _, err := catalog.Place(ctx, placeID)
+	if err != nil {
+		writeCatalogErr(w, err, "Place not found", "Invalid request", "Rating temporarily unavailable")
+		return
+	}
+	writeJSON(w, rateResponse{
 		PlaceID:   place.ID,
 		Score:     place.Rating.Score,
 		Count:     place.Rating.Count,
 		MyScore:   myScore,
 		Uncertain: place.NeedsShawarmaConfirmation(),
-	})
+	}, "Rating temporarily unavailable")
+}
+
+func writeDishRateResponse(ctx context.Context, w http.ResponseWriter, catalog catalogSource, dishID int64, myScore domain.Score) {
+	dish, err := catalog.Dish(ctx, dishID)
 	if err != nil {
-		http.Error(w, "Rating temporarily unavailable", http.StatusServiceUnavailable)
+		writeCatalogErr(w, err, "Dish not found", "Invalid request", "Rating temporarily unavailable")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(body)
+	writeJSON(w, rateResponse{
+		DishID:  dish.ID,
+		Score:   dish.Rating.Score,
+		Count:   dish.Rating.Count,
+		MyScore: myScore,
+	}, "Rating temporarily unavailable")
+}
+
+func buildMapReviews(reviews []domain.Review) []mapReview {
+	out := make([]mapReview, 0, len(reviews))
+	for _, rv := range reviews {
+		out = append(out, mapReview{
+			Author: rv.Author,
+			Score:  rv.Score,
+			Text:   rv.Text,
+		})
+	}
+	return out
+}
+
+func buildMapDishes(dishes []domain.Dish, myScores map[int64]domain.Score) []mapDish {
+	out := make([]mapDish, 0, len(dishes))
+	for _, d := range dishes {
+		out = append(out, toMapDish(d, myScores[d.ID]))
+	}
+	return out
+}
+
+func toMapDish(d domain.Dish, myScore domain.Score) mapDish {
+	var price string
+	var priceUpdatedAt int64
+	if d.Price != nil {
+		price = d.Price.String()
+		if d.PriceUpdatedAt != nil && !d.PriceUpdatedAt.IsZero() {
+			priceUpdatedAt = d.PriceUpdatedAt.Unix()
+		}
+	}
+	return mapDish{
+		ID:             d.ID,
+		Name:           d.Name,
+		Price:          price,
+		PriceUpdatedAt: priceUpdatedAt,
+		Score:          d.Rating.Score,
+		MyScore:        myScore,
+		Count:          d.Rating.Count,
+		Reviews:        buildMapReviews(d.Reviews),
+	}
+}
+
+func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]int) mapPlace {
+	item := mapPlace{
+		ID:        place.ID,
+		Name:      place.Name,
+		LatinName: place.LatinName(),
+		Address:   place.Address,
+		Score:     place.Rating.Score,
+		MyScore:   myScore,
+		Count:     place.Rating.Count,
+		Uncertain: place.NeedsShawarmaConfirmation(),
+	}
+	if place.Point != nil {
+		lat, lon := place.Point.Lat, place.Point.Lon
+		item.Lat = &lat
+		item.Lon = &lon
+		if distance, ok := distances[place.ID]; ok {
+			item.Distance = &distance
+		}
+	}
+	return item
 }
 
 func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[int64]domain.Score) []mapPlace {
@@ -312,25 +705,10 @@ func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[in
 		if strings.TrimSpace(place.Name) == "" {
 			continue
 		}
-		item := mapPlace{
-			ID:        place.ID,
-			Name:      place.Name,
-			LatinName: place.LatinName(),
-			Address:   place.Address,
-			Score:     place.Rating.Score,
-			MyScore:   myScores[place.ID],
-			Count:     place.Rating.Count,
-			Uncertain: place.NeedsShawarmaConfirmation(),
-		}
+		item := toMapPlace(place, myScores[place.ID], distances)
 		if place.Point == nil {
 			unpinned = append(unpinned, item)
 			continue
-		}
-		lat, lon := place.Point.Lat, place.Point.Lon
-		item.Lat = &lat
-		item.Lon = &lon
-		if distance, ok := distances[place.ID]; ok {
-			item.Distance = &distance
 		}
 		pinned = append(pinned, item)
 	}
