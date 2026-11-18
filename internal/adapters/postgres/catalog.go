@@ -22,7 +22,7 @@ const placeColumns = `p.id, p.city_id, c.name, p.name, coalesce(p.osm_aliases, '
 	p.osm_shawarma_tagged, coalesce(round(avg(r.score))::int, 0), count(r.score), min(r.created_at), max(r.updated_at),
 	p.yandex_reviews_url`
 
-const dishColumns = `d.id, d.place_id, p.name, coalesce(p.osm_aliases, '{}'), p.city_id, c.name, d.name, d.price_minor, d.currency,
+const dishColumns = `d.id, d.place_id, d.created_by, p.name, coalesce(p.osm_aliases, '{}'), p.city_id, c.name, d.name, d.price_minor, d.currency,
 	coalesce(co.currency_minor, 2), d.price_updated_at, coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
 
 const placeJoins = `FROM places p
@@ -795,6 +795,11 @@ func (s *Store) DeleteDishRating(ctx context.Context, dishID, userID int64) erro
 	return s.deleteRating(ctx, dishRatings, dishID, userID)
 }
 
+func (s *Store) DeleteDish(ctx context.Context, userID, dishID int64) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE dishes SET hidden_at = $2 WHERE id = $1 AND created_by = $3 AND hidden_at IS NULL`, dishID, time.Now(), userID)
+	return affected(tag, err)
+}
+
 func (s *Store) deleteRating(ctx context.Context, t ratingTable, id, userID int64) error {
 	tag, err := s.pool.Exec(ctx, t.sql(`DELETE FROM %[1]s WHERE %[2]s = $1 AND user_id = $2`), id, userID)
 	return affected(tag, err)
@@ -1186,10 +1191,10 @@ func scanDishesPage(rows pgx.Rows, withExtra bool) ([]domain.Dish, int, error) {
 		var digits int
 		var err error
 		if withExtra {
-			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.PlaceAliases, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
+			err = rows.Scan(&d.ID, &d.PlaceID, &d.CreatedBy, &d.PlaceName, &d.PlaceAliases, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
 				&d.Rating.Score, &d.Rating.Count, &d.LastRatedAt, &d.Distance, &total)
 		} else {
-			err = rows.Scan(&d.ID, &d.PlaceID, &d.PlaceName, &d.PlaceAliases, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
+			err = rows.Scan(&d.ID, &d.PlaceID, &d.CreatedBy, &d.PlaceName, &d.PlaceAliases, &d.CityID, &d.CityName, &d.Name, &price, &currency, &digits, &d.PriceUpdatedAt,
 				&d.Rating.Score, &d.Rating.Count, &d.LastRatedAt)
 		}
 		if err != nil {

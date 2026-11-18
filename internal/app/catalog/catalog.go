@@ -64,6 +64,7 @@ type Repository interface {
 	HideDishReview(ctx context.Context, dishID, userID int64, now time.Time) error
 	DeletePlaceRating(ctx context.Context, placeID, userID int64) error
 	DeleteDishRating(ctx context.Context, dishID, userID int64) error
+	DeleteDish(ctx context.Context, dishID, userID int64) error
 	Nearby(ctx context.Context, p domain.Point, radiusM int, prior domain.RankPrior, limit int) ([]domain.Place, error)
 	NearbyPlacesPage(ctx context.Context, p domain.Point, byRating, confirmedOnly bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Place, int, error)
 	NearbyDishesPage(ctx context.Context, p domain.Point, byRating bool, radiusM int, prior domain.RankPrior, offset, limit int) ([]domain.Dish, int, error)
@@ -552,6 +553,13 @@ func (s *Service) DeleteDishRating(ctx context.Context, userID, dishID int64) er
 		return fmt.Errorf("%w: некорректная оценка", domain.ErrValidation)
 	}
 	return s.repo.DeleteDishRating(ctx, dishID, userID)
+}
+
+func (s *Service) DeleteDish(ctx context.Context, userID, dishID int64) error {
+	if dishID <= 0 || userID <= 0 {
+		return fmt.Errorf("%w: некорректное блюдо", domain.ErrValidation)
+	}
+	return s.repo.DeleteDish(ctx, dishID, userID)
 }
 
 func (s *Service) Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error) {

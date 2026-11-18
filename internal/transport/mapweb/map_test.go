@@ -42,6 +42,11 @@ type catalogFixture struct {
 	deletedPlace  int64
 	deletedDish   int64
 	deleteCalls   int
+	hiddenUserID  int64
+	hiddenPlace   int64
+	hiddenDish    int64
+	hideCalls     int
+	hideErr       error
 	addedDishName string
 	addedPrice    string
 	reviewText    string
@@ -140,6 +145,27 @@ func (c *catalogFixture) DeleteDishRating(_ context.Context, userID, dishID int6
 	c.deletedUserID = userID
 	c.deletedDish = dishID
 	return c.deleteErr
+}
+
+func (c *catalogFixture) DeleteDish(_ context.Context, userID, dishID int64) error {
+	c.deleteCalls++
+	c.deletedUserID = userID
+	c.deletedDish = dishID
+	return c.deleteErr
+}
+
+func (c *catalogFixture) HidePlaceReview(_ context.Context, placeID, userID int64) error {
+	c.hideCalls++
+	c.hiddenUserID = userID
+	c.hiddenPlace = placeID
+	return c.hideErr
+}
+
+func (c *catalogFixture) HideDishReview(_ context.Context, dishID, userID int64) error {
+	c.hideCalls++
+	c.hiddenUserID = userID
+	c.hiddenDish = dishID
+	return c.hideErr
 }
 
 func upsertFixtureReview(reviews []domain.Review, userID int64, text string) []domain.Review {
@@ -982,5 +1008,140 @@ func TestMiniAppClientVersionSync(t *testing.T) {
 	}
 	if len(users.miniAppOpened) != 2 || users.miniAppOpened[1].version != "10.4" {
 		t.Fatalf("ожидалась фиксация X-Telegram-WebApp-Version: %+v", users.miniAppOpened)
+	}
+}
+
+func TestDeleteReviewText(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, time.Now())
+
+	cases := []struct {
+		name       string
+		data       string
+		query      string
+		hideErr    error
+		wantStatus int
+		wantPlace  int64
+		wantDish   int64
+	}{
+		{name: "no auth", query: "?place_id=10", wantStatus: http.StatusUnauthorized},
+		{name: "no ids", data: valid, query: "", wantStatus: http.StatusBadRequest},
+		{name: "both ids", data: valid, query: "?place_id=10&dish_id=5", wantStatus: http.StatusBadRequest},
+		{name: "invalid dish id", data: valid, query: "?dish_id=0", wantStatus: http.StatusBadRequest},
+		{name: "db err", data: valid, query: "?place_id=10", hideErr: errors.New("db"), wantStatus: http.StatusServiceUnavailable},
+		{name: "place", data: valid, query: "?place_id=10", wantStatus: http.StatusOK, wantPlace: 10},
+		{name: "dish", data: valid, query: "?dish_id=5", wantStatus: http.StatusOK, wantDish: 5},
+		{name: "already hidden", data: valid, query: "?dish_id=5", hideErr: domain.ErrNotFound, wantStatus: http.StatusOK, wantDish: 5},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &catalogFixture{
+				hideErr: tc.hideErr,
+				place:   domain.Place{ID: 10, Reviews: []domain.Review{{UserID: 42, Score: 50}}},
+				dish:    domain.Dish{ID: 5, Reviews: []domain.Review{{UserID: 42, Score: 50}}},
+			}
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			req := httptest.NewRequest("DELETE", "/api/review"+tc.query, nil)
+			if tc.data != "" {
+				req.Header.Set("X-Telegram-Init-Data", tc.data)
+			}
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status=%d want=%d body=%s", rec.Code, tc.wantStatus, rec.Body)
+			}
+			if rec.Code != http.StatusOK {
+				return
+			}
+			if cat.hideCalls != 1 || cat.hiddenUserID != 42 || cat.hiddenPlace != tc.wantPlace || cat.hiddenDish != tc.wantDish || cat.deleteCalls != 0 {
+				t.Fatalf("unexpected hide call: calls=%d user=%d place=%d dish=%d delete=%d", cat.hideCalls, cat.hiddenUserID, cat.hiddenPlace, cat.hiddenDish, cat.deleteCalls)
+			}
+			var resp reviewResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+			if len(resp.Reviews) != 1 || !resp.Reviews[0].Mine || resp.Reviews[0].Score != 50 {
+				t.Fatalf("unexpected reviews: %+v", resp.Reviews)
+			}
+		})
+	}
+}
+
+func TestDeleteDishEndpoint(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, time.Now())
+
+	cases := []struct {
+		name       string
+		data       string
+		query      string
+		deleteErr  error
+		wantStatus int
+	}{
+		{name: "no auth", query: "?dish_id=5", wantStatus: http.StatusUnauthorized},
+		{name: "missing id", data: valid, query: "", wantStatus: http.StatusBadRequest},
+		{name: "invalid id", data: valid, query: "?dish_id=0", wantStatus: http.StatusBadRequest},
+		{name: "db err", data: valid, query: "?dish_id=5", deleteErr: errors.New("db"), wantStatus: http.StatusServiceUnavailable},
+		{name: "success", data: valid, query: "?dish_id=5", wantStatus: http.StatusOK},
+		{name: "already hidden", data: valid, query: "?dish_id=5", deleteErr: domain.ErrNotFound, wantStatus: http.StatusOK},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &catalogFixture{deleteErr: tc.deleteErr}
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			req := httptest.NewRequest("DELETE", "/api/dish"+tc.query, nil)
+			if tc.data != "" {
+				req.Header.Set("X-Telegram-Init-Data", tc.data)
+			}
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status=%d want=%d body=%s", rec.Code, tc.wantStatus, rec.Body)
+			}
+			if rec.Code != http.StatusOK {
+				return
+			}
+			if cat.deleteCalls != 1 || cat.deletedUserID != 42 || cat.deletedDish != 5 {
+				t.Fatalf("unexpected DeleteDish call: calls=%d user=%d dish=%d", cat.deleteCalls, cat.deletedUserID, cat.deletedDish)
+			}
+			var resp struct {
+				Deleted bool `json:"deleted"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || !resp.Deleted {
+				t.Fatalf("unexpected response: %s (%v)", rec.Body, err)
+			}
+		})
+	}
+}
+
+func TestDishMineFlag(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, time.Now())
+	cat := &catalogFixture{
+		place: domain.Place{ID: 10, Name: "Шаурма"},
+		dishes: []domain.Dish{
+			{ID: 5, CreatedBy: 42, Name: "Моё блюдо"},
+			{ID: 6, CreatedBy: 99, Name: "Чужое блюдо"},
+		},
+	}
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+	req := httptest.NewRequest("GET", "/api/place?id=10", nil)
+	req.Header.Set("X-Telegram-Init-Data", valid)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+	}
+	var detail placeDetailResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &detail); err != nil {
+		t.Fatal(err)
+	}
+	if len(detail.Dishes) != 2 || !detail.Dishes[0].Mine || detail.Dishes[1].Mine {
+		t.Fatalf("unexpected mine flags: %+v", detail.Dishes)
 	}
 }

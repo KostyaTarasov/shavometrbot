@@ -31,6 +31,9 @@ type catalogSource interface {
 	RateDish(ctx context.Context, userID, dishID int64, score domain.Score) error
 	DeletePlaceRating(ctx context.Context, userID, placeID int64) error
 	DeleteDishRating(ctx context.Context, userID, dishID int64) error
+	DeleteDish(ctx context.Context, userID, dishID int64) error
+	HidePlaceReview(ctx context.Context, placeID, userID int64) error
+	HideDishReview(ctx context.Context, dishID, userID int64) error
 	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) (bool, error)
 	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) (bool, error)
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
@@ -78,6 +81,7 @@ type mapDish struct {
 	Score          domain.Score `json:"score,omitempty"`
 	MyScore        domain.Score `json:"my_score,omitempty"`
 	Count          int          `json:"count"`
+	Mine           bool         `json:"mine,omitempty"`
 	Reviews        []mapReview  `json:"reviews,omitempty"`
 }
 
@@ -175,10 +179,12 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, users, botUsername, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
+	mux.HandleFunc("DELETE /api/dish", handleDeleteDish(catalog, users, key))
 	mux.HandleFunc("POST /api/place/save", handleSavePlace(catalog, users, key))
 	mux.HandleFunc("POST /api/dishes", handleAddDish(catalog, users, key))
 	mux.HandleFunc("POST /api/dishes/price", handleUpdateDishPrice(catalog, users, key))
 	mux.HandleFunc("POST /api/review", handleReview(catalog, users, key))
+	mux.HandleFunc("DELETE /api/review", handleDeleteReview(catalog, users, key))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -462,6 +468,37 @@ func handleDeleteRate(catalog catalogSource, users userSource, key []byte) http.
 	}
 }
 
+func handleDeleteDish(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		q := r.URL.Query()
+		dishRaw := q.Get("dish_id")
+		if dishRaw == "" {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		dishID, err := strconv.ParseInt(dishRaw, 10, 64)
+		if err != nil || dishID <= 0 {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Dish temporarily unavailable") {
+			return
+		}
+		if err := catalog.DeleteDish(ctx, tgUser.ID, dishID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			writeCatalogErr(w, err, "Dish not found", "Invalid request", "Dish temporarily unavailable")
+			return
+		}
+		writeJSON(w, map[string]bool{"deleted": true}, "Dish temporarily unavailable")
+	}
+}
+
 func handleSavePlace(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -603,6 +640,60 @@ func handleReview(catalog catalogSource, users userSource, key []byte) http.Hand
 			return
 		}
 		writeJSON(w, reviewResponse{Reviews: buildMapReviews(place.Reviews, tgUser.ID)}, "Action temporarily unavailable")
+	}
+}
+
+func handleDeleteReview(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		q := r.URL.Query()
+		placeRaw, dishRaw := q.Get("place_id"), q.Get("dish_id")
+		if (placeRaw != "") == (dishRaw != "") {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Review temporarily unavailable") {
+			return
+		}
+		if dishRaw != "" {
+			dishID, err := strconv.ParseInt(dishRaw, 10, 64)
+			if err != nil || dishID <= 0 {
+				http.Error(w, "Invalid request", http.StatusBadRequest)
+				return
+			}
+			if err := catalog.HideDishReview(ctx, dishID, tgUser.ID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+				writeCatalogErr(w, err, "Dish not found", "Invalid request", "Review temporarily unavailable")
+				return
+			}
+			dish, err := catalog.Dish(ctx, dishID)
+			if err != nil {
+				writeCatalogErr(w, err, "Dish not found", "Invalid request", "Review temporarily unavailable")
+				return
+			}
+			writeJSON(w, reviewResponse{Reviews: buildMapReviews(dish.Reviews, tgUser.ID)}, "Review temporarily unavailable")
+			return
+		}
+		placeID, err := strconv.ParseInt(placeRaw, 10, 64)
+		if err != nil || placeID <= 0 {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		if err := catalog.HidePlaceReview(ctx, placeID, tgUser.ID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			writeCatalogErr(w, err, "Place not found", "Invalid request", "Review temporarily unavailable")
+			return
+		}
+		place, _, err := catalog.Place(ctx, placeID)
+		if err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid request", "Review temporarily unavailable")
+			return
+		}
+		writeJSON(w, reviewResponse{Reviews: buildMapReviews(place.Reviews, tgUser.ID)}, "Place temporarily unavailable")
 	}
 }
 
@@ -757,6 +848,7 @@ func toMapDish(d domain.Dish, myScore domain.Score, viewerID int64) mapDish {
 		Score:          d.Rating.Score,
 		MyScore:        myScore,
 		Count:          d.Rating.Count,
+		Mine:           viewerID > 0 && d.CreatedBy == viewerID,
 		Reviews:        buildMapReviews(d.Reviews, viewerID),
 	}
 }

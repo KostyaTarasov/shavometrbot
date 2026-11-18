@@ -22,7 +22,7 @@
       allDishes: '← Все блюда',
       searchPh: 'Поиск', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
-      sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По числу оценок',
+      sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По оценкам',
       onlyConfirmed: 'С шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
       listWithUnpinned: 'Список заведений ({total} · {unpinned} без метки)',
       unpinnedSummary: 'ещё {n} без метки — ниже в списке',
@@ -59,7 +59,7 @@
       reviewsTitle: 'Отзывы', reviewsEmpty: 'Пока нет текстовых отзывов.',
       reviewPlaceholder: 'Короткий отзыв (до 300 символов)…',
       reviewSave: 'Сохранить', reviewSaved: '✓ Отзыв сохранён',
-      editReview: 'Редактировать', writeReview: '+ Написать отзыв',
+      editReview: 'Редактировать', deleteReview: 'Удалить отзыв', deleteDish: 'Удалить блюдо', dishDeleted: '✓ Блюдо удалено', writeReview: '+ Написать отзыв',
       reviewNeedScore: 'Поставь оценку выше, чтобы добавить текстовый отзыв.',
       dishesTitle: 'Блюда', dishesEmpty: 'Блюд пока нет — добавь первое.',
       addDishBtn: '+ Добавить блюдо', dishNamePh: 'Название блюда (напр. Классическая)',
@@ -75,7 +75,7 @@
       allDishes: '← All dishes',
       searchPh: 'Search places', searchClear: 'Clear search',
       searchEmpty: 'Nothing found', searchReset: 'Reset search',
-      sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By rating count',
+      sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By ratings',
       onlyConfirmed: 'With shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
       listWithUnpinned: 'List of places ({total} · {unpinned} without a pin)',
       unpinnedSummary: '{n} more without a pin in the list below',
@@ -112,7 +112,7 @@
       reviewsTitle: 'Reviews', reviewsEmpty: 'No text reviews yet.',
       reviewPlaceholder: 'Short review (up to 300 chars)…',
       reviewSave: 'Save', reviewSaved: '✓ Review saved',
-      editReview: 'Edit', writeReview: '+ Write review',
+      editReview: 'Edit', deleteReview: 'Delete review', deleteDish: 'Delete dish', dishDeleted: '✓ Dish deleted', writeReview: '+ Write review',
       reviewNeedScore: 'Save a score above to write a text review.',
       dishesTitle: 'Dishes', dishesEmpty: 'No dishes yet — add the first one.',
       addDishBtn: '+ Add dish', dishNamePh: 'Dish name (e.g. Classic)',
@@ -128,7 +128,7 @@
       allDishes: '← ყველა კერძი',
       searchPh: 'შაურმის ძებნა', searchClear: 'ძებნის გასუფთავება',
       searchEmpty: 'ვერაფერი მოიძებნა', searchReset: 'ძებნის განულება',
-      sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებების რაოდენობით',
+      sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებებით',
       onlyConfirmed: 'შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       listWithUnpinned: 'ობიექტების სია ({total} · {unpinned} ნიშნულის გარეშე)',
       unpinnedSummary: 'კიდევ {n} ნიშნულის გარეშე — ქვემოთ სიაში',
@@ -165,7 +165,7 @@
       reviewsTitle: 'მიმოხილვები', reviewsEmpty: 'ტექსტური მიმოხილვა ჯერ არ არის.',
       reviewPlaceholder: 'მოკლე მიმოხილვა (300 სიმბოლომდე)…',
       reviewSave: 'შენახვა', reviewSaved: '✓ მიმოხილვა შენახულია',
-      editReview: 'რედაქტირება', writeReview: '+ მიმოხილვის დაწერა',
+      editReview: 'რედაქტირება', deleteReview: 'მიმოხილვის წაშლა', deleteDish: 'კერძის წაშლა', dishDeleted: '✓ კერძი წაიშალა', writeReview: '+ მიმოხილვის დაწერა',
       reviewNeedScore: 'ჯერ დააყენე შეფასება, რომ დაწერო მიმოხილვა.',
       dishesTitle: 'კერძები', dishesEmpty: 'კერძები ჯერ არ არის — დაამატე პირველი.',
       addDishBtn: '+ კერძის დამატება', dishNamePh: 'კერძის სახელი',
@@ -569,6 +569,24 @@
     return node
   }
 
+  function trashIcon(size = 16) {
+    const icon = svgEl('svg', {
+      width: size,
+      height: size,
+      viewBox: '0 0 16 16',
+      'aria-hidden': 'true',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 1.5,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    })
+    icon.append(svgEl('path', {
+      d: 'M2.5 4.5h11M6 2.5h4M5 4.5v8.5a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4.5M6.75 7.25v4M9.25 7.25v4',
+    }))
+    return icon
+  }
+
   async function apiRequest(path, { method = 'GET', search = null, body = null } = {}) {
     const endpoint = new URL(path, location.href)
     if (search) endpoint.search = new URLSearchParams(search)
@@ -607,7 +625,7 @@
     return ({ 400: text.actionInvalid, 401: text.rateAuth, 404: text.rateMissing, 410: text.expired, 429: text.rateLimit })[err?.status] || fallback
   }
 
-  function createRater({ container, title, savedScore = 0, initialFeedback = null, onSave, onDelete }) {
+  function createRater({ container, title, savedScore = 0, initialFeedback = null, deletable = true, onSave, onDelete }) {
     container.textContent = ''
     let confirmed = Number.isInteger(savedScore) && savedScore >= 10 && savedScore <= 50 ? savedScore : 0
     let draft = confirmed || 40
@@ -628,22 +646,9 @@
     deleteBtn.type = 'button'
     deleteBtn.className = 'btn-rate-delete'
     deleteBtn.setAttribute('aria-label', text.deleteScore)
-    const trashSvg = svgEl('svg', {
-      width: 16,
-      height: 16,
-      viewBox: '0 0 16 16',
-      'aria-hidden': 'true',
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-width': 1.5,
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    })
-    trashSvg.append(svgEl('path', {
-      d: 'M2.5 4.5h11M6 2.5h4M5 4.5v8.5a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4.5M6.75 7.25v4M9.25 7.25v4',
-    }))
-    deleteBtn.append(trashSvg)
-    head.append(label, deleteBtn)
+    deleteBtn.append(trashIcon())
+    head.append(label)
+    if (deletable) head.append(deleteBtn)
 
     const wrap = document.createElement('div')
     wrap.className = 'rater'
@@ -1065,7 +1070,7 @@
     }
   }
 
-  function renderReviewsBlock({ container, reviews, canRate, hasScore, onSubmit }) {
+  function renderReviewsBlock({ container, reviews, canRate, hasScore, onSubmit, onDelete }) {
     container.textContent = ''
     const head = document.createElement('div')
     head.className = 'subpanel-head'
@@ -1160,6 +1165,23 @@
               area.focus()
             })
             right.append(editBtn)
+          }
+          if (rv.mine && rv.text && canRate && onDelete) {
+            const delBtn = document.createElement('button')
+            delBtn.type = 'button'
+            delBtn.className = 'btn-edit-inline btn-delete-inline'
+            delBtn.title = text.deleteReview
+            delBtn.setAttribute('aria-label', text.deleteReview)
+            delBtn.append(trashIcon(14))
+            delBtn.addEventListener('click', async () => {
+              delBtn.disabled = true
+              try {
+                await onDelete()
+              } catch (err) {
+                delBtn.disabled = false
+              }
+            })
+            right.append(delBtn)
           }
           meta.append(author, right)
           li.append(meta)
@@ -1293,7 +1315,32 @@
     const title = document.createElement('h3')
     title.className = 'dish-subview-title'
     title.textContent = dish.name
-    head.append(backBtn, title)
+    const titleRow = document.createElement('div')
+    titleRow.className = 'dish-title-row'
+    titleRow.append(title)
+    if (canRate && dish.mine) {
+      const delBtn = document.createElement('button')
+      delBtn.type = 'button'
+      delBtn.className = 'btn-rate-delete'
+      delBtn.title = text.deleteDish
+      delBtn.setAttribute('aria-label', text.deleteDish)
+      delBtn.append(trashIcon())
+      delBtn.addEventListener('click', async () => {
+        delBtn.disabled = true
+        try {
+          await apiRequest('./api/dish', {
+            method: 'DELETE',
+            search: { dish_id: String(dish.id) },
+          })
+          dishFeedbackFlash = { dishID: 0, msg: text.dishDeleted, state: 'saved' }
+          await refreshPlaceDetail(chosen.id, { preserveDish: 0 })
+        } catch (err) {
+          delBtn.disabled = false
+        }
+      })
+      titleRow.append(delBtn)
+    }
+    head.append(backBtn, titleRow)
     subview.append(head)
 
     const priceBar = document.createElement('div')
@@ -1381,6 +1428,7 @@
         title: text.rateDish,
         savedScore: dish.my_score || 0,
         initialFeedback: initialFb,
+        deletable: !dish.mine,
         onSave: async nextScore => {
           const updated = await apiRequest('./api/rate', {
             method: 'POST',
@@ -1425,6 +1473,14 @@
         dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
         renderDishes()
       },
+      onDelete: async () => {
+        const resp = await apiRequest('./api/review', {
+          method: 'DELETE',
+          search: { dish_id: String(dish.id) },
+        })
+        if (Array.isArray(resp?.reviews)) dish.reviews = resp.reviews
+        renderDishes()
+      },
     })
   }
 
@@ -1443,6 +1499,9 @@
       : text.dishesTitle
     empty.textContent = text.dishesEmpty
     empty.hidden = dishes.length > 0
+    const feedback = $('dishes-feedback')
+    feedback.hidden = !dishFeedbackFlash.msg || dishFeedbackFlash.dishID > 0
+    if (!feedback.hidden) setFeedback(feedback, dishFeedbackFlash.msg, dishFeedbackFlash.state)
     const canRate = Boolean(getInitData())
     $('toggle-add-dish').hidden = !canRate
 
@@ -1581,6 +1640,14 @@
         const resp = await apiRequest('./api/review', {
           method: 'POST',
           body: { place_id: place.id, text: reviewText },
+        })
+        if (chosenDetail && Array.isArray(resp?.reviews)) chosenDetail.reviews = resp.reviews
+        renderSelectedCard()
+      },
+      onDelete: async () => {
+        const resp = await apiRequest('./api/review', {
+          method: 'DELETE',
+          search: { place_id: String(place.id) },
         })
         if (chosenDetail && Array.isArray(resp?.reviews)) chosenDetail.reviews = resp.reviews
         renderSelectedCard()

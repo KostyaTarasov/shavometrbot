@@ -262,6 +262,11 @@ func (f *fakeRepo) DeleteDishRating(_ context.Context, dishID, userID int64) err
 	return nil
 }
 
+func (f *fakeRepo) DeleteDish(_ context.Context, dishID, userID int64) error {
+	f.deleted = append(f.deleted, [2]int64{dishID, userID})
+	return nil
+}
+
 func (f *fakeRepo) RatePlace(_ context.Context, placeID, _ int64, s domain.Score, since time.Time, dailyLimit int, _ time.Time) error {
 	f.lastSince = since
 	if f.ratedPlaces == nil {
@@ -1052,13 +1057,13 @@ func TestDeleteOwnRating(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &fakeRepo{}
 			svc := New(repo)
-			for _, remove := range []func(context.Context, int64, int64) error{svc.DeletePlaceRating, svc.DeleteDishRating} {
+			for _, remove := range []func(context.Context, int64, int64) error{svc.DeletePlaceRating, svc.DeleteDishRating, svc.DeleteDish} {
 				err := remove(t.Context(), tt.userID, tt.id)
 				if tt.wantErr != errors.Is(err, domain.ErrValidation) || (!tt.wantErr && err != nil) {
 					t.Fatalf("ошибка: %v", err)
 				}
 			}
-			want := [][2]int64{{tt.id, tt.userID}, {tt.id, tt.userID}}
+			want := [][2]int64{{tt.id, tt.userID}, {tt.id, tt.userID}, {tt.id, tt.userID}}
 			if tt.wantErr {
 				want = nil
 			}

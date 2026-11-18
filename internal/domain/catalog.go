@@ -118,6 +118,7 @@ func (p Place) NeedsShawarmaConfirmation() bool {
 type Dish struct {
 	ID             int64
 	PlaceID        int64
+	CreatedBy      int64
 	PlaceName      string
 	PlaceAliases   []string
 	CityID         int64

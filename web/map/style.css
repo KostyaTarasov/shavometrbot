@@ -347,10 +347,6 @@ button { cursor: pointer; }
 
 #panel-overview { margin-top: 0.8rem; }
 .rate-slot { margin-top: 0.75rem; }
-.dish-subview .rate-slot {
-  padding-top: 0.7rem;
-  border-top: 1px solid var(--border);
-}
 .rate-head {
   display: flex;
   align-items: center;
@@ -721,6 +717,16 @@ button { cursor: pointer; }
   transition: transform 100ms ease-out;
 }
 .btn-edit-inline:active { transform: scale(0.97); }
+.btn-delete-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  padding: 0.2rem 0.4rem;
+  color: var(--muted);
+}
+.btn-delete-inline:hover { color: var(--danger); }
+.btn-delete-inline:disabled { opacity: 0.5; }
 .review-write-btn { margin-top: 0.55rem; }
 
 .dish-card {
@@ -763,6 +769,14 @@ button { cursor: pointer; }
   margin-bottom: 0.55rem;
 }
 .dish-subview-head .back-btn { margin-bottom: 0; }
+.dish-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  width: 100%;
+}
+.dish-title-row .btn-rate-delete { flex-shrink: 0; margin-right: -0.45rem; }
 .dish-subview-title {
   font-size: 1.08rem;
   font-weight: 700;
