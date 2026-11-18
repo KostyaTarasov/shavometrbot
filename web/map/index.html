@@ -20,6 +20,18 @@
     <button id="retry-location" class="chip-action status-action" type="button" hidden></button>
     <section id="places" hidden>
       <div id="overview">
+        <div id="search-wrap" class="search-wrap" hidden>
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="7" cy="7" r="4.5"/>
+            <path d="m10.5 10.5 3 3"/>
+          </svg>
+          <input id="search-input" class="search-input" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button id="search-clear" class="search-clear" type="button" hidden>
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M4 4l8 8M12 4l-8 8"/>
+            </svg>
+          </button>
+        </div>
         <button id="filter" class="chip" type="button" aria-pressed="false" hidden></button>
         <div id="stage" class="stage" hidden>
           <div id="map" class="map" role="region"></div>
@@ -33,6 +45,10 @@
               </svg>
               <span id="sort-label"></span>
             </button>
+          </div>
+          <div id="search-empty" class="search-empty" hidden>
+            <p id="search-empty-text" class="muted-note"></p>
+            <button id="search-reset" class="chip-action" type="button"></button>
           </div>
           <ul id="pinned-list"></ul>
           <div id="unpinned" class="unpinned" hidden>

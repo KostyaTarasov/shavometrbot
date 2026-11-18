@@ -824,3 +824,114 @@ func TestReviewMineFlag(t *testing.T) {
 		}
 	})
 }
+
+func assertMapPlaceAliases(t *testing.T, place mapPlace, wantContains []string) {
+	t.Helper()
+	seen := make(map[string]bool, len(place.Aliases))
+	for _, alias := range place.Aliases {
+		if strings.TrimSpace(alias) == "" {
+			t.Fatalf("place %d has blank alias in %+v", place.ID, place.Aliases)
+		}
+		if strings.EqualFold(alias, place.Name) || (place.LatinName != "" && strings.EqualFold(alias, place.LatinName)) {
+			t.Fatalf("place %d alias %q duplicates name %q or en_name %q", place.ID, alias, place.Name, place.LatinName)
+		}
+		key := strings.ToLower(alias)
+		if seen[key] {
+			t.Fatalf("place %d has duplicate alias %q in %+v", place.ID, alias, place.Aliases)
+		}
+		seen[key] = true
+	}
+	for _, want := range wantContains {
+		if !seen[strings.ToLower(want)] {
+			t.Fatalf("place %d aliases %+v missing %q", place.ID, place.Aliases, want)
+		}
+	}
+}
+
+func TestPlaceAliasesJSON(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	now := time.Now()
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, now)
+	cat := &catalogFixture{
+		place: domain.Place{
+			ID:      901,
+			Name:    "ფუდმენი",
+			Aliases: []string{"Foodman", "foodman", "Фудмен", "  ", "ფუდმენი"},
+			Rating:  domain.Rating{Score: 46, Count: 3},
+		},
+	}
+	handler := New(assets, cat, nil, "shavometrbot", token)
+
+	wantLatin := domain.GeorgianToLatin("ფუდმენი")
+	wantCyr := domain.GeorgianToCyrillic("ფუდმენი")
+
+	checkPlacesList := func(t *testing.T, body []byte) {
+		t.Helper()
+		var resp placesResponse
+		if err := json.Unmarshal(body, &resp); err != nil {
+			t.Fatal(err)
+		}
+		var raw struct {
+			Places []map[string]any `json:"places"`
+		}
+		if err := json.Unmarshal(body, &raw); err != nil {
+			t.Fatal(err)
+		}
+		found900, found901 := false, false
+		for i, p := range resp.Places {
+			switch p.ID {
+			case 900:
+				found900 = true
+				if _, hasAliases := raw.Places[i]["aliases"]; hasAliases {
+					t.Fatalf("place 900 without aliases should omit aliases field: %+v", raw.Places[i])
+				}
+			case 901:
+				found901 = true
+				if p.LatinName != "Foodman" {
+					t.Fatalf("place 901 en_name=%q want Foodman", p.LatinName)
+				}
+				assertMapPlaceAliases(t, p, []string{wantLatin, wantCyr})
+			}
+		}
+		if !found900 || !found901 {
+			t.Fatalf("missing expected places in response: 900=%v 901=%v", found900, found901)
+		}
+	}
+
+	t.Run("GET /api/places", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest("GET", "/api/places?city=2", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+		}
+		checkPlacesList(t, rec.Body.Bytes())
+	})
+
+	t.Run("POST /api/nearby", func(t *testing.T) {
+		req := httptest.NewRequest("POST", "/api/nearby", strings.NewReader(`{"lat":40.001,"lon":45.002}`))
+		req.Header.Set("X-Telegram-Init-Data", valid)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+		}
+		checkPlacesList(t, rec.Body.Bytes())
+	})
+
+	t.Run("GET /api/place", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest("GET", "/api/place?id=901", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+		}
+		var detail placeDetailResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &detail); err != nil {
+			t.Fatal(err)
+		}
+		if detail.Place.LatinName != "Foodman" {
+			t.Fatalf("place 901 en_name=%q want Foodman", detail.Place.LatinName)
+		}
+		assertMapPlaceAliases(t, detail.Place, []string{"Фудмен", wantLatin, wantCyr})
+	})
+}

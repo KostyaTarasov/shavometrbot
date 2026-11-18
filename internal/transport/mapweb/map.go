@@ -51,6 +51,7 @@ type mapPlace struct {
 	ID        int64        `json:"id"`
 	Name      string       `json:"name"`
 	LatinName string       `json:"en_name,omitempty"`
+	Aliases   []string     `json:"aliases,omitempty"`
 	Address   string       `json:"address,omitempty"`
 	Lat       *float64     `json:"lat,omitempty"`
 	Lon       *float64     `json:"lon,omitempty"`
@@ -715,10 +716,12 @@ func toMapDish(d domain.Dish, myScore domain.Score, viewerID int64) mapDish {
 }
 
 func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]int) mapPlace {
+	latinName := place.LatinName()
 	item := mapPlace{
 		ID:        place.ID,
 		Name:      place.Name,
-		LatinName: place.LatinName(),
+		LatinName: latinName,
+		Aliases:   placeSearchAliases(place, latinName),
 		Address:   place.Address,
 		Score:     place.Rating.Score,
 		MyScore:   myScore,
@@ -734,6 +737,36 @@ func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]in
 		}
 	}
 	return item
+}
+
+func placeSearchAliases(place domain.Place, latinName string) []string {
+	candidates := domain.TransliterateAliases(place.Name, place.Aliases, 0)
+	if len(candidates) == 0 {
+		return nil
+	}
+	name := strings.TrimSpace(place.Name)
+	latin := strings.TrimSpace(latinName)
+	out := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		trimmed := strings.TrimSpace(candidate)
+		if trimmed == "" || strings.EqualFold(trimmed, name) || (latin != "" && strings.EqualFold(trimmed, latin)) {
+			continue
+		}
+		dup := false
+		for _, existing := range out {
+			if strings.EqualFold(trimmed, existing) {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			out = append(out, trimmed)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[int64]domain.Score) []mapPlace {

@@ -20,6 +20,8 @@
       title: 'Шаурма на карте', placeTitle: 'Карточка заведения',
       backToMap: '← К карте и списку', tabOverview: 'О заведении', tabDishes: 'Блюда',
       allDishes: '← Все блюда',
+      searchPh: 'Поиск шаурмичной', searchClear: 'Очистить поиск',
+      searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
       sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По числу оценок',
       onlyConfirmed: 'Только с шаурмой в меню', list: 'Список заведений',
       listWithUnpinned: 'Список заведений ({total} · {unpinned} без метки)',
@@ -45,7 +47,7 @@
       saveWant: '☆ Хочу сходить', saveFav: '☆ В избранное', saved: '★ Сохранено',
       ratePlace: 'Оценка заведения', rateDish: 'Оценка блюда',
       myRatingShort: 'Моя оценка', myRatingCompact: 'Моя: {score}',
-      draftHint: 'Потяни ползунок', wasScore: 'Было ★ {score}',
+      draftHint: 'Потяни дугу или выбери звезду', wasScore: 'Было ★ {score}',
       saveScore: 'Сохранить', deleteScore: 'Удалить',
       saving: 'Сохраняю…', ratingSaved: '✓ Сохранено',
       deleting: 'Удаляю…', ratingDeleted: '✓ Оценка удалена',
@@ -71,6 +73,8 @@
       title: 'Shawarma map', placeTitle: 'Place card',
       backToMap: '← Back to map', tabOverview: 'Overview', tabDishes: 'Dishes',
       allDishes: '← All dishes',
+      searchPh: 'Search places', searchClear: 'Clear search',
+      searchEmpty: 'Nothing found', searchReset: 'Reset search',
       sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By rating count',
       onlyConfirmed: 'Only with shawarma on the menu', list: 'List of places',
       listWithUnpinned: 'List of places ({total} · {unpinned} without a pin)',
@@ -96,7 +100,7 @@
       saveWant: '☆ Want to go', saveFav: '☆ Favorite', saved: '★ Saved',
       ratePlace: 'Rate this place', rateDish: 'Rate this dish',
       myRatingShort: 'My rating', myRatingCompact: 'Mine: {score}',
-      draftHint: 'Drag to adjust', wasScore: 'Was ★ {score}',
+      draftHint: 'Drag the arc or tap a star', wasScore: 'Was ★ {score}',
       saveScore: 'Save', deleteScore: 'Delete',
       saving: 'Saving…', ratingSaved: '✓ Saved',
       deleting: 'Removing…', ratingDeleted: '✓ Rating removed',
@@ -122,6 +126,8 @@
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
       backToMap: '← რუკაზე დაბრუნება', tabOverview: 'ობიექტი', tabDishes: 'კერძები',
       allDishes: '← ყველა კერძი',
+      searchPh: 'შაურმის ძებნა', searchClear: 'ძებნის გასუფთავება',
+      searchEmpty: 'ვერაფერი მოიძებნა', searchReset: 'ძებნის განულება',
       sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებების რაოდენობით',
       onlyConfirmed: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       listWithUnpinned: 'ობიექტების სია ({total} · {unpinned} ნიშნულის გარეშე)',
@@ -147,7 +153,7 @@
       saveWant: '☆ წასვლა მინდა', saveFav: '☆ რჩეულებში', saved: '★ შენახულია',
       ratePlace: 'ობიექტის შეფასება', rateDish: 'კერძის შეფასება',
       myRatingShort: 'ჩემი შეფასება', myRatingCompact: 'ჩემი: {score}',
-      draftHint: 'გადაწიე სლაიდერი', wasScore: 'იყო ★ {score}',
+      draftHint: 'გაასრიალე რკალი ან აირჩიე ვარსკვლავი', wasScore: 'იყო ★ {score}',
       saveScore: 'შენახვა', deleteScore: 'წაშლა',
       saving: 'ინახება…', ratingSaved: '✓ შენახულია',
       deleting: 'იშლება…', ratingDeleted: '✓ შეფასება წაიშალა',
@@ -178,15 +184,97 @@
     ? countFmt.format(m) + ' ' + text.metres
     : kmFmt.format(m / 1000) + ' ' + text.kilometres
   const svgNS = 'http://www.w3.org/2000/svg'
+  const ARC_CX = 130
+  const ARC_CY = 132
+  const ARC_R = 94
+  const ARC_LEN = Math.PI * ARC_R
+  const STAR_PATH = 'M12 2.4l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.2l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z'
+  let raterSeq = 0
 
   const status = $('status')
   const retryLocationBtn = $('retry-location')
   const stage = $('stage')
+  const searchWrap = $('search-wrap')
+  const searchInput = $('search-input')
+  const searchClear = $('search-clear')
+  const searchEmpty = $('search-empty')
+  const searchReset = $('search-reset')
   const filter = $('filter')
   const sortButton = $('sort')
   const placeRefs = new Map()
+  const searchIndex = new Map()
   const launchInitData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''
   const getInitData = () => telegram()?.initData || launchInitData || ''
+
+  const geoLatinMap = {
+    'ა': 'a', 'ბ': 'b', 'გ': 'g', 'დ': 'd', 'ე': 'e', 'ვ': 'v', 'ზ': 'z', 'თ': 't', 'ი': 'i', 'კ': 'k',
+    'ლ': 'l', 'მ': 'm', 'ნ': 'n', 'ო': 'o', 'პ': 'p', 'ჟ': 'zh', 'რ': 'r', 'ს': 's', 'ტ': 't', 'უ': 'u',
+    'ფ': 'p', 'ქ': 'k', 'ღ': 'gh', 'ყ': 'q', 'შ': 'sh', 'ჩ': 'ch', 'ც': 'ts', 'ძ': 'dz', 'წ': 'ts', 'ჭ': 'ch',
+    'ხ': 'kh', 'ჯ': 'j', 'ჰ': 'h',
+  }
+  const geoCyrillicMap = {
+    'ა': 'а', 'ბ': 'б', 'გ': 'г', 'დ': 'д', 'ე': 'е', 'ვ': 'в', 'ზ': 'з', 'თ': 'т', 'ი': 'и', 'კ': 'к',
+    'ლ': 'л', 'მ': 'м', 'ნ': 'н', 'ო': 'о', 'პ': 'п', 'ჟ': 'ж', 'რ': 'р', 'ს': 'с', 'ტ': 'т', 'უ': 'у',
+    'ფ': 'п', 'ქ': 'к', 'ღ': 'г', 'ყ': 'к', 'შ': 'ш', 'ჩ': 'ч', 'ც': 'ц', 'ძ': 'дз', 'წ': 'ц', 'ჭ': 'ч',
+    'ხ': 'х', 'ჯ': 'дж', 'ჰ': 'х',
+  }
+  const hasGeorgianScript = value => /[\u10D0-\u10F0]/.test(value)
+  function transliterateGeo(value, table) {
+    let out = ''
+    for (const ch of value) out += table[ch] || ch
+    return out
+  }
+  function normalizeSearch(value) {
+    if (typeof value !== 'string' || !value) return ''
+    return value
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[ёэ]/g, 'е')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+  }
+  function parseSearchTokens(raw) {
+    const norm = normalizeSearch(raw)
+    if (!norm) return []
+    return norm.split(' ').filter(Boolean).map(token => {
+      if (!hasGeorgianScript(token)) return [token]
+      const alts = [token]
+      const lat = normalizeSearch(transliterateGeo(token, geoLatinMap))
+      const cyr = normalizeSearch(transliterateGeo(token, geoCyrillicMap))
+      if (lat && !alts.includes(lat)) alts.push(lat)
+      if (cyr && !alts.includes(cyr)) alts.push(cyr)
+      return alts
+    })
+  }
+  function buildSearchEntry(place) {
+    const rawSources = [place.name, place.en_name]
+    if (Array.isArray(place.aliases)) rawSources.push(...place.aliases)
+    rawSources.push(place.address)
+    if (typeof place.name === 'string' && hasGeorgianScript(place.name)) {
+      rawSources.push(transliterateGeo(place.name, geoLatinMap), transliterateGeo(place.name, geoCyrillicMap))
+    }
+    const variants = []
+    const seen = new Set()
+    for (const src of rawSources) {
+      if (typeof src !== 'string' || !src) continue
+      const norm = normalizeSearch(src)
+      if (norm && !seen.has(norm)) {
+        seen.add(norm)
+        variants.push(norm)
+      }
+      if (src !== place.name && hasGeorgianScript(src)) {
+        for (const table of [geoLatinMap, geoCyrillicMap]) {
+          const tNorm = normalizeSearch(transliterateGeo(src, table))
+          if (tNorm && !seen.has(tNorm)) {
+            seen.add(tNorm)
+            variants.push(tNorm)
+          }
+        }
+      }
+    }
+    return { variants, joined: variants.join(' ') }
+  }
 
   let map
   let position
@@ -208,6 +296,10 @@
   let pinnedPlaces = []
   let unpinnedPlaces = []
   let hideUncertain = false
+  let searchQuery = ''
+  let searchTokens = []
+  let searchTimer = 0
+  let searchRaf = 0
   let sortIndex = 0
   let sortModes = isNearbyView ? ['distance', 'rating', 'reviews'] : ['rating', 'reviews']
   const sortLabels = { distance: text.sortDistance, rating: text.sortRating, reviews: text.sortReviews }
@@ -244,6 +336,11 @@
     locationPromise = null
     loadPlaces()
   })
+  searchInput.placeholder = text.searchPh
+  searchInput.setAttribute('aria-label', text.searchPh)
+  searchClear.setAttribute('aria-label', text.searchClear)
+  $('search-empty-text').textContent = text.searchEmpty
+  searchReset.textContent = text.searchReset
   filter.textContent = text.onlyConfirmed
 
   function setActiveTab(tab) {
@@ -308,6 +405,14 @@
 
   function haptic() {
     try { telegram()?.HapticFeedback?.selectionChanged?.() } catch {}
+  }
+
+  function lockVerticalSwipes() {
+    try { telegram()?.disableVerticalSwipes?.() } catch {}
+  }
+
+  function unlockVerticalSwipes() {
+    try { telegram()?.enableVerticalSwipes?.() } catch {}
   }
 
   function setStatus(value) {
@@ -403,6 +508,8 @@
     let draft = confirmed || 40
     let busy = false
     let flash = initialFeedback?.msg ? { msg: initialFeedback.msg, state: initialFeedback.state || '' } : null
+    const raterID = ++raterSeq
+    const gradID = 'arc-grad-' + raterID
 
     const head = document.createElement('div')
     head.className = 'rate-head'
@@ -434,41 +541,114 @@
     const wrap = document.createElement('div')
     wrap.className = 'rater'
 
+    const gauge = document.createElement('div')
+    gauge.className = 'arc-gauge'
+
+    const arcPathD = `M ${ARC_CX - ARC_R} ${ARC_CY} A ${ARC_R} ${ARC_R} 0 0 1 ${ARC_CX + ARC_R} ${ARC_CY}`
+    const svg = svgEl('svg', {
+      class: 'arc-svg',
+      viewBox: '0 0 260 154',
+      role: 'slider',
+      tabindex: '0',
+      'aria-label': title || text.ariaSlider,
+      'aria-valuemin': '1',
+      'aria-valuemax': '5',
+      'aria-valuenow': (draft / 10).toFixed(1),
+    })
+
+    const defs = svgEl('defs')
+    const grad = svgEl('linearGradient', { id: gradID, x1: '0%', y1: '0%', x2: '100%', y2: '0%' })
+    grad.append(
+      svgEl('stop', { offset: '0%', 'stop-color': '#e08b22' }),
+      svgEl('stop', { offset: '55%', 'stop-color': '#f2a900' }),
+      svgEl('stop', { offset: '100%', 'stop-color': '#f7c331' }),
+    )
+    defs.append(grad)
+    svg.append(defs)
+
+    const track = svgEl('path', { class: 'arc-track', d: arcPathD })
+    const fill = svgEl('path', {
+      class: 'arc-fill',
+      d: arcPathD,
+      stroke: 'url(#' + gradID + ')',
+      'stroke-dasharray': ARC_LEN.toFixed(2),
+      'stroke-dashoffset': ARC_LEN.toFixed(2),
+    })
+    fill.style.stroke = 'url(#' + gradID + ')'
+    svg.append(track, fill)
+
+    const ticks = []
+    for (let whole = 1; whole <= 5; whole++) {
+      const ratio = (whole - 1) / 4
+      const angle = Math.PI * (1 - ratio)
+      const cos = Math.cos(angle)
+      const sin = Math.sin(angle)
+      const tick = svgEl('line', {
+        class: 'arc-tick',
+        x1: (ARC_CX + (ARC_R + 7) * cos).toFixed(1),
+        y1: (ARC_CY - (ARC_R + 7) * sin).toFixed(1),
+        x2: (ARC_CX + (ARC_R + 12) * cos).toFixed(1),
+        y2: (ARC_CY - (ARC_R + 12) * sin).toFixed(1),
+      })
+      const tickLabel = svgEl('text', {
+        class: 'arc-tick-label',
+        x: (ARC_CX + (ARC_R + 19) * cos).toFixed(1),
+        y: (ARC_CY - (ARC_R + 19) * sin + 3).toFixed(1),
+      })
+      tickLabel.textContent = String(whole)
+      svg.append(tick, tickLabel)
+      ticks.push({ whole, tick, tickLabel })
+    }
+
+    const thumb = svgEl('circle', { class: 'arc-thumb', cx: ARC_CX, cy: ARC_CY - ARC_R, r: 11 })
+    svg.append(thumb)
+
     const readout = document.createElement('div')
-    readout.className = 'rater-readout'
-    const valueEl = document.createElement('div')
-    valueEl.className = 'rater-value'
+    readout.className = 'arc-readout'
+    const scoreRow = document.createElement('div')
+    scoreRow.className = 'arc-score'
+    const numberEl = document.createElement('span')
+    numberEl.className = 'arc-number'
+    const maxEl = document.createElement('span')
+    maxEl.className = 'arc-max'
+    maxEl.textContent = '/ 5'
+    scoreRow.append(numberEl, maxEl)
+
+    const starsRow = document.createElement('div')
+    starsRow.className = 'arc-stars'
+    const stars = []
+    for (let i = 1; i <= 5; i++) {
+      const starBtn = document.createElement('button')
+      starBtn.type = 'button'
+      starBtn.className = 'arc-star-btn'
+      starBtn.setAttribute('aria-label', i + ' / 5')
+
+      const starSvg = svgEl('svg', { class: 'arc-star-svg', viewBox: '0 0 24 24', 'aria-hidden': 'true' })
+      const clipID = 'star-clip-' + raterID + '-' + i
+      const starDefs = svgEl('defs')
+      const clip = svgEl('clipPath', { id: clipID })
+      const clipRect = svgEl('rect', { x: 0, y: 0, width: 24, height: 24 })
+      clip.append(clipRect)
+      starDefs.append(clip)
+      starSvg.append(
+        starDefs,
+        svgEl('path', { class: 'arc-star-bg', d: STAR_PATH }),
+        svgEl('path', { class: 'arc-star-fg', d: STAR_PATH, 'clip-path': 'url(#' + clipID + ')' }),
+      )
+      starBtn.append(starSvg)
+      starBtn.addEventListener('click', () => {
+        if (!busy) setDraft(i * 10, true)
+      })
+      starsRow.append(starBtn)
+      stars.push({ index: i, btn: starBtn, clipRect })
+    }
+
+    readout.append(scoreRow, starsRow)
+    gauge.append(svg, readout)
+
     const statusEl = document.createElement('div')
     statusEl.className = 'rater-status'
     statusEl.setAttribute('role', 'status')
-    readout.append(valueEl, statusEl)
-
-    const track = document.createElement('div')
-    track.className = 'rater-track'
-    track.setAttribute('role', 'slider')
-    track.tabIndex = 0
-    track.setAttribute('aria-label', title || text.ariaSlider)
-    track.setAttribute('aria-valuemin', '1')
-    track.setAttribute('aria-valuemax', '5')
-    track.setAttribute('aria-valuenow', (draft / 10).toFixed(1))
-
-    const rail = document.createElement('div')
-    rail.className = 'rater-rail'
-    const fill = document.createElement('div')
-    fill.className = 'rater-fill'
-    const thumb = document.createElement('div')
-    thumb.className = 'rater-thumb'
-    rail.append(fill, thumb)
-    track.append(rail)
-
-    const scale = document.createElement('div')
-    scale.className = 'rater-scale'
-    scale.setAttribute('aria-hidden', 'true')
-    for (let n = 1; n <= 5; n++) {
-      const tick = document.createElement('span')
-      tick.textContent = String(n)
-      scale.append(tick)
-    }
 
     const actionRow = document.createElement('div')
     actionRow.className = 'rater-actions'
@@ -478,18 +658,40 @@
     saveBtn.textContent = text.saveScore
     actionRow.append(saveBtn)
 
-    wrap.append(readout, track, scale, actionRow)
+    wrap.append(gauge, statusEl, actionRow)
     container.append(head, wrap)
 
     function render() {
       const clamped = Math.max(10, Math.min(50, draft))
-      const pct = ((clamped - 10) / 40) * 100
-      fill.style.width = pct + '%'
-      thumb.style.left = pct + '%'
-      track.setAttribute('aria-valuenow', (clamped / 10).toFixed(1))
+      const ratio = (clamped - 10) / 40
+      const angle = Math.PI * (1 - ratio)
+      const tx = ARC_CX + ARC_R * Math.cos(angle)
+      const ty = ARC_CY - ARC_R * Math.sin(angle)
+      fill.setAttribute('stroke-dashoffset', (ARC_LEN * (1 - ratio)).toFixed(2))
+      thumb.setAttribute('cx', tx.toFixed(1))
+      thumb.setAttribute('cy', ty.toFixed(1))
+      svg.setAttribute('aria-valuenow', (clamped / 10).toFixed(1))
 
-      const formatted = scoreFmt.format(clamped / 10)
-      valueEl.textContent = '★ ' + formatted
+      const scoreFloat = clamped / 10
+      const formatted = scoreFmt.format(scoreFloat)
+      numberEl.textContent = formatted
+
+      for (const { whole, tick, tickLabel } of ticks) {
+        if (whole * 10 <= clamped) {
+          tick.dataset.active = 'true'
+          tickLabel.dataset.active = 'true'
+        } else {
+          delete tick.dataset.active
+          delete tickLabel.dataset.active
+        }
+      }
+
+      for (const { index, btn, clipRect } of stars) {
+        const fillFrac = Math.max(0, Math.min(1, scoreFloat - (index - 1)))
+        clipRect.setAttribute('width', (fillFrac * 24).toFixed(2))
+        btn.disabled = busy
+      }
+
       if (flash?.msg) {
         setFeedback(statusEl, flash.msg, flash.state)
       } else if (confirmed === 0) {
@@ -522,44 +724,56 @@
       render()
     }
 
-    function scoreFromClientX(clientX) {
-      const rect = rail.getBoundingClientRect()
-      if (!rect || !rect.width) return draft
-      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+    function scoreFromPointer(event) {
+      const rect = svg.getBoundingClientRect()
+      if (!rect || !rect.width || !rect.height) return draft
+      const x = ((event.clientX - rect.left) / rect.width) * 260
+      const y = ((event.clientY - rect.top) / rect.height) * 154
+      const angle = Math.atan2(ARC_CY - y, x - ARC_CX)
+      let ratio
+      if (angle >= 0) {
+        ratio = 1 - Math.min(Math.PI, Math.max(0, angle)) / Math.PI
+      } else {
+        ratio = x >= ARC_CX ? 1 : 0
+      }
       return 10 + Math.round(ratio * 40)
     }
 
     let dragging = false
-    let grabOffset = 0
-    track.addEventListener('pointerdown', event => {
-      if (busy) return
-      const rect = rail.getBoundingClientRect()
-      if (rect && rect.width) {
-        const thumbX = rect.left + ((draft - 10) / 40) * rect.width
-        grabOffset = Math.abs(event.clientX - thumbX) <= 22 ? event.clientX - thumbX : 0
-      } else {
-        grabOffset = 0
-      }
-      dragging = true
-      track.dataset.dragging = 'true'
-      try { track.setPointerCapture?.(event.pointerId) } catch {}
-      setDraft(scoreFromClientX(event.clientX - grabOffset), true)
-    })
-    track.addEventListener('pointermove', event => {
-      if (!dragging || busy) return
-      setDraft(scoreFromClientX(event.clientX - grabOffset), true)
-    })
-    const stopDrag = event => {
+    const onWindowBlur = () => stopDrag()
+    function stopDrag(event) {
       if (!dragging) return
       dragging = false
-      grabOffset = 0
-      delete track.dataset.dragging
-      try { track.releasePointerCapture?.(event.pointerId) } catch {}
+      delete svg.dataset.dragging
+      thumb.setAttribute('r', '11')
+      unlockVerticalSwipes()
+      window.removeEventListener('blur', onWindowBlur)
+      if (event?.pointerId !== undefined) {
+        try { svg.releasePointerCapture?.(event.pointerId) } catch {}
+      }
     }
-    track.addEventListener('pointerup', stopDrag)
-    track.addEventListener('pointercancel', stopDrag)
 
-    track.addEventListener('keydown', event => {
+    svg.addEventListener('touchstart', event => { event.preventDefault() }, { passive: false })
+    svg.addEventListener('touchmove', event => { event.preventDefault() }, { passive: false })
+    svg.addEventListener('pointerdown', event => {
+      if (busy) return
+      event.preventDefault()
+      lockVerticalSwipes()
+      dragging = true
+      svg.dataset.dragging = 'true'
+      thumb.setAttribute('r', '13')
+      window.addEventListener('blur', onWindowBlur)
+      try { svg.setPointerCapture?.(event.pointerId) } catch {}
+      setDraft(scoreFromPointer(event), true)
+    })
+    svg.addEventListener('pointermove', event => {
+      if (!dragging || busy) return
+      setDraft(scoreFromPointer(event), true)
+    })
+    svg.addEventListener('pointerup', stopDrag)
+    svg.addEventListener('pointercancel', stopDrag)
+
+    svg.addEventListener('keydown', event => {
       if (busy) return
       if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
         event.preventDefault()
@@ -1293,8 +1507,15 @@
       : text.list + ' (' + countFmt.format(total) + ')'
   }
 
+  function matchesSearch(place) {
+    if (!searchTokens.length) return true
+    const entry = searchIndex.get(place.id)
+    if (!entry) return false
+    return searchTokens.every(alts => alts.some(tok => entry.joined.includes(tok)))
+  }
+
   function applyFilter() {
-    const shown = place => !(hideUncertain && place.uncertain)
+    const shown = place => !(hideUncertain && place.uncertain) && matchesSearch(place)
     for (const place of pinnedPlaces.concat(unpinnedPlaces)) {
       const ref = placeRefs.get(place.id)
       if (!ref) continue
@@ -1304,14 +1525,78 @@
     }
     const pinnedCount = pinnedPlaces.filter(shown).length
     const unpinnedCount = unpinnedPlaces.filter(shown).length
+    $('pinned-list').hidden = !pinnedCount
     $('list-title').textContent = listTitle(pinnedCount, unpinnedCount)
     $('unpinned').hidden = !unpinnedCount
+    searchEmpty.hidden = !(searchTokens.length > 0 && pinnedCount === 0 && unpinnedCount === 0)
     filter.hidden = !hideUncertain && !pinnedPlaces.concat(unpinnedPlaces).some(place => place.uncertain)
     filter.setAttribute('aria-pressed', String(hideUncertain))
     if (chosen && !shown(chosen)) {
       chosen = null
     }
   }
+
+  function nextFrame(fn) {
+    return typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 0)
+  }
+
+  function cancelFrame(id) {
+    if (!id) return
+    if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id)
+    else clearTimeout(id)
+  }
+
+  function scheduleSearchFilter(immediate = false) {
+    clearTimeout(searchTimer)
+    searchTimer = 0
+    cancelFrame(searchRaf)
+    searchRaf = 0
+    const run = () => {
+      searchRaf = 0
+      applyFilter()
+    }
+    if (immediate) {
+      searchRaf = nextFrame(run)
+      return
+    }
+    searchTimer = setTimeout(() => {
+      searchTimer = 0
+      searchRaf = nextFrame(run)
+    }, 50)
+  }
+
+  function clearSearch(refocus = false) {
+    clearTimeout(searchTimer)
+    searchTimer = 0
+    cancelFrame(searchRaf)
+    searchRaf = 0
+    searchQuery = ''
+    searchTokens = []
+    searchInput.value = ''
+    searchClear.hidden = true
+    applyFilter()
+    if (refocus) searchInput.focus()
+  }
+
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value
+    searchClear.hidden = !searchQuery
+    searchTokens = parseSearchTokens(searchQuery)
+    scheduleSearchFilter(!searchQuery.trim())
+  })
+
+  searchInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      searchInput.blur()
+    } else if (event.key === 'Escape' && searchInput.value) {
+      event.preventDefault()
+      clearSearch(false)
+    }
+  })
+
+  searchClear.addEventListener('click', () => clearSearch(true))
+  searchReset.addEventListener('click', () => clearSearch(true))
 
   function sortContainer(container, places) {
     const sorted = [...places].sort(comparators[sortModes[sortIndex]])
@@ -1609,6 +1894,7 @@
         return
       }
       $('overview').hidden = false
+      searchWrap.hidden = true
       $('list').hidden = true
       filter.hidden = true
       if (typeof data.city === 'string' && data.city) {
@@ -1662,10 +1948,18 @@
     }
     pinnedPlaces = pinned
     unpinnedPlaces = unpinned
+    placeRefs.clear()
+    searchIndex.clear()
+    $('pinned-list').textContent = ''
+    $('unpinned-list').textContent = ''
+    for (const place of pinned.concat(unpinned)) {
+      searchIndex.set(place.id, buildSearchEntry(place))
+    }
     if (userCoords) applyUserLocation(userCoords)
     visibleList(pinned, unpinned)
     sortList()
-    filter.hidden = !pinned.concat(unpinned).some(place => place.uncertain)
+    applyFilter()
+    searchWrap.hidden = Boolean(singlePlaceID)
     viewMode = 'overview'
     chosen = null
     chosenDetail = null
