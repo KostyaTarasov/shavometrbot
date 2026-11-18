@@ -652,7 +652,8 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 		rows = append(rows, button(label, cbPrefix+strconv.FormatInt(r.ID, 10)))
 	}
 	if ratedPlaces >= 2 {
-		rows = append([][]models.InlineKeyboardButton{button(t.btnComparePlaces, "cmp")}, rows...)
+		compareRow := []models.InlineKeyboardButton{{Text: t.btnComparePlaces, CallbackData: "cmp", Style: btnStylePrimary}}
+		rows = append([][]models.InlineKeyboardButton{compareRow}, rows...)
 	}
 	rows = append(rows, button(t.btnBackProfile, "me"))
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}

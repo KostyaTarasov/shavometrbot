@@ -2059,7 +2059,7 @@ func (h *Handler) applyPlaceComparison(ctx context.Context, b *bot.Bot, userID i
 	winner, loser, err := h.catalog.ApplyPlaceComparison(ctx, userID, winnerID, loserID, version)
 	if errors.Is(err, domain.ErrComparisonStale) {
 		t := tr(lang)
-		h.send(ctx, b, userID, view{text: t.compareStaleText, markup: inline(button(t.btnComparePlaces, "cmp"))})
+		h.send(ctx, b, userID, view{text: t.compareStaleText, markup: inline([]models.InlineKeyboardButton{{Text: t.btnComparePlaces, CallbackData: "cmp", Style: btnStylePrimary}})})
 		return
 	}
 	if err != nil {

@@ -628,6 +628,21 @@ func viewHasCallback(v view, want string) bool {
 	return hasCallbackButton(v.markup, want)
 }
 
+func findCallbackButton(markup any, want string) *models.InlineKeyboardButton {
+	m, ok := markup.(*models.InlineKeyboardMarkup)
+	if !ok || m == nil {
+		return nil
+	}
+	for _, row := range m.InlineKeyboard {
+		for i := range row {
+			if row[i].CallbackData == want {
+				return &row[i]
+			}
+		}
+	}
+	return nil
+}
+
 func TestComparisonViewsAndCallbackDataLimit(t *testing.T) {
 	maxID := int64(math.MaxInt64)
 	prevID := maxID - 1
@@ -642,8 +657,12 @@ func TestComparisonViewsAndCallbackDataLimit(t *testing.T) {
 			{Place: true, ID: 2, Name: "Б", Context: "Тбилиси", Score: 44},
 		})
 		assertCallbackDataLimit(t, two)
-		if !viewHasCallback(two, "cmp") {
+		cmpBtn := findCallbackButton(two.markup, "cmp")
+		if cmpBtn == nil {
 			t.Fatalf("%s: в списке оценок при ≥2 заведениях ожидалась кнопка cmp", lang)
+		}
+		if cmpBtn.Style != btnStylePrimary {
+			t.Fatalf("%s: стиль кнопки cmp = %q, ожидалось %q", lang, cmpBtn.Style, btnStylePrimary)
 		}
 
 		empty := placeComparisonEmptyView(lang)
