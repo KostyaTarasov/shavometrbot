@@ -66,7 +66,7 @@ main {
   overflow-x: clip;
   width: min(100%, 44rem);
   margin-inline: auto;
-  padding: 0.875rem max(0.875rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(0.875rem, env(safe-area-inset-left));
+  padding: 0.875rem max(0.875rem, env(safe-area-inset-right)) calc(max(1rem, env(safe-area-inset-bottom)) + var(--kb-offset, 0px)) max(0.875rem, env(safe-area-inset-left));
 }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 1.5rem; line-height: 1.18; letter-spacing: -0.02em; margin-bottom: 0.25rem; }
@@ -391,13 +391,23 @@ button { cursor: pointer; }
 }
 .arc-tick {
   stroke: var(--muted);
-  stroke-width: 1.5;
   stroke-linecap: round;
+  transition: stroke 100ms ease, opacity 100ms ease;
+}
+.arc-tick-minor {
+  stroke-width: 1;
+  opacity: 0.34;
+}
+.arc-tick-half {
+  stroke-width: 1.4;
   opacity: 0.55;
 }
+.arc-tick-major {
+  stroke-width: 2;
+  opacity: 0.78;
+}
 .arc-tick[data-active="true"] {
-  stroke: var(--star-gold);
-  opacity: 0.9;
+  opacity: 0.95;
 }
 .arc-tick-label {
   font-size: 11px;
@@ -412,11 +422,47 @@ button { cursor: pointer; }
   fill: var(--text);
   font-weight: 750;
 }
+@keyframes arcHintPulse {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+.arc-hint {
+  pointer-events: none;
+  transition: opacity 220ms ease;
+  animation: arcHintPulse 1.7s ease-in-out infinite;
+}
+.arc-hint[data-hidden="true"] {
+  opacity: 0;
+  animation: none;
+}
+.arc-hint-arc {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.arc-hint-arrow {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.arc-thumb-group {
+  cursor: grab;
+}
 .arc-thumb {
   fill: var(--surface);
   stroke: var(--text);
-  stroke-width: 3;
-  filter: drop-shadow(0 2px 5px #251c2040);
+  stroke-width: 2.75;
+  filter: drop-shadow(0 2px 5px #251c2044);
+  transition: r 110ms ease-out, stroke-width 110ms ease;
+}
+.arc-thumb-star {
+  pointer-events: none;
+  transition: fill 90ms ease;
 }
 .arc-svg:focus-visible .arc-thumb {
   stroke: var(--accent);
@@ -571,6 +617,8 @@ button { cursor: pointer; }
   flex-direction: column;
   gap: 0.45rem;
   margin: 0.5rem 0;
+  scroll-margin-top: 1rem;
+  scroll-margin-bottom: 5.5rem;
 }
 .inline-form input, .review-textarea {
   width: 100%;
@@ -582,6 +630,8 @@ button { cursor: pointer; }
   background: var(--background);
   border: 1px solid var(--border);
   border-radius: 0.55rem;
+  scroll-margin-top: 1rem;
+  scroll-margin-bottom: 5rem;
 }
 .review-textarea { min-height: 4.5rem; resize: vertical; }
 .inline-form-actions, .review-form-foot {
@@ -792,6 +842,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition: none !important;
+  }
+  .arc-hint {
+    animation: none;
   }
   .arc-star-btn:active {
     transform: none;

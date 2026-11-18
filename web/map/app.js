@@ -186,10 +186,38 @@
   const svgNS = 'http://www.w3.org/2000/svg'
   const ARC_CX = 130
   const ARC_CY = 132
-  const ARC_R = 94
+  const ARC_R = 92
   const ARC_LEN = Math.PI * ARC_R
   const STAR_PATH = 'M12 2.4l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.2l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z'
+  const THUMB_STAR_PATH = 'M 0 -5.6 L 1.65 -1.8 L 5.8 -1.25 L 2.75 1.6 L 3.55 5.65 L 0 3.7 L -3.55 5.65 L -2.75 1.6 L -5.8 -1.25 L -1.65 -1.8 Z'
+  const COLOR_STOPS = [
+    { t: 0, rgb: [245, 211, 94] },
+    { t: 0.34, rgb: [243, 166, 48] },
+    { t: 0.68, rgb: [234, 107, 45] },
+    { t: 1, rgb: [209, 52, 43] },
+  ]
   let raterSeq = 0
+
+  function lerpColor(a, b, f) {
+    const r = Math.round(a[0] + (b[0] - a[0]) * f)
+    const g = Math.round(a[1] + (b[1] - a[1]) * f)
+    const bl = Math.round(a[2] + (b[2] - a[2]) * f)
+    return '#' + [r, g, bl].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')
+  }
+
+  function scoreColor(tenths) {
+    const t = (Math.max(10, Math.min(50, tenths)) - 10) / 40
+    for (let i = 1; i < COLOR_STOPS.length; i++) {
+      const s0 = COLOR_STOPS[i - 1]
+      const s1 = COLOR_STOPS[i]
+      if (t <= s1.t || i === COLOR_STOPS.length - 1) {
+        const span = s1.t - s0.t
+        const f = span > 0 ? (t - s0.t) / span : 0
+        return lerpColor(s0.rgb, s1.rgb, Math.max(0, Math.min(1, f)))
+      }
+    }
+    return lerpColor(COLOR_STOPS[0].rgb, COLOR_STOPS[0].rgb, 0)
+  }
 
   const status = $('status')
   const retryLocationBtn = $('retry-location')
@@ -506,6 +534,7 @@
     container.textContent = ''
     let confirmed = Number.isInteger(savedScore) && savedScore >= 10 && savedScore <= 50 ? savedScore : 0
     let draft = confirmed || 40
+    let interacted = confirmed > 0
     let busy = false
     let flash = initialFeedback?.msg ? { msg: initialFeedback.msg, state: initialFeedback.state || '' } : null
     const raterID = ++raterSeq
@@ -547,7 +576,7 @@
     const arcPathD = `M ${ARC_CX - ARC_R} ${ARC_CY} A ${ARC_R} ${ARC_R} 0 0 1 ${ARC_CX + ARC_R} ${ARC_CY}`
     const svg = svgEl('svg', {
       class: 'arc-svg',
-      viewBox: '0 0 260 154',
+      viewBox: '0 0 260 158',
       role: 'slider',
       tabindex: '0',
       'aria-label': title || text.ariaSlider,
@@ -557,12 +586,20 @@
     })
 
     const defs = svgEl('defs')
-    const grad = svgEl('linearGradient', { id: gradID, x1: '0%', y1: '0%', x2: '100%', y2: '0%' })
-    grad.append(
-      svgEl('stop', { offset: '0%', 'stop-color': '#e08b22' }),
-      svgEl('stop', { offset: '55%', 'stop-color': '#f2a900' }),
-      svgEl('stop', { offset: '100%', 'stop-color': '#f7c331' }),
-    )
+    const grad = svgEl('linearGradient', {
+      id: gradID,
+      gradientUnits: 'userSpaceOnUse',
+      x1: (ARC_CX - ARC_R).toFixed(1),
+      y1: '0',
+      x2: (ARC_CX + ARC_R).toFixed(1),
+      y2: '0',
+    })
+    const gradStops = [
+      svgEl('stop', { offset: '0%', 'stop-color': scoreColor(10) }),
+      svgEl('stop', { offset: '55%', 'stop-color': scoreColor(26) }),
+      svgEl('stop', { offset: '100%', 'stop-color': scoreColor(40) }),
+    ]
+    grad.append(...gradStops)
     defs.append(grad)
     svg.append(defs)
 
@@ -578,30 +615,49 @@
     svg.append(track, fill)
 
     const ticks = []
-    for (let whole = 1; whole <= 5; whole++) {
-      const ratio = (whole - 1) / 4
+    for (let step = 10; step <= 50; step++) {
+      const ratio = (step - 10) / 40
       const angle = Math.PI * (1 - ratio)
       const cos = Math.cos(angle)
       const sin = Math.sin(angle)
+      const isMajor = step % 10 === 0
+      const isHalf = !isMajor && step % 5 === 0
+      const rIn = isMajor || isHalf ? ARC_R + 6 : ARC_R + 7
+      const rOut = isMajor ? ARC_R + 15 : isHalf ? ARC_R + 12 : ARC_R + 10
       const tick = svgEl('line', {
-        class: 'arc-tick',
-        x1: (ARC_CX + (ARC_R + 7) * cos).toFixed(1),
-        y1: (ARC_CY - (ARC_R + 7) * sin).toFixed(1),
-        x2: (ARC_CX + (ARC_R + 12) * cos).toFixed(1),
-        y2: (ARC_CY - (ARC_R + 12) * sin).toFixed(1),
+        class: 'arc-tick ' + (isMajor ? 'arc-tick-major' : isHalf ? 'arc-tick-half' : 'arc-tick-minor'),
+        x1: (ARC_CX + rIn * cos).toFixed(1),
+        y1: (ARC_CY - rIn * sin).toFixed(1),
+        x2: (ARC_CX + rOut * cos).toFixed(1),
+        y2: (ARC_CY - rOut * sin).toFixed(1),
       })
-      const tickLabel = svgEl('text', {
-        class: 'arc-tick-label',
-        x: (ARC_CX + (ARC_R + 19) * cos).toFixed(1),
-        y: (ARC_CY - (ARC_R + 19) * sin + 3).toFixed(1),
-      })
-      tickLabel.textContent = String(whole)
-      svg.append(tick, tickLabel)
-      ticks.push({ whole, tick, tickLabel })
+      svg.append(tick)
+      let tickLabel = null
+      if (isMajor) {
+        tickLabel = svgEl('text', {
+          class: 'arc-tick-label',
+          x: (ARC_CX + (ARC_R + 23) * cos).toFixed(1),
+          y: (ARC_CY - (ARC_R + 23) * sin).toFixed(1),
+        })
+        tickLabel.textContent = String(step / 10)
+        svg.append(tickLabel)
+      }
+      ticks.push({ step, tick, tickLabel })
     }
 
-    const thumb = svgEl('circle', { class: 'arc-thumb', cx: ARC_CX, cy: ARC_CY - ARC_R, r: 11 })
-    svg.append(thumb)
+    const hintGroup = svgEl('g', { class: 'arc-hint' })
+    const hintArc = svgEl('path', { class: 'arc-hint-arc' })
+    const hintArrow = svgEl('path', { class: 'arc-hint-arrow' })
+    hintGroup.append(hintArc, hintArrow)
+
+    const thumbGroup = svgEl('g', {
+      class: 'arc-thumb-group',
+      transform: `translate(${ARC_CX}, ${ARC_CY - ARC_R})`,
+    })
+    const thumb = svgEl('circle', { class: 'arc-thumb', cx: 0, cy: 0, r: 12 })
+    const thumbStar = svgEl('path', { class: 'arc-thumb-star', d: THUMB_STAR_PATH })
+    thumbGroup.append(thumb, thumbStar)
+    svg.append(hintGroup, thumbGroup)
 
     const readout = document.createElement('div')
     readout.className = 'arc-readout'
@@ -625,22 +681,37 @@
 
       const starSvg = svgEl('svg', { class: 'arc-star-svg', viewBox: '0 0 24 24', 'aria-hidden': 'true' })
       const clipID = 'star-clip-' + raterID + '-' + i
+      const starGradID = 'star-grad-' + raterID + '-' + i
       const starDefs = svgEl('defs')
       const clip = svgEl('clipPath', { id: clipID })
       const clipRect = svgEl('rect', { x: 0, y: 0, width: 24, height: 24 })
       clip.append(clipRect)
-      starDefs.append(clip)
+      const starGrad = svgEl('linearGradient', { id: starGradID, x1: '0%', y1: '0%', x2: '100%', y2: '0%' })
+      const sStop0 = svgEl('stop', { offset: '0%', 'stop-color': scoreColor(10) })
+      const sStop1 = svgEl('stop', { offset: '100%', 'stop-color': scoreColor(50) })
+      starGrad.append(sStop0, sStop1)
+      starDefs.append(clip, starGrad)
+      const starFg = svgEl('path', {
+        class: 'arc-star-fg',
+        d: STAR_PATH,
+        fill: 'url(#' + starGradID + ')',
+        'clip-path': 'url(#' + clipID + ')',
+      })
+      starFg.style.fill = 'url(#' + starGradID + ')'
       starSvg.append(
         starDefs,
         svgEl('path', { class: 'arc-star-bg', d: STAR_PATH }),
-        svgEl('path', { class: 'arc-star-fg', d: STAR_PATH, 'clip-path': 'url(#' + clipID + ')' }),
+        starFg,
       )
       starBtn.append(starSvg)
       starBtn.addEventListener('click', () => {
-        if (!busy) setDraft(i * 10, true)
+        if (!busy) {
+          interacted = true
+          setDraft(i * 10, true)
+        }
       })
       starsRow.append(starBtn)
-      stars.push({ index: i, btn: starBtn, clipRect })
+      stars.push({ index: i, btn: starBtn, clipRect, sStop0, sStop1 })
     }
 
     readout.append(scoreRow, starsRow)
@@ -667,28 +738,71 @@
       const angle = Math.PI * (1 - ratio)
       const tx = ARC_CX + ARC_R * Math.cos(angle)
       const ty = ARC_CY - ARC_R * Math.sin(angle)
+      const tipColor = scoreColor(clamped)
+
+      grad.setAttribute('x1', (ARC_CX - ARC_R).toFixed(1))
+      grad.setAttribute('y1', '0')
+      grad.setAttribute('x2', Math.max(ARC_CX - ARC_R + 1, tx).toFixed(1))
+      grad.setAttribute('y2', '0')
+      gradStops[0].setAttribute('stop-color', scoreColor(10))
+      gradStops[1].setAttribute('stop-color', scoreColor(10 + (clamped - 10) * 0.55))
+      gradStops[2].setAttribute('stop-color', tipColor)
+
       fill.setAttribute('stroke-dashoffset', (ARC_LEN * (1 - ratio)).toFixed(2))
-      thumb.setAttribute('cx', tx.toFixed(1))
-      thumb.setAttribute('cy', ty.toFixed(1))
+      thumbGroup.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)})`)
+      thumbStar.style.fill = tipColor
       svg.setAttribute('aria-valuenow', (clamped / 10).toFixed(1))
+
+      if (interacted || clamped >= 48) {
+        hintGroup.dataset.hidden = 'true'
+      } else {
+        delete hintGroup.dataset.hidden
+        const hintFrom = clamped + 3
+        const hintTo = Math.min(50, clamped + 9)
+        const a1 = Math.PI * (1 - (hintFrom - 10) / 40)
+        const a2 = Math.PI * (1 - (hintTo - 10) / 40)
+        const x1 = ARC_CX + ARC_R * Math.cos(a1)
+        const y1 = ARC_CY - ARC_R * Math.sin(a1)
+        const x2 = ARC_CX + ARC_R * Math.cos(a2)
+        const y2 = ARC_CY - ARC_R * Math.sin(a2)
+        hintArc.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${ARC_R} ${ARC_R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`)
+        const txDir = Math.sin(a2)
+        const tyDir = Math.cos(a2)
+        const nx = Math.cos(a2)
+        const ny = -Math.sin(a2)
+        const ax1 = x2 - txDir * 5.5 + nx * 4
+        const ay1 = y2 - tyDir * 5.5 + ny * 4
+        const ax2 = x2 - txDir * 5.5 - nx * 4
+        const ay2 = y2 - tyDir * 5.5 - ny * 4
+        hintArrow.setAttribute('d', `M ${ax1.toFixed(1)} ${ay1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${ax2.toFixed(1)} ${ay2.toFixed(1)}`)
+        const hintColor = scoreColor(Math.min(50, clamped + 6))
+        hintArc.style.stroke = hintColor
+        hintArrow.style.stroke = hintColor
+      }
 
       const scoreFloat = clamped / 10
       const formatted = scoreFmt.format(scoreFloat)
       numberEl.textContent = formatted
 
-      for (const { whole, tick, tickLabel } of ticks) {
-        if (whole * 10 <= clamped) {
+      for (const { step, tick, tickLabel } of ticks) {
+        if (step <= clamped) {
           tick.dataset.active = 'true'
-          tickLabel.dataset.active = 'true'
+          tick.style.stroke = scoreColor(step)
+          if (tickLabel) tickLabel.dataset.active = 'true'
         } else {
           delete tick.dataset.active
-          delete tickLabel.dataset.active
+          tick.style.stroke = ''
+          if (tickLabel) delete tickLabel.dataset.active
         }
       }
 
-      for (const { index, btn, clipRect } of stars) {
+      for (const { index, btn, clipRect, sStop0, sStop1 } of stars) {
         const fillFrac = Math.max(0, Math.min(1, scoreFloat - (index - 1)))
         clipRect.setAttribute('width', (fillFrac * 24).toFixed(2))
+        const starStart = 10 + ((clamped - 10) * (index - 1)) / 5
+        const starEnd = 10 + ((clamped - 10) * index) / 5
+        sStop0.setAttribute('stop-color', scoreColor(starStart))
+        sStop1.setAttribute('stop-color', scoreColor(starEnd))
         btn.disabled = busy
       }
 
@@ -728,7 +842,7 @@
       const rect = svg.getBoundingClientRect()
       if (!rect || !rect.width || !rect.height) return draft
       const x = ((event.clientX - rect.left) / rect.width) * 260
-      const y = ((event.clientY - rect.top) / rect.height) * 154
+      const y = ((event.clientY - rect.top) / rect.height) * 158
       const angle = Math.atan2(ARC_CY - y, x - ARC_CX)
       let ratio
       if (angle >= 0) {
@@ -745,7 +859,7 @@
       if (!dragging) return
       dragging = false
       delete svg.dataset.dragging
-      thumb.setAttribute('r', '11')
+      thumb.setAttribute('r', '12')
       unlockVerticalSwipes()
       window.removeEventListener('blur', onWindowBlur)
       if (event?.pointerId !== undefined) {
@@ -760,14 +874,16 @@
       event.preventDefault()
       lockVerticalSwipes()
       dragging = true
+      interacted = true
       svg.dataset.dragging = 'true'
-      thumb.setAttribute('r', '13')
+      thumb.setAttribute('r', '14')
       window.addEventListener('blur', onWindowBlur)
       try { svg.setPointerCapture?.(event.pointerId) } catch {}
       setDraft(scoreFromPointer(event), true)
     })
     svg.addEventListener('pointermove', event => {
       if (!dragging || busy) return
+      interacted = true
       setDraft(scoreFromPointer(event), true)
     })
     svg.addEventListener('pointerup', stopDrag)
@@ -777,15 +893,19 @@
       if (busy) return
       if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
         event.preventDefault()
+        interacted = true
         setDraft(draft + 1, true)
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
         event.preventDefault()
+        interacted = true
         setDraft(draft - 1, true)
       } else if (event.key === 'Home') {
         event.preventDefault()
+        interacted = true
         setDraft(10, true)
       } else if (event.key === 'End') {
         event.preventDefault()
+        interacted = true
         setDraft(50, true)
       }
     })
@@ -833,7 +953,10 @@
     return {
       syncSaved(nextScore) {
         confirmed = Number.isInteger(nextScore) && nextScore >= 10 && nextScore <= 50 ? nextScore : 0
-        if (confirmed > 0) draft = confirmed
+        if (confirmed > 0) {
+          draft = confirmed
+          interacted = true
+        }
         render()
       },
       setFeedback(msg, state) {
@@ -2028,5 +2151,51 @@
     }
   }
 
+  function setupKeyboardViewport() {
+    let focusScrollTimer = 0
+    let kbClearTimer = 0
+    const isTextField = el => Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))
+    const updateOffset = () => {
+      const vv = window.visualViewport
+      if (!vv) return
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+      document.documentElement.style.setProperty('--kb-offset', (kb > 100 ? kb : 0) + 'px')
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', updateOffset)
+      window.visualViewport.addEventListener('scroll', updateOffset)
+    }
+    document.addEventListener('focusin', event => {
+      clearTimeout(kbClearTimer)
+      kbClearTimer = 0
+      const target = event.target
+      if (!isTextField(target)) return
+      const form = target.closest?.('.inline-form, .review-form')
+      if (!form) return
+      clearTimeout(focusScrollTimer)
+      focusScrollTimer = setTimeout(() => {
+        focusScrollTimer = 0
+        updateOffset()
+        const rect = form.getBoundingClientRect?.()
+        if (!rect) return
+        const visibleHeight = window.visualViewport?.height || window.innerHeight
+        if (rect.bottom > visibleHeight - 20) {
+          const delta = Math.min(rect.top - 16, rect.bottom - visibleHeight + 24)
+          if (delta > 0) window.scrollBy?.({ top: delta, behavior: 'smooth' })
+        }
+      }, 140)
+    })
+    document.addEventListener('focusout', () => {
+      clearTimeout(kbClearTimer)
+      kbClearTimer = setTimeout(() => {
+        kbClearTimer = 0
+        if (!isTextField(document.activeElement)) {
+          document.documentElement.style.setProperty('--kb-offset', '0px')
+        }
+      }, 50)
+    })
+  }
+
+  setupKeyboardViewport()
   loadPlaces()
 })()
