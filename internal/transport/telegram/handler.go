@@ -242,6 +242,10 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 			h.onRateCard(ctx, b, q, lang)
 			return
 		}
+		if ok && q.Data == "wcheck" {
+			h.onWidgetRecheck(ctx, b, q, lang)
+			return
+		}
 		if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID}); err != nil {
 			h.logger.WarnContext(ctx, "не удалось ответить на нажатие", ErrorAttrs(err, "event", "callback_answer_failed", "user_id", q.From.ID)...)
 		}
@@ -616,22 +620,6 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			err = stateErr
 		}
 		h.sendWidgetMode(ctx, b, q, userID, state, err)
-	case "wcheck":
-		if !h.users.IsAdmin(userID) {
-			h.sendWidgetMode(ctx, b, q, userID, domain.WidgetAdminState{}, user.ErrForbidden)
-			return
-		}
-		h.widgetBreaker.reset()
-		if err := h.users.ResetAdminWidgetCheck(ctx, userID); err != nil {
-			h.sendWidgetMode(ctx, b, q, userID, domain.WidgetAdminState{}, err)
-			return
-		}
-		h.syncChatMenuButton(ctx, b, userID, lang)
-		state, err := h.users.WidgetAdminState(ctx, userID)
-		h.sendWidgetMode(ctx, b, q, userID, state, err)
-		if err == nil {
-			_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: widgetPauseResetToast})
-		}
 	case "yarev":
 		if !h.users.IsAdmin(userID) {
 			h.send(ctx, b, userID, view{text: statsForbiddenText})
@@ -827,6 +815,28 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 	case "modp", "hpask", "hdask", "hp", "hd", "unhp", "mp", "mto", "hmp", "hmd":
 		h.onModeration(ctx, b, userID, lang, action, id, extra)
 	}
+}
+
+func (h *Handler) onWidgetRecheck(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
+	userID := q.From.ID
+	var (
+		state domain.WidgetAdminState
+		err   error
+		toast string
+	)
+	if !h.users.IsAdmin(userID) {
+		err = user.ErrForbidden
+	} else {
+		h.widgetBreaker.reset()
+		if err = h.users.ResetAdminWidgetCheck(ctx, userID); err == nil {
+			h.syncChatMenuButton(ctx, b, userID, lang)
+			if state, err = h.users.WidgetAdminState(ctx, userID); err == nil {
+				toast = widgetPauseResetToast
+			}
+		}
+	}
+	_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast})
+	h.sendWidgetMode(ctx, b, q, userID, state, err)
 }
 
 func (h *Handler) sendWidgetMode(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, userID int64, state domain.WidgetAdminState, err error) {

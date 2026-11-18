@@ -3616,18 +3616,22 @@ func TestHandlerAdminWidgetStatusAndRecheck(t *testing.T) {
 		t.Fatalf("кнопка «Проверить снова» должна сбросить паузу и пробу: paused=%v resets=%d", h.widgetBreaker.status().Paused, users.resetAdminWidgetChecks)
 	}
 	var editedText, editedMarkup string
-	answered := false
+	answerCount := 0
+	answeredWithToast := false
 	for _, c := range recheckCalls {
 		if c.method == "editMessageText" {
 			editedText = fmt.Sprint(c.body["text"])
 			editedMarkup = fmt.Sprint(c.body["reply_markup"])
 		}
-		if c.method == "answerCallbackQuery" && strings.Contains(fmt.Sprint(c.body["text"]), widgetPauseResetToast) {
-			answered = true
+		if c.method == "answerCallbackQuery" {
+			answerCount++
+			if strings.Contains(fmt.Sprint(c.body["text"]), widgetPauseResetToast) {
+				answeredWithToast = true
+			}
 		}
 	}
-	if !answered || strings.Contains(editedText, "INPUT_MEDIA_WIDGET_NOT_ALLOWED") || !strings.Contains(editedText, "UnseenFallback: <b>нет</b>") || strings.Contains(editedMarkup, `"wcheck"`) {
-		t.Fatalf("после сброса статус должен обновиться без паузы и кнопки wcheck: answered=%v text=%q markup=%q", answered, editedText, editedMarkup)
+	if answerCount != 1 || !answeredWithToast || strings.Contains(editedText, "INPUT_MEDIA_WIDGET_NOT_ALLOWED") || !strings.Contains(editedText, "UnseenFallback: <b>нет</b>") || strings.Contains(editedMarkup, `"wcheck"`) {
+		t.Fatalf("после сброса нужен 1 answerCallbackQuery с тостом и обновлённый статус без паузы: answers=%d toast=%v text=%q markup=%q", answerCount, answeredWithToast, editedText, editedMarkup)
 	}
 }
 
