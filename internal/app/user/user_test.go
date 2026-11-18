@@ -53,14 +53,18 @@ func (f *fakeRepo) SetWidgetState(_ context.Context, _ int64, status domain.Widg
 	return nil
 }
 
-func (f *fakeRepo) RecordMiniAppOpen(_ context.Context, _ int64, webAppVersion string, resetUnseen bool) error {
+func (f *fakeRepo) RecordMiniAppOpen(_ context.Context, _ int64, webAppVersion string, resetUnseen, resetOnVersionUpgrade bool) error {
+	prevVersion := f.webAppVersion
 	if webAppVersion != "" {
 		f.webAppVersion = webAppVersion
 	}
-	if resetUnseen && f.unseenFallback && f.widgetStatus == domain.WidgetUnsupported {
+	if resetUnseen {
+		shouldResetStatus := f.unseenFallback || (resetOnVersionUpgrade && prevVersion != webAppVersion)
 		f.unseenFallback = false
-		f.widgetStatus = domain.WidgetUnknown
-		f.widgetAt = nil
+		if shouldResetStatus && f.widgetStatus == domain.WidgetUnsupported {
+			f.widgetStatus = domain.WidgetUnknown
+			f.widgetAt = nil
+		}
 	}
 	return nil
 }
@@ -419,6 +423,41 @@ func TestWebAppVersionAtLeast(t *testing.T) {
 		if got := WebAppVersionAtLeast(tc.raw, 9, 6); got != tc.want {
 			t.Errorf("WebAppVersionAtLeast(%q, 9, 6) = %v, ожидалось %v", tc.raw, got, tc.want)
 		}
+	}
+}
+
+func TestMiniAppUpgradeResetsLegacyWidgetUnsupported(t *testing.T) {
+	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	repo := &fakeRepo{widgetStatus: domain.WidgetUnsupported, widgetAt: &now}
+	svc := New(repo, nil)
+	svc.now = func() time.Time { return now }
+
+	if err := svc.RecordMiniAppOpen(t.Context(), 1, ""); err != nil {
+		t.Fatal(err)
+	}
+	if repo.widgetStatus != domain.WidgetUnsupported {
+		t.Fatalf("пустая версия при старом -1 без UnseenFallback не должна сбрасывать статус: %d", repo.widgetStatus)
+	}
+	if err := svc.RecordMiniAppOpen(t.Context(), 1, "9.6"); err != nil {
+		t.Fatal(err)
+	}
+	if use, probe, err := svc.PrepareWidget(t.Context(), 1); err != nil || !use || !probe {
+		t.Fatalf("апгрейд версии до 9.6 должен сбросить старый -1 на пробу: use=%v probe=%v err=%v", use, probe, err)
+	}
+	if err := svc.MarkWidgetUnsupported(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RecordMiniAppOpen(t.Context(), 1, "9.6"); err != nil {
+		t.Fatal(err)
+	}
+	if use, _, err := svc.PrepareWidget(t.Context(), 1); err != nil || use {
+		t.Fatalf("повторное открытие той же версии 9.6 не должно сбрасывать явный отказ: use=%v err=%v", use, err)
+	}
+	if err := svc.RecordMiniAppOpen(t.Context(), 1, "10.4"); err != nil {
+		t.Fatal(err)
+	}
+	if use, probe, err := svc.PrepareWidget(t.Context(), 1); err != nil || !use || !probe {
+		t.Fatalf("повышение версии до 10.4 должно дать новую пробу: use=%v probe=%v err=%v", use, probe, err)
 	}
 }
 

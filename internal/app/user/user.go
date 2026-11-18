@@ -60,7 +60,7 @@ type Repository interface {
 	SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error
 	WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, bool, string, error)
 	SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time, unseenFallback bool) error
-	RecordMiniAppOpen(ctx context.Context, userID int64, webAppVersion string, resetUnseen bool) error
+	RecordMiniAppOpen(ctx context.Context, userID int64, webAppVersion string, resetUnseen, resetOnVersionUpgrade bool) error
 	WidgetMode(ctx context.Context, userID int64) (domain.WidgetMode, error)
 	SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
@@ -420,8 +420,9 @@ func (s *Service) RecordMiniAppOpen(ctx context.Context, userID int64, rawVersio
 		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
 	version := sanitizeWebAppVersion(rawVersion)
-	resetUnseen := version == "" || WebAppVersionAtLeast(version, 9, 6)
-	return s.repo.RecordMiniAppOpen(ctx, userID, version, resetUnseen)
+	supported := version != "" && WebAppVersionAtLeast(version, 9, 6)
+	resetUnseen := version == "" || supported
+	return s.repo.RecordMiniAppOpen(ctx, userID, version, resetUnseen, supported)
 }
 
 func WebAppVersionAtLeast(raw string, majorMin, minorMin int) bool {

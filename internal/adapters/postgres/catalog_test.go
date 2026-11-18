@@ -61,7 +61,7 @@ func TestCatalogQueries(t *testing.T) {
 	if ws, checked, unseen, ver, err := s.WidgetState(ctx, 1); err != nil || ws != domain.WidgetUnsupported || checked == nil || !unseen || ver != "" {
 		t.Fatalf("состояние виджета: %d, %v, unseen=%v, ver=%q, %v", ws, checked, unseen, ver, err)
 	}
-	if err := s.RecordMiniAppOpen(ctx, 1, "9.6", true); err != nil {
+	if err := s.RecordMiniAppOpen(ctx, 1, "9.6", true, true); err != nil {
 		t.Fatal(err)
 	}
 	if ws, checked, unseen, ver, err := s.WidgetState(ctx, 1); err != nil || ws != domain.WidgetUnknown || checked != nil || unseen || ver != "9.6" {

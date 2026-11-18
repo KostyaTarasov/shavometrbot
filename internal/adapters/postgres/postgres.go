@@ -105,13 +105,13 @@ func (s *Store) SetWidgetState(ctx context.Context, userID int64, status domain.
 	return affected(tag, err)
 }
 
-func (s *Store) RecordMiniAppOpen(ctx context.Context, userID int64, webAppVersion string, resetUnseen bool) error {
+func (s *Store) RecordMiniAppOpen(ctx context.Context, userID int64, webAppVersion string, resetUnseen, resetOnVersionUpgrade bool) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE users
 		SET webapp_version = CASE WHEN $2 <> '' THEN $2 ELSE webapp_version END,
 			widget_unseen_fallback = CASE WHEN $3 THEN FALSE ELSE widget_unseen_fallback END,
-			widget_status = CASE WHEN $3 AND widget_unseen_fallback AND widget_status = -1 THEN 0 ELSE widget_status END,
-			widget_checked_at = CASE WHEN $3 AND widget_unseen_fallback AND widget_status = -1 THEN NULL ELSE widget_checked_at END
-		WHERE telegram_id = $1`, userID, webAppVersion, resetUnseen)
+			widget_status = CASE WHEN $3 AND widget_status = -1 AND (widget_unseen_fallback OR ($4 AND webapp_version <> $2)) THEN 0 ELSE widget_status END,
+			widget_checked_at = CASE WHEN $3 AND widget_status = -1 AND (widget_unseen_fallback OR ($4 AND webapp_version <> $2)) THEN NULL ELSE widget_checked_at END
+		WHERE telegram_id = $1`, userID, webAppVersion, resetUnseen, resetOnVersionUpgrade)
 	return affected(tag, err)
 }
 
