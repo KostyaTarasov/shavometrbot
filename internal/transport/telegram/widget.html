@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root {
-  color-scheme: light dark;
-  --fg: var(--tg-theme-text-color, light-dark(#251B23, #FFF3E8));
-  --hint: var(--tg-theme-hint-color, light-dark(#6C5864, #C9B7C2));
-  --sec: var(--tg-theme-secondary-bg-color, light-dark(#FFF8EF, #2A2029));
-  --brd: light-dark(#EDD4B6, #2A2029);
-  --bbrd: light-dark(#E8C49A, transparent);
-  --acc: light-dark(#48243F, #FFB76B);
-  --acc-fg: light-dark(#FFF8EF, #48243F);
-  --badge-bg: light-dark(#FFE5C2, #432C21);
-  --badge-fg: light-dark(#6B3E19, #FFD29B);
-  --err: light-dark(#B42318, #FDA29B);
+color-scheme: light dark;
+--fg: var(--tg-theme-text-color, light-dark(#251B23, #FFF3E8));
+--hint: var(--tg-theme-hint-color, light-dark(#6C5864, #C9B7C2));
+--sec: var(--tg-theme-secondary-bg-color, light-dark(#FFF8EF, #2A2029));
+--brd: light-dark(#EDD4B6, #2A2029);
+--bbrd: light-dark(#E8C49A, transparent);
+--acc: light-dark(#48243F, #FFB76B);
+--acc-fg: light-dark(#FFF8EF, #48243F);
+--badge-bg: light-dark(#FFE5C2, #432C21);
+--badge-fg: light-dark(#6B3E19, #FFD29B);
+--err: light-dark(#B42318, #FDA29B);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
 body { font-family: system-ui, sans-serif; font-size: var(--tg-text-font-size, 15px); color: var(--fg); padding: 0.75em 0.85em; }
@@ -88,7 +88,7 @@ button { font-family: inherit; cursor: pointer; }
     ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : { format: function (x) { return x.toFixed(1); } };
   var state = { k: "p", i: 0, t: "", s: "", a: 0, c: 0, m: 0, p: 0, l: ["😕 2.5", "🙂 3.7", "😍 4.7", "⭐ Оценить", "✏️ Изменить", "Сохраняю…", "Твоя оценка", "Потяни ползунок →"] };
-  var score = 0, prevScore = 0, rect = null, busy = false, probed = false;
+  var score = 0, prevScore = 0, rect = null, busy = false, probed = false, hAt = 0;
 
   function $(id) { return document.getElementById(id); }
   function fmt(v) { return nf.format(v / 10); }
@@ -106,17 +106,21 @@ button { font-family: inherit; cursor: pointer; }
   function clearDraft() {
     try { localStorage.removeItem(sKey()); } catch (e) {}
   }
-  function haptic(oldV, newV) {
-    if (Math.floor(oldV / 10) !== Math.floor(newV / 10) && w.HapticFeedback && w.HapticFeedback.selectionChanged) {
-      try { w.HapticFeedback.selectionChanged(); } catch (e) {}
-    }
+  function haptic(s) {
+    var h = w.HapticFeedback, t = Date.now();
+    if (!h || t - hAt < 75) return;
+    hAt = t;
+    try {
+      if (h.impactOccurred) h.impactOccurred(s || "medium");
+      else if (h.selectionChanged) h.selectionChanged();
+    } catch (e) {}
   }
-  function setScore(v, withHaptic) {
+  function setScore(v, hMode) {
     var fill = $("fill"), thb = $("thb"), val = $("val");
     if (v < 10) {
       score = 0;
-      fill.style.width = "0px";
-      thb.style.left = "0px";
+      fill.style.width = "0";
+      thb.style.left = "0";
       thb.textContent = "↔";
       val.className = "val idle";
       val.textContent = "★ —";
@@ -124,7 +128,10 @@ button { font-family: inherit; cursor: pointer; }
       return;
     }
     var clamped = Math.max(10, Math.min(50, Math.round(v)));
-    if (withHaptic) haptic(score, clamped);
+    if (hMode) {
+      if (Math.floor(score / 10) !== Math.floor(clamped / 10)) haptic();
+      else if (hMode !== true) haptic(hMode);
+    }
     score = clamped;
     var u = score - 10;
     var pct = u * 2.5;
@@ -197,7 +204,7 @@ button { font-family: inherit; cursor: pointer; }
     grabOffset = score >= 10 && e.target.id === "thb"
       ? e.clientX - e.target.getBoundingClientRect().left - 22
       : 0;
-    setScore(scoreFromX(e.clientX - grabOffset), true);
+    setScore(scoreFromX(e.clientX - grabOffset), "light");
     render();
   });
   trk.addEventListener("pointermove", function (e) {
@@ -219,7 +226,7 @@ button { font-family: inherit; cursor: pointer; }
   for (var i = 0; i < 3; i++) {
     $("c" + i).addEventListener("click", function (e) {
       var v = parseInt(e.currentTarget.getAttribute("data-v") || "37", 10);
-      setScore(v, true);
+      setScore(v, "medium");
       saveDraft(score);
       render();
     });

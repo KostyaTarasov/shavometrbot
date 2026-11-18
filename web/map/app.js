@@ -18,15 +18,15 @@
   const text = {
     ru: {
       title: 'Шаурма на карте', placeTitle: 'Карточка заведения',
-      backToMap: '← К карте и списку', tabOverview: 'О заведении', tabDishes: 'Блюда',
+      backToMap: '← Назад', tabOverview: 'О заведении', tabDishes: 'Блюда',
       allDishes: '← Все блюда',
       searchPh: 'Поиск шаурмичной', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
       sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По числу оценок',
-      onlyConfirmed: 'Только с шаурмой в меню', list: 'Список заведений',
+      onlyConfirmed: 'С шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
       listWithUnpinned: 'Список заведений ({total} · {unpinned} без метки)',
       unpinnedSummary: 'ещё {n} без метки — ниже в списке',
-      unpinnedHeading: 'Без точки на карте', noPin: 'без метки',
+      unpinnedHeading: 'Без точки на карте',
       noPinNote: 'Точка на карте не указана.',
       loading: 'Загружаю…', mapLoading: 'Загружаю карту…',
       locating: 'Определяю геопозицию…',
@@ -71,15 +71,15 @@
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
-      backToMap: '← Back to map', tabOverview: 'Overview', tabDishes: 'Dishes',
+      backToMap: '← Back', tabOverview: 'Overview', tabDishes: 'Dishes',
       allDishes: '← All dishes',
       searchPh: 'Search places', searchClear: 'Clear search',
       searchEmpty: 'Nothing found', searchReset: 'Reset search',
       sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By rating count',
-      onlyConfirmed: 'Only with shawarma on the menu', list: 'List of places',
+      onlyConfirmed: 'With shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
       listWithUnpinned: 'List of places ({total} · {unpinned} without a pin)',
       unpinnedSummary: '{n} more without a pin in the list below',
-      unpinnedHeading: 'Not on the map', noPin: 'no pin',
+      unpinnedHeading: 'Not on the map',
       noPinNote: 'No map pin set yet.',
       loading: 'Loading…', mapLoading: 'Loading the map…',
       locating: 'Getting your location…',
@@ -124,15 +124,15 @@
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
-      backToMap: '← რუკაზე დაბრუნება', tabOverview: 'ობიექტი', tabDishes: 'კერძები',
+      backToMap: '← უკან', tabOverview: 'ობიექტი', tabDishes: 'კერძები',
       allDishes: '← ყველა კერძი',
       searchPh: 'შაურმის ძებნა', searchClear: 'ძებნის გასუფთავება',
       searchEmpty: 'ვერაფერი მოიძებნა', searchReset: 'ძებნის განულება',
       sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებების რაოდენობით',
-      onlyConfirmed: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
+      onlyConfirmed: 'შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       listWithUnpinned: 'ობიექტების სია ({total} · {unpinned} ნიშნულის გარეშე)',
       unpinnedSummary: 'კიდევ {n} ნიშნულის გარეშე — ქვემოთ სიაში',
-      unpinnedHeading: 'რუკაზე წერტილის გარეშე', noPin: 'ნიშნულის გარეშე',
+      unpinnedHeading: 'რუკაზე წერტილის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
       loading: 'იტვირთება…', mapLoading: 'რუკა იტვირთება…',
       locating: 'მდებარეობის დადგენა…',
@@ -222,6 +222,7 @@
   const status = $('status')
   const retryLocationBtn = $('retry-location')
   const stage = $('stage')
+  const controlsRow = $('controls-row')
   const searchWrap = $('search-wrap')
   const searchInput = $('search-input')
   const searchClear = $('search-clear')
@@ -317,6 +318,7 @@
   let activeTab = initialDishID > 0 ? 'dishes' : 'overview'
   let savedScrollY = 0
   let activeDishID = initialDishID
+  let backButtonBound = false
   let detailSeq = 0
   let placeRaterPlaceID = 0
   let placeRaterCtrl = null
@@ -369,7 +371,25 @@
   searchClear.setAttribute('aria-label', text.searchClear)
   $('search-empty-text').textContent = text.searchEmpty
   searchReset.textContent = text.searchReset
-  filter.textContent = text.onlyConfirmed
+  const filterLabel = $('filter-label')
+  if (filterLabel) filterLabel.textContent = text.onlyConfirmed
+  else filter.textContent = text.onlyConfirmed
+  filter.setAttribute('aria-label', text.onlyConfirmedFull)
+  filter.title = text.onlyConfirmedFull
+
+  function syncControlsRow() {
+    if (controlsRow) controlsRow.hidden = searchWrap.hidden && filter.hidden
+  }
+
+  function syncTelegramBackButton() {
+    const app = telegram()
+    if (!app?.BackButton) return
+    const needBack = (viewMode === 'place' && !singlePlaceID) || (viewMode === 'place' && activeTab === 'dishes' && activeDishID > 0)
+    try {
+      if (needBack) app.BackButton.show?.()
+      else app.BackButton.hide?.()
+    } catch {}
+  }
 
   function setActiveTab(tab) {
     activeTab = tab === 'dishes' ? 'dishes' : 'overview'
@@ -380,14 +400,22 @@
     $('tab-dishes').tabIndex = isDishes ? 0 : -1
     $('panel-overview').hidden = isDishes
     $('dishes-section').hidden = !isDishes
+    syncTelegramBackButton()
   }
 
-  $('tab-overview').addEventListener('click', () => setActiveTab('overview'))
-  $('tab-dishes').addEventListener('click', () => setActiveTab('dishes'))
+  $('tab-overview').addEventListener('click', () => {
+    if (activeTab !== 'overview') haptic('selection')
+    setActiveTab('overview')
+  })
+  $('tab-dishes').addEventListener('click', () => {
+    if (activeTab !== 'dishes') haptic('selection')
+    setActiveTab('dishes')
+  })
   $('place-tabs').addEventListener('keydown', event => {
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault()
       const next = activeTab === 'overview' ? 'dishes' : 'overview'
+      haptic('selection')
       setActiveTab(next)
       $(next === 'dishes' ? 'tab-dishes' : 'tab-overview').focus()
     }
@@ -407,8 +435,19 @@
       ref.listButton.setAttribute('aria-pressed', 'false')
       if (ref.pin) ref.pin.setAttribute('aria-pressed', 'false')
     }
+    syncTelegramBackButton()
     window.scrollTo(0, savedScrollY)
     map?.resize()
+  }
+
+  function handleTelegramBack() {
+    if (viewMode === 'place' && activeTab === 'dishes' && activeDishID > 0) {
+      dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
+      activeDishID = 0
+      renderDishes()
+    } else if (viewMode === 'place' && !singlePlaceID) {
+      openOverview()
+    }
   }
 
   $('back-to-overview').addEventListener('click', openOverview)
@@ -423,16 +462,32 @@
     }
     syncTheme()
     app.onEvent?.('themeChanged', syncTheme)
+    if (!backButtonBound && app.BackButton?.onClick) {
+      app.BackButton.onClick(handleTelegramBack)
+      backButtonBound = true
+    }
     app.ready?.()
     app.expand?.()
+    syncTelegramBackButton()
     if (chosen && viewMode === 'place') renderSelectedCard()
   }
 
   if (telegram()) connectTelegram()
   else document.querySelector('script[src^="https://telegram.org/"]').addEventListener('load', connectTelegram, { once: true })
 
-  function haptic() {
-    try { telegram()?.HapticFeedback?.selectionChanged?.() } catch {}
+  function haptic(kind = 'selection', style = 'light') {
+    const hf = telegram()?.HapticFeedback
+    if (!hf) return
+    try {
+      if (kind === 'impact') {
+        if (typeof hf.impactOccurred === 'function') hf.impactOccurred(style)
+        else hf.selectionChanged?.()
+      } else if (kind === 'notification') {
+        hf.notificationOccurred?.(style)
+      } else {
+        hf.selectionChanged?.()
+      }
+    } catch {}
   }
 
   function lockVerticalSwipes() {
@@ -478,11 +533,29 @@
 
   const placeName = place => (lang !== 'ka' && place.en_name) ? place.name + ' (' + place.en_name + ')' : place.name
 
-  function formatRangeText(place, pinned) {
-    const parts = pinned
-      ? [rating(place), Number.isFinite(place.distance_m) ? formatDistance(place.distance_m) : '']
-      : [rating(place), text.noPin]
-    return parts.filter(Boolean).join(' · ')
+  function renderRange(rangeNode, place, pinned) {
+    rangeNode.textContent = ''
+    if (rating(place)) {
+      const rateWrap = document.createElement('span')
+      rateWrap.className = 'list-rating'
+      const star = document.createElement('span')
+      star.className = 'list-star'
+      star.setAttribute('aria-hidden', 'true')
+      star.textContent = '★'
+      rateWrap.append(star, scoreFmt.format(place.score / 10))
+      rangeNode.append(rateWrap)
+    }
+    if (pinned && Number.isFinite(place.distance_m)) {
+      const distEl = document.createElement('span')
+      distEl.className = 'list-dist'
+      distEl.textContent = formatDistance(place.distance_m)
+      rangeNode.append(distEl)
+    }
+    const chevron = document.createElement('span')
+    chevron.className = 'list-chevron'
+    chevron.setAttribute('aria-hidden', 'true')
+    chevron.textContent = '›'
+    rangeNode.append(chevron)
   }
 
   function updatePin(pin, place) {
@@ -540,6 +613,7 @@
     let draft = confirmed || 40
     let interacted = confirmed > 0
     let busy = false
+    let lastDragHapticAt = 0
     let flash = initialFeedback?.msg ? { msg: initialFeedback.msg, state: initialFeedback.state || '' } : null
     const raterID = ++raterSeq
     const gradID = 'arc-grad-' + raterID
@@ -711,7 +785,9 @@
       starBtn.addEventListener('click', () => {
         if (!busy) {
           interacted = true
+          const prevDraft = draft
           setDraft(i * 10, true)
+          if (draft === prevDraft) haptic('impact', 'medium')
         }
       })
       starsRow.append(starBtn)
@@ -832,12 +908,25 @@
       saveBtn.disabled = busy
     }
 
-    function setDraft(next, emitHaptic) {
+    function setDraft(next, emitHaptic, { drag = false } = {}) {
       const clamped = Math.max(10, Math.min(50, Math.round(next)))
-      if (clamped !== draft) {
+      const prevDraft = draft
+      if (clamped !== prevDraft) {
         draft = clamped
         flash = null
-        if (emitHaptic) haptic()
+        if (emitHaptic) {
+          const now = Date.now()
+          const crossedWhole = Math.floor(prevDraft / 10) !== Math.floor(clamped / 10) || clamped % 10 === 0
+          if (crossedWhole) {
+            haptic('impact', 'medium')
+            lastDragHapticAt = now
+          } else if (!drag) {
+            haptic('impact', 'light')
+          } else if (now - lastDragHapticAt >= 45) {
+            haptic('impact', 'light')
+            lastDragHapticAt = now
+          }
+        }
       }
       render()
     }
@@ -883,12 +972,14 @@
       thumb.setAttribute('r', '14')
       window.addEventListener('blur', onWindowBlur)
       try { svg.setPointerCapture?.(event.pointerId) } catch {}
+      const prevDraft = draft
       setDraft(scoreFromPointer(event), true)
+      if (draft === prevDraft) haptic('impact', 'light')
     })
     svg.addEventListener('pointermove', event => {
       if (!dragging || busy) return
       interacted = true
-      setDraft(scoreFromPointer(event), true)
+      setDraft(scoreFromPointer(event), true, { drag: true })
     })
     svg.addEventListener('pointerup', stopDrag)
     svg.addEventListener('pointercancel', stopDrag)
@@ -928,8 +1019,10 @@
           confirmed = draft
         }
         flash = { msg: text.ratingSaved, state: 'saved' }
+        haptic('notification', 'success')
       } catch (err) {
         flash = { msg: errorMessage(err, text.rateUnavailable), state: 'error' }
+        haptic('notification', 'error')
       } finally {
         busy = false
         render()
@@ -945,8 +1038,10 @@
         await onDelete()
         confirmed = 0
         flash = { msg: text.ratingDeleted, state: 'saved' }
+        haptic('notification', 'success')
       } catch (err) {
         flash = { msg: errorMessage(err, text.rateUnavailable), state: 'error' }
+        haptic('notification', 'error')
       } finally {
         busy = false
         render()
@@ -1171,7 +1266,7 @@
     if (typeof updated.uncertain === 'boolean') chosen.uncertain = updated.uncertain
     const ref = placeRefs.get(chosen.id)
     if (ref) {
-      ref.listRange.textContent = formatRangeText(chosen, hasCoordinates(chosen))
+      renderRange(ref.listRange, chosen, hasCoordinates(chosen))
       if (ref.pin) updatePin(ref.pin, chosen)
     }
     if (!singlePlaceID) {
@@ -1356,6 +1451,7 @@
       listView.hidden = true
       $('add-dish-form').hidden = true
       subview.hidden = false
+      syncTelegramBackButton()
       renderDishSubview(activeDish, canRate)
       return
     }
@@ -1364,6 +1460,7 @@
     subview.hidden = true
     subview.textContent = ''
     listView.hidden = false
+    syncTelegramBackButton()
 
     for (const dish of dishes) {
       const li = document.createElement('li')
@@ -1525,6 +1622,7 @@
     $('overview').hidden = !singlePlaceID
     setActiveTab(activeTab)
     renderSelectedCard(focus)
+    syncTelegramBackButton()
     if (!singlePlaceID) window.scrollTo(0, 0)
     if (changed) refreshPlaceDetail(place.id, { preserveDish: activeDishID })
   }
@@ -1616,7 +1714,7 @@
       main.append(sub)
     }
     range.className = 'range'
-    range.textContent = formatRangeText(place, pinned)
+    renderRange(range, place, pinned)
     button.append(main, range)
     button.addEventListener('click', () => {
       select(place, true)
@@ -1658,6 +1756,7 @@
     searchEmpty.hidden = !(searchTokens.length > 0 && pinnedCount === 0 && unpinnedCount === 0)
     filter.hidden = !hideUncertain && !pinnedPlaces.concat(unpinnedPlaces).some(place => place.uncertain)
     filter.setAttribute('aria-pressed', String(hideUncertain))
+    syncControlsRow()
     if (chosen && !shown(chosen)) {
       chosen = null
     }
@@ -1741,11 +1840,13 @@
 
   sortButton.addEventListener('click', () => {
     sortIndex = (sortIndex + 1) % sortModes.length
+    haptic('selection')
     sortList()
   })
 
   filter.addEventListener('click', () => {
     hideUncertain = !hideUncertain
+    haptic('selection')
     applyFilter()
   })
 
@@ -1877,7 +1978,7 @@
       place.distance_m = distanceMetres(value.latitude, value.longitude, place.lat, place.lon)
       updatedDistance = true
       const ref = placeRefs.get(place.id)
-      if (ref) ref.listRange.textContent = formatRangeText(place, true)
+      if (ref) renderRange(ref.listRange, place, true)
     }
     if (!sortModes.includes('distance')) {
       const currentMode = sortModes[sortIndex]
@@ -2024,6 +2125,7 @@
       searchWrap.hidden = true
       $('list').hidden = true
       filter.hidden = true
+      syncControlsRow()
       if (typeof data.city === 'string' && data.city) {
         $('summary').textContent = data.city
         $('summary').hidden = false
@@ -2040,6 +2142,7 @@
       $('places').hidden = false
       setActiveTab(activeTab)
       renderSelectedCard()
+      syncTelegramBackButton()
       if (hasCoordinates(place)) {
         setStatus(text.mapLoading)
         loadMap([place])
@@ -2087,6 +2190,7 @@
     sortList()
     applyFilter()
     searchWrap.hidden = Boolean(singlePlaceID)
+    syncControlsRow()
     viewMode = 'overview'
     chosen = null
     chosenDetail = null
