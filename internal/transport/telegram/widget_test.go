@@ -11,25 +11,42 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
-func TestWidgetHTMLSizeGuard(t *testing.T) {
-	rawLen := len(widgetHTML)
+func assertWidgetHTMLSafe(t *testing.T, name, html string) {
+	t.Helper()
+	rawLen := len(html)
 	if rawLen == 0 || rawLen > 32768 {
-		t.Fatalf("размер HTML виджета %d байт выходит за пределы 1..32768", rawLen)
+		t.Fatalf("размер HTML %s %d байт выходит за пределы 1..32768", name, rawLen)
+	}
+	if strings.ContainsRune(html, 0) {
+		t.Fatalf("HTML %s содержит NUL-байт", name)
 	}
 	var buf bytes.Buffer
 	zw, err := zlib.NewWriterLevel(&buf, zlib.BestCompression)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := zw.Write([]byte(widgetHTML)); err != nil {
+	if _, err := zw.Write([]byte(html)); err != nil {
 		t.Fatal(err)
 	}
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if buf.Len() > 3900 {
-		t.Fatalf("сжатый zlib-9 размер HTML виджета %d байт превышает порог 3900 байт", buf.Len())
+		t.Fatalf("сжатый zlib-9 размер HTML %s %d байт превышает порог 3900 байт", name, buf.Len())
 	}
+	if !strings.Contains(html, `typeof TelegramWidget !== "undefined"`) {
+		t.Errorf("в HTML %s отсутствует проверка typeof TelegramWidget !== \"undefined\"", name)
+	}
+	lower := strings.ToLower(html)
+	for _, external := range []string{"http://", "https://", "<script src", "fetch(", "xmlhttprequest", "websocket", "import("} {
+		if strings.Contains(lower, external) {
+			t.Errorf("в HTML %s найден внешний запрос или скрипт %q", name, external)
+		}
+	}
+}
+
+func TestWidgetHTMLSizeGuard(t *testing.T) {
+	assertWidgetHTMLSafe(t, "виджета оценки", widgetHTML)
 	for _, needle := range []string{
 		"touch-action: pan-y",
 		"setPointerCapture",
@@ -159,24 +176,7 @@ func TestParseWidgetQuery(t *testing.T) {
 }
 
 func TestListWidgetHTMLSizeGuard(t *testing.T) {
-	rawLen := len(listWidgetHTML)
-	if rawLen == 0 || rawLen > 32768 {
-		t.Fatalf("размер HTML виджета списка %d байт выходит за пределы 1..32768", rawLen)
-	}
-	var buf bytes.Buffer
-	zw, err := zlib.NewWriterLevel(&buf, zlib.BestCompression)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := zw.Write([]byte(listWidgetHTML)); err != nil {
-		t.Fatal(err)
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if buf.Len() > 3900 {
-		t.Fatalf("сжатый zlib-9 размер HTML виджета списка %d байт превышает порог 3900 байт", buf.Len())
-	}
+	assertWidgetHTMLSafe(t, "виджета списка", listWidgetHTML)
 	for _, needle := range []string{
 		"text-overflow: ellipsis",
 		"chatDataChanged",
@@ -366,5 +366,21 @@ func TestGeorgianPlaceWidgets(t *testing.T) {
 	}
 	if rows := placeListRows(domain.LangKA, []domain.Place{place}, false); rows[0].Name != "შაურმა ბასა" {
 		t.Fatalf("элемент списка на ka: %q", rows[0].Name)
+	}
+}
+
+func TestWidgetRequestPayloadByteLimit(t *testing.T) {
+	maxRef := strings.Repeat("Z", 32)
+	for _, payload := range []string{
+		"seen",
+		"r:p:9223372036854775807:50",
+		"r:d:9223372036854775807:50",
+		"l:nx:" + maxRef + ":p:3:999",
+		"o:p:9223372036854775807",
+		"o:d:9223372036854775807",
+	} {
+		if len(payload) == 0 || len(payload) > 64 {
+			t.Errorf("длина запроса виджета %q = %d байт, допустимо 1..64", payload, len(payload))
+		}
 	}
 }

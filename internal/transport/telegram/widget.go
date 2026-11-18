@@ -208,6 +208,16 @@ func parseWidgetQuery(data string) (string, int64, domain.Score, bool) {
 
 func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.WidgetQuery) {
 	userID := q.From.ID
+	if userID <= 0 {
+		if q.ID != "" {
+			h.answerWidget(ctx, b, q.ID, "")
+		}
+		return
+	}
+	if q.Chat != nil && (q.Chat.Type != models.ChatTypePrivate || q.Chat.ID != userID) {
+		h.answerWidget(ctx, b, q.ID, "")
+		return
+	}
 	if q.Data == "seen" {
 		h.answerWidget(ctx, b, q.ID, "")
 		h.markWidgetSupported(ctx, userID)
@@ -283,8 +293,28 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 			ChatID:    q.Chat.ID,
 			MessageID: q.MessageID,
 			ChatData:  &updatedData,
-		}); err != nil {
+		}); err != nil && !messageNotModified(err) {
 			h.logger.WarnContext(ctx, "не удалось обновить состояние виджета", ErrorAttrs(err, "event", "widget_edit_failed", "user_id", userID)...)
+		}
+		canCompare := false
+		if isPlace {
+			_, canCompare, _ = h.catalog.PickPlacePivot(ctx, userID, id, domain.MinScore, domain.MaxScore)
+		}
+		updatedView := rateView(lang, name, kind, id, score, canCompare)
+		if _, err := b.EditMessageCaption(ctx, &bot.EditMessageCaptionParams{
+			ChatID:    q.Chat.ID,
+			MessageID: q.MessageID,
+			Caption:   widgetCaption(updatedView.text),
+			ParseMode: models.ParseModeHTML,
+		}); err != nil && !messageNotModified(err) {
+			h.logger.WarnContext(ctx, "не удалось обновить подпись виджета", ErrorAttrs(err, "event", "widget_caption_edit_failed", "user_id", userID)...)
+		}
+		if _, err := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
+			ChatID:      q.Chat.ID,
+			MessageID:   q.MessageID,
+			ReplyMarkup: updatedView.widgetMarkup,
+		}); err != nil && !messageNotModified(err) {
+			h.logger.WarnContext(ctx, "не удалось обновить кнопки виджета", ErrorAttrs(err, "event", "widget_markup_edit_failed", "user_id", userID)...)
 		}
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", "widget")

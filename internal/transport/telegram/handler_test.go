@@ -1544,10 +1544,17 @@ func TestHandlerRatingShowsMyScoreAndSinglePostRatingMessage(t *testing.T) {
 		},
 	})
 	calls = fb.listCalls()
-	if len(calls) != 5 || calls[2].method != "answerWidgetQuery" || calls[3].method != "editMessageWidgetData" || calls[4].method != "sendMessage" {
-		t.Fatalf("после оценки из виджета должно уходить ровно одно компактное сообщение без дублирующей карточки: %+v", calls)
+	if len(calls) != 7 || calls[2].method != "answerWidgetQuery" || calls[3].method != "editMessageWidgetData" ||
+		calls[4].method != "editMessageCaption" || calls[5].method != "editMessageReplyMarkup" || calls[6].method != "sendMessage" {
+		t.Fatalf("после оценки из виджета ожидались синхронизация виджета/подписи/кнопок и одно сообщение: %+v", calls)
 	}
-	rawMarkup, _ := json.Marshal(calls[4].body["reply_markup"])
+	if caption := fmt.Sprint(calls[4].body["caption"]); !strings.Contains(caption, "4.8") {
+		t.Fatalf("обновлённая подпись виджета должна содержать новую оценку 4.8: %q", caption)
+	}
+	if editedMarkup := fmt.Sprint(calls[5].body["reply_markup"]); strings.Contains(editedMarkup, "sp:5:") || !strings.Contains(editedMarkup, "p:5") {
+		t.Fatalf("обновлённые кнопки виджета не должны дублировать звёзды и должны сохранять возврат: %s", editedMarkup)
+	}
+	rawMarkup, _ := json.Marshal(calls[6].body["reply_markup"])
 	if !strings.Contains(string(rawMarkup), "pd:5:0") || !strings.Contains(string(rawMarkup), "rvp:5") || !strings.Contains(string(rawMarkup), "p:5") {
 		t.Fatalf("в сообщении после оценки заведения ожидались кнопки блюда, отзыва и возврата к карточке: %s", string(rawMarkup))
 	}
@@ -3621,5 +3628,38 @@ func TestHandlerAdminWidgetStatusAndRecheck(t *testing.T) {
 	}
 	if !answered || strings.Contains(editedText, "INPUT_MEDIA_WIDGET_NOT_ALLOWED") || !strings.Contains(editedText, "UnseenFallback: <b>нет</b>") || strings.Contains(editedMarkup, `"wcheck"`) {
 		t.Fatalf("после сброса статус должен обновиться без паузы и кнопки wcheck: answered=%v text=%q markup=%q", answered, editedText, editedMarkup)
+	}
+}
+
+func TestWidgetQueryOwnershipAndNonPrivateIgnored(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{places: []domain.Place{{ID: 5, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"}}}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		WidgetQuery: &models.WidgetQuery{
+			ID:        "wq_group",
+			From:      models.User{ID: 10},
+			Chat:      &models.Chat{ID: -100, Type: models.ChatTypeGroup},
+			MessageID: 1,
+			Data:      "r:p:5:45",
+		},
+	})
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		WidgetQuery: &models.WidgetQuery{
+			ID:        "wq_foreign",
+			From:      models.User{ID: 10},
+			Chat:      &models.Chat{ID: 99, Type: models.ChatTypePrivate},
+			MessageID: 1,
+			Data:      "r:p:5:45",
+		},
+	})
+	if cat.placeScores[5] != 0 {
+		t.Fatalf("чужой или групповой запрос виджета не должен сохранять оценку: %v", cat.placeScores[5])
+	}
+	calls := fb.listCalls()
+	if len(calls) != 2 || calls[0].method != "answerWidgetQuery" || calls[1].method != "answerWidgetQuery" {
+		t.Fatalf("отклонение запроса виджета должно только закрывать callback виджета: %+v", calls)
 	}
 }

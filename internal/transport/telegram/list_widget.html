@@ -66,7 +66,7 @@ button { font-family: inherit; cursor: pointer; }
 </div>
 <script>
 (function () {
-  var w = window.TelegramWidget || {};
+  var w = typeof TelegramWidget !== "undefined" ? TelegramWidget : {};
   var nf = typeof Intl !== "undefined" && Intl.NumberFormat
     ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : { format: function (x) { return x.toFixed(1); } };
