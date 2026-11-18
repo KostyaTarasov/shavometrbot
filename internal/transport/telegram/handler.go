@@ -1410,8 +1410,12 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	}
 	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.City.ID)
 	h.reset(ctx, userID)
-	h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: h.userMainMenu(ctx, userID, lang)})
-	h.showPlace(ctx, b, userID, lang, id)
+	if h.inlineCardStars(ctx, userID) {
+		h.send(ctx, b, userID, placeAddedView(lang, d.City.Name, name, id, h.panelPlaceURL(lang, id, 0)))
+	} else {
+		h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: h.userMainMenu(ctx, userID, lang)})
+		h.showPlace(ctx, b, userID, lang, id)
+	}
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
 	cleanName := strings.Join(strings.Fields(name), " ")
 	h.notifyAdmins(ctx, b, true, id, func(adminLang domain.Lang, t texts) string {

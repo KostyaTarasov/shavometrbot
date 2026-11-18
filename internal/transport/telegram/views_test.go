@@ -1036,3 +1036,52 @@ func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
 		t.Fatalf("URL Google Карт должен искать только по оригинальному названию: %s", googleURL)
 	}
 }
+
+func TestPlaceAddedView(t *testing.T) {
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		t.Run(string(lang), func(t *testing.T) {
+			v := placeAddedView(lang, "Тбилиси", "Шаурма у Гиви", 7, "https://map.example.test/place?place=7&lang=ru")
+			if !strings.Contains(v.text, "Тбилиси") || !strings.Contains(v.text, "Шаурма у Гиви") {
+				t.Fatalf("lang=%s: нет города или названия: %q", lang, v.text)
+			}
+			if !strings.Contains(v.text, tr(lang).unratedLine) {
+				t.Fatalf("lang=%s: нет фразы «пока без оценок»: %q", lang, v.text)
+			}
+			if !strings.Contains(v.text, tr(lang).placeAddedDishes) {
+				t.Fatalf("lang=%s: нет фразы про блюда и оценку: %q", lang, v.text)
+			}
+			markup := v.markup.(*models.InlineKeyboardMarkup)
+			flat := []string{}
+			for _, row := range markup.InlineKeyboard {
+				for _, btn := range row {
+					flat = append(flat, btn.Text)
+				}
+			}
+			if !slices.Contains(flat, tr(lang).btnOpenPanel) {
+				t.Fatalf("lang=%s: нет кнопки «Открыть в панели»: %q", lang, v.text)
+			}
+			if !slices.Contains(flat, tr(lang).btnRateLater) {
+				t.Fatalf("lang=%s: нет кнопки «Оценить позже»: %q", lang, v.text)
+			}
+			if slices.Contains(flat, tr(lang).btnMore) {
+				t.Fatalf("lang=%s: кнопки «Ещё» быть не должно: %q", lang, v.text)
+			}
+		})
+	}
+
+	// без карты кнопка «Открыть в панели» не показывается
+	v := placeAddedView(domain.LangRU, "Тбилиси", "Место", 1, "")
+	markup := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	flat := []string{}
+	for _, row := range markup {
+		for _, btn := range row {
+			flat = append(flat, btn.Text)
+		}
+	}
+	if slices.Contains(flat, tr(domain.LangRU).btnOpenPanel) {
+		t.Fatalf("без карты кнопка «Открыть в панели» не должна показываться: %q", v.text)
+	}
+	if !slices.Contains(flat, tr(domain.LangRU).btnRateLater) {
+		t.Fatalf("кнопка «Оценить позже» должна остаться: %q", v.text)
+	}
+}

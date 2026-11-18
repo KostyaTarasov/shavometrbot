@@ -730,6 +730,22 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
 }
 
+func placeAddedView(lang domain.Lang, city, name string, placeID int64, panelURL string) view {
+	t := tr(lang)
+	lines := []string{
+		fmt.Sprintf(placeCardWhere, html.EscapeString(city)),
+		fmt.Sprintf(placeCardTitle, html.EscapeString(name)),
+		t.unratedLine,
+		t.placeAddedDishes,
+	}
+	rows := [][]models.InlineKeyboardButton{}
+	if panelURL != "" {
+		rows = append(rows, []models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}})
+	}
+	rows = append(rows, []models.InlineKeyboardButton{{Text: t.btnRateLater, CallbackData: "rm:" + strconv.FormatInt(placeID, 10)}})
+	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
+}
+
 func usePanelCard(v *view, lang domain.Lang, panelURL, moreCB, backCB string) {
 	if panelURL == "" {
 		return

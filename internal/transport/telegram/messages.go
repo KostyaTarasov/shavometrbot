@@ -343,6 +343,7 @@ type texts struct {
 	dishesTitle             string
 	placeDishesTitle        string
 	dishesEmpty             string
+	placeAddedDishes        string
 	reviewsTitle            string
 	anonymousAuthor         string
 	metersText              string
@@ -618,6 +619,7 @@ var locales = map[domain.Lang]texts{
 		dishesTitle:            "\n<b>Блюда:</b>",
 		placeDishesTitle:       "🍽 <b>Блюда в «%s»</b>",
 		dishesEmpty:            "\nБлюд пока нет — добавь первое",
+		placeAddedDishes:       "Блюд пока нет — добавь первое блюдо и поставь первую оценку!",
 		reviewsTitle:           "\n<b>Отзывы:</b>",
 		anonymousAuthor:        "Гость",
 		metersText:             "%d м",
@@ -904,6 +906,7 @@ var locales = map[domain.Lang]texts{
 		dishesTitle:            "\n<b>Dishes:</b>",
 		placeDishesTitle:       "🍽 <b>Dishes at \"%s\"</b>",
 		dishesEmpty:            "\nNo dishes yet — add the first one",
+		placeAddedDishes:       "No dishes yet — add the first dish and leave the first rating!",
 		reviewsTitle:           "\n<b>Reviews:</b>",
 		anonymousAuthor:        "Guest",
 		metersText:             "%d m",
@@ -1190,6 +1193,7 @@ var locales = map[domain.Lang]texts{
 		dishesTitle:            "\n<b>კერძები:</b>",
 		placeDishesTitle:       "🍽 <b>კერძები «%s»-ში</b>",
 		dishesEmpty:            "\nკერძები ჯერ არ არის — დაამატე პირველი",
+		placeAddedDishes:       "კერძები ჯერ არ არის — დაამატე முதல் კერძი და გაითვალისწინეთ პირველი შეფასება!",
 		reviewsTitle:           "\n<b>მიმოხილვები:</b>",
 		anonymousAuthor:        "სტუმარი",
 		metersText:             "%d მ",

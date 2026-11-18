@@ -1055,6 +1055,83 @@ func TestHandlerDuplicateCheckWhenAddingPlace(t *testing.T) {
 	}
 }
 
+func TestCreatePlaceNoWidgetOneMessage(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:   domain.LangRU,
+		dialog: domain.Dialog{Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"}, PlaceName: "Шаурма у Гиви", DraftID: "draft1"},
+	}
+	cat := &stubCatalog{}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q", From: models.User{ID: 10}, Data: "apf:" + users.dialog.DraftID},
+	})
+	var sent []apiCall
+	for _, c := range fb.listCalls() {
+		if c.method == "sendMessage" {
+			sent = append(sent, c)
+		}
+	}
+	if len(sent) != 1 || sent[0].method != "sendMessage" {
+		t.Fatalf("без виджета должно быть одно текстовое сообщение: %+v", sent)
+	}
+	text, _ := sent[0].body["text"].(string)
+	for _, want := range []string{"Тбилиси", "Шаурма у Гиви", "пока без оценок", "Блюд пока нет", "поставь первую оценку"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("в сообщении нет %q: %s", want, text)
+		}
+	}
+	markup, _ := sent[0].body["reply_markup"].(string)
+	if !strings.Contains(markup, "Оценить позже") {
+		t.Fatalf("нет кнопки «Оценить позже»: %s", markup)
+	}
+	if strings.Contains(markup, "Ещё") {
+		t.Fatalf("кнопки «Ещё» не должно быть: %s", markup)
+	}
+	if strings.Contains(markup, "Открыть в панели") {
+		t.Fatalf("без карты кнопки «Открыть в панели» не должно быть: %s", markup)
+	}
+	if users.dialog.Step != domain.StepNone {
+		t.Fatalf("диалог не сброшен: %+v", users.dialog)
+	}
+}
+
+func TestCreatePlaceWithWidgetTwoMessages(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:      domain.LangRU,
+		useWidget: true,
+		dialog:    domain.Dialog{Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"}, PlaceName: "Шаурма у Гиви", DraftID: "draft1"},
+	}
+	cat := &stubCatalog{}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q", From: models.User{ID: 10}, Data: "apf:" + users.dialog.DraftID},
+	})
+	var sent []apiCall
+	for _, c := range fb.listCalls() {
+		if c.method == "sendMessage" {
+			sent = append(sent, c)
+		}
+	}
+	if len(sent) != 2 {
+		t.Fatalf("с виджетом должно быть два сообщения: %+v", sent)
+	}
+	firstText, _ := sent[0].body["text"].(string)
+	if !strings.Contains(firstText, tr(domain.LangRU).placeSavedText) {
+		t.Fatalf("первое сообщение должно быть «Заведение добавлено»: %s", firstText)
+	}
+	secondText, _ := sent[1].body["text"].(string)
+	if !strings.Contains(secondText, "Шаурма у Гиви") || !strings.Contains(secondText, "Тбилиси") {
+		t.Fatalf("второе сообщение — карточка места с городом и названием: %s", secondText)
+	}
+	if users.dialog.Step != domain.StepNone {
+		t.Fatalf("диалог не сброшен: %+v", users.dialog)
+	}
+}
+
 func TestHandlerPrivacyAndDeleteMe(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
