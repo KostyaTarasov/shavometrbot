@@ -20,7 +20,7 @@
       title: 'Шаурма на карте', placeTitle: 'Карточка заведения',
       backToMap: '← Назад', tabOverview: 'О заведении', tabDishes: 'Блюда',
       allDishes: '← Все блюда',
-      searchPh: 'Поиск шаурмичной', searchClear: 'Очистить поиск',
+      searchPh: 'Поиск', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
       sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По числу оценок',
       onlyConfirmed: 'С шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
