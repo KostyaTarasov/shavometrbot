@@ -34,8 +34,9 @@ type Users interface {
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error)
 	ResolveLang(ctx context.Context, userID int64, languageCode string) domain.Lang
 	SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error)
-	WidgetMode(ctx context.Context, userID int64) (domain.WidgetMode, error)
+	WidgetAdminState(ctx context.Context, userID int64) (domain.WidgetAdminState, error)
 	SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error
+	ResetAdminWidgetCheck(ctx context.Context, userID int64) error
 	PrepareWidget(ctx context.Context, userID int64) (bool, bool, error)
 	RecordWidgetProbe(ctx context.Context, userID int64) error
 	MarkWidgetSupported(ctx context.Context, userID int64) error
@@ -124,17 +125,24 @@ type Handler struct {
 	reviewAlbums       map[int64]string
 	menuButtonsMu      sync.Mutex
 	menuButtons        map[int64]string
+	widgetBreaker      *widgetBreaker
 }
 
 func New(users Users, catalog Catalog, logger *slog.Logger) *Handler {
 	return &Handler{
-		users:        users,
-		catalog:      catalog,
-		username:     defaultBotUsername,
-		logger:       logger,
-		reviewAlbums: make(map[int64]string),
-		menuButtons:  make(map[int64]string),
+		users:         users,
+		catalog:       catalog,
+		username:      defaultBotUsername,
+		logger:        logger,
+		reviewAlbums:  make(map[int64]string),
+		menuButtons:   make(map[int64]string),
+		widgetBreaker: newWidgetBreaker(),
 	}
+}
+
+func (h *Handler) WithWidgetsDisabled(disabled bool) *Handler {
+	h.widgetBreaker.setDisabled(disabled)
+	return h
 }
 
 func (h *Handler) WithUsername(username string) *Handler {
@@ -345,8 +353,8 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		return
 	case command == "/widgets":
-		mode, err := h.users.WidgetMode(ctx, userID)
-		h.sendWidgetMode(ctx, b, userID, mode, err)
+		state, err := h.users.WidgetAdminState(ctx, userID)
+		h.sendWidgetMode(ctx, b, nil, userID, state, err)
 		return
 	case command == "/help":
 		h.reset(ctx, userID)
@@ -603,7 +611,27 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		if err == nil {
 			h.syncChatMenuButton(ctx, b, userID, lang)
 		}
-		h.sendWidgetMode(ctx, b, userID, domain.WidgetMode(mode), err)
+		state, stateErr := h.users.WidgetAdminState(ctx, userID)
+		if err == nil {
+			err = stateErr
+		}
+		h.sendWidgetMode(ctx, b, q, userID, state, err)
+	case "wcheck":
+		if !h.users.IsAdmin(userID) {
+			h.sendWidgetMode(ctx, b, q, userID, domain.WidgetAdminState{}, user.ErrForbidden)
+			return
+		}
+		h.widgetBreaker.reset()
+		if err := h.users.ResetAdminWidgetCheck(ctx, userID); err != nil {
+			h.sendWidgetMode(ctx, b, q, userID, domain.WidgetAdminState{}, err)
+			return
+		}
+		h.syncChatMenuButton(ctx, b, userID, lang)
+		state, err := h.users.WidgetAdminState(ctx, userID)
+		h.sendWidgetMode(ctx, b, q, userID, state, err)
+		if err == nil {
+			_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: widgetPauseResetToast})
+		}
 	case "yarev":
 		if !h.users.IsAdmin(userID) {
 			h.send(ctx, b, userID, view{text: statsForbiddenText})
@@ -801,16 +829,22 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 	}
 }
 
-func (h *Handler) sendWidgetMode(ctx context.Context, b *bot.Bot, userID int64, mode domain.WidgetMode, err error) {
+func (h *Handler) sendWidgetMode(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, userID int64, state domain.WidgetAdminState, err error) {
+	var v view
 	switch {
 	case errors.Is(err, user.ErrForbidden):
-		h.send(ctx, b, userID, view{text: statsForbiddenText})
+		v = view{text: statsForbiddenText}
 	case err != nil:
 		h.logger.ErrorContext(ctx, "не удалось сменить режим виджетов", "event", "widget_mode_failed", "user_id", userID, "error_kind", ErrorKind(err))
-		h.send(ctx, b, userID, view{text: tr(domain.LangRU).internalErrorText})
+		v = view{text: tr(domain.LangRU).internalErrorText}
 	default:
-		h.send(ctx, b, userID, widgetModeView(mode))
+		v = widgetModeView(state, h.widgetBreaker.status())
 	}
+	if q != nil {
+		h.updateCallbackText(ctx, b, q, v, true, "не удалось обновить статус виджетов", "widget_mode_edit_failed")
+		return
+	}
+	h.send(ctx, b, userID, v)
 }
 
 func (h *Handler) onModeration(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, action string, id int64, extra string) {
@@ -1756,6 +1790,9 @@ func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang 
 }
 
 func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {
+	if h.widgetBreaker.isBlocked() {
+		return true
+	}
 	useWidget, _, err := h.users.PrepareWidget(ctx, userID)
 	return err == nil && !useWidget
 }
@@ -2221,45 +2258,57 @@ func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, lang domai
 }
 
 func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
-	if v.widget != nil {
+	if v.widget != nil && chatID > 0 && !h.widgetBreaker.isBlocked() {
 		useWidget, probe, err := h.users.PrepareWidget(ctx, chatID)
 		if err != nil {
 			h.logger.WarnContext(ctx, "не удалось проверить статус виджета", "event", "widget_state_failed", "user_id", chatID, "error_kind", ErrorKind(err))
 		} else if useWidget {
-			htmlDoc, width, height, chatData := v.widget.params(probe)
-			replyMarkup := v.markup
-			if !probe && v.widgetMarkup != nil {
-				replyMarkup = v.widgetMarkup
-			}
-			caption := v.text
-			if v.widget.list != nil {
-				caption = v.widget.list.caption(caption)
-			}
-			wParams := &bot.SendWidgetParams{
-				ChatID:       chatID,
-				HTML:         htmlDoc,
-				Width:        width,
-				Height:       height,
-				ChatData:     chatData,
-				Caption:      widgetCaption(caption),
-				ParseMode:    models.ParseModeHTML,
-				AllowQueries: true,
-				ReplyMarkup:  replyMarkup,
-			}
-			if _, err := b.SendWidget(ctx, wParams); err == nil {
-				if probe {
-					if err := h.users.RecordWidgetProbe(ctx, chatID); err != nil {
-						h.logger.WarnContext(ctx, "не удалось записать отправку пробы виджета", "event", "widget_state_failed", "user_id", chatID, "error_kind", ErrorKind(err))
-					}
+			if allowed, isBreakerProbe := h.widgetBreaker.acquireSend(); allowed {
+				htmlDoc, width, height, chatData := v.widget.params(probe)
+				replyMarkup := v.markup
+				if !probe && v.widgetMarkup != nil {
+					replyMarkup = v.widgetMarkup
 				}
-				h.logger.InfoContext(ctx, "виджет отправлен", "event", "widget_sent", "user_id", chatID)
-				h.recordEvent(ctx, chatID, domain.EventWidgetSent, "", false)
-				return
-			} else {
-				h.logger.WarnContext(ctx, "не удалось отправить виджет", ErrorAttrs(err, "event", "widget_fallback", "user_id", chatID)...)
-				h.recordEvent(ctx, chatID, domain.EventWidgetFallback, ErrorKind(err), false)
-				if isWidgetExplicitlyUnsupported(err) {
-					h.markWidgetUnsupported(ctx, chatID)
+				caption := v.text
+				if v.widget.list != nil {
+					caption = v.widget.list.caption(caption)
+				}
+				wParams := &bot.SendWidgetParams{
+					ChatID:       chatID,
+					HTML:         htmlDoc,
+					Width:        width,
+					Height:       height,
+					ChatData:     chatData,
+					Caption:      widgetCaption(caption),
+					ParseMode:    models.ParseModeHTML,
+					AllowQueries: true,
+					ReplyMarkup:  replyMarkup,
+				}
+				if _, err := b.SendWidget(ctx, wParams); err == nil {
+					h.widgetBreaker.record(isBreakerProbe, false)
+					if probe {
+						if err := h.users.RecordWidgetProbe(ctx, chatID); err != nil {
+							h.logger.WarnContext(ctx, "не удалось записать отправку пробы виджета", "event", "widget_state_failed", "user_id", chatID, "error_kind", ErrorKind(err))
+						}
+					}
+					h.logger.InfoContext(ctx, "виджет отправлен", "event", "widget_sent", "user_id", chatID)
+					h.recordEvent(ctx, chatID, domain.EventWidgetSent, "", false)
+					return
+				} else {
+					serverDisabled := isWidgetServerDisabled(err)
+					openedNow := h.widgetBreaker.record(isBreakerProbe, serverDisabled)
+					h.recordEvent(ctx, chatID, domain.EventWidgetFallback, ErrorKind(err), false)
+					switch {
+					case serverDisabled:
+						if openedNow {
+							h.logger.WarnContext(ctx, "глобальная пауза виджетов", ErrorAttrs(err, "event", "widget_breaker_opened", "user_id", chatID)...)
+						}
+					default:
+						h.logger.WarnContext(ctx, "не удалось отправить виджет", ErrorAttrs(err, "event", "widget_fallback", "user_id", chatID)...)
+						if isWidgetExplicitlyUnsupported(err) {
+							h.markWidgetUnsupported(ctx, chatID)
+						}
+					}
 				}
 			}
 		} else {
@@ -2389,17 +2438,6 @@ func (h *Handler) sendText(ctx context.Context, b *bot.Bot, chatID int64, v view
 
 func stripTgTime(s string) string {
 	return tgTimeTagPattern.ReplaceAllString(s, "$1")
-}
-
-func isWidgetExplicitlyUnsupported(err error) bool {
-	if !errors.Is(err, bot.ErrorBadRequest) {
-		return false
-	}
-	msg := strings.ToUpper(err.Error())
-	return strings.Contains(msg, "WIDGET_NOT_ALLOWED") ||
-		strings.Contains(msg, "WIDGET_NOT_SUPPORTED") ||
-		strings.Contains(msg, "WIDGETS_DISABLED") ||
-		strings.Contains(msg, "UNKNOWN METHOD")
 }
 
 func (h *Handler) dialog(ctx context.Context, userID int64) domain.Dialog {

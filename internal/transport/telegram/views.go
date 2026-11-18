@@ -55,11 +55,27 @@ func statsView(stats domain.UserStats) view {
 	return view{text: text.String()}
 }
 
-func widgetModeView(mode domain.WidgetMode) view {
+func widgetModeView(state domain.WidgetAdminState, breaker widgetBreakerStatus) view {
 	names := map[domain.WidgetMode]string{
 		domain.WidgetModeAuto: widgetModeAutoName,
 		domain.WidgetModeOn:   widgetModeOnName,
 		domain.WidgetModeOff:  widgetModeOffName,
+	}
+	version := state.WebAppVersion
+	if version == "" {
+		version = widgetVersionUnknown
+	}
+	unseen := widgetNo
+	if state.UnseenFallback {
+		unseen = widgetYes
+	}
+	var text strings.Builder
+	fmt.Fprintf(&text, widgetModeText, names[state.Mode], html.EscapeString(version), unseen)
+	if breaker.Disabled {
+		text.WriteString(widgetEnvDisabledLine)
+	}
+	if breaker.Paused {
+		fmt.Fprintf(&text, widgetBreakerPausedLine, formatBreakerRemaining(breaker.Remaining))
 	}
 	row := make([]models.InlineKeyboardButton, 0, 3)
 	for _, opt := range []struct {
@@ -67,12 +83,32 @@ func widgetModeView(mode domain.WidgetMode) view {
 		text string
 	}{{domain.WidgetModeAuto, widgetModeAutoBtn}, {domain.WidgetModeOn, widgetModeOnBtn}, {domain.WidgetModeOff, widgetModeOffBtn}} {
 		btn := models.InlineKeyboardButton{Text: opt.text, CallbackData: "wmode:" + strconv.Itoa(int(opt.mode))}
-		if opt.mode == mode {
+		if opt.mode == state.Mode {
 			btn.Style = btnStylePrimary
 		}
 		row = append(row, btn)
 	}
-	return view{text: fmt.Sprintf(widgetModeText, names[mode]), markup: inline(row)}
+	rows := [][]models.InlineKeyboardButton{row}
+	if breaker.Paused {
+		rows = append(rows, button(widgetRecheckBtn, "wcheck"))
+	}
+	return view{text: text.String(), markup: inline(rows...)}
+}
+
+func formatBreakerRemaining(d time.Duration) string {
+	if d <= 0 {
+		return "0 мин"
+	}
+	mins := max(1, int((d+time.Minute-1)/time.Minute))
+	hours := mins / 60
+	remMins := mins % 60
+	if hours > 0 && remMins > 0 {
+		return fmt.Sprintf("%d ч %d мин", hours, remMins)
+	}
+	if hours > 0 {
+		return fmt.Sprintf("%d ч", hours)
+	}
+	return fmt.Sprintf("%d мин", mins)
 }
 
 func formatRatioPercent(part, whole int64) string {

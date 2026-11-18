@@ -4,16 +4,26 @@ import "github.com/KostyaTarasov/shavometrbot/internal/domain"
 
 const (
 	statsForbiddenText = "Статистика доступна только администраторам."
-	widgetModeText     = "🧩 <b>Виджеты</b> · видит только администратор\n\nРежим: <b>%s</b>"
-	widgetModeAutoName = "авто — по проверке клиента"
-	widgetModeOnName   = "всегда виджет"
-	widgetModeOffName  = "всегда текст"
-	widgetModeAutoBtn  = "Авто"
-	widgetModeOnBtn    = "Виджет"
-	widgetModeOffBtn   = "Текст"
-	statsRatioZeroFmt  = "%d/%d"
-	statsRatioPctFmt   = "%d/%d (%d%%)"
-	statsText          = "📊 <b>Шавометр в цифрах</b>\n\n" +
+	widgetModeText     = "🧩 <b>Виджеты</b> · видит только администратор\n\n" +
+		"Режим: <b>%s</b>\n" +
+		"WebApp API (панель): <b>%s</b>\n" +
+		"UnseenFallback: <b>%s</b>"
+	widgetModeAutoName      = "Авто — по проверке клиента"
+	widgetModeOnName        = "Вкл (всегда виджет)"
+	widgetModeOffName       = "Выкл (всегда текст)"
+	widgetModeAutoBtn       = "Авто"
+	widgetModeOnBtn         = "Вкл"
+	widgetModeOffBtn        = "Выкл"
+	widgetEnvDisabledLine   = "\nОтключены в env: <b>WIDGETS_DISABLED=true</b>"
+	widgetBreakerPausedLine = "\n⏸ Пауза после <code>INPUT_MEDIA_WIDGET_NOT_ALLOWED</code>: ещё <b>%s</b>"
+	widgetRecheckBtn        = "🔄 Проверить снова"
+	widgetPauseResetToast   = "Пауза сброшена"
+	widgetVersionUnknown    = "неизвестна"
+	widgetYes               = "да"
+	widgetNo                = "нет"
+	statsRatioZeroFmt       = "%d/%d"
+	statsRatioPctFmt        = "%d/%d (%d%%)"
+	statsText               = "📊 <b>Шавометр в цифрах</b>\n\n" +
 		"Всего пользователей: <b>%d</b>\n" +
 		"Новые за 7 дней: <b>%d</b> (до этого: %d)\n" +
 		"Активные сегодня: <b>%d</b>\n" +

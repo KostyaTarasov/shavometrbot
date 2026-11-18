@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -71,6 +72,14 @@ func run(logger *slog.Logger) error {
 	if privacyURL == "" && mapURL != nil {
 		privacyURL = mapURL.JoinPath("privacy").String()
 	}
+	widgetsDisabled := false
+	if raw := strings.TrimSpace(os.Getenv("WIDGETS_DISABLED")); raw != "" {
+		widgetsDisabled, err = strconv.ParseBool(raw)
+		if err != nil {
+			logger.Error("неверный формат WIDGETS_DISABLED", "event", "config_invalid")
+			return err
+		}
+	}
 
 	store, err := postgres.Open(ctx, dbURL)
 	if err != nil {
@@ -81,7 +90,7 @@ func run(logger *slog.Logger) error {
 
 	cat := catalog.New(store)
 	users := user.New(store, adminIDs)
-	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL).WithProfilePhoto(assets.Logo)
+	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL).WithProfilePhoto(assets.Logo).WithWidgetsDisabled(widgetsDisabled)
 	if mapURL != nil {
 		handler.WithMapURL(mapURL.String())
 	}

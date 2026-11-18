@@ -187,32 +187,48 @@ type recordedEvent struct {
 
 type stubUsers struct {
 	Users
-	lang                  domain.Lang
-	payload               string
-	registerCalls         int
-	dialog                domain.Dialog
-	nearbyOwner           int64
-	nearbyPoint           domain.Point
-	useWidget             bool
-	probe                 bool
-	resetWidgetProbeCalls int
-	markedUnsupported     int
-	admin                 bool
-	adminIDs              []int64
-	deletedID             int64
-	publicName            bool
-	profileFn             func() domain.AuthorProfile
-	notifiedBadges        []domain.Badge
-	events                []recordedEvent
-	stats                 domain.UserStats
-	widgetMode            domain.WidgetMode
+	lang                   domain.Lang
+	payload                string
+	registerCalls          int
+	dialog                 domain.Dialog
+	nearbyOwner            int64
+	nearbyPoint            domain.Point
+	useWidget              bool
+	probe                  bool
+	resetWidgetProbeCalls  int
+	markedUnsupported      int
+	admin                  bool
+	adminIDs               []int64
+	deletedID              int64
+	publicName             bool
+	profileFn              func() domain.AuthorProfile
+	notifiedBadges         []domain.Badge
+	events                 []recordedEvent
+	stats                  domain.UserStats
+	widgetMode             domain.WidgetMode
+	webAppVersion          string
+	unseenFallback         bool
+	resetAdminWidgetChecks int
 }
 
-func (s *stubUsers) WidgetMode(_ context.Context, userID int64) (domain.WidgetMode, error) {
+func (s *stubUsers) WidgetAdminState(_ context.Context, userID int64) (domain.WidgetAdminState, error) {
 	if !s.IsAdmin(userID) {
-		return domain.WidgetModeAuto, user.ErrForbidden
+		return domain.WidgetAdminState{}, user.ErrForbidden
 	}
-	return s.widgetMode, nil
+	return domain.WidgetAdminState{
+		Mode:           s.widgetMode,
+		WebAppVersion:  s.webAppVersion,
+		UnseenFallback: s.unseenFallback,
+	}, nil
+}
+
+func (s *stubUsers) ResetAdminWidgetCheck(_ context.Context, userID int64) error {
+	if !s.IsAdmin(userID) {
+		return user.ErrForbidden
+	}
+	s.resetAdminWidgetChecks++
+	s.unseenFallback = false
+	return nil
 }
 
 func (s *stubUsers) SetWidgetMode(_ context.Context, userID int64, mode domain.WidgetMode) error {
@@ -1884,6 +1900,21 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		CallbackQuery: &models.CallbackQuery{ID: "cb_not_allowed", From: models.User{ID: 10}, Data: "c:1"},
 	})
+	if users.markedUnsupported != 0 {
+		t.Fatalf("глобальная ошибка INPUT_MEDIA_WIDGET_NOT_ALLOWED не должна помечать пользователя как неподдерживаемого: %d", users.markedUnsupported)
+	}
+	if !h.widgetBreaker.status().Paused {
+		t.Fatal("INPUT_MEDIA_WIDGET_NOT_ALLOWED должен включать глобальную паузу виджетов")
+	}
+
+	h.widgetBreaker.reset()
+	fb.mu.Lock()
+	fb.widgetErrStatus = http.StatusBadRequest
+	fb.widgetErrDesc = "Bad Request: WIDGET_NOT_SUPPORTED"
+	fb.mu.Unlock()
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb_not_supported", From: models.User{ID: 10}, Data: "c:1"},
+	})
 	if users.markedUnsupported != 1 {
 		t.Fatalf("явная неподдержка виджета должна помечать клиент как неподдерживаемый: %d", users.markedUnsupported)
 	}
@@ -3460,5 +3491,135 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		!strings.Contains(fmt.Sprint(noMapCalls[0].body["reply_markup"]), ruMsg.btnNearby) ||
 		!strings.Contains(fmt.Sprint(noMapCalls[0].body["reply_markup"]), `"request_location":true`) {
 		t.Fatalf("без MAP_PUBLIC_URL клиент без виджетов должен сохранять кнопку рядом в меню: %+v", noMapCalls)
+	}
+}
+
+func TestWidgetBreakerAndEnvSwitch(t *testing.T) {
+	fb := newFakeBotServer(t)
+	fb.widgetErrStatus = http.StatusBadRequest
+	fb.widgetErrDesc = "Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED"
+	users := &stubUsers{lang: domain.LangRU, useWidget: true}
+	cat := &stubCatalog{places: []domain.Place{{ID: 1, Name: "Шаурма №1", CityID: 1, CityName: "Тбилиси"}}}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	h.widgetBreaker.now = func() time.Time { return now }
+
+	countSendWidget := func(calls []apiCall) int {
+		n := 0
+		for _, c := range calls {
+			if c.method == "sendWidget" {
+				n++
+			}
+		}
+		return n
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb1", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	firstCalls := fb.listCalls()
+	if countSendWidget(firstCalls) != 1 || firstCalls[len(firstCalls)-1].method != "sendMessage" {
+		t.Fatalf("первая попытка должна ударить в sendWidget и откатиться в текст: %+v", firstCalls)
+	}
+	if users.markedUnsupported != 0 || !h.widgetBreaker.status().Paused {
+		t.Fatalf("INPUT_MEDIA_WIDGET_NOT_ALLOWED должен открыть глобальную паузу без пометки клиента: marked=%d status=%+v", users.markedUnsupported, h.widgetBreaker.status())
+	}
+
+	beforePaused := len(fb.listCalls())
+	now = now.Add(time.Hour)
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb2", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	pausedCalls := fb.listCalls()[beforePaused:]
+	if countSendWidget(pausedCalls) != 0 || pausedCalls[len(pausedCalls)-1].method != "sendMessage" {
+		t.Fatalf("во время паузы sendWidget не должен вызываться: %+v", pausedCalls)
+	}
+
+	fb.mu.Lock()
+	fb.widgetErrStatus = 0
+	fb.widgetErrDesc = ""
+	fb.mu.Unlock()
+	now = now.Add(5 * time.Hour)
+	beforeProbe := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb3", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	probeCalls := fb.listCalls()[beforeProbe:]
+	if countSendWidget(probeCalls) != 1 || probeCalls[len(probeCalls)-1].method != "sendWidget" || h.widgetBreaker.status().Paused {
+		t.Fatalf("после 6 часов проба должна оживить виджеты: calls=%+v status=%+v", probeCalls, h.widgetBreaker.status())
+	}
+
+	hDisabled := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithWidgetsDisabled(true)
+	beforeDisabled := len(fb.listCalls())
+	hDisabled.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "cb4", From: models.User{ID: 10}, Data: "c:1"},
+	})
+	disabledCalls := fb.listCalls()[beforeDisabled:]
+	if countSendWidget(disabledCalls) != 0 || disabledCalls[len(disabledCalls)-1].method != "sendMessage" {
+		t.Fatalf("при WIDGETS_DISABLED=true виджеты не должны отправляться: %+v", disabledCalls)
+	}
+	if !hDisabled.inlineCardStars(t.Context(), 10) {
+		t.Fatal("при WIDGETS_DISABLED=true карточки должны переходить в резервный режим")
+	}
+}
+
+func TestHandlerAdminWidgetStatusAndRecheck(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:           domain.LangRU,
+		admin:          true,
+		widgetMode:     domain.WidgetModeAuto,
+		webAppVersion:  "9.6",
+		unseenFallback: true,
+	}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithWidgetsDisabled(false)
+	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	h.widgetBreaker.now = func() time.Time { return now }
+	h.widgetBreaker.record(false, true)
+
+	from := models.User{ID: 10}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &from, Text: "/widgets"},
+	})
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	text := fmt.Sprint(last.body["text"])
+	markup := fmt.Sprint(last.body["reply_markup"])
+	for _, want := range []string{widgetModeAutoName, "9.6", "UnseenFallback: <b>да</b>", "INPUT_MEDIA_WIDGET_NOT_ALLOWED", "6 ч"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("в админ-статусе /widgets отсутствует %q: %s", want, text)
+		}
+	}
+	if !strings.Contains(markup, `"callback_data":"wcheck"`) {
+		t.Fatalf("при активной паузе нужна кнопка «Проверить снова»: %s", markup)
+	}
+
+	panelMsg := &models.Message{ID: 77, Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, Text: text}
+	beforeRecheck := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{
+			ID:      "cb_recheck",
+			From:    from,
+			Data:    "wcheck",
+			Message: models.MaybeInaccessibleMessage{Message: panelMsg},
+		},
+	})
+	recheckCalls := fb.listCalls()[beforeRecheck:]
+	if h.widgetBreaker.status().Paused || users.resetAdminWidgetChecks != 1 {
+		t.Fatalf("кнопка «Проверить снова» должна сбросить паузу и пробу: paused=%v resets=%d", h.widgetBreaker.status().Paused, users.resetAdminWidgetChecks)
+	}
+	var editedText, editedMarkup string
+	answered := false
+	for _, c := range recheckCalls {
+		if c.method == "editMessageText" {
+			editedText = fmt.Sprint(c.body["text"])
+			editedMarkup = fmt.Sprint(c.body["reply_markup"])
+		}
+		if c.method == "answerCallbackQuery" && strings.Contains(fmt.Sprint(c.body["text"]), widgetPauseResetToast) {
+			answered = true
+		}
+	}
+	if !answered || strings.Contains(editedText, "INPUT_MEDIA_WIDGET_NOT_ALLOWED") || !strings.Contains(editedText, "UnseenFallback: <b>нет</b>") || strings.Contains(editedMarkup, `"wcheck"`) {
+		t.Fatalf("после сброса статус должен обновиться без паузы и кнопки wcheck: answered=%v text=%q markup=%q", answered, editedText, editedMarkup)
 	}
 }
