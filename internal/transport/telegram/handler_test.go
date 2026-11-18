@@ -3347,13 +3347,17 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 
 	users.useWidget = false
 	oldCalls := sendBack()
+	ruMsg := tr(domain.LangRU)
+	oldMarkup := fmt.Sprint(oldCalls[1].body["reply_markup"])
 	if len(oldCalls) != 2 || oldCalls[0].method != "setChatMenuButton" || oldCalls[1].method != "sendMessage" ||
 		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "mode=nearby") ||
 		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "lang=ru") ||
-		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), fmt.Sprintf(`"text":%q`, tr(domain.LangRU).btnMenuMap)) ||
-		strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "🗺") ||
-		!strings.Contains(fmt.Sprint(oldCalls[1].body["reply_markup"]), `"request_location":true`) {
-		t.Fatalf("клиент без виджетов должен получить MenuButtonWebApp без эмодзи и сохранить RequestLocation в меню: %+v", oldCalls)
+		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), fmt.Sprintf(`"text":%q`, ruMsg.btnMenuMap)) ||
+		strings.Contains(oldMarkup, ruMsg.btnNearby) ||
+		strings.Contains(oldMarkup, `"request_location":true`) ||
+		!strings.Contains(oldMarkup, ruMsg.btnAdd) ||
+		!strings.Contains(oldMarkup, ruMsg.btnProfile) {
+		t.Fatalf("клиент без виджетов должен получить MenuButtonWebApp и меню без дубля кнопки рядом: %+v", oldCalls)
 	}
 
 	repeatCalls := sendBack()
@@ -3383,16 +3387,47 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		CallbackQuery: &models.CallbackQuery{ID: "cb_lang", From: models.User{ID: 10}, Data: "lang:en"},
 	})
 	langCalls := fb.listCalls()[beforeLang:]
+	enMsg := tr(domain.LangEN)
 	hasEnMenu := false
+	hasEnReplyWithoutNearby := false
 	for _, c := range langCalls {
 		if c.method == "setChatMenuButton" &&
 			strings.Contains(fmt.Sprint(c.body["menu_button"]), "lang=en") &&
-			strings.Contains(fmt.Sprint(c.body["menu_button"]), fmt.Sprintf(`"text":%q`, tr(domain.LangEN).btnMenuMap)) {
+			strings.Contains(fmt.Sprint(c.body["menu_button"]), fmt.Sprintf(`"text":%q`, enMsg.btnMenuMap)) {
 			hasEnMenu = true
 		}
+		if c.method == "sendMessage" {
+			markup := fmt.Sprint(c.body["reply_markup"])
+			if !strings.Contains(markup, enMsg.btnNearby) &&
+				strings.Contains(markup, enMsg.btnAdd) &&
+				strings.Contains(markup, enMsg.btnProfile) {
+				hasEnReplyWithoutNearby = true
+			}
+		}
 	}
-	if !hasEnMenu {
-		t.Fatalf("смена языка должна обновить MenuButtonWebApp на lang=en: %+v", langCalls)
+	if !hasEnMenu || !hasEnReplyWithoutNearby {
+		t.Fatalf("смена языка должна обновить MenuButtonWebApp на lang=en и меню без кнопки рядом: %+v", langCalls)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/cancel",
+		},
+	})
+	beforeNearby := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "/nearby",
+		},
+	})
+	nearbyCalls := fb.listCalls()[beforeNearby:]
+	if len(nearbyCalls) != 1 || nearbyCalls[0].body["text"] != enMsg.askNearbyText ||
+		!strings.Contains(fmt.Sprint(nearbyCalls[0].body["reply_markup"]), `"request_location":true`) {
+		t.Fatalf("команда /nearby должна оставаться рабочим запасным вариантом: %+v", nearbyCalls)
 	}
 
 	users.useWidget = true
@@ -3409,5 +3444,21 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	}
 	if !hasResetMenu {
 		t.Fatalf("переключение на режим с виджетами должно сбрасывать MenuButton на default: %+v", modeCalls)
+	}
+
+	fbNoMap := newFakeBotServer(t)
+	hNoMap := New(&stubUsers{lang: domain.LangRU, useWidget: false}, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	hNoMap.Handle(t.Context(), fbNoMap.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: ruMsg.btnBackMain,
+		},
+	})
+	noMapCalls := fbNoMap.listCalls()
+	if len(noMapCalls) != 1 || noMapCalls[0].method != "sendMessage" ||
+		!strings.Contains(fmt.Sprint(noMapCalls[0].body["reply_markup"]), ruMsg.btnNearby) ||
+		!strings.Contains(fmt.Sprint(noMapCalls[0].body["reply_markup"]), `"request_location":true`) {
+		t.Fatalf("без MAP_PUBLIC_URL клиент без виджетов должен сохранять кнопку рядом в меню: %+v", noMapCalls)
 	}
 }

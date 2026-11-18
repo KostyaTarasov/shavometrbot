@@ -65,6 +65,7 @@ type mapReview struct {
 	Author string       `json:"author,omitempty"`
 	Score  domain.Score `json:"score"`
 	Text   string       `json:"text,omitempty"`
+	Mine   bool         `json:"mine,omitempty"`
 }
 
 type mapDish struct {
@@ -333,8 +334,8 @@ func handlePlaceDetail(catalog catalogSource, botUsername string, key []byte) ht
 			Saved:            saved,
 			PioneerName:      place.PioneerName,
 			YandexReviewsURL: place.YandexReviewsURL,
-			Reviews:          buildMapReviews(place.Reviews),
-			Dishes:           buildMapDishes(dishes, dishScores),
+			Reviews:          buildMapReviews(place.Reviews, viewerID),
+			Dishes:           buildMapDishes(dishes, dishScores, viewerID),
 		}, "Place temporarily unavailable")
 	}
 }
@@ -484,7 +485,7 @@ func handleAddDish(catalog catalogSource, users userSource, key []byte) http.Han
 			return
 		}
 		dishScores, _ := catalog.UserPlaceDishScores(ctx, tgUser.ID, req.PlaceID)
-		writeJSON(w, addDishResponse{DishID: dishID, Dishes: buildMapDishes(dishes, dishScores)}, "Action temporarily unavailable")
+		writeJSON(w, addDishResponse{DishID: dishID, Dishes: buildMapDishes(dishes, dishScores, tgUser.ID)}, "Action temporarily unavailable")
 	}
 }
 
@@ -518,7 +519,7 @@ func handleUpdateDishPrice(catalog catalogSource, users userSource, key []byte) 
 			return
 		}
 		myScore, _ := catalog.UserDishScore(ctx, tgUser.ID, dish.ID)
-		writeJSON(w, toMapDish(dish, myScore), "Action temporarily unavailable")
+		writeJSON(w, toMapDish(dish, myScore, tgUser.ID), "Action temporarily unavailable")
 	}
 }
 
@@ -552,7 +553,7 @@ func handleReview(catalog catalogSource, users userSource, key []byte) http.Hand
 				writeCatalogErr(w, err, "Dish not found", "Invalid request", "Action temporarily unavailable")
 				return
 			}
-			writeJSON(w, reviewResponse{Reviews: buildMapReviews(dish.Reviews)}, "Action temporarily unavailable")
+			writeJSON(w, reviewResponse{Reviews: buildMapReviews(dish.Reviews, tgUser.ID)}, "Action temporarily unavailable")
 			return
 		}
 		if _, err := catalog.SavePlaceReview(ctx, tgUser.ID, req.PlaceID, req.Text, ""); err != nil {
@@ -564,7 +565,7 @@ func handleReview(catalog catalogSource, users userSource, key []byte) http.Hand
 			writeCatalogErr(w, err, "Place not found", "Invalid request", "Action temporarily unavailable")
 			return
 		}
-		writeJSON(w, reviewResponse{Reviews: buildMapReviews(place.Reviews)}, "Action temporarily unavailable")
+		writeJSON(w, reviewResponse{Reviews: buildMapReviews(place.Reviews, tgUser.ID)}, "Action temporarily unavailable")
 	}
 }
 
@@ -671,27 +672,28 @@ func writeDishRateResponse(ctx context.Context, w http.ResponseWriter, catalog c
 	}, "Rating temporarily unavailable")
 }
 
-func buildMapReviews(reviews []domain.Review) []mapReview {
+func buildMapReviews(reviews []domain.Review, viewerID int64) []mapReview {
 	out := make([]mapReview, 0, len(reviews))
 	for _, rv := range reviews {
 		out = append(out, mapReview{
 			Author: rv.Author,
 			Score:  rv.Score,
 			Text:   rv.Text,
+			Mine:   viewerID > 0 && rv.UserID == viewerID,
 		})
 	}
 	return out
 }
 
-func buildMapDishes(dishes []domain.Dish, myScores map[int64]domain.Score) []mapDish {
+func buildMapDishes(dishes []domain.Dish, myScores map[int64]domain.Score, viewerID int64) []mapDish {
 	out := make([]mapDish, 0, len(dishes))
 	for _, d := range dishes {
-		out = append(out, toMapDish(d, myScores[d.ID]))
+		out = append(out, toMapDish(d, myScores[d.ID], viewerID))
 	}
 	return out
 }
 
-func toMapDish(d domain.Dish, myScore domain.Score) mapDish {
+func toMapDish(d domain.Dish, myScore domain.Score, viewerID int64) mapDish {
 	var price string
 	var priceUpdatedAt int64
 	if d.Price != nil {
@@ -708,7 +710,7 @@ func toMapDish(d domain.Dish, myScore domain.Score) mapDish {
 		Score:          d.Rating.Score,
 		MyScore:        myScore,
 		Count:          d.Rating.Count,
-		Reviews:        buildMapReviews(d.Reviews),
+		Reviews:        buildMapReviews(d.Reviews, viewerID),
 	}
 }
 

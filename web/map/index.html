@@ -19,11 +19,30 @@
     <p id="status" class="status" role="status"></p>
     <button id="retry-location" class="chip-action status-action" type="button" hidden></button>
     <section id="places" hidden>
-      <button id="filter" class="chip" type="button" aria-pressed="false" hidden></button>
-      <div id="stage" class="stage" hidden>
-        <div id="map" class="map" role="region"></div>
+      <div id="overview">
+        <button id="filter" class="chip" type="button" aria-pressed="false" hidden></button>
+        <div id="stage" class="stage" hidden>
+          <div id="map" class="map" role="region"></div>
+        </div>
+        <section id="list" aria-labelledby="list-title">
+          <div class="list-head">
+            <h2 id="list-title"></h2>
+            <button id="sort" class="sort-btn" type="button">
+              <svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 3v10M5 3 2.75 5.25M5 3l2.25 2.25M11 13V3M11 13l-2.25-2.25M11 13l2.25-2.25"/>
+              </svg>
+              <span id="sort-label"></span>
+            </button>
+          </div>
+          <ul id="pinned-list"></ul>
+          <div id="unpinned" class="unpinned" hidden>
+            <p id="unpinned-title" class="unpinned-title"></p>
+            <ul id="unpinned-list" class="unpinned-list"></ul>
+          </div>
+        </section>
       </div>
       <article id="selected" class="selected" aria-labelledby="place-name" hidden>
+        <button id="back-to-overview" class="back-btn" type="button" hidden></button>
         <div class="selected-head">
           <div class="selected-titles">
             <h2 id="place-name" tabindex="-1"></h2>
@@ -37,46 +56,49 @@
         <p id="place-stats" class="place-stats"></p>
         <p id="place-pioneer" class="place-pioneer" hidden></p>
         <p id="place-status" class="place-status" hidden></p>
-        <div id="place-rate-slot" class="rate-slot"></div>
-        <div class="actions">
-          <a id="google-link" class="action-google" target="_blank" rel="noreferrer"></a>
-          <a id="yandex-link" class="action-yandex" target="_blank" rel="noreferrer"></a>
+        <div id="place-tabs" class="segmented-tabs" role="tablist">
+          <button id="tab-overview" class="segmented-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-overview"></button>
+          <button id="tab-dishes" class="segmented-tab" type="button" role="tab" aria-selected="false" aria-controls="dishes-section"></button>
         </div>
-        <section id="place-reviews-slot" class="subpanel"></section>
-        <section id="dishes-section" class="subpanel">
-          <div class="subpanel-head">
-            <h3 id="dishes-title"></h3>
-            <button id="toggle-add-dish" class="chip-action" type="button"></button>
+        <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+          <div id="place-rate-slot" class="rate-slot"></div>
+          <div class="actions">
+            <a id="google-link" class="action-google" target="_blank" rel="noreferrer">
+              <svg class="action-pin action-pin-google" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+                <path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.3 4.5 8.5 4.5 8.5s4.5-5.2 4.5-8.5A4.5 4.5 0 0 0 8 1.5Zm0 6.2a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Z"/>
+              </svg>
+              <span id="google-label"></span>
+            </a>
+            <a id="yandex-link" class="action-yandex" target="_blank" rel="noreferrer">
+              <svg class="action-pin action-pin-yandex" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+                <path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.3 4.5 8.5 4.5 8.5s4.5-5.2 4.5-8.5A4.5 4.5 0 0 0 8 1.5Zm0 6.2a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Z"/>
+              </svg>
+              <span id="yandex-label"></span>
+            </a>
           </div>
-          <form id="add-dish-form" class="inline-form" hidden>
-            <input id="dish-name-input" type="text" maxlength="80" autocomplete="off" required>
-            <input id="dish-price-input" type="text" maxlength="32" inputmode="decimal" autocomplete="off">
-            <div class="inline-form-actions">
-              <button id="dish-add-submit" class="btn-save" type="submit"></button>
-              <button id="dish-add-cancel" class="btn-ghost" type="button"></button>
+          <section id="place-reviews-slot" class="subpanel"></section>
+        </div>
+        <section id="dishes-section" class="dishes-panel" role="tabpanel" aria-labelledby="tab-dishes" hidden>
+          <div id="dishes-list-view">
+            <div class="subpanel-head">
+              <h3 id="dishes-title"></h3>
+              <button id="toggle-add-dish" class="chip-action" type="button"></button>
             </div>
-            <p id="add-dish-feedback" class="form-feedback" role="status"></p>
-          </form>
-          <p id="dishes-empty" class="muted-note" hidden></p>
-          <ul id="dishes-list" class="dishes-list"></ul>
+            <form id="add-dish-form" class="inline-form" hidden>
+              <input id="dish-name-input" type="text" maxlength="80" autocomplete="off" required>
+              <input id="dish-price-input" type="text" maxlength="32" inputmode="decimal" autocomplete="off">
+              <div class="inline-form-actions">
+                <button id="dish-add-submit" class="btn-save" type="submit"></button>
+                <button id="dish-add-cancel" class="btn-ghost" type="button"></button>
+              </div>
+              <p id="add-dish-feedback" class="form-feedback" role="status"></p>
+            </form>
+            <p id="dishes-empty" class="muted-note" hidden></p>
+            <ul id="dishes-list" class="dishes-list"></ul>
+          </div>
+          <div id="dish-subview" class="dish-subview" hidden></div>
         </section>
       </article>
-      <section id="list" aria-labelledby="list-title">
-        <div class="list-head">
-          <h2 id="list-title"></h2>
-          <button id="sort" class="sort-btn" type="button">
-            <svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 3v10M5 3 2.75 5.25M5 3l2.25 2.25M11 13V3M11 13l-2.25-2.25M11 13l2.25-2.25"/>
-            </svg>
-            <span id="sort-label"></span>
-          </button>
-        </div>
-        <ul id="pinned-list"></ul>
-        <div id="unpinned" class="unpinned" hidden>
-          <p id="unpinned-title" class="unpinned-title"></p>
-          <ul id="unpinned-list" class="unpinned-list"></ul>
-        </div>
-      </section>
       <p id="osm-attr" class="attribution">© <a id="osm-license" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, ODbL</p>
     </section>
   </main>

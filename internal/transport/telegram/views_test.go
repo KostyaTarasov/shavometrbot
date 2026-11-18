@@ -214,6 +214,26 @@ func TestLangViewAndMenu(t *testing.T) {
 	}
 }
 
+func TestMainMenuFor(t *testing.T) {
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		msg := tr(lang)
+		withNearby := mainMenuFor(lang, true)
+		if len(withNearby.Keyboard) != 2 || len(withNearby.Keyboard[0]) != 1 ||
+			withNearby.Keyboard[0][0].Text != msg.btnNearby || !withNearby.Keyboard[0][0].RequestLocation ||
+			len(withNearby.Keyboard[1]) != 2 || withNearby.Keyboard[1][0].Text != msg.btnAdd || withNearby.Keyboard[1][1].Text != msg.btnProfile ||
+			!withNearby.ResizeKeyboard || !withNearby.IsPersistent || withNearby.InputFieldPlaceholder == "" {
+			t.Fatalf("%s: неожиданное меню с кнопкой рядом: %+v", lang, withNearby)
+		}
+
+		withoutNearby := mainMenuFor(lang, false)
+		if len(withoutNearby.Keyboard) != 1 || len(withoutNearby.Keyboard[0]) != 2 ||
+			withoutNearby.Keyboard[0][0].Text != msg.btnAdd || withoutNearby.Keyboard[0][1].Text != msg.btnProfile ||
+			!withoutNearby.ResizeKeyboard || !withoutNearby.IsPersistent || withoutNearby.InputFieldPlaceholder == "" {
+			t.Fatalf("%s: неожиданное меню без кнопки рядом: %+v", lang, withoutNearby)
+		}
+	}
+}
+
 func TestSearchView(t *testing.T) {
 	empty := searchViews(domain.LangRU, "<b>Мимино</b>", nil, nil)[0]
 	if strings.Contains(empty.text, "<b>Мимино</b>") || !strings.Contains(empty.text, "&lt;b&gt;Мимино&lt;/b&gt;") {

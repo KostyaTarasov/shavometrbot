@@ -142,19 +142,31 @@ func (c *catalogFixture) DeleteDishRating(_ context.Context, userID, dishID int6
 	return c.deleteErr
 }
 
-func (c *catalogFixture) SavePlaceReview(_ context.Context, _, _ int64, review, _ string) (bool, error) {
+func upsertFixtureReview(reviews []domain.Review, userID int64, text string) []domain.Review {
+	for i := range reviews {
+		if reviews[i].UserID == userID {
+			reviews[i].Text = text
+			return reviews
+		}
+	}
+	return append(reviews, domain.Review{UserID: userID, Score: 50, Text: text})
+}
+
+func (c *catalogFixture) SavePlaceReview(_ context.Context, userID, _ int64, review, _ string) (bool, error) {
 	if c.actionErr != nil {
 		return false, c.actionErr
 	}
 	c.reviewText = review
+	c.place.Reviews = upsertFixtureReview(c.place.Reviews, userID, review)
 	return false, nil
 }
 
-func (c *catalogFixture) SaveDishReview(_ context.Context, _, _ int64, review, _ string) (bool, error) {
+func (c *catalogFixture) SaveDishReview(_ context.Context, userID, _ int64, review, _ string) (bool, error) {
 	if c.actionErr != nil {
 		return false, c.actionErr
 	}
 	c.reviewText = review
+	c.dish.Reviews = upsertFixtureReview(c.dish.Reviews, userID, review)
 	return false, nil
 }
 
@@ -652,4 +664,163 @@ func TestNearbyPlacesEndpoint(t *testing.T) {
 	if resp.City != "Тбилиси" || len(resp.Places) < 2 || resp.Places[0].ID != 1 || resp.Places[0].MyScore != 45 || resp.Places[0].Distance == nil || *resp.Places[0].Distance != 0 {
 		t.Fatalf("неожиданный ответ POST /api/nearby: %+v", resp)
 	}
+}
+
+func assertReviewMineJSON(t *testing.T, reviews []map[string]any, wantMine []bool) {
+	t.Helper()
+	if len(reviews) != len(wantMine) {
+		t.Fatalf("review count=%d want=%d (%+v)", len(reviews), len(wantMine), reviews)
+	}
+	for i, rv := range reviews {
+		if _, hasUserID := rv["user_id"]; hasUserID {
+			t.Fatalf("review %d must not expose user_id: %+v", i, rv)
+		}
+		val, hasMine := rv["mine"]
+		if wantMine[i] {
+			if !hasMine || val != true {
+				t.Fatalf("review %d expected mine:true, got %+v", i, rv)
+			}
+		} else if hasMine {
+			t.Fatalf("review %d expected omitted mine, got %+v", i, rv)
+		}
+	}
+}
+
+func TestReviewMineFlag(t *testing.T) {
+	const token = "123:fixture"
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	now := time.Now()
+	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, now)
+	placeReviews := []domain.Review{
+		{UserID: 42, Author: "Костя", Score: 50, Text: "Мой отзыв"},
+		{UserID: 99, Author: "Анна", Score: 45, Text: "Чужой отзыв"},
+		{UserID: 0, Author: "Аноним", Score: 40, Text: "Без id"},
+	}
+	dishReviews := []domain.Review{
+		{UserID: 99, Author: "Анна", Score: 44, Text: "Чужое блюдо"},
+		{UserID: 42, Author: "Костя", Score: 48, Text: "Моё блюдо"},
+	}
+	cat := &catalogFixture{
+		place: domain.Place{
+			ID:      10,
+			Name:    "Шаурма №1",
+			Rating:  domain.Rating{Score: 46, Count: 3},
+			Reviews: placeReviews,
+		},
+		dishes: []domain.Dish{
+			{
+				ID:      5,
+				Name:    "Классическая",
+				Rating:  domain.Rating{Score: 47, Count: 2},
+				Reviews: dishReviews,
+			},
+		},
+		dish: domain.Dish{
+			ID:      5,
+			Name:    "Классическая",
+			Rating:  domain.Rating{Score: 47, Count: 2},
+			Reviews: dishReviews,
+		},
+	}
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+
+	t.Run("GET /api/place authenticated", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/place?id=10", nil)
+		req.Header.Set("X-Telegram-Init-Data", valid)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+		}
+		var raw struct {
+			Reviews []map[string]any `json:"reviews"`
+			Dishes  []struct {
+				Reviews []map[string]any `json:"reviews"`
+			} `json:"dishes"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+			t.Fatal(err)
+		}
+		assertReviewMineJSON(t, raw.Reviews, []bool{true, false, false})
+		if len(raw.Dishes) != 1 {
+			t.Fatalf("dishes=%d want 1", len(raw.Dishes))
+		}
+		assertReviewMineJSON(t, raw.Dishes[0].Reviews, []bool{false, true})
+	})
+
+	t.Run("GET /api/place unauthenticated", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/place?id=10", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+		}
+		var raw struct {
+			Reviews []map[string]any `json:"reviews"`
+			Dishes  []struct {
+				Reviews []map[string]any `json:"reviews"`
+			} `json:"dishes"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+			t.Fatal(err)
+		}
+		assertReviewMineJSON(t, raw.Reviews, []bool{false, false, false})
+		if len(raw.Dishes) != 1 {
+			t.Fatalf("dishes=%d want 1", len(raw.Dishes))
+		}
+		assertReviewMineJSON(t, raw.Dishes[0].Reviews, []bool{false, false})
+	})
+
+	t.Run("POST /api/review place and dish", func(t *testing.T) {
+		cases := []struct {
+			name     string
+			body     string
+			wantText string
+			wantMine []bool
+		}{
+			{
+				name:     "place review",
+				body:     `{"place_id":10,"text":"Обновлённый отзыв"}`,
+				wantText: "Обновлённый отзыв",
+				wantMine: []bool{true, false, false},
+			},
+			{
+				name:     "dish review",
+				body:     `{"dish_id":5,"text":"Обновлённое блюдо"}`,
+				wantText: "Обновлённое блюдо",
+				wantMine: []bool{false, true},
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				req := httptest.NewRequest("POST", "/api/review", strings.NewReader(tc.body))
+				req.Header.Set("X-Telegram-Init-Data", valid)
+				rec := httptest.NewRecorder()
+				handler.ServeHTTP(rec, req)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+				}
+				var raw struct {
+					Reviews []map[string]any `json:"reviews"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+					t.Fatal(err)
+				}
+				assertReviewMineJSON(t, raw.Reviews, tc.wantMine)
+				var resp reviewResponse
+				if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+					t.Fatal(err)
+				}
+				found := false
+				for _, rv := range resp.Reviews {
+					if rv.Mine && rv.Text == tc.wantText {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatalf("expected viewer review with text %q and mine=true, got %+v", tc.wantText, resp.Reviews)
+				}
+			})
+		}
+	})
 }

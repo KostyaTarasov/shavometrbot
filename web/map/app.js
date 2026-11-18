@@ -18,6 +18,8 @@
   const text = {
     ru: {
       title: 'Шаурма на карте', placeTitle: 'Карточка заведения',
+      backToMap: '← К карте и списку', tabOverview: 'О заведении', tabDishes: 'Блюда',
+      allDishes: '← Все блюда',
       sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По числу оценок',
       onlyConfirmed: 'Только с шаурмой в меню', list: 'Список заведений',
       listWithUnpinned: 'Список заведений ({total} · {unpinned} без метки)',
@@ -26,7 +28,7 @@
       noPinNote: 'Точка на карте не указана.',
       loading: 'Загружаю…', mapLoading: 'Загружаю карту…',
       locating: 'Определяю геопозицию…',
-      locationDenied: 'Не удалось получить геопозицию. Разреши доступ к геолокации или выбери город в боте.',
+      locationDenied: 'Не удалось получить геопозицию. Разреши доступ к геолокации, выбери город или отправь /nearby в боте.',
       retryLocation: 'Повторить',
       mapError: 'Карта не загрузилась. Заведения и оценки доступны ниже.',
       here: 'Ты здесь',
@@ -42,9 +44,9 @@
       pioneer: 'Первооткрыватель: {name}',
       saveWant: '☆ Хочу сходить', saveFav: '☆ В избранное', saved: '★ Сохранено',
       ratePlace: 'Оценка заведения', rateDish: 'Оценка блюда',
-      myRating: 'Твоя оценка: ★ {score}', draftHint: 'Выбери на дуге и нажми «Сохранить»',
-      unsavedDraft: 'Новая оценка: ★ {score}',
-      saveScore: 'Сохранить', updateScore: 'Обновить', deleteScore: 'Удалить',
+      myRatingShort: 'Моя оценка', myRatingCompact: 'Моя: {score}',
+      draftHint: 'Потяни ползунок', wasScore: 'Было ★ {score}',
+      saveScore: 'Сохранить', deleteScore: 'Удалить',
       saving: 'Сохраняю…', ratingSaved: '✓ Сохранено',
       deleting: 'Удаляю…', ratingDeleted: '✓ Оценка удалена',
       rateAuth: 'Сессия устарела. Открой панель заново из бота.',
@@ -54,7 +56,8 @@
       rateUnavailable: 'Не удалось выполнить запрос. Попробуй ещё раз.',
       reviewsTitle: 'Отзывы', reviewsEmpty: 'Пока нет текстовых отзывов.',
       reviewPlaceholder: 'Короткий отзыв (до 300 символов)…',
-      reviewSave: 'Сохранить отзыв', reviewSaved: '✓ Отзыв сохранён',
+      reviewSave: 'Сохранить', reviewSaved: '✓ Отзыв сохранён',
+      editReview: 'Редактировать', writeReview: '+ Написать отзыв',
       reviewNeedScore: 'Поставь оценку выше, чтобы добавить текстовый отзыв.',
       dishesTitle: 'Блюда', dishesEmpty: 'Блюд пока нет — добавь первое.',
       addDishBtn: '+ Добавить блюдо', dishNamePh: 'Название блюда (напр. Классическая)',
@@ -62,10 +65,12 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaArc: 'Шкала оценки от 1.0 до 5.0',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
+      backToMap: '← Back to map', tabOverview: 'Overview', tabDishes: 'Dishes',
+      allDishes: '← All dishes',
       sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By rating count',
       onlyConfirmed: 'Only with shawarma on the menu', list: 'List of places',
       listWithUnpinned: 'List of places ({total} · {unpinned} without a pin)',
@@ -74,7 +79,7 @@
       noPinNote: 'No map pin set yet.',
       loading: 'Loading…', mapLoading: 'Loading the map…',
       locating: 'Getting your location…',
-      locationDenied: 'Could not get your location. Allow location access or choose a city in the bot.',
+      locationDenied: 'Could not get your location. Allow location access, choose a city, or send /nearby in the bot.',
       retryLocation: 'Retry',
       mapError: 'Map could not load. Places and rating controls stay available below.',
       here: 'You are here',
@@ -90,9 +95,9 @@
       pioneer: 'Pioneer: {name}',
       saveWant: '☆ Want to go', saveFav: '☆ Favorite', saved: '★ Saved',
       ratePlace: 'Rate this place', rateDish: 'Rate this dish',
-      myRating: 'My rating: ★ {score}', draftHint: 'Drag the arc and tap Save',
-      unsavedDraft: 'Selected: ★ {score}',
-      saveScore: 'Save', updateScore: 'Update', deleteScore: 'Delete',
+      myRatingShort: 'My rating', myRatingCompact: 'Mine: {score}',
+      draftHint: 'Drag to adjust', wasScore: 'Was ★ {score}',
+      saveScore: 'Save', deleteScore: 'Delete',
       saving: 'Saving…', ratingSaved: '✓ Saved',
       deleting: 'Removing…', ratingDeleted: '✓ Rating removed',
       rateAuth: 'Session expired. Reopen the panel from the bot.',
@@ -102,7 +107,8 @@
       rateUnavailable: 'Request failed. Try again.',
       reviewsTitle: 'Reviews', reviewsEmpty: 'No text reviews yet.',
       reviewPlaceholder: 'Short review (up to 300 chars)…',
-      reviewSave: 'Save review', reviewSaved: '✓ Review saved',
+      reviewSave: 'Save', reviewSaved: '✓ Review saved',
+      editReview: 'Edit', writeReview: '+ Write review',
       reviewNeedScore: 'Save a score above to write a text review.',
       dishesTitle: 'Dishes', dishesEmpty: 'No dishes yet — add the first one.',
       addDishBtn: '+ Add dish', dishNamePh: 'Dish name (e.g. Classic)',
@@ -110,10 +116,12 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaArc: 'Rating slider from 1.0 to 5.0',
+      ariaSlider: 'Rating slider from 1.0 to 5.0',
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
+      backToMap: '← რუკაზე დაბრუნება', tabOverview: 'ობიექტი', tabDishes: 'კერძები',
+      allDishes: '← ყველა კერძი',
       sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებების რაოდენობით',
       onlyConfirmed: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       listWithUnpinned: 'ობიექტების სია ({total} · {unpinned} ნიშნულის გარეშე)',
@@ -122,7 +130,7 @@
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
       loading: 'იტვირთება…', mapLoading: 'რუკა იტვირთება…',
       locating: 'მდებარეობის დადგენა…',
-      locationDenied: 'მდებარეობის მიღება ვერ მოხერხდა. დაუშვი წვდომა ან აირჩიე ქალაქი ბოტში.',
+      locationDenied: 'მდებარეობის მიღება ვერ მოხერხდა. დაუშვი წვდომა, აირჩიე ქალაქი ან გაგზავნე /nearby ბოტში.',
       retryLocation: 'თავიდან',
       mapError: 'რუკა ვერ ჩაიტვირთა. ობიექტები და შეფასება ქვემოთაა.',
       here: 'შენ აქ ხარ',
@@ -138,9 +146,9 @@
       pioneer: 'პირველაღმომჩენი: {name}',
       saveWant: '☆ წასვლა მინდა', saveFav: '☆ რჩეულებში', saved: '★ შენახულია',
       ratePlace: 'ობიექტის შეფასება', rateDish: 'კერძის შეფასება',
-      myRating: 'ჩემი შეფასება: ★ {score}', draftHint: 'აირჩიე რკალზე და დააჭირე შენახვას',
-      unsavedDraft: 'არჩეული: ★ {score}',
-      saveScore: 'შენახვა', updateScore: 'განახლება', deleteScore: 'წაშლა',
+      myRatingShort: 'ჩემი შეფასება', myRatingCompact: 'ჩემი: {score}',
+      draftHint: 'გადაწიე სლაიდერი', wasScore: 'იყო ★ {score}',
+      saveScore: 'შენახვა', deleteScore: 'წაშლა',
       saving: 'ინახება…', ratingSaved: '✓ შენახულია',
       deleting: 'იშლება…', ratingDeleted: '✓ შეფასება წაიშალა',
       rateAuth: 'სესია ამოიწურა. გახსენი პანელი თავიდან ბოტიდან.',
@@ -150,7 +158,8 @@
       rateUnavailable: 'მოთხოვნა ვერ შესრულდა. სცადე ისევ.',
       reviewsTitle: 'მიმოხილვები', reviewsEmpty: 'ტექსტური მიმოხილვა ჯერ არ არის.',
       reviewPlaceholder: 'მოკლე მიმოხილვა (300 სიმბოლომდე)…',
-      reviewSave: 'მიმოხილვის შენახვა', reviewSaved: '✓ მიმოხილვა შენახულია',
+      reviewSave: 'შენახვა', reviewSaved: '✓ მიმოხილვა შენახულია',
+      editReview: 'რედაქტირება', writeReview: '+ მიმოხილვის დაწერა',
       reviewNeedScore: 'ჯერ დააყენე შეფასება, რომ დაწერო მიმოხილვა.',
       dishesTitle: 'კერძები', dishesEmpty: 'კერძები ჯერ არ არის — დაამატე პირველი.',
       addDishBtn: '+ კერძის დამატება', dishNamePh: 'კერძის სახელი',
@@ -158,7 +167,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaArc: 'შეფასების შკალა 1.0-დან 5.0-მდე',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე',
     },
   }[lang]
 
@@ -169,10 +178,6 @@
     ? countFmt.format(m) + ' ' + text.metres
     : kmFmt.format(m / 1000) + ' ' + text.kilometres
   const svgNS = 'http://www.w3.org/2000/svg'
-  const ARC_CX = 120
-  const ARC_CY = 120
-  const ARC_R = 96
-  const ARC_LEN = Math.PI * ARC_R
 
   const status = $('status')
   const retryLocationBtn = $('retry-location')
@@ -186,13 +191,19 @@
   let map
   let position
   let userCoords = null
+  let locationPromise = null
+  let mapBoundPlaces = []
+  let nearbyBoundsFitted = false
   let catalogCity = ''
-  let chosen
-  let chosenDetail
+  let chosen = null
+  let chosenDetail = null
+  let viewMode = singlePlaceID ? 'place' : 'overview'
+  let activeTab = initialDishID > 0 ? 'dishes' : 'overview'
+  let savedScrollY = 0
   let activeDishID = initialDishID
   let detailSeq = 0
-  let placeArcPlaceID = 0
-  let placeArcCtrl = null
+  let placeRaterPlaceID = 0
+  let placeRaterCtrl = null
   let dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
   let pinnedPlaces = []
   let unpinnedPlaces = []
@@ -212,8 +223,11 @@
   document.title = singlePlaceID ? text.placeTitle : text.title
   $('title').textContent = singlePlaceID ? text.placeTitle : text.title
   $('map').setAttribute('aria-label', text.title)
-  $('google-link').textContent = text.google
-  $('yandex-link').textContent = text.yandex
+  $('back-to-overview').textContent = text.backToMap
+  $('tab-overview').textContent = text.tabOverview
+  $('tab-dishes').textContent = text.tabDishes
+  $('google-label').textContent = text.google
+  $('yandex-label').textContent = text.yandex
   for (const labelText of [text.saveWant, text.saveFav, text.saved]) {
     const span = document.createElement('span')
     span.textContent = labelText
@@ -226,8 +240,53 @@
   $('dish-add-submit').textContent = text.dishAddSubmit
   $('dish-add-cancel').textContent = text.cancel
   retryLocationBtn.textContent = text.retryLocation
-  retryLocationBtn.addEventListener('click', () => loadPlaces())
+  retryLocationBtn.addEventListener('click', () => {
+    locationPromise = null
+    loadPlaces()
+  })
   filter.textContent = text.onlyConfirmed
+
+  function setActiveTab(tab) {
+    activeTab = tab === 'dishes' ? 'dishes' : 'overview'
+    const isDishes = activeTab === 'dishes'
+    $('tab-overview').setAttribute('aria-selected', String(!isDishes))
+    $('tab-overview').tabIndex = isDishes ? -1 : 0
+    $('tab-dishes').setAttribute('aria-selected', String(isDishes))
+    $('tab-dishes').tabIndex = isDishes ? 0 : -1
+    $('panel-overview').hidden = isDishes
+    $('dishes-section').hidden = !isDishes
+  }
+
+  $('tab-overview').addEventListener('click', () => setActiveTab('overview'))
+  $('tab-dishes').addEventListener('click', () => setActiveTab('dishes'))
+  $('place-tabs').addEventListener('keydown', event => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault()
+      const next = activeTab === 'overview' ? 'dishes' : 'overview'
+      setActiveTab(next)
+      $(next === 'dishes' ? 'tab-dishes' : 'tab-overview').focus()
+    }
+  })
+
+  function openOverview() {
+    if (singlePlaceID) return
+    viewMode = 'overview'
+    chosen = null
+    chosenDetail = null
+    activeDishID = 0
+    placeRaterPlaceID = 0
+    placeRaterCtrl = null
+    $('selected').hidden = true
+    $('overview').hidden = false
+    for (const [, ref] of placeRefs) {
+      ref.listButton.setAttribute('aria-pressed', 'false')
+      if (ref.pin) ref.pin.setAttribute('aria-pressed', 'false')
+    }
+    window.scrollTo(0, savedScrollY)
+    map?.resize()
+  }
+
+  $('back-to-overview').addEventListener('click', openOverview)
 
   function connectTelegram() {
     const app = telegram()
@@ -241,7 +300,7 @@
     app.onEvent?.('themeChanged', syncTheme)
     app.ready?.()
     app.expand?.()
-    if (chosen) renderSelectedCard()
+    if (chosen && viewMode === 'place') renderSelectedCard()
   }
 
   if (telegram()) connectTelegram()
@@ -338,205 +397,169 @@
     return ({ 400: text.actionInvalid, 401: text.rateAuth, 404: text.rateMissing, 410: text.expired, 429: text.rateLimit })[err?.status] || fallback
   }
 
-  function createArcRater({ container, title, savedScore = 0, presets = [25, 37, 47], initialFeedback = null, onSave, onDelete }) {
+  function createRater({ container, title, savedScore = 0, initialFeedback = null, onSave, onDelete }) {
     container.textContent = ''
     let confirmed = Number.isInteger(savedScore) && savedScore >= 10 && savedScore <= 50 ? savedScore : 0
     let draft = confirmed || 40
     let busy = false
+    let flash = initialFeedback?.msg ? { msg: initialFeedback.msg, state: initialFeedback.state || '' } : null
 
     const head = document.createElement('div')
     head.className = 'rate-head'
     const label = document.createElement('span')
     label.className = 'rate-label'
     label.textContent = title
-    const feedback = document.createElement('span')
-    feedback.className = 'rate-feedback'
-    feedback.setAttribute('role', 'status')
-    if (initialFeedback?.msg) setFeedback(feedback, initialFeedback.msg, initialFeedback.state || '')
-    head.append(label, feedback)
+
+    const deleteBtn = document.createElement('button')
+    deleteBtn.type = 'button'
+    deleteBtn.className = 'btn-rate-delete'
+    deleteBtn.setAttribute('aria-label', text.deleteScore)
+    const trashSvg = svgEl('svg', {
+      width: 16,
+      height: 16,
+      viewBox: '0 0 16 16',
+      'aria-hidden': 'true',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 1.5,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    })
+    trashSvg.append(svgEl('path', {
+      d: 'M2.5 4.5h11M6 2.5h4M5 4.5v8.5a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4.5M6.75 7.25v4M9.25 7.25v4',
+    }))
+    deleteBtn.append(trashSvg)
+    head.append(label, deleteBtn)
 
     const wrap = document.createElement('div')
-    wrap.className = 'arc-rater'
-
-    const gauge = document.createElement('div')
-    gauge.className = 'arc-gauge'
-
-    const arcPathD = `M ${ARC_CX - ARC_R} ${ARC_CY} A ${ARC_R} ${ARC_R} 0 0 1 ${ARC_CX + ARC_R} ${ARC_CY}`
-    const svg = svgEl('svg', {
-      class: 'arc-svg',
-      viewBox: '0 0 240 138',
-      role: 'slider',
-      tabindex: '0',
-      'aria-label': title || text.ariaArc,
-      'aria-valuemin': '1',
-      'aria-valuemax': '5',
-      'aria-valuenow': (draft / 10).toFixed(1),
-    })
-
-    const track = svgEl('path', { class: 'arc-track', d: arcPathD })
-    const fill = svgEl('path', {
-      class: 'arc-fill',
-      d: arcPathD,
-      'stroke-dasharray': ARC_LEN.toFixed(2),
-      'stroke-dashoffset': ARC_LEN.toFixed(2),
-    })
-    svg.append(track, fill)
-
-    for (let whole = 10; whole <= 50; whole += 10) {
-      const ratio = (whole - 10) / 40
-      const angle = Math.PI * (1 - ratio)
-      const cos = Math.cos(angle)
-      const sin = Math.sin(angle)
-      svg.append(svgEl('line', {
-        class: 'arc-tick',
-        x1: (ARC_CX + (ARC_R - 12) * cos).toFixed(1),
-        y1: (ARC_CY - (ARC_R - 12) * sin).toFixed(1),
-        x2: (ARC_CX + (ARC_R - 5) * cos).toFixed(1),
-        y2: (ARC_CY - (ARC_R - 5) * sin).toFixed(1),
-      }))
-      const tickLabel = svgEl('text', {
-        class: 'arc-tick-label',
-        x: (ARC_CX + (ARC_R - 22) * cos).toFixed(1),
-        y: (ARC_CY - (ARC_R - 22) * sin + 3).toFixed(1),
-      })
-      tickLabel.textContent = String(whole / 10)
-      svg.append(tickLabel)
-    }
-
-    const thumb = svgEl('circle', { class: 'arc-thumb', cx: ARC_CX, cy: ARC_CY - ARC_R, r: 10 })
-    svg.append(thumb)
+    wrap.className = 'rater'
 
     const readout = document.createElement('div')
-    readout.className = 'arc-readout'
+    readout.className = 'rater-readout'
     const valueEl = document.createElement('div')
-    valueEl.className = 'arc-value'
+    valueEl.className = 'rater-value'
     const statusEl = document.createElement('div')
-    statusEl.className = 'arc-status'
+    statusEl.className = 'rater-status'
+    statusEl.setAttribute('role', 'status')
     readout.append(valueEl, statusEl)
 
-    gauge.append(svg, readout)
+    const track = document.createElement('div')
+    track.className = 'rater-track'
+    track.setAttribute('role', 'slider')
+    track.tabIndex = 0
+    track.setAttribute('aria-label', title || text.ariaSlider)
+    track.setAttribute('aria-valuemin', '1')
+    track.setAttribute('aria-valuemax', '5')
+    track.setAttribute('aria-valuenow', (draft / 10).toFixed(1))
 
-    const stepRow = document.createElement('div')
-    stepRow.className = 'arc-step-row'
-    const minusBtn = document.createElement('button')
-    minusBtn.type = 'button'
-    minusBtn.className = 'arc-stepper'
-    minusBtn.textContent = '−0.1'
-    const presetRow = document.createElement('div')
-    presetRow.className = 'arc-presets'
-    const presetButtons = presets.map(scoreVal => {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'arc-preset'
-      btn.dataset.score = String(scoreVal)
-      btn.textContent = '★ ' + scoreFmt.format(scoreVal / 10)
-      btn.setAttribute('aria-pressed', 'false')
-      btn.addEventListener('click', () => {
-        if (busy) return
-        setDraft(scoreVal, true)
-      })
-      presetRow.append(btn)
-      return btn
-    })
-    const plusBtn = document.createElement('button')
-    plusBtn.type = 'button'
-    plusBtn.className = 'arc-stepper'
-    plusBtn.textContent = '+0.1'
-    stepRow.append(minusBtn, presetRow, plusBtn)
+    const rail = document.createElement('div')
+    rail.className = 'rater-rail'
+    const fill = document.createElement('div')
+    fill.className = 'rater-fill'
+    const thumb = document.createElement('div')
+    thumb.className = 'rater-thumb'
+    rail.append(fill, thumb)
+    track.append(rail)
+
+    const scale = document.createElement('div')
+    scale.className = 'rater-scale'
+    scale.setAttribute('aria-hidden', 'true')
+    for (let n = 1; n <= 5; n++) {
+      const tick = document.createElement('span')
+      tick.textContent = String(n)
+      scale.append(tick)
+    }
 
     const actionRow = document.createElement('div')
-    actionRow.className = 'arc-actions'
+    actionRow.className = 'rater-actions'
     const saveBtn = document.createElement('button')
     saveBtn.type = 'button'
     saveBtn.className = 'btn-save'
-    const deleteBtn = document.createElement('button')
-    deleteBtn.type = 'button'
-    deleteBtn.className = 'btn-delete'
-    deleteBtn.textContent = text.deleteScore
-    actionRow.append(saveBtn, deleteBtn)
+    saveBtn.textContent = text.saveScore
+    actionRow.append(saveBtn)
 
-    wrap.append(gauge, stepRow, actionRow)
+    wrap.append(readout, track, scale, actionRow)
     container.append(head, wrap)
 
-    function renderArc() {
+    function render() {
       const clamped = Math.max(10, Math.min(50, draft))
-      const ratio = (clamped - 10) / 40
-      const angle = Math.PI * (1 - ratio)
-      const tx = ARC_CX + ARC_R * Math.cos(angle)
-      const ty = ARC_CY - ARC_R * Math.sin(angle)
-      fill.setAttribute('stroke-dashoffset', (ARC_LEN * (1 - ratio)).toFixed(2))
-      thumb.setAttribute('cx', tx.toFixed(1))
-      thumb.setAttribute('cy', ty.toFixed(1))
-      svg.setAttribute('aria-valuenow', (clamped / 10).toFixed(1))
+      const pct = ((clamped - 10) / 40) * 100
+      fill.style.width = pct + '%'
+      thumb.style.left = pct + '%'
+      track.setAttribute('aria-valuenow', (clamped / 10).toFixed(1))
 
       const formatted = scoreFmt.format(clamped / 10)
       valueEl.textContent = '★ ' + formatted
-      if (confirmed > 0 && confirmed === clamped) {
-        statusEl.textContent = text.myRating.replace('{score}', scoreFmt.format(confirmed / 10))
-      } else if (confirmed > 0) {
-        statusEl.textContent = text.unsavedDraft.replace('{score}', formatted)
+      if (flash?.msg) {
+        setFeedback(statusEl, flash.msg, flash.state)
+      } else if (confirmed === 0) {
+        setFeedback(statusEl, text.draftHint)
+      } else if (clamped === confirmed) {
+        setFeedback(statusEl, text.myRatingShort)
       } else {
-        statusEl.textContent = text.draftHint
+        setFeedback(statusEl, text.wasScore.replace('{score}', scoreFmt.format(confirmed / 10)))
       }
-      saveBtn.textContent = confirmed > 0 ? text.updateScore : text.saveScore
-      deleteBtn.hidden = confirmed === 0
-      minusBtn.disabled = busy || clamped <= 10
-      plusBtn.disabled = busy || clamped >= 50
+
+      if (confirmed === 0) {
+        deleteBtn.dataset.hidden = 'true'
+        deleteBtn.disabled = true
+        deleteBtn.tabIndex = -1
+      } else {
+        delete deleteBtn.dataset.hidden
+        deleteBtn.disabled = busy
+        deleteBtn.tabIndex = 0
+      }
       saveBtn.disabled = busy
-      deleteBtn.disabled = busy
-      for (const btn of presetButtons) {
-        const val = Number(btn.dataset.score)
-        btn.setAttribute('aria-pressed', String(val === clamped))
-        btn.disabled = busy
-      }
     }
 
     function setDraft(next, emitHaptic) {
       const clamped = Math.max(10, Math.min(50, Math.round(next)))
       if (clamped !== draft) {
         draft = clamped
+        flash = null
         if (emitHaptic) haptic()
       }
-      renderArc()
+      render()
     }
 
-    function scoreFromPointer(event) {
-      const rect = svg.getBoundingClientRect()
-      if (!rect || !rect.width || !rect.height) return draft
-      const x = ((event.clientX - rect.left) / rect.width) * 240
-      const y = ((event.clientY - rect.top) / rect.height) * 138
-      const angle = Math.atan2(ARC_CY - y, x - ARC_CX)
-      let ratio
-      if (angle >= 0) {
-        ratio = 1 - Math.min(Math.PI, Math.max(0, angle)) / Math.PI
-      } else {
-        ratio = x >= ARC_CX ? 1 : 0
-      }
+    function scoreFromClientX(clientX) {
+      const rect = rail.getBoundingClientRect()
+      if (!rect || !rect.width) return draft
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
       return 10 + Math.round(ratio * 40)
     }
 
     let dragging = false
-    svg.addEventListener('pointerdown', event => {
+    let grabOffset = 0
+    track.addEventListener('pointerdown', event => {
       if (busy) return
+      const rect = rail.getBoundingClientRect()
+      if (rect && rect.width) {
+        const thumbX = rect.left + ((draft - 10) / 40) * rect.width
+        grabOffset = Math.abs(event.clientX - thumbX) <= 22 ? event.clientX - thumbX : 0
+      } else {
+        grabOffset = 0
+      }
       dragging = true
-      svg.dataset.dragging = 'true'
-      try { svg.setPointerCapture?.(event.pointerId) } catch {}
-      setDraft(scoreFromPointer(event), true)
+      track.dataset.dragging = 'true'
+      try { track.setPointerCapture?.(event.pointerId) } catch {}
+      setDraft(scoreFromClientX(event.clientX - grabOffset), true)
     })
-    svg.addEventListener('pointermove', event => {
+    track.addEventListener('pointermove', event => {
       if (!dragging || busy) return
-      setDraft(scoreFromPointer(event), true)
+      setDraft(scoreFromClientX(event.clientX - grabOffset), true)
     })
     const stopDrag = event => {
       if (!dragging) return
       dragging = false
-      delete svg.dataset.dragging
-      try { svg.releasePointerCapture?.(event.pointerId) } catch {}
+      grabOffset = 0
+      delete track.dataset.dragging
+      try { track.releasePointerCapture?.(event.pointerId) } catch {}
     }
-    svg.addEventListener('pointerup', stopDrag)
-    svg.addEventListener('pointercancel', stopDrag)
+    track.addEventListener('pointerup', stopDrag)
+    track.addEventListener('pointercancel', stopDrag)
 
-    svg.addEventListener('keydown', event => {
+    track.addEventListener('keydown', event => {
       if (busy) return
       if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
         event.preventDefault()
@@ -553,18 +576,11 @@
       }
     })
 
-    minusBtn.addEventListener('click', () => {
-      if (!busy) setDraft(draft - 1, true)
-    })
-    plusBtn.addEventListener('click', () => {
-      if (!busy) setDraft(draft + 1, true)
-    })
-
     saveBtn.addEventListener('click', async () => {
       if (busy) return
       busy = true
-      renderArc()
-      setFeedback(feedback, text.saving)
+      flash = { msg: text.saving, state: '' }
+      render()
       try {
         const result = await onSave(draft)
         if (Number.isInteger(result?.my_score) && result.my_score >= 10) {
@@ -573,41 +589,42 @@
         } else {
           confirmed = draft
         }
-        setFeedback(feedback, text.ratingSaved, 'saved')
+        flash = { msg: text.ratingSaved, state: 'saved' }
       } catch (err) {
-        setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
+        flash = { msg: errorMessage(err, text.rateUnavailable), state: 'error' }
       } finally {
         busy = false
-        renderArc()
+        render()
       }
     })
 
     deleteBtn.addEventListener('click', async () => {
       if (busy || !confirmed) return
       busy = true
-      renderArc()
-      setFeedback(feedback, text.deleting)
+      flash = { msg: text.deleting, state: '' }
+      render()
       try {
         await onDelete()
         confirmed = 0
-        setFeedback(feedback, text.ratingDeleted, 'saved')
+        flash = { msg: text.ratingDeleted, state: 'saved' }
       } catch (err) {
-        setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
+        flash = { msg: errorMessage(err, text.rateUnavailable), state: 'error' }
       } finally {
         busy = false
-        renderArc()
+        render()
       }
     })
 
-    renderArc()
+    render()
     return {
       syncSaved(nextScore) {
         confirmed = Number.isInteger(nextScore) && nextScore >= 10 && nextScore <= 50 ? nextScore : 0
         if (confirmed > 0) draft = confirmed
-        renderArc()
+        render()
       },
       setFeedback(msg, state) {
-        setFeedback(feedback, msg, state)
+        flash = msg ? { msg, state: state || '' } : null
+        render()
       },
     }
   }
@@ -622,27 +639,102 @@
     head.append(h3)
     container.append(head)
 
+    function createReviewForm({ initialText = '', onCancel }) {
+      const form = document.createElement('form')
+      form.className = 'review-form'
+      const area = document.createElement('textarea')
+      area.className = 'review-textarea'
+      area.maxLength = 300
+      area.placeholder = text.reviewPlaceholder
+      area.value = initialText
+      const foot = document.createElement('div')
+      foot.className = 'review-form-foot'
+      const charCount = document.createElement('span')
+      charCount.className = 'char-count'
+      charCount.textContent = initialText.length + '/300'
+      const btns = document.createElement('div')
+      btns.className = 'review-form-btns'
+      const submitBtn = document.createElement('button')
+      submitBtn.type = 'submit'
+      submitBtn.className = 'btn-save'
+      submitBtn.textContent = text.reviewSave
+      const cancelBtn = document.createElement('button')
+      cancelBtn.type = 'button'
+      cancelBtn.className = 'btn-ghost'
+      cancelBtn.textContent = text.cancel
+      btns.append(submitBtn, cancelBtn)
+      const feedback = document.createElement('p')
+      feedback.className = 'form-feedback'
+      feedback.setAttribute('role', 'status')
+      foot.append(charCount, btns)
+      form.append(area, foot, feedback)
+
+      area.addEventListener('input', () => {
+        charCount.textContent = area.value.length + '/300'
+      })
+      cancelBtn.addEventListener('click', () => onCancel())
+      form.addEventListener('submit', async event => {
+        event.preventDefault()
+        const clean = area.value.trim()
+        if (!clean) return
+        submitBtn.disabled = true
+        cancelBtn.disabled = true
+        setFeedback(feedback, text.saving)
+        try {
+          await onSubmit(clean)
+        } catch (err) {
+          setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
+          submitBtn.disabled = false
+          cancelBtn.disabled = false
+        }
+      })
+      return { form, area }
+    }
+
     if (list.length) {
       const ul = document.createElement('ul')
       ul.className = 'reviews-list'
       for (const rv of list) {
         const li = document.createElement('li')
         li.className = 'review-item'
-        const meta = document.createElement('div')
-        meta.className = 'review-meta'
-        const author = document.createElement('span')
-        author.textContent = rv.author || 'Anonymous'
-        const rvScore = document.createElement('span')
-        rvScore.className = 'review-score'
-        rvScore.textContent = '★ ' + scoreFmt.format((rv.score || 0) / 10)
-        meta.append(author, rvScore)
-        li.append(meta)
-        if (rv.text) {
-          const body = document.createElement('p')
-          body.className = 'review-text'
-          body.textContent = rv.text
-          li.append(body)
+        const renderItemView = () => {
+          li.textContent = ''
+          const meta = document.createElement('div')
+          meta.className = 'review-meta'
+          const author = document.createElement('span')
+          author.textContent = rv.author || 'Anonymous'
+          const right = document.createElement('div')
+          right.className = 'review-head-right'
+          const rvScore = document.createElement('span')
+          rvScore.className = 'review-score'
+          rvScore.textContent = '★ ' + scoreFmt.format((rv.score || 0) / 10)
+          right.append(rvScore)
+          if (rv.mine && canRate && hasScore) {
+            const editBtn = document.createElement('button')
+            editBtn.type = 'button'
+            editBtn.className = 'btn-edit-inline'
+            editBtn.textContent = text.editReview
+            editBtn.addEventListener('click', () => {
+              li.textContent = ''
+              const { form, area } = createReviewForm({
+                initialText: rv.text || '',
+                onCancel: renderItemView,
+              })
+              li.append(form)
+              area.focus()
+            })
+            right.append(editBtn)
+          }
+          meta.append(author, right)
+          li.append(meta)
+          if (rv.text) {
+            const body = document.createElement('p')
+            body.className = 'review-text'
+            body.textContent = rv.text
+            li.append(body)
+          }
         }
+        renderItemView()
         ul.append(li)
       }
       container.append(ul)
@@ -662,48 +754,29 @@
       return
     }
 
-    const form = document.createElement('form')
-    form.className = 'review-form'
-    const area = document.createElement('textarea')
-    area.className = 'review-textarea'
-    area.maxLength = 300
-    area.placeholder = text.reviewPlaceholder
-    const foot = document.createElement('div')
-    foot.className = 'review-form-foot'
-    const charCount = document.createElement('span')
-    charCount.className = 'char-count'
-    charCount.textContent = '0/300'
-    const submitBtn = document.createElement('button')
-    submitBtn.type = 'submit'
-    submitBtn.className = 'btn-save'
-    submitBtn.textContent = text.reviewSave
-    const feedback = document.createElement('p')
-    feedback.className = 'form-feedback'
-    feedback.setAttribute('role', 'status')
-    foot.append(charCount, submitBtn)
-    form.append(area, foot, feedback)
+    const myReview = list.find(rv => rv.mine)
+    if (myReview) return
 
-    area.addEventListener('input', () => {
-      charCount.textContent = area.value.length + '/300'
-    })
-    form.addEventListener('submit', async event => {
-      event.preventDefault()
-      const clean = area.value.trim()
-      if (!clean) return
-      submitBtn.disabled = true
-      setFeedback(feedback, text.saving)
-      try {
-        await onSubmit(clean)
-        area.value = ''
-        charCount.textContent = '0/300'
-        setFeedback(feedback, text.reviewSaved, 'saved')
-      } catch (err) {
-        setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
-      } finally {
-        submitBtn.disabled = false
-      }
-    })
-    container.append(form)
+    const writeSlot = document.createElement('div')
+    const showWriteButton = () => {
+      writeSlot.textContent = ''
+      const writeBtn = document.createElement('button')
+      writeBtn.type = 'button'
+      writeBtn.className = 'chip-action review-write-btn'
+      writeBtn.textContent = text.writeReview
+      writeBtn.addEventListener('click', () => {
+        writeSlot.textContent = ''
+        const { form, area } = createReviewForm({
+          initialText: '',
+          onCancel: showWriteButton,
+        })
+        writeSlot.append(form)
+        area.focus()
+      })
+      writeSlot.append(writeBtn)
+    }
+    showWriteButton()
+    container.append(writeSlot)
   }
 
   function externalMapURLs(place, detail) {
@@ -766,11 +839,169 @@
     }
   }
 
+  function renderDishSubview(dish, canRate) {
+    const subview = $('dish-subview')
+    subview.textContent = ''
+
+    const head = document.createElement('div')
+    head.className = 'dish-subview-head'
+    const backBtn = document.createElement('button')
+    backBtn.type = 'button'
+    backBtn.className = 'back-btn'
+    backBtn.textContent = text.allDishes
+    backBtn.addEventListener('click', () => {
+      dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
+      activeDishID = 0
+      renderDishes()
+    })
+    const title = document.createElement('h3')
+    title.className = 'dish-subview-title'
+    title.textContent = dish.name
+    head.append(backBtn, title)
+    subview.append(head)
+
+    const priceBar = document.createElement('div')
+    priceBar.className = 'dish-price-bar'
+    const priceText = document.createElement('span')
+    priceText.className = 'dish-price-text'
+    priceText.textContent = dish.price ? text.priceLabel.replace('{price}', dish.price) : text.noPrice
+    priceBar.append(priceText)
+
+    let priceForm
+    if (canRate) {
+      const editPriceBtn = document.createElement('button')
+      editPriceBtn.type = 'button'
+      editPriceBtn.className = 'chip-action'
+      editPriceBtn.textContent = dish.price ? text.editPrice : text.setPrice
+      priceBar.append(editPriceBtn)
+
+      priceForm = document.createElement('form')
+      priceForm.className = 'inline-form'
+      priceForm.hidden = true
+      const priceInput = document.createElement('input')
+      priceInput.type = 'text'
+      priceInput.maxLength = 32
+      priceInput.inputMode = 'decimal'
+      priceInput.placeholder = text.priceEditPh
+      const pfActions = document.createElement('div')
+      pfActions.className = 'inline-form-actions'
+      const pfSubmit = document.createElement('button')
+      pfSubmit.type = 'submit'
+      pfSubmit.className = 'btn-save'
+      pfSubmit.textContent = text.priceSaveBtn
+      const pfCancel = document.createElement('button')
+      pfCancel.type = 'button'
+      pfCancel.className = 'btn-ghost'
+      pfCancel.textContent = text.cancel
+      const pfFeedback = document.createElement('p')
+      pfFeedback.className = 'form-feedback'
+      pfFeedback.setAttribute('role', 'status')
+      pfActions.append(pfSubmit, pfCancel)
+      priceForm.append(priceInput, pfActions, pfFeedback)
+
+      editPriceBtn.addEventListener('click', () => {
+        priceForm.hidden = !priceForm.hidden
+        if (!priceForm.hidden) {
+          priceInput.value = (dish.price || '').match(/^\d+(?:[.,]\d+)?/)?.[0] || ''
+          setFeedback(pfFeedback, '')
+          priceInput.focus()
+        }
+      })
+      pfCancel.addEventListener('click', () => {
+        priceForm.hidden = true
+      })
+      priceForm.addEventListener('submit', async event => {
+        event.preventDefault()
+        const rawPrice = priceInput.value.trim()
+        if (!rawPrice) return
+        pfSubmit.disabled = true
+        setFeedback(pfFeedback, text.saving)
+        try {
+          const updatedDish = await apiRequest('./api/dishes/price', {
+            method: 'POST',
+            body: { dish_id: dish.id, price: rawPrice },
+          })
+          Object.assign(dish, updatedDish)
+          priceInput.value = ''
+          priceForm.hidden = true
+          renderDishes()
+        } catch (err) {
+          setFeedback(pfFeedback, errorMessage(err, text.rateUnavailable), 'error')
+        } finally {
+          pfSubmit.disabled = false
+        }
+      })
+    }
+    subview.append(priceBar)
+    if (priceForm) subview.append(priceForm)
+
+    if (canRate) {
+      const dishRateSlot = document.createElement('div')
+      dishRateSlot.className = 'rate-slot'
+      subview.append(dishRateSlot)
+      const initialFb = dishFeedbackFlash.dishID === dish.id ? dishFeedbackFlash : null
+      createRater({
+        container: dishRateSlot,
+        title: text.rateDish,
+        savedScore: dish.my_score || 0,
+        initialFeedback: initialFb,
+        onSave: async nextScore => {
+          const updated = await apiRequest('./api/rate', {
+            method: 'POST',
+            body: { dish_id: dish.id, score: nextScore },
+          })
+          if (Number.isInteger(updated?.score)) dish.score = updated.score
+          if (Number.isInteger(updated?.count)) dish.count = updated.count
+          dish.my_score = Number.isInteger(updated?.my_score) ? updated.my_score : nextScore
+          dishFeedbackFlash = { dishID: dish.id, msg: text.ratingSaved, state: 'saved' }
+          await refreshPlaceDetail(chosen.id, { preserveDish: dish.id })
+          return updated
+        },
+        onDelete: async () => {
+          const updated = await apiRequest('./api/rate', {
+            method: 'DELETE',
+            search: { dish_id: String(dish.id) },
+          })
+          if (Number.isInteger(updated?.score)) dish.score = updated.score
+          if (Number.isInteger(updated?.count)) dish.count = updated.count
+          dish.my_score = 0
+          dishFeedbackFlash = { dishID: dish.id, msg: text.ratingDeleted, state: 'saved' }
+          await refreshPlaceDetail(chosen.id, { preserveDish: dish.id })
+          return updated
+        },
+      })
+    }
+
+    const dishReviewsSlot = document.createElement('div')
+    dishReviewsSlot.className = 'subpanel'
+    subview.append(dishReviewsSlot)
+    renderReviewsBlock({
+      container: dishReviewsSlot,
+      reviews: dish.reviews,
+      canRate,
+      hasScore: (dish.my_score || 0) > 0,
+      onSubmit: async reviewText => {
+        const resp = await apiRequest('./api/review', {
+          method: 'POST',
+          body: { dish_id: dish.id, text: reviewText },
+        })
+        if (Array.isArray(resp?.reviews)) dish.reviews = resp.reviews
+        dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
+        renderDishes()
+      },
+    })
+  }
+
   function renderDishes() {
     const ul = $('dishes-list')
     const empty = $('dishes-empty')
+    const listView = $('dishes-list-view')
+    const subview = $('dish-subview')
     ul.textContent = ''
     const dishes = Array.isArray(chosenDetail?.dishes) ? chosenDetail.dishes : []
+    $('tab-dishes').textContent = dishes.length
+      ? text.tabDishes + ' (' + countFmt.format(dishes.length) + ')'
+      : text.tabDishes
     $('dishes-title').textContent = dishes.length
       ? text.dishesTitle + ' (' + countFmt.format(dishes.length) + ')'
       : text.dishesTitle
@@ -779,16 +1010,27 @@
     const canRate = Boolean(getInitData())
     $('toggle-add-dish').hidden = !canRate
 
+    const activeDish = activeDishID ? dishes.find(d => d.id === activeDishID) : null
+    if (activeDish) {
+      listView.hidden = true
+      $('add-dish-form').hidden = true
+      subview.hidden = false
+      renderDishSubview(activeDish, canRate)
+      return
+    }
+
+    activeDishID = 0
+    subview.hidden = true
+    subview.textContent = ''
+    listView.hidden = false
+
     for (const dish of dishes) {
       const li = document.createElement('li')
       li.className = 'dish-card'
-      const open = activeDishID === dish.id
-      li.dataset.open = String(open)
 
       const rowBtn = document.createElement('button')
       rowBtn.type = 'button'
       rowBtn.className = 'dish-row'
-      rowBtn.setAttribute('aria-expanded', String(open))
       const main = document.createElement('div')
       main.className = 'dish-row-main'
       const nameEl = document.createElement('div')
@@ -800,163 +1042,28 @@
       if (dish.price) subParts.push(dish.price)
       const dRate = rating(dish)
       subParts.push(dRate ? dRate + ' (' + countFmt.format(dish.count) + ')' : text.unrated)
-      if (dish.my_score > 0) subParts.push(text.myRating.replace('{score}', scoreFmt.format(dish.my_score / 10)))
+      if (dish.my_score > 0) subParts.push(text.myRatingCompact.replace('{score}', scoreFmt.format(dish.my_score / 10)))
       subEl.textContent = subParts.join(' · ')
       main.append(nameEl, subEl)
 
       const chevron = document.createElement('span')
       chevron.className = 'dish-chevron'
-      chevron.textContent = open ? '▾' : '▸'
+      chevron.setAttribute('aria-hidden', 'true')
+      chevron.textContent = '›'
       rowBtn.append(main, chevron)
       rowBtn.addEventListener('click', () => {
         dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
-        activeDishID = activeDishID === dish.id ? 0 : dish.id
+        activeDishID = dish.id
         renderDishes()
       })
       li.append(rowBtn)
-
-      if (open) {
-        const detailBox = document.createElement('div')
-        detailBox.className = 'dish-detail'
-
-        const priceBar = document.createElement('div')
-        priceBar.className = 'dish-price-bar'
-        const priceText = document.createElement('span')
-        priceText.className = 'dish-price-text'
-        priceText.textContent = dish.price ? text.priceLabel.replace('{price}', dish.price) : text.noPrice
-        priceBar.append(priceText)
-
-        let priceForm
-        if (canRate) {
-          const editPriceBtn = document.createElement('button')
-          editPriceBtn.type = 'button'
-          editPriceBtn.className = 'chip-action'
-          editPriceBtn.textContent = dish.price ? text.editPrice : text.setPrice
-          priceBar.append(editPriceBtn)
-
-          priceForm = document.createElement('form')
-          priceForm.className = 'inline-form'
-          priceForm.hidden = true
-          const priceInput = document.createElement('input')
-          priceInput.type = 'text'
-          priceInput.maxLength = 32
-          priceInput.inputMode = 'decimal'
-          priceInput.placeholder = text.priceEditPh
-          const pfActions = document.createElement('div')
-          pfActions.className = 'inline-form-actions'
-          const pfSubmit = document.createElement('button')
-          pfSubmit.type = 'submit'
-          pfSubmit.className = 'btn-save'
-          pfSubmit.textContent = text.priceSaveBtn
-          const pfCancel = document.createElement('button')
-          pfCancel.type = 'button'
-          pfCancel.className = 'btn-ghost'
-          pfCancel.textContent = text.cancel
-          const pfFeedback = document.createElement('p')
-          pfFeedback.className = 'form-feedback'
-          pfFeedback.setAttribute('role', 'status')
-          pfActions.append(pfSubmit, pfCancel)
-          priceForm.append(priceInput, pfActions, pfFeedback)
-
-          editPriceBtn.addEventListener('click', () => {
-            priceForm.hidden = !priceForm.hidden
-            if (!priceForm.hidden) {
-              setFeedback(pfFeedback, '')
-              priceInput.focus()
-            }
-          })
-          pfCancel.addEventListener('click', () => {
-            priceForm.hidden = true
-          })
-          priceForm.addEventListener('submit', async event => {
-            event.preventDefault()
-            const rawPrice = priceInput.value.trim()
-            if (!rawPrice) return
-            pfSubmit.disabled = true
-            setFeedback(pfFeedback, text.saving)
-            try {
-              const updatedDish = await apiRequest('./api/dishes/price', {
-                method: 'POST',
-                body: { dish_id: dish.id, price: rawPrice },
-              })
-              Object.assign(dish, updatedDish)
-              priceInput.value = ''
-              priceForm.hidden = true
-              renderDishes()
-            } catch (err) {
-              setFeedback(pfFeedback, errorMessage(err, text.rateUnavailable), 'error')
-            } finally {
-              pfSubmit.disabled = false
-            }
-          })
-        }
-        detailBox.append(priceBar)
-        if (priceForm) detailBox.append(priceForm)
-
-        if (canRate) {
-          const dishRateSlot = document.createElement('div')
-          dishRateSlot.className = 'rate-slot'
-          detailBox.append(dishRateSlot)
-          const initialFb = dishFeedbackFlash.dishID === dish.id ? dishFeedbackFlash : null
-          createArcRater({
-            container: dishRateSlot,
-            title: text.rateDish,
-            savedScore: dish.my_score || 0,
-            initialFeedback: initialFb,
-            onSave: async nextScore => {
-              const updated = await apiRequest('./api/rate', {
-                method: 'POST',
-                body: { dish_id: dish.id, score: nextScore },
-              })
-              if (Number.isInteger(updated?.score)) dish.score = updated.score
-              if (Number.isInteger(updated?.count)) dish.count = updated.count
-              dish.my_score = Number.isInteger(updated?.my_score) ? updated.my_score : nextScore
-              dishFeedbackFlash = { dishID: dish.id, msg: text.ratingSaved, state: 'saved' }
-              await refreshPlaceDetail(chosen.id, { preserveDish: dish.id })
-              return updated
-            },
-            onDelete: async () => {
-              const updated = await apiRequest('./api/rate', {
-                method: 'DELETE',
-                search: { dish_id: String(dish.id) },
-              })
-              if (Number.isInteger(updated?.score)) dish.score = updated.score
-              if (Number.isInteger(updated?.count)) dish.count = updated.count
-              dish.my_score = 0
-              dishFeedbackFlash = { dishID: dish.id, msg: text.ratingDeleted, state: 'saved' }
-              await refreshPlaceDetail(chosen.id, { preserveDish: dish.id })
-              return updated
-            },
-          })
-        }
-
-        const dishReviewsSlot = document.createElement('div')
-        dishReviewsSlot.className = 'subpanel'
-        detailBox.append(dishReviewsSlot)
-        renderReviewsBlock({
-          container: dishReviewsSlot,
-          reviews: dish.reviews,
-          canRate,
-          hasScore: (dish.my_score || 0) > 0,
-          onSubmit: async reviewText => {
-            const resp = await apiRequest('./api/review', {
-              method: 'POST',
-              body: { dish_id: dish.id, text: reviewText },
-            })
-            if (Array.isArray(resp?.reviews)) dish.reviews = resp.reviews
-            renderDishes()
-          },
-        })
-
-        li.append(detailBox)
-      }
       ul.append(li)
     }
   }
 
   function renderSelectedCard(focus = false) {
     const place = chosen
-    if (!place) return
+    if (!place || (!singlePlaceID && viewMode !== 'place')) return
     const pinned = hasCoordinates(place)
     for (const [id, ref] of placeRefs) {
       const active = String(id === place.id)
@@ -964,6 +1071,7 @@
       if (ref.pin) ref.pin.setAttribute('aria-pressed', active)
     }
     $('selected').hidden = false
+    $('back-to-overview').hidden = Boolean(singlePlaceID)
     $('place-name').textContent = placeName(place)
     $('place-address').textContent = place.address || ''
     $('place-address').hidden = !place.address
@@ -988,9 +1096,9 @@
     const rateSlot = $('place-rate-slot')
     rateSlot.hidden = !canRate
     if (canRate) {
-      if (placeArcPlaceID !== place.id || !placeArcCtrl || !rateSlot.firstChild) {
-        placeArcPlaceID = place.id
-        placeArcCtrl = createArcRater({
+      if (placeRaterPlaceID !== place.id || !placeRaterCtrl || !rateSlot.firstChild) {
+        placeRaterPlaceID = place.id
+        placeRaterCtrl = createRater({
           container: rateSlot,
           title: text.ratePlace,
           savedScore: place.my_score || 0,
@@ -1014,11 +1122,11 @@
           },
         })
       } else {
-        placeArcCtrl.syncSaved(place.my_score || 0)
+        placeRaterCtrl.syncSaved(place.my_score || 0)
       }
     } else {
-      placeArcPlaceID = 0
-      placeArcCtrl = null
+      placeRaterPlaceID = 0
+      placeRaterCtrl = null
       rateSlot.textContent = ''
     }
 
@@ -1054,6 +1162,7 @@
       activeDishID = preserveDish && Array.isArray(data?.dishes) && data.dishes.some(d => d.id === preserveDish)
         ? preserveDish
         : 0
+      if (activeDishID > 0 && initialDishID === activeDishID) setActiveTab('dishes')
       if (data?.place) syncPlaceInCatalog(data.place)
       renderSelectedCard()
     } catch {}
@@ -1061,13 +1170,21 @@
 
   function select(place, focus = false) {
     const changed = chosen?.id !== place.id
+    if (!singlePlaceID && viewMode === 'overview') {
+      savedScrollY = window.scrollY || 0
+    }
+    viewMode = 'place'
     chosen = place
     if (changed) {
       chosenDetail = null
       activeDishID = initialDishID && singlePlaceID === place.id ? initialDishID : 0
+      activeTab = activeDishID > 0 ? 'dishes' : 'overview'
       $('add-dish-form').hidden = true
     }
+    $('overview').hidden = !singlePlaceID
+    setActiveTab(activeTab)
     renderSelectedCard(focus)
+    if (!singlePlaceID) window.scrollTo(0, 0)
     if (changed) refreshPlaceDetail(place.id, { preserveDish: activeDishID })
   }
 
@@ -1192,8 +1309,7 @@
     filter.hidden = !hideUncertain && !pinnedPlaces.concat(unpinnedPlaces).some(place => place.uncertain)
     filter.setAttribute('aria-pressed', String(hideUncertain))
     if (chosen && !shown(chosen)) {
-      const replacement = pinnedPlaces.concat(unpinnedPlaces).find(shown)
-      if (replacement) select(replacement)
+      chosen = null
     }
   }
 
@@ -1244,6 +1360,18 @@
     })
   }
 
+  function fitNearbyBounds() {
+    if (!map || !isNearbyView || nearbyBoundsFitted || !userCoords || !mapBoundPlaces.length) return
+    if (!mapBoundPlaces.some(place => distanceMetres(userCoords.latitude, userCoords.longitude, place.lat, place.lon) <= 100000)) return
+    const bounds = new window.maplibregl.LngLatBounds()
+    for (const place of mapBoundPlaces) {
+      bounds.extend([place.lon, place.lat])
+    }
+    bounds.extend([userCoords.longitude, userCoords.latitude])
+    nearbyBoundsFitted = true
+    map.fitBounds(bounds, { padding: 56, maxZoom: 16 })
+  }
+
   async function loadMap(places) {
     let stopped = false
     let timer
@@ -1277,11 +1405,14 @@
       const bounds = new gl.LngLatBounds()
       const nearbyPlaces = isNearbyView ? places.filter(place => Number.isFinite(place.distance_m)) : []
       const boundPlaces = nearbyPlaces.length ? nearbyPlaces : places
+      mapBoundPlaces = boundPlaces
+      nearbyBoundsFitted = false
       for (const place of boundPlaces) {
         bounds.extend([place.lon, place.lat])
       }
       if (isNearbyView && userCoords && boundPlaces.some(place => distanceMetres(userCoords.latitude, userCoords.longitude, place.lat, place.lon) <= 100000)) {
         bounds.extend([userCoords.longitude, userCoords.latitude])
+        nearbyBoundsFitted = true
       }
       map = new gl.Map({
         container: 'map',
@@ -1308,7 +1439,7 @@
         if (ref) ref.pin = pin
         new gl.Marker({ element: pin }).setLngLat([place.lon, place.lat]).addTo(map)
       }
-      if (chosen) renderSelectedCard()
+      if (chosen && viewMode === 'place') renderSelectedCard()
       if (!singlePlaceID) applyFilter()
 
       const showMap = event => {
@@ -1341,7 +1472,7 @@
       sortModes = ['rating', 'distance', 'reviews']
       sortIndex = Math.max(0, sortModes.indexOf(currentMode))
     }
-    if (updatedDistance && chosen && hasCoordinates(chosen)) renderSelectedCard()
+    if (updatedDistance && chosen && viewMode === 'place' && hasCoordinates(chosen)) renderSelectedCard()
   }
 
   function waitTelegramReady() {
@@ -1433,12 +1564,23 @@
     })
   }
 
+  function requestUserLocationOnce() {
+    if (!locationPromise) {
+      locationPromise = requestUserLocation().then(coords => {
+        if (coords) userCoords = coords
+        return coords
+      })
+    }
+    return locationPromise
+  }
+
   function showPosition() {
     const activeMap = map
     const done = value => {
       if (activeMap !== map || !map || !value || !coordinate(value.latitude, value.longitude)) return
       userCoords = value
       applyUserLocation(value)
+      fitNearbyBounds()
       const point = [value.longitude, value.latitude]
       if (!position) {
         const element = document.createElement('div')
@@ -1454,7 +1596,7 @@
       done(userCoords)
       return
     }
-    requestUserLocation().then(done)
+    requestUserLocationOnce().then(done)
   }
 
   async function bootSinglePlace() {
@@ -1466,20 +1608,24 @@
         setStatus(text.rateMissing)
         return
       }
+      $('overview').hidden = false
       $('list').hidden = true
       filter.hidden = true
       if (typeof data.city === 'string' && data.city) {
         $('summary').textContent = data.city
         $('summary').hidden = false
       }
+      viewMode = 'place'
       chosen = place
       chosenDetail = data
       activeDishID = initialDishID && Array.isArray(data.dishes) && data.dishes.some(d => d.id === initialDishID)
         ? initialDishID
         : 0
+      activeTab = activeDishID > 0 ? 'dishes' : 'overview'
       pinnedPlaces = hasCoordinates(place) ? [place] : []
       unpinnedPlaces = hasCoordinates(place) ? [] : [place]
       $('places').hidden = false
+      setActiveTab(activeTab)
       renderSelectedCard()
       if (hasCoordinates(place)) {
         setStatus(text.mapLoading)
@@ -1516,10 +1662,15 @@
     }
     pinnedPlaces = pinned
     unpinnedPlaces = unpinned
+    if (userCoords) applyUserLocation(userCoords)
     visibleList(pinned, unpinned)
     sortList()
     filter.hidden = !pinned.concat(unpinned).some(place => place.uncertain)
-    select(pinned[0] || unpinned[0])
+    viewMode = 'overview'
+    chosen = null
+    chosenDetail = null
+    $('overview').hidden = false
+    $('selected').hidden = true
     $('places').hidden = false
     if (!pinned.length) {
       stage.hidden = true
@@ -1539,7 +1690,7 @@
     }
     if (nearbyMode) {
       setStatus(text.locating)
-      const coords = await requestUserLocation()
+      const coords = await requestUserLocationOnce()
       if (!coords) {
         setStatus(text.locationDenied)
         retryLocationBtn.hidden = false
@@ -1561,6 +1712,16 @@
     if (Boolean(city) === Boolean(nearby)) {
       setStatus(text.missing)
       return
+    }
+    if (isNearbyView) {
+      requestUserLocationOnce().then(coords => {
+        if (!coords) return
+        applyUserLocation(coords)
+        if (map && stage.classList.contains('ready')) {
+          fitNearbyBounds()
+          showPosition()
+        }
+      })
     }
     setStatus(text.loading)
     try {
