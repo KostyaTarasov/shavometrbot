@@ -84,21 +84,34 @@ func (s *Store) SetUserLang(ctx context.Context, userID int64, lang domain.Lang)
 	return affected(tag, err)
 }
 
-func (s *Store) WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, error) {
+func (s *Store) WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, bool, string, error) {
 	var status int16
 	var checkedAt *time.Time
-	err := s.pool.QueryRow(ctx, `SELECT widget_status, widget_checked_at FROM users WHERE telegram_id = $1`, userID).Scan(&status, &checkedAt)
+	var unseenFallback bool
+	var webAppVersion string
+	err := s.pool.QueryRow(ctx, `SELECT widget_status, widget_checked_at, widget_unseen_fallback, webapp_version FROM users WHERE telegram_id = $1`, userID).
+		Scan(&status, &checkedAt, &unseenFallback, &webAppVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.WidgetUnknown, nil, nil
+		return domain.WidgetUnknown, nil, false, "", nil
 	}
 	if err != nil {
-		return domain.WidgetUnknown, nil, err
+		return domain.WidgetUnknown, nil, false, "", err
 	}
-	return domain.WidgetStatus(status), checkedAt, nil
+	return domain.WidgetStatus(status), checkedAt, unseenFallback, webAppVersion, nil
 }
 
-func (s *Store) SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE users SET widget_status = $2, widget_checked_at = $3 WHERE telegram_id = $1`, userID, int16(status), checkedAt)
+func (s *Store) SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time, unseenFallback bool) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET widget_status = $2, widget_checked_at = $3, widget_unseen_fallback = $4 WHERE telegram_id = $1`, userID, int16(status), checkedAt, unseenFallback)
+	return affected(tag, err)
+}
+
+func (s *Store) RecordMiniAppOpen(ctx context.Context, userID int64, webAppVersion string, resetUnseen bool) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE users
+		SET webapp_version = CASE WHEN $2 <> '' THEN $2 ELSE webapp_version END,
+			widget_unseen_fallback = CASE WHEN $3 THEN FALSE ELSE widget_unseen_fallback END,
+			widget_status = CASE WHEN $3 AND widget_unseen_fallback AND widget_status = -1 THEN 0 ELSE widget_status END,
+			widget_checked_at = CASE WHEN $3 AND widget_unseen_fallback AND widget_status = -1 THEN NULL ELSE widget_checked_at END
+		WHERE telegram_id = $1`, userID, webAppVersion, resetUnseen)
 	return affected(tag, err)
 }
 

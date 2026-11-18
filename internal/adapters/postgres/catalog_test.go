@@ -55,11 +55,23 @@ func TestCatalogQueries(t *testing.T) {
 	if lang, created, err := s.UpsertUser(ctx, domain.User{ID: 1, FirstName: "Автор"}, domain.LangEN, "", now); err != nil || lang != domain.LangKA || created {
 		t.Fatalf("ручной язык перезаписан или повторное сохранение помечено новым: %q, created=%v, %v", lang, created, err)
 	}
-	if err := s.SetWidgetState(ctx, 1, domain.WidgetSupported, &now); err != nil {
+	if err := s.SetWidgetState(ctx, 1, domain.WidgetUnsupported, &now, true); err != nil {
 		t.Fatal(err)
 	}
-	if ws, checked, err := s.WidgetState(ctx, 1); err != nil || ws != domain.WidgetSupported || checked == nil {
-		t.Fatalf("состояние виджета: %d, %v, %v", ws, checked, err)
+	if ws, checked, unseen, ver, err := s.WidgetState(ctx, 1); err != nil || ws != domain.WidgetUnsupported || checked == nil || !unseen || ver != "" {
+		t.Fatalf("состояние виджета: %d, %v, unseen=%v, ver=%q, %v", ws, checked, unseen, ver, err)
+	}
+	if err := s.RecordMiniAppOpen(ctx, 1, "9.6", true); err != nil {
+		t.Fatal(err)
+	}
+	if ws, checked, unseen, ver, err := s.WidgetState(ctx, 1); err != nil || ws != domain.WidgetUnknown || checked != nil || unseen || ver != "9.6" {
+		t.Fatalf("состояние после открытия Mini App: %d, %v, unseen=%v, ver=%q, %v", ws, checked, unseen, ver, err)
+	}
+	if err := s.SetWidgetState(ctx, 1, domain.WidgetSupported, &now, false); err != nil {
+		t.Fatal(err)
+	}
+	if ws, checked, unseen, ver, err := s.WidgetState(ctx, 1); err != nil || ws != domain.WidgetSupported || checked == nil || unseen || ver != "9.6" {
+		t.Fatalf("состояние виджета: %d, %v, unseen=%v, ver=%q, %v", ws, checked, unseen, ver, err)
 	}
 	if err := s.SetWidgetMode(ctx, 1, domain.WidgetModeOff); err != nil {
 		t.Fatal(err)

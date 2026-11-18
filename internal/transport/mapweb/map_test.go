@@ -202,13 +202,17 @@ func (c *catalogFixture) UserPlaceDishScores(_ context.Context, _, _ int64) (map
 }
 
 type userFixture struct {
-	point       func(int64, string) (domain.Point, bool)
-	registerErr error
-	registered  []domain.User
-	payloads    []string
-	events      []string
-	eventDetail string
-	eventFlag   bool
+	point         func(int64, string) (domain.Point, bool)
+	registerErr   error
+	registered    []domain.User
+	payloads      []string
+	events        []string
+	eventDetail   string
+	eventFlag     bool
+	miniAppOpened []struct {
+		userID  int64
+		version string
+	}
 }
 
 func (u *userFixture) NearbyPoint(userID int64, ref string) (domain.Point, bool) {
@@ -231,6 +235,14 @@ func (u *userFixture) RecordEvent(_ context.Context, _ int64, event, detail stri
 	u.events = append(u.events, event)
 	u.eventDetail = detail
 	u.eventFlag = flag
+	return nil
+}
+
+func (u *userFixture) RecordMiniAppOpen(_ context.Context, userID int64, version string) error {
+	u.miniAppOpened = append(u.miniAppOpened, struct {
+		userID  int64
+		version string
+	}{userID: userID, version: version})
 	return nil
 }
 
@@ -934,4 +946,41 @@ func TestPlaceAliasesJSON(t *testing.T) {
 		}
 		assertMapPlaceAliases(t, detail.Place, []string{"Фудмен", wantLatin, wantCyr})
 	})
+}
+
+func TestMiniAppClientVersionSync(t *testing.T) {
+	const token = "123:fixture"
+	cat := &catalogFixture{}
+	users := &userFixture{}
+	handler := New(fstest.MapFS{}, cat, users, "shavometrbot", token)
+	valid := signInitData(t, token, `{"id":42,"first_name":"Test"}`, time.Now())
+
+	unauth := httptest.NewRecorder()
+	handler.ServeHTTP(unauth, httptest.NewRequest("POST", "/api/client", strings.NewReader(`{"version":"9.6"}`)))
+	if unauth.Code != http.StatusUnauthorized {
+		t.Fatalf("ожидался 401 без initData, получено %d", unauth.Code)
+	}
+
+	req := httptest.NewRequest("POST", "/api/client", strings.NewReader(`{"version":"9.6"}`))
+	req.Header.Set("X-Telegram-Init-Data", valid)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/client: %d %s", rec.Code, rec.Body)
+	}
+	if len(users.miniAppOpened) != 1 || users.miniAppOpened[0].userID != 42 || users.miniAppOpened[0].version != "9.6" {
+		t.Fatalf("неожиданный вызов RecordMiniAppOpen: %+v", users.miniAppOpened)
+	}
+
+	headerReq := httptest.NewRequest("GET", "/api/places?city=2", nil)
+	headerReq.Header.Set("X-Telegram-Init-Data", valid)
+	headerReq.Header.Set("X-Telegram-WebApp-Version", "10.4")
+	headerRec := httptest.NewRecorder()
+	handler.ServeHTTP(headerRec, headerReq)
+	if headerRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/places: %d", headerRec.Code)
+	}
+	if len(users.miniAppOpened) != 2 || users.miniAppOpened[1].version != "10.4" {
+		t.Fatalf("ожидалась фиксация X-Telegram-WebApp-Version: %+v", users.miniAppOpened)
+	}
 }

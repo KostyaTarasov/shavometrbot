@@ -17,9 +17,10 @@ import (
 const (
 	maxNameLen            = 64
 	maxPayloadLen         = 64
+	maxWebAppVersionLen   = 16
 	shareSource           = "share"
 	qrSourcePrefix        = "qr_"
-	widgetProbeTimeout    = 10 * time.Second
+	widgetProbeTimeout    = 10 * time.Minute
 	widgetRecheckInterval = 30 * 24 * time.Hour
 	locationSessionTTL    = 10 * time.Minute
 	historyRetention      = 30 * 24 * time.Hour
@@ -57,8 +58,9 @@ type Repository interface {
 	UpsertUser(ctx context.Context, u domain.User, lang domain.Lang, source string, now time.Time) (domain.Lang, bool, error)
 	UserLang(ctx context.Context, userID int64) (domain.Lang, bool, error)
 	SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error
-	WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, error)
-	SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time) error
+	WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, bool, string, error)
+	SetWidgetState(ctx context.Context, userID int64, status domain.WidgetStatus, checkedAt *time.Time, unseenFallback bool) error
+	RecordMiniAppOpen(ctx context.Context, userID int64, webAppVersion string, resetUnseen bool) error
 	WidgetMode(ctx context.Context, userID int64) (domain.WidgetMode, error)
 	SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
@@ -298,22 +300,28 @@ func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, 
 			return mode == domain.WidgetModeOn, false, nil
 		}
 	}
-	status, checkedAt, err := s.repo.WidgetState(ctx, userID)
+	status, checkedAt, unseenFallback, webAppVersion, err := s.repo.WidgetState(ctx, userID)
 	if err != nil {
 		return false, false, err
+	}
+	if webAppVersion != "" && !WebAppVersionAtLeast(webAppVersion, 9, 6) {
+		return false, false, nil
 	}
 	now := s.now()
 	switch status {
 	case domain.WidgetSupported:
 		return true, false, nil
 	case domain.WidgetUnsupported:
+		if unseenFallback {
+			return false, false, nil
+		}
 		if checkedAt != nil && now.Sub(*checkedAt) < widgetRecheckInterval {
 			return false, false, nil
 		}
 		return true, true, nil
 	default:
 		if checkedAt != nil && now.Sub(*checkedAt) >= widgetProbeTimeout {
-			if err := s.repo.SetWidgetState(ctx, userID, domain.WidgetUnsupported, &now); err != nil {
+			if err := s.repo.SetWidgetState(ctx, userID, domain.WidgetUnsupported, &now, true); err != nil {
 				return false, false, err
 			}
 			return false, false, nil
@@ -329,6 +337,25 @@ func (s *Service) WidgetMode(ctx context.Context, userID int64) (domain.WidgetMo
 	return s.repo.WidgetMode(ctx, userID)
 }
 
+func (s *Service) WidgetAdminState(ctx context.Context, userID int64) (domain.WidgetAdminState, error) {
+	if !s.IsAdmin(userID) {
+		return domain.WidgetAdminState{}, ErrForbidden
+	}
+	mode, err := s.repo.WidgetMode(ctx, userID)
+	if err != nil {
+		return domain.WidgetAdminState{}, err
+	}
+	_, _, unseenFallback, webAppVersion, err := s.repo.WidgetState(ctx, userID)
+	if err != nil {
+		return domain.WidgetAdminState{}, err
+	}
+	return domain.WidgetAdminState{
+		Mode:           mode,
+		WebAppVersion:  webAppVersion,
+		UnseenFallback: unseenFallback,
+	}, nil
+}
+
 func (s *Service) SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error {
 	if !s.IsAdmin(userID) {
 		return ErrForbidden
@@ -339,16 +366,23 @@ func (s *Service) SetWidgetMode(ctx context.Context, userID int64, mode domain.W
 	return s.repo.SetWidgetMode(ctx, userID, mode)
 }
 
+func (s *Service) ResetAdminWidgetCheck(ctx context.Context, userID int64) error {
+	if !s.IsAdmin(userID) {
+		return ErrForbidden
+	}
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, nil, false)
+}
+
 func (s *Service) RecordWidgetProbe(ctx context.Context, userID int64) error {
 	if userID <= 0 {
 		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
-	status, checkedAt, err := s.repo.WidgetState(ctx, userID)
-	if err != nil || status == domain.WidgetSupported || status == domain.WidgetUnknown && checkedAt != nil {
+	status, checkedAt, unseenFallback, _, err := s.repo.WidgetState(ctx, userID)
+	if err != nil || status == domain.WidgetSupported || unseenFallback || status == domain.WidgetUnknown && checkedAt != nil {
 		return err
 	}
 	now := s.now()
-	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, &now)
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, &now, false)
 }
 
 func (s *Service) MarkWidgetSupported(ctx context.Context, userID int64) error {
@@ -356,7 +390,7 @@ func (s *Service) MarkWidgetSupported(ctx context.Context, userID int64) error {
 		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
 	now := s.now()
-	return s.repo.SetWidgetState(ctx, userID, domain.WidgetSupported, &now)
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetSupported, &now, false)
 }
 
 func (s *Service) MarkWidgetUnsupported(ctx context.Context, userID int64) error {
@@ -364,21 +398,77 @@ func (s *Service) MarkWidgetUnsupported(ctx context.Context, userID int64) error
 		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
 	now := s.now()
-	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnsupported, &now)
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnsupported, &now, false)
 }
 
 func (s *Service) ResetWidgetProbe(ctx context.Context, userID int64) error {
 	if userID <= 0 {
 		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
-	status, _, err := s.repo.WidgetState(ctx, userID)
+	status, _, unseenFallback, _, err := s.repo.WidgetState(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if status == domain.WidgetSupported {
+	if status == domain.WidgetSupported || unseenFallback {
 		return nil
 	}
-	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, nil)
+	return s.repo.SetWidgetState(ctx, userID, domain.WidgetUnknown, nil, false)
+}
+
+func (s *Service) RecordMiniAppOpen(ctx context.Context, userID int64, rawVersion string) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	version := sanitizeWebAppVersion(rawVersion)
+	resetUnseen := version == "" || WebAppVersionAtLeast(version, 9, 6)
+	return s.repo.RecordMiniAppOpen(ctx, userID, version, resetUnseen)
+}
+
+func WebAppVersionAtLeast(raw string, majorMin, minorMin int) bool {
+	major, minor, ok := parseMajorMinor(raw)
+	if !ok {
+		return false
+	}
+	return major > majorMin || (major == majorMin && minor >= minorMin)
+}
+
+func sanitizeWebAppVersion(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > maxWebAppVersionLen {
+		return ""
+	}
+	parts := strings.Split(raw, ".")
+	if len(parts) < 2 || len(parts) > 3 {
+		return ""
+	}
+	for _, p := range parts {
+		if p == "" {
+			return ""
+		}
+		for i := 0; i < len(p); i++ {
+			if p[i] < '0' || p[i] > '9' {
+				return ""
+			}
+		}
+	}
+	return raw
+}
+
+func parseMajorMinor(raw string) (int, int, bool) {
+	clean := sanitizeWebAppVersion(raw)
+	if clean == "" {
+		return 0, 0, false
+	}
+	parts := strings.Split(clean, ".")
+	major, err := strconv.Atoi(parts[0])
+	if err != nil {
+		return 0, 0, false
+	}
+	minor, err := strconv.Atoi(parts[1])
+	if err != nil {
+		return 0, 0, false
+	}
+	return major, minor, true
 }
 
 func clip(s string) string {

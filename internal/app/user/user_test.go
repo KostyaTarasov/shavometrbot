@@ -21,32 +21,47 @@ type recordedEvent struct {
 }
 
 type fakeRepo struct {
-	saved        []domain.User
-	lang         domain.Lang
-	source       string
-	dialog       domain.Dialog
-	bounds       []time.Time
-	widgetStatus domain.WidgetStatus
-	widgetAt     *time.Time
-	widgetMode   domain.WidgetMode
-	deletedID    int64
-	publicName   bool
-	events       []recordedEvent
-	eventErr     error
-	purgedBefore time.Time
+	saved          []domain.User
+	lang           domain.Lang
+	source         string
+	dialog         domain.Dialog
+	bounds         []time.Time
+	widgetStatus   domain.WidgetStatus
+	widgetAt       *time.Time
+	unseenFallback bool
+	webAppVersion  string
+	widgetMode     domain.WidgetMode
+	deletedID      int64
+	publicName     bool
+	events         []recordedEvent
+	eventErr       error
+	purgedBefore   time.Time
 }
 
 func (f *fakeRepo) ClaimBadgeNotifications(_ context.Context, _ int64, mask int16) (int16, error) {
 	return mask, nil
 }
 
-func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *time.Time, error) {
-	return f.widgetStatus, f.widgetAt, nil
+func (f *fakeRepo) WidgetState(context.Context, int64) (domain.WidgetStatus, *time.Time, bool, string, error) {
+	return f.widgetStatus, f.widgetAt, f.unseenFallback, f.webAppVersion, nil
 }
 
-func (f *fakeRepo) SetWidgetState(_ context.Context, _ int64, status domain.WidgetStatus, checkedAt *time.Time) error {
+func (f *fakeRepo) SetWidgetState(_ context.Context, _ int64, status domain.WidgetStatus, checkedAt *time.Time, unseenFallback bool) error {
 	f.widgetStatus = status
 	f.widgetAt = checkedAt
+	f.unseenFallback = unseenFallback
+	return nil
+}
+
+func (f *fakeRepo) RecordMiniAppOpen(_ context.Context, _ int64, webAppVersion string, resetUnseen bool) error {
+	if webAppVersion != "" {
+		f.webAppVersion = webAppVersion
+	}
+	if resetUnseen && f.unseenFallback && f.widgetStatus == domain.WidgetUnsupported {
+		f.unseenFallback = false
+		f.widgetStatus = domain.WidgetUnknown
+		f.widgetAt = nil
+	}
 	return nil
 }
 
@@ -288,7 +303,7 @@ func TestLocationSessions(t *testing.T) {
 
 func TestWidgetLifecycle(t *testing.T) {
 	repo := &fakeRepo{}
-	svc := New(repo, nil)
+	svc := New(repo, []int64{99})
 	now := time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC)
 	svc.now = func() time.Time { return now }
 
@@ -296,7 +311,7 @@ func TestWidgetLifecycle(t *testing.T) {
 	if err != nil || !use || !probe || repo.widgetStatus != domain.WidgetUnknown || repo.widgetAt != nil {
 		t.Fatalf("первая проверка виджета: use=%v probe=%v status=%d err=%v", use, probe, repo.widgetStatus, err)
 	}
-	now = now.Add(11 * time.Second)
+	now = now.Add(11 * time.Minute)
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
 	if err != nil || !use || !probe || repo.widgetAt != nil {
 		t.Fatalf("неотправленная проба не должна отключать виджет: use=%v probe=%v err=%v", use, probe, err)
@@ -304,20 +319,41 @@ func TestWidgetLifecycle(t *testing.T) {
 	if err := svc.RecordWidgetProbe(t.Context(), 1); err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(11 * time.Second)
+	now = now.Add(9*time.Minute + 59*time.Second)
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
-	if err != nil || use || probe || repo.widgetStatus != domain.WidgetUnsupported {
-		t.Fatalf("таймаут seen должен отключить виджет: use=%v probe=%v status=%d err=%v", use, probe, repo.widgetStatus, err)
+	if err != nil || !use || !probe || repo.unseenFallback {
+		t.Fatalf("до истечения 10 минут проба ещё активна: use=%v probe=%v unseen=%v err=%v", use, probe, repo.unseenFallback, err)
 	}
-	now = now.Add(24 * time.Hour)
+	now = now.Add(time.Second)
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || use || probe || repo.widgetStatus != domain.WidgetUnsupported || !repo.unseenFallback {
+		t.Fatalf("таймаут seen должен включить UnseenFallback: use=%v probe=%v status=%d unseen=%v err=%v", use, probe, repo.widgetStatus, repo.unseenFallback, err)
+	}
+	now = now.Add(31 * 24 * time.Hour)
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
 	if err != nil || use || probe {
-		t.Fatalf("повтор раньше 30 дней не должен включать виджет: use=%v probe=%v err=%v", use, probe, err)
+		t.Fatalf("UnseenFallback должен держаться до следующего открытия Mini App: use=%v probe=%v err=%v", use, probe, err)
 	}
-	now = now.Add(30 * 24 * time.Hour)
+	if err := svc.ResetWidgetProbe(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
-	if err != nil || !use || !probe || repo.widgetStatus != domain.WidgetUnsupported {
-		t.Fatalf("перепроверка через 30 дней: use=%v probe=%v status=%d err=%v", use, probe, repo.widgetStatus, err)
+	if err != nil || use || probe {
+		t.Fatalf("/start не должен сбрасывать UnseenFallback без открытия Mini App: use=%v probe=%v err=%v", use, probe, err)
+	}
+	if err := svc.RecordMiniAppOpen(t.Context(), 1, "9.5"); err != nil {
+		t.Fatal(err)
+	}
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || use || probe || repo.webAppVersion != "9.5" {
+		t.Fatalf("клиент с WebApp API < 9.6 не должен сбрасывать UnseenFallback: use=%v probe=%v ver=%q err=%v", use, probe, repo.webAppVersion, err)
+	}
+	if err := svc.RecordMiniAppOpen(t.Context(), 1, "9.6"); err != nil {
+		t.Fatal(err)
+	}
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || !use || !probe || repo.unseenFallback || repo.webAppVersion != "9.6" {
+		t.Fatalf("открытие Mini App с версией 9.6 должно сбрасывать UnseenFallback: use=%v probe=%v unseen=%v ver=%q err=%v", use, probe, repo.unseenFallback, repo.webAppVersion, err)
 	}
 	if err := svc.MarkWidgetSupported(t.Context(), 1); err != nil {
 		t.Fatal(err)
@@ -329,12 +365,60 @@ func TestWidgetLifecycle(t *testing.T) {
 	if err := svc.MarkWidgetUnsupported(t.Context(), 1); err != nil {
 		t.Fatal(err)
 	}
+	now = now.Add(24 * time.Hour)
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || use || probe {
+		t.Fatalf("повтор раньше 30 дней при явной неподдержке не должен включать виджет: use=%v probe=%v err=%v", use, probe, err)
+	}
+	now = now.Add(30 * 24 * time.Hour)
+	use, probe, err = svc.PrepareWidget(t.Context(), 1)
+	if err != nil || !use || !probe {
+		t.Fatalf("перепроверка явной неподдержки через 30 дней: use=%v probe=%v err=%v", use, probe, err)
+	}
 	if err := svc.ResetWidgetProbe(t.Context(), 1); err != nil {
 		t.Fatal(err)
 	}
 	use, probe, err = svc.PrepareWidget(t.Context(), 1)
 	if err != nil || !use || !probe {
 		t.Fatalf("сброс по /start должен снова проверить виджет: use=%v probe=%v err=%v", use, probe, err)
+	}
+	if err := svc.RecordWidgetProbe(t.Context(), 99); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(10 * time.Minute)
+	_, _, _ = svc.PrepareWidget(t.Context(), 99)
+	_ = svc.RecordMiniAppOpen(t.Context(), 99, "10.4")
+	repo.unseenFallback = true
+	state, err := svc.WidgetAdminState(t.Context(), 99)
+	if err != nil || state.WebAppVersion != "10.4" || !state.UnseenFallback {
+		t.Fatalf("неожиданное состояние админа: %+v, err=%v", state, err)
+	}
+	if err := svc.ResetAdminWidgetCheck(t.Context(), 99); err != nil {
+		t.Fatal(err)
+	}
+	if repo.unseenFallback || repo.widgetStatus != domain.WidgetUnknown {
+		t.Fatalf("ручной сброс админа должен очищать пробу: status=%d unseen=%v", repo.widgetStatus, repo.unseenFallback)
+	}
+}
+
+func TestWebAppVersionAtLeast(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want bool
+	}{
+		{raw: "9.6", want: true},
+		{raw: "9.6.1", want: true},
+		{raw: "9.10", want: true},
+		{raw: "10.0", want: true},
+		{raw: "10.4", want: true},
+		{raw: "9.5", want: false},
+		{raw: "8.0", want: false},
+		{raw: "bad", want: false},
+		{raw: "", want: false},
+	} {
+		if got := WebAppVersionAtLeast(tc.raw, 9, 6); got != tc.want {
+			t.Errorf("WebAppVersionAtLeast(%q, 9, 6) = %v, ожидалось %v", tc.raw, got, tc.want)
+		}
 	}
 }
 

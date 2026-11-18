@@ -45,6 +45,7 @@ type userSource interface {
 	NearbyPoint(userID int64, ref string) (domain.Point, bool)
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error)
 	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool) error
+	RecordMiniAppOpen(ctx context.Context, userID int64, version string) error
 }
 
 type mapPlace struct {
@@ -152,6 +153,10 @@ type nearbyRequest struct {
 	Lon *float64 `json:"lon"`
 }
 
+type clientInfoRequest struct {
+	Version string `json:"version"`
+}
+
 func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string) http.Handler {
 	secret := hmac.New(sha256.New, []byte("WebAppData"))
 	_, _ = secret.Write([]byte(token))
@@ -165,8 +170,9 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	})
 	mux.Handle("GET /privacy.css", http.FileServerFS(assets))
 	mux.HandleFunc("GET /api/places", handlePlaces(catalog, users, botUsername, key))
-	mux.HandleFunc("POST /api/nearby", handleNearbyPlaces(catalog, botUsername, key))
-	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, botUsername, key))
+	mux.HandleFunc("POST /api/nearby", handleNearbyPlaces(catalog, users, botUsername, key))
+	mux.HandleFunc("POST /api/client", handleClientInfo(users, key))
+	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, users, botUsername, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
 	mux.HandleFunc("POST /api/place/save", handleSavePlace(catalog, users, key))
@@ -198,7 +204,7 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 				http.Error(w, "Invalid city", http.StatusBadRequest)
 				return
 			}
-			writeCityPlaces(ctx, w, catalog, botUsername, id, optionalViewerID(r, key), nil)
+			writeCityPlaces(ctx, w, catalog, botUsername, id, optionalViewerID(ctx, r, users, key), nil)
 		case len(query["nearby"]) == 1:
 			ref := query.Get("nearby")
 			if ref == "" || len(ref) > 128 {
@@ -214,6 +220,7 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 				http.Error(w, "Nearby search expired", http.StatusGone)
 				return
 			}
+			syncMiniAppHeader(ctx, r, users, tgUser.ID)
 			point, ok := users.NearbyPoint(tgUser.ID, ref)
 			if !ok {
 				http.Error(w, "Nearby search expired", http.StatusGone)
@@ -226,7 +233,7 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 	}
 }
 
-func handleNearbyPlaces(catalog catalogSource, botUsername string, key []byte) http.HandlerFunc {
+func handleNearbyPlaces(catalog catalogSource, users userSource, botUsername string, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		tgUser, ok := authTelegramUser(w, r, key)
@@ -245,7 +252,36 @@ func handleNearbyPlaces(catalog catalogSource, botUsername string, key []byte) h
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
+		syncMiniAppHeader(ctx, r, users, tgUser.ID)
 		writeNearbyPlaces(ctx, w, catalog, botUsername, tgUser.ID, domain.Point{Lat: *req.Lat, Lon: *req.Lon})
+	}
+}
+
+func handleClientInfo(users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		var req clientInfoRequest
+		if !decodeJSON(w, r, &req, 256) {
+			return
+		}
+		version := strings.TrimSpace(req.Version)
+		if version == "" {
+			version = strings.TrimSpace(r.Header.Get("X-Telegram-WebApp-Version"))
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Action temporarily unavailable") {
+			return
+		}
+		if err := users.RecordMiniAppOpen(ctx, tgUser.ID, version); err != nil {
+			http.Error(w, "Action temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true}, "Action temporarily unavailable")
 	}
 }
 
@@ -295,7 +331,7 @@ func writeCityPlaces(ctx context.Context, w http.ResponseWriter, catalog catalog
 	writeJSON(w, result, "Map temporarily unavailable")
 }
 
-func handlePlaceDetail(catalog catalogSource, botUsername string, key []byte) http.HandlerFunc {
+func handlePlaceDetail(catalog catalogSource, users userSource, botUsername string, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		placeID, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
@@ -310,7 +346,7 @@ func handlePlaceDetail(catalog catalogSource, botUsername string, key []byte) ht
 			writeCatalogErr(w, err, "Place not found", "Invalid request", "Place temporarily unavailable")
 			return
 		}
-		viewerID := optionalViewerID(r, key)
+		viewerID := optionalViewerID(ctx, r, users, key)
 		var (
 			myScore    domain.Score
 			saved      bool
@@ -570,13 +606,23 @@ func handleReview(catalog catalogSource, users userSource, key []byte) http.Hand
 	}
 }
 
-func optionalViewerID(r *http.Request, key []byte) int64 {
+func optionalViewerID(ctx context.Context, r *http.Request, users userSource, key []byte) int64 {
 	if rawInit := r.Header.Get("X-Telegram-Init-Data"); rawInit != "" {
 		if tgUser, ok := telegramUser(rawInit, key, time.Now()); ok {
+			syncMiniAppHeader(ctx, r, users, tgUser.ID)
 			return tgUser.ID
 		}
 	}
 	return 0
+}
+
+func syncMiniAppHeader(ctx context.Context, r *http.Request, users userSource, userID int64) {
+	if users == nil || userID <= 0 {
+		return
+	}
+	if ver := strings.TrimSpace(r.Header.Get("X-Telegram-WebApp-Version")); ver != "" {
+		_ = users.RecordMiniAppOpen(ctx, userID, ver)
+	}
 }
 
 func authTelegramUser(w http.ResponseWriter, r *http.Request, key []byte) (domain.User, bool) {

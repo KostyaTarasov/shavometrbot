@@ -501,7 +501,11 @@
     if (search) endpoint.search = new URLSearchParams(search)
     const initData = getInitData()
     const headers = {}
-    if (initData) headers['X-Telegram-Init-Data'] = initData
+    if (initData) {
+      headers['X-Telegram-Init-Data'] = initData
+      const ver = String(telegram()?.version || '').trim()
+      if (ver) headers['X-Telegram-WebApp-Version'] = ver
+    }
     if (body !== null) headers['Content-Type'] = 'application/json'
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
@@ -2196,6 +2200,13 @@
     })
   }
 
+  function reportClientVersion() {
+    if (!getInitData()) return
+    const version = String(telegram()?.version || '').trim()
+    apiRequest('./api/client', { method: 'POST', body: { version } }).catch(() => {})
+  }
+
   setupKeyboardViewport()
+  reportClientVersion()
   loadPlaces()
 })()

@@ -68,6 +68,12 @@ const (
 	WidgetModeOn   WidgetMode = 1
 )
 
+type WidgetAdminState struct {
+	Mode           WidgetMode
+	WebAppVersion  string
+	UnseenFallback bool
+}
+
 type Step string
 
 const (
