@@ -6,6 +6,7 @@
 .clinerules
 .DS_Store
 bin/
+/bot
 coverage.out
 /todo/
 .claude/settings.local.json
