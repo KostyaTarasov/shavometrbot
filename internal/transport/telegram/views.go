@@ -657,10 +657,7 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 		{{Text: saveLabel, CallbackData: "sv:" + id}},
 	}
 	if p.Point != nil {
-		rows = append(rows, []models.InlineKeyboardButton{
-			{Text: t.btnMap, CallbackData: "loc:" + id},
-			walkingButton(lang, *p.Point),
-		})
+		rows = append(rows, button(t.btnMap, "loc:"+id))
 	}
 	rows = append(rows, button(t.btnMore, "morep:"+id))
 	if inlineStars && myScore > 0 {
@@ -1098,12 +1095,10 @@ func yandexMapsURLForPlace(p domain.Place) string {
 	if p.Point != nil {
 		coords := strconv.FormatFloat(p.Point.Lon, 'f', -1, 64) + "," + strconv.FormatFloat(p.Point.Lat, 'f', -1, 64)
 		params := url.Values{
-			"ll":  {coords},
-			"sll": {coords},
-			"z":   {"17"},
-		}
-		if q := placeQueryText(p.Name, p.CityName); q != "" {
-			params.Set("text", q)
+			"ll":               {coords},
+			"z":                {"17"},
+			"whatshere[point]": {coords},
+			"whatshere[zoom]":  {"17"},
 		}
 		return yandexMapsBaseURL + "?" + params.Encode()
 	}
@@ -1122,14 +1117,6 @@ func placeQueryText(items ...string) string {
 		}
 	}
 	return strings.Join(parts, ", ")
-}
-
-func walkingButton(lang domain.Lang, point domain.Point) models.InlineKeyboardButton {
-	destination := strconv.FormatFloat(point.Lat, 'f', -1, 64) + "," + strconv.FormatFloat(point.Lon, 'f', -1, 64)
-	return models.InlineKeyboardButton{
-		Text: tr(lang).btnWalk,
-		URL:  googleMapsDirectionsURL + url.QueryEscape(destination) + "&travelmode=walking",
-	}
 }
 
 func shareButton(lang domain.Lang, botUsername, kind string, id int64, shareText string) models.InlineKeyboardButton {

@@ -36,8 +36,19 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--background); color: var(--text); }
+html, body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  touch-action: pan-y;
+}
 main {
+  position: relative;
+  overflow-x: clip;
   width: min(100%, 44rem);
   margin-inline: auto;
   padding: 0.875rem max(0.875rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(0.875rem, env(safe-area-inset-left));
@@ -63,11 +74,12 @@ button { cursor: pointer; }
 }
 .stage:not(.ready) {
   position: absolute;
+  left: max(0.875rem, env(safe-area-inset-left));
+  right: max(0.875rem, env(safe-area-inset-right));
   visibility: hidden;
   pointer-events: none;
-  width: min(calc(100% - 1.75rem), 42.25rem);
 }
-.stage .map { position: absolute; inset: 0; }
+.stage .map { position: absolute; inset: 0; touch-action: none; }
 .chip {
   min-height: 2.75rem;
   margin-top: 0.65rem;
@@ -118,8 +130,12 @@ button { cursor: pointer; }
   justify-content: space-between;
   gap: 0.45rem 0.65rem;
 }
-.selected-titles { min-width: 0; flex: 1 1 12rem; }
+.selected-titles { min-width: 0; flex: 1 1 10.5rem; }
 .bookmark-btn {
+  flex-shrink: 0;
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
   min-height: 2.375rem;
   padding: 0.35rem 0.72rem;
   font: inherit;
@@ -130,6 +146,23 @@ button { cursor: pointer; }
   border: 1px solid var(--border);
   border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+}
+.bookmark-label {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+.bookmark-sizer {
+  grid-area: 1 / 1;
+  display: grid;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.bookmark-sizer > span {
+  grid-area: 1 / 1;
   white-space: nowrap;
 }
 .bookmark-btn[aria-pressed="true"] {
@@ -323,7 +356,7 @@ button { cursor: pointer; }
   box-sizing: border-box;
   padding: 0.55rem 0.7rem;
   font: inherit;
-  font-size: 0.92rem;
+  font-size: 1rem;
   color: var(--text);
   background: var(--background);
   border: 1px solid var(--border);
@@ -385,7 +418,7 @@ button { cursor: pointer; }
   cursor: pointer;
 }
 .dish-row-main { min-width: 0; }
-.dish-name { font-weight: 650; font-size: 0.94rem; }
+.dish-name { font-weight: 650; font-size: 0.94rem; overflow-wrap: anywhere; }
 .dish-sub { color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; margin-top: 0.1rem; }
 .dish-chevron { color: var(--muted); font-size: 0.85rem; flex-shrink: 0; }
 .dish-detail {
@@ -404,17 +437,38 @@ button { cursor: pointer; }
 .dish-price-text { font-size: 0.86rem; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.65rem; }
 .actions a {
+  flex: 1 1 8.5rem;
   min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   padding: 0.4rem 0.75rem;
   font-weight: 650;
   text-decoration: none;
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 0.55rem;
+  transition: opacity 120ms ease, transform 100ms ease;
 }
-.actions .primary { border-color: transparent; color: var(--accent-text); background: var(--accent); }
+.actions a:active { opacity: 0.88; transform: scale(0.985); }
+.actions .action-google {
+  border-color: transparent;
+  background: #1967d2;
+  color: #ffffff;
+}
+.actions .action-google:focus-visible { outline-color: var(--text); }
+.actions .action-yandex {
+  border-color: transparent;
+  background: #cc291b;
+  color: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .actions .action-google { background: #2563eb; }
+  :root:not([data-theme="light"]) .actions .action-yandex { background: #dc2626; }
+}
+:root[data-theme="dark"] .actions .action-google { background: #2563eb; }
+:root[data-theme="dark"] .actions .action-yandex { background: #dc2626; }
 
 #list { margin-top: 0.65rem; border-top: 1px solid var(--border); }
 .list-head {

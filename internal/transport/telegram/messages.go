@@ -96,8 +96,6 @@ const (
 	btnRateStarFmt      = "⭐%d"
 )
 
-const googleMapsDirectionsURL = "https://www.google.com/maps/dir/?api=1&destination="
-
 var badgeIcons = [domain.BadgeCount]string{"🧭", "📸", "✍️", "🍽", "🗺", "📍"}
 
 type texts struct {
@@ -185,8 +183,8 @@ type texts struct {
 	backToMainText          string
 	btnMap                  string
 	btnPlacesMap            string
+	btnMenuMap              string
 	btnOpenPanel            string
-	btnWalk                 string
 	btnMore                 string
 	btnGoogleReviews        string
 	btnYandexReviews        string
@@ -447,15 +445,15 @@ var locales = map[domain.Lang]texts{
 		btnSavedPlace:          "✓ Сохранено",
 		btnMyRatings:           "📋 Оценки",
 		btnOpenSaved:           "📌 Метки",
-		btnPublicNameOn:        "👁 Имя: вкл",
-		btnPublicNameOff:       "🙈 Имя: выкл",
+		btnPublicNameOn:        "👁 Имя: ✓",
+		btnPublicNameOff:       "🙈 Имя: ✕",
 		btnBackProfile:         "← В профиль",
 		btnBackMain:            "⬅️ Назад",
 		backToMainText:         "Главное меню",
 		btnMap:                 "🗺 На карте",
 		btnPlacesMap:           "🗺 Карта мест",
+		btnMenuMap:             "Карта мест",
 		btnOpenPanel:           "🗺 Открыть в панели",
-		btnWalk:                "🚶 Пешком",
 		btnMore:                "⋯ Ещё",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Яндекс Карты",
@@ -733,15 +731,15 @@ var locales = map[domain.Lang]texts{
 		btnSavedPlace:          "✓ Saved",
 		btnMyRatings:           "📋 Ratings",
 		btnOpenSaved:           "📌 Saved",
-		btnPublicNameOn:        "👁 Name: on",
-		btnPublicNameOff:       "🙈 Name: off",
+		btnPublicNameOn:        "👁 Name: ✓",
+		btnPublicNameOff:       "🙈 Name: ✕",
 		btnBackProfile:         "← Back to profile",
 		btnBackMain:            "⬅️ Back",
 		backToMainText:         "Main menu",
 		btnMap:                 "🗺 On map",
 		btnPlacesMap:           "🗺 Map of places",
+		btnMenuMap:             "Map of places",
 		btnOpenPanel:           "🗺 Open panel",
-		btnWalk:                "🚶 Walking directions",
 		btnMore:                "⋯ More",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Yandex Maps",
@@ -1026,8 +1024,8 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "მთავარი მენიუ",
 		btnMap:                 "🗺 რუკაზე",
 		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
+		btnMenuMap:             "ობიექტები რუკაზე",
 		btnOpenPanel:           "🗺 პანელში გახსნა",
-		btnWalk:                "🚶 ფეხით მისვლა",
 		btnMore:                "⋯ მეტი",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Yandex Maps",

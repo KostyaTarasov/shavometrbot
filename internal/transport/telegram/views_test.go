@@ -107,11 +107,10 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 	if len(adminRows[0]) != 1 || adminRows[0][0].Text != tr(domain.LangRU).btnChangeRating {
 		t.Fatalf("ожидалась кнопка изменения оценки: %+v", adminRows[0])
 	}
-	if adminView.photo != "ph1" || len(adminRows) != 5 || adminRows[2][0].CallbackData != "loc:1" ||
+	if adminView.photo != "ph1" || len(adminRows) != 5 || len(adminRows[2]) != 1 || adminRows[2][0].CallbackData != "loc:1" ||
 		adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace ||
-		adminRows[2][1].URL != "https://www.google.com/maps/dir/?api=1&destination=55.75%2C37.62&travelmode=walking" ||
 		len(adminRows[4]) != 1 || adminRows[4][0].CallbackData != "modp:1" {
-		t.Fatalf("нет обложки фото, закладки, маршрута или модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
+		t.Fatalf("нет обложки фото, закладки, карты или модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
 	}
 }
 
@@ -740,8 +739,8 @@ func TestPlaceActionsYandexLinkFallsBackToSearch(t *testing.T) {
 		t.Fatalf("некорректный URL Яндекс Карт: %v", err)
 	}
 	q := parsed.Query()
-	if q.Get("ll") != "44.796,41.716" || q.Get("sll") != "44.796,41.716" || q.Get("z") != "17" || q.Get("text") != "Шаурма, Тбилиси" {
-		t.Fatalf("с точкой ожидались lon,lat в ll/sll, z=17 и запрос без адреса OSM: url=%q query=%v", rows[1][1].URL, q)
+	if q.Get("ll") != "44.796,41.716" || q.Get("z") != "17" || q.Get("whatshere[point]") != "44.796,41.716" || q.Get("whatshere[zoom]") != "17" || q.Get("text") != "" {
+		t.Fatalf("с точкой ожидались lon,lat в ll и whatshere[point] с z=17 без text: url=%q query=%v", rows[1][1].URL, q)
 	}
 	place.YandexReviewsURL = "https://yandex.ru/maps/org/shawarma/123456789/reviews/"
 	rows = placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
@@ -1006,7 +1005,9 @@ func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
 	if strings.Contains(kaCard.text, "(Foodman)") || !strings.Contains(kaCard.text, "ფუდმენი") {
 		t.Fatalf("lang=ka не должна добавлять латинскую пару: %s", kaCard.text)
 	}
-	yandexURL := yandexMapsURLForPlace(place)
+	unpinnedPlace := place
+	unpinnedPlace.Point = nil
+	yandexURL := yandexMapsURLForPlace(unpinnedPlace)
 	if strings.Contains(yandexURL, "Foodman") || !strings.Contains(yandexURL, url.QueryEscape("ფუდმენი, Тбилиси")) {
 		t.Fatalf("URL Яндекс Карт должен искать только по оригинальному названию: %s", yandexURL)
 	}

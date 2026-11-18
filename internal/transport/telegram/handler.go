@@ -2040,7 +2040,7 @@ func (h *Handler) syncChatMenuButton(ctx context.Context, b *bot.Bot, userID int
 	if wantURL != "" {
 		menuBtn = &models.MenuButtonWebApp{
 			Type:   models.MenuButtonTypeWebApp,
-			Text:   tr(lang).btnPlacesMap,
+			Text:   tr(lang).btnMenuMap,
 			WebApp: models.WebAppInfo{URL: wantURL},
 		}
 	}

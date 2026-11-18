@@ -2433,6 +2433,10 @@ func TestHandlerProfileMenuButton(t *testing.T) {
 		if !strings.Contains(fmt.Sprint(toggleCall.body["text"]), trL.toastPubNameOn) || !strings.Contains(fmt.Sprint(toggleCall.body["reply_markup"]), trL.btnPublicNameOn) {
 			t.Fatalf("%s: переключение имени должно обновлять кнопку на %q: %+v", lang, trL.btnPublicNameOn, toggleCall)
 		}
+		toggleOffCall := press(trL.btnPublicNameOn)
+		if !strings.Contains(fmt.Sprint(toggleOffCall.body["text"]), trL.toastPubNameOff) || !strings.Contains(fmt.Sprint(toggleOffCall.body["reply_markup"]), trL.btnPublicNameOff) {
+			t.Fatalf("%s: повторное переключение имени должно возвращать %q: %+v", lang, trL.btnPublicNameOff, toggleOffCall)
+		}
 		if call := press(trL.btnMyCity); !strings.Contains(fmt.Sprint(call.body["reply_markup"]), "usec:1") {
 			t.Fatalf("%s: кнопка города не открыла список выбора: %+v", lang, call)
 		}
@@ -3346,8 +3350,10 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	if len(oldCalls) != 2 || oldCalls[0].method != "setChatMenuButton" || oldCalls[1].method != "sendMessage" ||
 		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "mode=nearby") ||
 		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "lang=ru") ||
+		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), fmt.Sprintf(`"text":%q`, tr(domain.LangRU).btnMenuMap)) ||
+		strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "🗺") ||
 		!strings.Contains(fmt.Sprint(oldCalls[1].body["reply_markup"]), `"request_location":true`) {
-		t.Fatalf("клиент без виджетов должен получить MenuButtonWebApp и сохранить RequestLocation в меню: %+v", oldCalls)
+		t.Fatalf("клиент без виджетов должен получить MenuButtonWebApp без эмодзи и сохранить RequestLocation в меню: %+v", oldCalls)
 	}
 
 	repeatCalls := sendBack()
@@ -3379,7 +3385,9 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	langCalls := fb.listCalls()[beforeLang:]
 	hasEnMenu := false
 	for _, c := range langCalls {
-		if c.method == "setChatMenuButton" && strings.Contains(fmt.Sprint(c.body["menu_button"]), "lang=en") {
+		if c.method == "setChatMenuButton" &&
+			strings.Contains(fmt.Sprint(c.body["menu_button"]), "lang=en") &&
+			strings.Contains(fmt.Sprint(c.body["menu_button"]), fmt.Sprintf(`"text":%q`, tr(domain.LangEN).btnMenuMap)) {
 			hasEnMenu = true
 		}
 	}

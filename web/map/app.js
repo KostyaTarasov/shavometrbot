@@ -36,7 +36,7 @@
       unavailable: 'Не удалось загрузить данные. Попробуй открыть ещё раз.',
       cityMissing: 'Город не найден. Выбери другой город в боте.',
       missing: 'Открой панель из города, поиска «Рядом» или карточки в боте.',
-      route: 'Пешком', google: 'Google Карты', yandex: 'Яндекс Карты',
+      google: 'Google Карты', yandex: 'Яндекс Карты',
       unrated: 'Пока без оценок', uncertain: 'Неизвестно, есть ли шаурма в меню',
       straight: 'по прямой', metres: 'м', kilometres: 'км',
       pioneer: 'Первооткрыватель: {name}',
@@ -84,7 +84,7 @@
       unavailable: 'Could not load data. Try opening the panel again.',
       cityMissing: 'City not found. Choose another city in the bot.',
       missing: 'Open this panel from a city, Nearby search, or place card in the bot.',
-      route: 'Walking directions', google: 'Google Maps', yandex: 'Yandex Maps',
+      google: 'Google Maps', yandex: 'Yandex Maps',
       unrated: 'Not yet rated', uncertain: 'Unknown whether shawarma is on the menu',
       straight: 'straight-line distance', metres: 'm', kilometres: 'km',
       pioneer: 'Pioneer: {name}',
@@ -132,7 +132,7 @@
       unavailable: 'მონაცემები ვერ ჩაიტვირთა. სცადე ხელახლა.',
       cityMissing: 'ქალაქი ვერ მოიძებნა. ბოტში სხვა ქალაქი აირჩიე.',
       missing: 'გახსენი პანელი ქალაქიდან, „ჩემთან ახლოს“ ძიებიდან ან ბარათიდან.',
-      route: 'ფეხით', google: 'Google Maps', yandex: 'Yandex Maps',
+      google: 'Google Maps', yandex: 'Yandex Maps',
       unrated: 'ჯერ შეფასება არ აქვს', uncertain: 'უცნობია, არის თუ არა შაურმა მენიუში',
       straight: 'პირდაპირი მანძილი', metres: 'მ', kilometres: 'კმ',
       pioneer: 'პირველაღმომჩენი: {name}',
@@ -186,6 +186,7 @@
   let map
   let position
   let userCoords = null
+  let catalogCity = ''
   let chosen
   let chosenDetail
   let activeDishID = initialDishID
@@ -211,9 +212,13 @@
   document.title = singlePlaceID ? text.placeTitle : text.title
   $('title').textContent = singlePlaceID ? text.placeTitle : text.title
   $('map').setAttribute('aria-label', text.title)
-  $('route').textContent = text.route
   $('google-link').textContent = text.google
   $('yandex-link').textContent = text.yandex
+  for (const labelText of [text.saveWant, text.saveFav, text.saved]) {
+    const span = document.createElement('span')
+    span.textContent = labelText
+    $('save-place-sizer').append(span)
+  }
   $('dishes-title').textContent = text.dishesTitle
   $('toggle-add-dish').textContent = text.addDishBtn
   $('dish-name-input').placeholder = text.dishNamePh
@@ -703,11 +708,11 @@
 
   function externalMapURLs(place, detail) {
     const pinned = hasCoordinates(place)
+    const cityName = detail?.city || catalogCity || ''
     const google = new URL('https://www.google.com/maps/search/')
     if (pinned) {
       google.search = new URLSearchParams({ api: '1', query: place.lat + ',' + place.lon })
     } else {
-      const cityName = detail?.city || ''
       const queryText = cityName ? place.name + ', ' + cityName : place.name
       google.search = new URLSearchParams({ api: '1', query: queryText })
     }
@@ -715,14 +720,18 @@
     let yandexHref = detail?.yandex_reviews_url || ''
     if (!yandexHref) {
       const yandex = new URL('https://yandex.ru/maps/')
-      const cityName = detail?.city || ''
-      const parts = [place.name, place.address, cityName].filter(Boolean)
-      const params = { text: parts.join(', ') }
       if (pinned) {
-        params.ll = place.lon + ',' + place.lat
-        params.z = '16'
+        const coords = place.lon + ',' + place.lat
+        yandex.search = new URLSearchParams({
+          ll: coords,
+          z: '17',
+          'whatshere[point]': coords,
+          'whatshere[zoom]': '17',
+        })
+      } else {
+        const parts = [place.name, place.address, cityName].filter(Boolean)
+        yandex.search = new URLSearchParams({ text: parts.join(', ') })
       }
-      yandex.search = new URLSearchParams(params)
       yandexHref = yandex.toString()
     }
     return { googleHref: google.toString(), yandexHref }
@@ -735,11 +744,9 @@
     if (!canSave) return
     const saved = Boolean(chosenDetail?.saved)
     btn.setAttribute('aria-pressed', String(saved))
-    if (saved) {
-      btn.textContent = text.saved
-    } else {
-      btn.textContent = (place.my_score || 0) > 0 ? text.saveFav : text.saveWant
-    }
+    const label = saved ? text.saved : ((place.my_score || 0) > 0 ? text.saveFav : text.saveWant)
+    $('save-place-label').textContent = label
+    btn.setAttribute('aria-label', label)
   }
 
   function syncPlaceInCatalog(updated) {
@@ -1015,14 +1022,6 @@
       rateSlot.textContent = ''
     }
 
-    $('route').hidden = !pinned
-    if (pinned) {
-      const route = new URL('https://www.google.com/maps/dir/')
-      route.search = new URLSearchParams({ api: '1', destination: place.lat + ',' + place.lon, travelmode: 'walking' })
-      $('route').href = route.toString()
-    } else {
-      $('route').removeAttribute('href')
-    }
     const { googleHref, yandexHref } = externalMapURLs(place, chosenDetail)
     $('google-link').href = googleHref
     $('yandex-link').href = yandexHref
@@ -1132,7 +1131,7 @@
     }
   })
 
-  for (const id of ['route', 'google-link', 'yandex-link', 'osm-license']) {
+  for (const id of ['google-link', 'yandex-link', 'osm-license']) {
     $(id).addEventListener('click', event => {
       const app = telegram()
       if (!$(id).href || !app?.initData || typeof app.openLink !== 'function') return
@@ -1277,8 +1276,12 @@
       stage.hidden = false
       const bounds = new gl.LngLatBounds()
       const nearbyPlaces = isNearbyView ? places.filter(place => Number.isFinite(place.distance_m)) : []
-      for (const place of nearbyPlaces.length ? nearbyPlaces : places) {
+      const boundPlaces = nearbyPlaces.length ? nearbyPlaces : places
+      for (const place of boundPlaces) {
         bounds.extend([place.lon, place.lat])
+      }
+      if (isNearbyView && userCoords && boundPlaces.some(place => distanceMetres(userCoords.latitude, userCoords.longitude, place.lat, place.lon) <= 100000)) {
+        bounds.extend([userCoords.longitude, userCoords.latitude])
       }
       map = new gl.Map({
         container: 'map',
@@ -1313,9 +1316,9 @@
         map.off('sourcedata', showMap)
         clearTimeout(timer)
         stage.classList.add('ready')
-        showPosition()
         setStatus('')
         map.resize()
+        showPosition()
       }
       map.on('sourcedata', showMap)
     } catch {
@@ -1358,7 +1361,8 @@
     })
   }
 
-  function requestUserLocation() {
+  async function requestUserLocation() {
+    await waitTelegramReady()
     return new Promise(resolve => {
       let settled = false
       const finish = value => {
@@ -1370,7 +1374,10 @@
         }
         resolve(null)
       }
+      let browserStarted = false
       const fallbackBrowser = () => {
+        if (settled || browserStarted) return
+        browserStarted = true
         if (navigator.geolocation) {
           navigator.geolocation.getCurrentPosition(result => finish(result.coords), () => finish(null), { timeout: 8000, maximumAge: 60000 })
         } else {
@@ -1379,19 +1386,46 @@
       }
       const manager = telegram()?.LocationManager
       if (telegram()?.isVersionAtLeast?.('8.0') && manager) {
+        let initDone = false
+        const initTimer = setTimeout(() => {
+          if (initDone) return
+          initDone = true
+          fallbackBrowser()
+        }, 4500)
         try {
           manager.init(() => {
-            if (manager.isLocationAvailable) {
-              manager.getLocation(value => {
-                if (value && coordinate(value.latitude, value.longitude)) finish(value)
-                else fallbackBrowser()
-              })
-            } else {
+            if (initDone || settled) return
+            initDone = true
+            clearTimeout(initTimer)
+            if (!manager.isLocationAvailable) {
               fallbackBrowser()
+              return
             }
+            if (manager.isAccessRequested && !manager.isAccessGranted) {
+              finish(null)
+              return
+            }
+            let locDone = false
+            const locTimeoutMs = manager.isAccessGranted ? 4500 : 15000
+            const locTimer = setTimeout(() => {
+              if (locDone) return
+              locDone = true
+              finish(null)
+            }, locTimeoutMs)
+            manager.getLocation(value => {
+              if (locDone) return
+              locDone = true
+              clearTimeout(locTimer)
+              if (value && coordinate(value.latitude, value.longitude)) finish(value)
+              else finish(null)
+            })
           })
         } catch {
-          fallbackBrowser()
+          if (!initDone) {
+            initDone = true
+            clearTimeout(initTimer)
+            fallbackBrowser()
+          }
         }
       } else {
         fallbackBrowser()
@@ -1406,7 +1440,6 @@
       userCoords = value
       applyUserLocation(value)
       const point = [value.longitude, value.latitude]
-      if (!map.getBounds().contains(point)) return
       if (!position) {
         const element = document.createElement('div')
         element.className = 'position'
@@ -1473,6 +1506,7 @@
       setStatus(text.empty)
       return
     }
+    catalogCity = typeof data.city === 'string' ? data.city : ''
     const summaryParts = []
     if (typeof data.city === 'string' && data.city) summaryParts.push(data.city)
     if (pinned.length && unpinned.length) summaryParts.push(text.unpinnedSummary.replace('{n}', countFmt.format(unpinned.length)))
@@ -1505,7 +1539,6 @@
     }
     if (nearbyMode) {
       setStatus(text.locating)
-      await waitTelegramReady()
       const coords = await requestUserLocation()
       if (!coords) {
         setStatus(text.locationDenied)
