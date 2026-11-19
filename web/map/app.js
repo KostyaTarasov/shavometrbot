@@ -569,6 +569,7 @@
     pin.setAttribute('aria-label', [placeName(place), rating(place), place.uncertain ? text.uncertain : ''].filter(Boolean).join(', '))
     pin.classList.remove('pin-saved', 'pin-want', 'pin-rated')
     pin.style.background = ''
+    pin.style.color = ''
     const saved = Boolean(place.saved)
     const rated = (place.my_score || 0) > 0
     if (rated && !saved) {
@@ -2548,7 +2549,6 @@
     const deck = $('discover-deck')
     if (!deck) return
     deck.textContent = ''
-    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (discoverIndex >= discoverPlaces.length) {
       const empty = document.createElement('p')
       empty.className = 'muted-note'
@@ -2573,7 +2573,6 @@
   }
 
   function attachDiscoverSwipe(card, cards) {
-    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const nextCard = cards[1]
     let startX = 0
     let startY = 0
@@ -2582,36 +2581,6 @@
     const threshold = () => card.offsetWidth * 0.35
     const likeStamp = card.querySelector('.discover-stamp-like')
     const nopeStamp = card.querySelector('.discover-stamp-nope')
-
-    function advance(like) {
-      if (like) discoverLikes++
-      else discoverDislikes++
-      discoverShown.push(discoverPlaces[discoverIndex])
-      discoverIndex++
-      updateDiscoverCounts()
-      haptic('selection')
-      if (telegram()?.HapticFeedback) {
-        try { telegram().HapticFeedback.impactOccurred?.(like ? 'medium' : 'light') } catch {}
-      }
-      const finish = () => {
-        if (discoverIndex >= discoverPlaces.length) {
-          fetchDiscoverBatch().then(renderDiscoverDeck)
-        } else {
-          renderDiscoverDeck()
-        }
-      }
-      if (reduced) {
-        card.style.transition = 'opacity 200ms ease'
-        card.style.opacity = '0'
-        setTimeout(finish, 200)
-        return
-      }
-      const dir = like ? 1 : -1
-      card.style.transition = 'transform 300ms ease, opacity 300ms ease'
-      card.style.transform = 'translateX(' + (dir * 120) + '%) rotate(' + (dir * 30) + 'deg)'
-      card.style.opacity = '0'
-      setTimeout(finish, 300)
-    }
 
     card.addEventListener('pointerdown', event => {
       dragging = true
@@ -2641,7 +2610,7 @@
       const dx = event.clientX - startX
       const elapsed = Math.max(1, Date.now() - startTime)
       const velocity = Math.abs(dx) / elapsed
-      const shouldAdvance = Math.abs(dx) >= threshold() || velocity > 0.5
+      const shouldAdvance = Math.abs(dx) >= threshold() || (Math.abs(dx) >= 24 && velocity > 0.5)
       if (shouldAdvance) {
         discoverAdvance(dx > 0)
       } else {

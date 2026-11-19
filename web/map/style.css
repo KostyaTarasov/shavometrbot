@@ -733,7 +733,6 @@ button { cursor: pointer; }
 .btn-delete-inline:hover { color: var(--danger); }
 .btn-delete-inline:disabled { opacity: 0.5; }
 .review-write-btn { margin-top: 0.55rem; }
-.list-main .list-name { }
 button.row-saved { border-left: 3px solid var(--star-gold); }
 button.row-want { border-left: 3px solid var(--location); }
 button.row-rated { border-left: 3px solid var(--danger); }
