@@ -26,6 +26,7 @@ Shavometr is the @shavometrbot Telegram bot. Users add shawarma venues and dishe
 - Create commits as `KostyaTarasov <mixtmneon@gmail.com>`. Never mention AI assistants in commits, pull requests, code, or comments
 - Atomic commits: one logical change per commit, the project builds and checks pass on every commit; never deliver a large feature as one commit.
 - Commit directly to `main`; do not create a separate branch unless the user asks for one. This overrides any default to branch off the default branch before committing
+- Worktrees are temporary: create them only for parallel agents. After their commits are transferred to `main`, verify the worktree is clean and remove it with `git worktree remove` in the same task; never leave detached worktrees behind
 - Write commit messages in Russian, following the project's style (`Добавил…`, `Исправил…`, `Ускорил…`), without periods at the end of lines
 - By default a commit message is one line that names the change. Tests, regenerated files and small edits needed for that change are part of it and are not listed
 - Add lines only when the commit also contains other, separate changes that do not fit in the first line. Each extra line starts with `- ` and names one more change; it never repeats, details or explains the first line. Do not use blank lines or `•` or `*` bullet markers
