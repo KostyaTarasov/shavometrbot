@@ -490,7 +490,7 @@ func handlePlaceLike(catalog catalogSource, users userSource, key []byte) http.H
 			return
 		}
 		value, err := strconv.Atoi(valueRaw)
-		if err != nil || (value != 1 && value != -1) {
+		if err != nil || (value != 1 && value != -1 && value != 0) {
 			http.Error(w, "Invalid request", http.StatusBadRequest)
 			return
 		}
@@ -499,7 +499,12 @@ func handlePlaceLike(catalog catalogSource, users userSource, key []byte) http.H
 		if !registerMapUser(ctx, w, users, tgUser, "Action temporarily unavailable") {
 			return
 		}
-		if value == 1 || value == -1 {
+		if value == 0 {
+			if err := catalog.RemovePlaceLike(ctx, tgUser.ID, placeID); err != nil {
+				writeCatalogErr(w, err, "Place not found", "Invalid request", "Action temporarily unavailable")
+				return
+			}
+		} else {
 			if err := catalog.SetPlaceLike(ctx, tgUser.ID, placeID, int8(value)); err != nil {
 				writeCatalogErr(w, err, "Place not found", "Invalid request", "Action temporarily unavailable")
 				return

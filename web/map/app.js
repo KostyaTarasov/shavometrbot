@@ -327,6 +327,7 @@
   let discoverIndex = 0
   let discoverLikes = 0
   let discoverDislikes = 0
+  let discoverLast = null
   let searchQuery = ''
   let searchTokens = []
   let searchTimer = 0
@@ -2537,10 +2538,10 @@
     addr.textContent = place.address || ''
     const likeStamp = document.createElement('span')
     likeStamp.className = 'discover-stamp discover-stamp-like'
-    likeStamp.textContent = '❤️'
+    likeStamp.textContent = '❤️ LIKE'
     const nopeStamp = document.createElement('span')
     nopeStamp.className = 'discover-stamp discover-stamp-nope'
-    nopeStamp.textContent = '✖️'
+    nopeStamp.textContent = '✖️ NOPE'
     card.append(title, stats, addr, likeStamp, nopeStamp)
     return card
   }
@@ -2599,6 +2600,9 @@
       const progress = Math.min(1, Math.abs(dx) / threshold())
       if (likeStamp) likeStamp.style.opacity = dx > 0 ? String(progress) : '0'
       if (nopeStamp) nopeStamp.style.opacity = dx < 0 ? String(progress) : '0'
+      if (dx > 0) card.style.background = 'linear-gradient(135deg, rgba(46,125,50,' + (progress * 0.22).toFixed(3) + '), var(--surface))'
+      else if (dx < 0) card.style.background = 'linear-gradient(135deg, var(--surface), rgba(180,35,24,' + (progress * 0.22).toFixed(3) + '))'
+      else card.style.background = ''
       if (nextCard) {
         const s = 0.95 + progress * 0.05
         nextCard.style.transform = 'scale(' + s + ') translateY(' + (8 - progress * 8) + 'px)'
@@ -2614,8 +2618,9 @@
       if (shouldAdvance) {
         discoverAdvance(dx > 0)
       } else {
-        card.style.transition = 'transform 300ms ease'
+        card.style.transition = 'transform 300ms ease, background 200ms ease'
         card.style.transform = 'scale(1) translateY(0)'
+        card.style.background = ''
         if (likeStamp) likeStamp.style.opacity = '0'
         if (nopeStamp) nopeStamp.style.opacity = '0'
         if (nextCard) nextCard.style.transform = 'scale(0.95) translateY(8px)'
@@ -2623,8 +2628,9 @@
     })
     card.addEventListener('pointercancel', () => {
       dragging = false
-      card.style.transition = 'transform 300ms ease'
+      card.style.transition = 'transform 300ms ease, background 200ms ease'
       card.style.transform = 'scale(1) translateY(0)'
+      card.style.background = ''
     })
   }
 
@@ -2635,12 +2641,15 @@
     const place = discoverPlaces[discoverIndex]
     if (place) {
       apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: like ? 1 : -1 } }).catch(() => {})
+      discoverLast = { place, like }
     }
     if (like) discoverLikes++
     else discoverDislikes++
     if (place) discoverShown.push(place)
     discoverIndex++
     updateDiscoverCounts()
+    const undoBtn = $('discover-undo')
+    if (undoBtn) undoBtn.hidden = false
     haptic('selection')
     if (telegram()?.HapticFeedback) {
       try { telegram().HapticFeedback.impactOccurred?.(like ? 'medium' : 'light') } catch {}
@@ -2666,6 +2675,13 @@
     setTimeout(finish, 300)
   }
 
+  function discoverKeyHandler(event) {
+    if ($('discover-view')?.hidden) return
+    if (event.key === 'ArrowLeft') { event.preventDefault(); discoverAdvance(false) }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); discoverAdvance(true) }
+    else if (event.key === 'Backspace') { event.preventDefault(); const u = $('discover-undo'); if (u && !u.hidden) u.click() }
+  }
+
   async function loadDiscover() {
     $('discover-hint').textContent = text.discoverHint
     $('discover-restart').textContent = text.discoverRestart
@@ -2674,11 +2690,30 @@
     discoverIndex = 0
     discoverLikes = 0
     discoverDislikes = 0
+    discoverLast = null
     updateDiscoverCounts()
     await fetchDiscoverBatch()
     renderDiscoverDeck()
     $('discover-nope').onclick = () => discoverAdvance(false)
     $('discover-like').onclick = () => discoverAdvance(true)
+    document.addEventListener('keydown', discoverKeyHandler)
+    const undoBtn = $('discover-undo')
+    if (undoBtn) {
+      undoBtn.hidden = true
+      undoBtn.onclick = () => {
+        if (!discoverLast) return
+        const { place, like } = discoverLast
+        if (like) discoverLikes = Math.max(0, discoverLikes - 1)
+        else discoverDislikes = Math.max(0, discoverDislikes - 1)
+        discoverShown.pop()
+        discoverIndex = Math.max(0, discoverIndex - 1)
+        discoverLast = null
+        undoBtn.hidden = true
+        apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: 0 } }).catch(() => {})
+        renderDiscoverDeck()
+        updateDiscoverCounts()
+      }
+    }
     $('discover-restart').onclick = () => {
       discoverPlaces = []
       discoverShown = []
