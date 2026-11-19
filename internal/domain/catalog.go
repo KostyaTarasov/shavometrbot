@@ -150,6 +150,7 @@ type UserRating struct {
 	Name      string
 	Aliases   []string
 	Context   string
+	City      string
 	Score     Score
 	UpdatedAt time.Time
 }

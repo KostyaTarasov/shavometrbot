@@ -1022,6 +1022,59 @@ func TestSavedPlacesViewEmptyHasNoTopButton(t *testing.T) {
 	}
 }
 
+func TestPersonalListButtonsHideDishAndCity(t *testing.T) {
+	first := domain.Place{ID: 1, Name: "Шаурма №1", CityName: "Тбилиси", Rating: domain.Rating{Score: 45, Count: 2}}
+	second := domain.Place{ID: 2, Name: "Шаурма №2", CityName: "Батуми"}
+	same := domain.Place{ID: 3, Name: "Шаурма №3", CityName: "Тбилиси"}
+
+	for _, tt := range []struct {
+		name   string
+		places []domain.Place
+		want   []string
+	}{
+		{"разные города", []domain.Place{first, second}, []string{"🌯 Шаурма №1 · Тбилиси ★4.5", "🌯 Шаурма №2 · Батуми"}},
+		{"один город", []domain.Place{first, same}, []string{"🌯 Шаурма №1 ★4.5", "🌯 Шаурма №3"}},
+	} {
+		t.Run("метки/"+tt.name, func(t *testing.T) {
+			rows := savedPlacesView(domain.LangRU, tt.places).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			for i, want := range tt.want {
+				if rows[i][0].Text != want {
+					t.Fatalf("кнопка %d = %q, ожидалось %q", i, rows[i][0].Text, want)
+				}
+			}
+		})
+	}
+
+	ratedPlace := domain.UserRating{Place: true, ID: 1, Name: "Шаурма №1", Context: "Тбилиси", City: "Тбилиси", Score: 45}
+	ratedDish := domain.UserRating{ID: 2, Name: "Классика", Context: "Шаурма №1", City: "Тбилиси", Score: 43}
+	otherCity := domain.UserRating{ID: 3, Name: "Блюдо", Context: "Шаурма №3", City: "Батуми", Score: 44}
+	for _, tt := range []struct {
+		name      string
+		items     []domain.UserRating
+		want      []string
+		callbacks []string
+	}{
+		{"разные города", []domain.UserRating{ratedPlace, otherCity}, []string{"🌯 Шаурма №1 · Тбилиси ★4.5", "🌯 Шаурма №3 · Батуми ★4.4"}, []string{"p:1", "d:3"}},
+		{"один город", []domain.UserRating{ratedPlace, ratedDish}, []string{"🌯 Шаурма №1 ★4.5", "🌯 Шаурма №1 ★4.3"}, []string{"p:1", "d:2"}},
+	} {
+		t.Run("оценки/"+tt.name, func(t *testing.T) {
+			v := userRatingsView(domain.LangRU, tt.items)
+			rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+			for i, want := range tt.want {
+				if rows[i][0].Text != want {
+					t.Fatalf("кнопка %d = %q, ожидалось %q", i, rows[i][0].Text, want)
+				}
+				if rows[i][0].CallbackData != tt.callbacks[i] {
+					t.Fatalf("кнопка %d ведёт в %q, ожидалось %q", i, rows[i][0].CallbackData, tt.callbacks[i])
+				}
+			}
+			if strings.Contains(v.text, "Классика") || strings.Contains(v.text, "Блюдо") {
+				t.Fatalf("в списке оценок осталось название блюда: %s", v.text)
+			}
+		})
+	}
+}
+
 func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
 	place := domain.Place{
 		ID:       5,

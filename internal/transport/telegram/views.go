@@ -499,20 +499,53 @@ func searchTextLength(s string) int {
 	return n
 }
 
+func sameCity(cities []string) bool {
+	first := ""
+	for i, city := range cities {
+		if city == "" {
+			return false
+		}
+		if i == 0 {
+			first = city
+		} else if city != first {
+			return false
+		}
+	}
+	return true
+}
+
+func ratingCity(r domain.UserRating) string {
+	if r.City != "" {
+		return r.City
+	}
+	if r.Place {
+		return r.Context
+	}
+	return ""
+}
+
 func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 	t := tr(lang)
 	if len(places) == 0 {
 		return view{text: t.savedPlacesEmpty}
 	}
+	cities := make([]string, 0, len(places))
+	for _, p := range places {
+		cities = append(cities, p.CityName)
+	}
+	hideCity := sameCity(cities)
 	lines := []string{t.savedPlacesTitle, ""}
 	var rows [][]models.InlineKeyboardButton
 	for _, p := range places {
 		displayName := p.DisplayName(lang)
 		line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(displayName), html.EscapeString(p.CityName))
-		label := btnPlacePrefix + displayName + " · " + p.CityName
+		label := btnPlacePrefix + displayName
+		if !hideCity {
+			label += " · " + p.CityName
+		}
 		if p.Rating.Count > 0 {
 			line = fmt.Sprintf(searchPlaceRated, html.EscapeString(displayName), html.EscapeString(p.CityName), ratingBadge(lang, p.Rating))
-			label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, displayName, p.CityName, p.Rating.Score)
+			label += fmt.Sprintf(" ★%s", p.Rating.Score)
 		}
 		if p.NeedsShawarmaConfirmation() {
 			line += listSubSep + t.osmShawarmaUncertain
@@ -636,19 +669,31 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 			markup: inline(button(t.btnBackProfile, "me")),
 		}
 	}
+	cities := make([]string, 0, len(items))
+	for _, r := range items {
+		cities = append(cities, ratingCity(r))
+	}
+	hideCity := sameCity(cities)
 	lines := []string{t.myRatingsTitle, ""}
 	var rows [][]models.InlineKeyboardButton
 	ratedPlaces := 0
 	for _, r := range items {
-		prefix, cbPrefix := btnDishPrefix, "d:"
+		cbPrefix := "d:"
 		if r.Place {
-			prefix, cbPrefix = btnPlacePrefix, "p:"
+			cbPrefix = "p:"
 			ratedPlaces++
 		}
-		name := r.DisplayName(lang)
-		ctxName := r.DisplayContext(lang)
-		lines = append(lines, fmt.Sprintf(userRatingLine, prefix, html.EscapeString(name), html.EscapeString(ctxName), r.Score))
-		label := fmt.Sprintf("%s%s · %s ★%s", prefix, name, ctxName, r.Score)
+		name := r.DisplayContext(lang)
+		if r.Place {
+			name = r.DisplayName(lang)
+		}
+		where := ratingCity(r)
+		lines = append(lines, fmt.Sprintf(userRatingLine, btnPlacePrefix, html.EscapeString(name), html.EscapeString(where), r.Score))
+		label := btnPlacePrefix + name
+		if !hideCity && where != "" {
+			label += " · " + where
+		}
+		label += fmt.Sprintf(" ★%s", r.Score)
 		rows = append(rows, button(label, cbPrefix+strconv.FormatInt(r.ID, 10)))
 	}
 	if ratedPlaces >= 2 {
