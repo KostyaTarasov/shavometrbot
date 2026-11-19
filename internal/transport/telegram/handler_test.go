@@ -206,6 +206,7 @@ type stubUsers struct {
 	events                 []recordedEvent
 	stats                  domain.UserStats
 	widgetMode             domain.WidgetMode
+	widgetGlobalMode       domain.WidgetMode
 	webAppVersion          string
 	unseenFallback         bool
 	resetAdminWidgetChecks int
@@ -217,6 +218,7 @@ func (s *stubUsers) WidgetAdminState(_ context.Context, userID int64) (domain.Wi
 	}
 	return domain.WidgetAdminState{
 		Mode:           s.widgetMode,
+		GlobalMode:     s.widgetGlobalMode,
 		WebAppVersion:  s.webAppVersion,
 		UnseenFallback: s.unseenFallback,
 	}, nil
@@ -236,6 +238,14 @@ func (s *stubUsers) SetWidgetMode(_ context.Context, userID int64, mode domain.W
 		return user.ErrForbidden
 	}
 	s.widgetMode = mode
+	return nil
+}
+
+func (s *stubUsers) SetGlobalWidgetMode(_ context.Context, userID int64, mode domain.WidgetMode) error {
+	if !s.IsAdmin(userID) {
+		return user.ErrForbidden
+	}
+	s.widgetGlobalMode = mode
 	return nil
 }
 
@@ -2259,14 +2269,16 @@ func TestHandlerMergeSimilarDishesCapAndAlbumReview(t *testing.T) {
 
 func TestHandlerWidgetModeOnlyForAdmin(t *testing.T) {
 	from := models.User{ID: 10}
+	panelMsg := &models.Message{ID: 77, Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, Text: "панель"}
 	for _, tc := range []struct {
-		name     string
-		admin    bool
-		wantText string
-		wantMode domain.WidgetMode
+		name       string
+		admin      bool
+		wantText   string
+		wantMethod string
+		wantMode   domain.WidgetMode
 	}{
-		{name: "не-админ получает отказ", wantText: statsForbiddenText},
-		{name: "админ включает текст", admin: true, wantText: widgetModeOffName, wantMode: domain.WidgetModeOff},
+		{name: "не-админ получает тихий отказ", wantMethod: "answerCallbackQuery"},
+		{name: "админ включает текст", admin: true, wantText: widgetModeOffName, wantMethod: "editMessageText", wantMode: domain.WidgetModeOff},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fb := newFakeBotServer(t)
@@ -2275,11 +2287,26 @@ func TestHandlerWidgetModeOnlyForAdmin(t *testing.T) {
 			h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
 				Chat: models.Chat{ID: from.ID, Type: models.ChatTypePrivate}, From: &from, Text: "/widgets",
 			}})
-			h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{ID: "q", From: from, Data: "wmode:-1"}})
-			calls := fb.listCalls()
-			text, _ := calls[len(calls)-1].body["text"].(string)
-			if !strings.Contains(text, tc.wantText) || users.widgetMode != tc.wantMode {
-				t.Fatalf("текст %q, режим %d", text, users.widgetMode)
+			before := len(fb.listCalls())
+			h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{
+				ID:      "q",
+				From:    from,
+				Data:    "wg:me:-1",
+				Message: models.MaybeInaccessibleMessage{Message: panelMsg},
+			}})
+			calls := fb.listCalls()[before:]
+			last := calls[len(calls)-1]
+			if last.method != tc.wantMethod {
+				t.Fatalf("последний вызов %s, ожидался %s: %+v", last.method, tc.wantMethod, calls)
+			}
+			if tc.wantText != "" {
+				text, _ := last.body["text"].(string)
+				if !strings.Contains(text, tc.wantText) {
+					t.Fatalf("текст %q без %q", text, tc.wantText)
+				}
+			}
+			if users.widgetMode != tc.wantMode {
+				t.Fatalf("режим %d, ожидался %d", users.widgetMode, tc.wantMode)
 			}
 		})
 	}
@@ -3674,8 +3701,11 @@ func TestHandlerAdminWidgetStatusAndRecheck(t *testing.T) {
 			t.Fatalf("в админ-статусе /widgets отсутствует %q: %s", want, text)
 		}
 	}
-	if !strings.Contains(markup, `"callback_data":"wcheck"`) {
+	if !strings.Contains(markup, `"callback_data":"wg:recheck"`) {
 		t.Fatalf("при активной паузе нужна кнопка «Проверить снова»: %s", markup)
+	}
+	if !strings.Contains(markup, `"callback_data":"wg:all:0"`) || !strings.Contains(markup, `"callback_data":"wg:me:-1"`) {
+		t.Fatalf("в карточке нет строк личного и глобального режима: %s", markup)
 	}
 
 	panelMsg := &models.Message{ID: 77, Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, Text: text}
@@ -3684,7 +3714,7 @@ func TestHandlerAdminWidgetStatusAndRecheck(t *testing.T) {
 		CallbackQuery: &models.CallbackQuery{
 			ID:      "cb_recheck",
 			From:    from,
-			Data:    "wcheck",
+			Data:    "wg:recheck",
 			Message: models.MaybeInaccessibleMessage{Message: panelMsg},
 		},
 	})
@@ -3707,8 +3737,59 @@ func TestHandlerAdminWidgetStatusAndRecheck(t *testing.T) {
 			}
 		}
 	}
-	if answerCount != 1 || !answeredWithToast || strings.Contains(editedText, "INPUT_MEDIA_WIDGET_NOT_ALLOWED") || !strings.Contains(editedText, "UnseenFallback: <b>нет</b>") || strings.Contains(editedMarkup, `"wcheck"`) {
+	if answerCount != 1 || !answeredWithToast || strings.Contains(editedText, "INPUT_MEDIA_WIDGET_NOT_ALLOWED") || !strings.Contains(editedText, "UnseenFallback: <b>нет</b>") || strings.Contains(editedMarkup, "wg:recheck") {
 		t.Fatalf("после сброса нужен 1 answerCallbackQuery с тостом и обновлённый статус без паузы: answers=%d toast=%v text=%q markup=%q", answerCount, answeredWithToast, editedText, editedMarkup)
+	}
+}
+
+func TestHandlerGlobalWidgetModeResetsPause(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, admin: true, widgetGlobalMode: domain.WidgetModeOff}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	h.widgetBreaker.now = func() time.Time { return now }
+	h.widgetBreaker.record(false, true)
+	from := models.User{ID: 10}
+	panelMsg := &models.Message{ID: 78, Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, Text: "панель"}
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &from, Text: "/widgets"},
+	})
+	before := len(fb.listCalls())
+	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{
+		ID:      "cb_global",
+		From:    from,
+		Data:    "wg:all:0",
+		Message: models.MaybeInaccessibleMessage{Message: panelMsg},
+	}})
+	if h.widgetBreaker.status().Paused {
+		t.Fatal("«Всем авто» должен сбрасывать паузу")
+	}
+	if users.widgetGlobalMode != domain.WidgetModeAuto {
+		t.Fatalf("глобальный режим %d, ожидался %d", users.widgetGlobalMode, domain.WidgetModeAuto)
+	}
+	if calls := fb.listCalls()[before:]; len(calls) == 0 || calls[len(calls)-1].method != "editMessageText" {
+		t.Fatalf("карточка не обновлена: %+v", calls)
+	}
+}
+
+func TestHandlerGlobalWidgetModeForbidden(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, widgetGlobalMode: domain.WidgetModeOff}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	from := models.User{ID: 10}
+	panelMsg := &models.Message{ID: 79, Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, Text: "панель"}
+	h.Handle(t.Context(), fb.bot, &models.Update{CallbackQuery: &models.CallbackQuery{
+		ID:      "cb_forged",
+		From:    from,
+		Data:    "wg:all:1",
+		Message: models.MaybeInaccessibleMessage{Message: panelMsg},
+	}})
+	calls := fb.listCalls()
+	if len(calls) != 1 || calls[0].method != "answerCallbackQuery" {
+		t.Fatalf("не-админ должен получить только тихий ответ: %+v", calls)
+	}
+	if users.widgetGlobalMode != domain.WidgetModeOff {
+		t.Fatalf("не-админ изменил глобальный режим: %d", users.widgetGlobalMode)
 	}
 }
 

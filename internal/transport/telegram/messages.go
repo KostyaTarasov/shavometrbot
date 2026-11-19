@@ -5,7 +5,8 @@ import "github.com/KostyaTarasov/shavometrbot/internal/domain"
 const (
 	statsForbiddenText = "Статистика доступна только администраторам."
 	widgetModeText     = "🧩 <b>Виджеты</b> · видит только администратор\n\n" +
-		"Режим: <b>%s</b>\n" +
+		"Мой режим: <b>%s</b>\n" +
+		"Всем: <b>%s</b>\n" +
 		"WebApp API (панель): <b>%s</b>\n" +
 		"UnseenFallback: <b>%s</b>"
 	widgetModeAutoName      = "Авто — по проверке клиента"
@@ -14,6 +15,9 @@ const (
 	widgetModeAutoBtn       = "Авто"
 	widgetModeOnBtn         = "Вкл"
 	widgetModeOffBtn        = "Выкл"
+	widgetGlobalAutoBtn     = "Всем авто"
+	widgetGlobalOnBtn       = "Всем вкл"
+	widgetGlobalOffBtn      = "Всем выкл"
 	widgetEnvDisabledLine   = "\nОтключены в env: <b>WIDGETS_DISABLED=true</b>"
 	widgetBreakerPausedLine = "\n⏸ Пауза после <code>INPUT_MEDIA_WIDGET_NOT_ALLOWED</code>: ещё <b>%s</b>"
 	widgetRecheckBtn        = "🔄 Проверить снова"
@@ -194,6 +198,7 @@ type texts struct {
 	btnMap                  string
 	btnPlacesMap            string
 	btnMenuMap              string
+	btnWidgets              string
 	btnOpenPanel            string
 	btnMore                 string
 	btnGoogleReviews        string
@@ -464,6 +469,7 @@ var locales = map[domain.Lang]texts{
 		btnMap:                 "🗺 На карте",
 		btnPlacesMap:           "🗺 Карта мест",
 		btnMenuMap:             "🔍 Найти шаурму",
+		btnWidgets:             "🧩 Живые карточки",
 		btnOpenPanel:           "🗺 Открыть в панели",
 		btnMore:                "⋯ Ещё",
 		btnGoogleReviews:       "⭐ Google Maps",
@@ -751,6 +757,7 @@ var locales = map[domain.Lang]texts{
 		btnMap:                 "🗺 On map",
 		btnPlacesMap:           "🗺 Map of places",
 		btnMenuMap:             "🔍 Find shawarma",
+		btnWidgets:             "🧩 Live cards",
 		btnOpenPanel:           "🗺 Open panel",
 		btnMore:                "⋯ More",
 		btnGoogleReviews:       "⭐ Google Maps",
@@ -1038,6 +1045,7 @@ var locales = map[domain.Lang]texts{
 		btnMap:                 "🗺 რუკაზე",
 		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
 		btnMenuMap:             "🔍 შაურმის ძებნა",
+		btnWidgets:             "🧩 ცოცხალი ბარათები",
 		btnOpenPanel:           "🗺 პანელში გახსნა",
 		btnMore:                "⋯ მეტი",
 		btnGoogleReviews:       "⭐ Google Maps",
@@ -1296,6 +1304,10 @@ func isBackMainButton(text string) bool {
 
 func isNearbyButton(text string) bool {
 	return isLocaleButton(text, func(t texts) string { return t.btnNearby })
+}
+
+func isWidgetsButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnWidgets })
 }
 
 func isCancelButton(text string) bool {

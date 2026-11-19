@@ -55,6 +55,23 @@ func statsView(stats domain.UserStats) view {
 	return view{text: text.String()}
 }
 
+type widgetModeOption struct {
+	mode domain.WidgetMode
+	text string
+}
+
+func widgetModeRow(prefix string, active domain.WidgetMode, options []widgetModeOption) []models.InlineKeyboardButton {
+	row := make([]models.InlineKeyboardButton, 0, len(options))
+	for _, opt := range options {
+		btn := models.InlineKeyboardButton{Text: opt.text, CallbackData: prefix + strconv.Itoa(int(opt.mode))}
+		if opt.mode == active {
+			btn.Style = btnStylePrimary
+		}
+		row = append(row, btn)
+	}
+	return row
+}
+
 func widgetModeView(state domain.WidgetAdminState, breaker widgetBreakerStatus) view {
 	names := map[domain.WidgetMode]string{
 		domain.WidgetModeAuto: widgetModeAutoName,
@@ -70,27 +87,29 @@ func widgetModeView(state domain.WidgetAdminState, breaker widgetBreakerStatus) 
 		unseen = widgetYes
 	}
 	var text strings.Builder
-	fmt.Fprintf(&text, widgetModeText, names[state.Mode], html.EscapeString(version), unseen)
+	fmt.Fprintf(&text, widgetModeText, names[state.Mode], names[state.GlobalMode], html.EscapeString(version), unseen)
 	if breaker.Disabled {
 		text.WriteString(widgetEnvDisabledLine)
 	}
 	if breaker.Paused {
 		fmt.Fprintf(&text, widgetBreakerPausedLine, formatBreakerRemaining(breaker.Remaining))
 	}
-	row := make([]models.InlineKeyboardButton, 0, 3)
-	for _, opt := range []struct {
-		mode domain.WidgetMode
-		text string
-	}{{domain.WidgetModeAuto, widgetModeAutoBtn}, {domain.WidgetModeOn, widgetModeOnBtn}, {domain.WidgetModeOff, widgetModeOffBtn}} {
-		btn := models.InlineKeyboardButton{Text: opt.text, CallbackData: "wmode:" + strconv.Itoa(int(opt.mode))}
-		if opt.mode == state.Mode {
-			btn.Style = btnStylePrimary
-		}
-		row = append(row, btn)
+	personal := []widgetModeOption{
+		{domain.WidgetModeAuto, widgetModeAutoBtn},
+		{domain.WidgetModeOn, widgetModeOnBtn},
+		{domain.WidgetModeOff, widgetModeOffBtn},
 	}
-	rows := [][]models.InlineKeyboardButton{row}
+	global := []widgetModeOption{
+		{domain.WidgetModeAuto, widgetGlobalAutoBtn},
+		{domain.WidgetModeOn, widgetGlobalOnBtn},
+		{domain.WidgetModeOff, widgetGlobalOffBtn},
+	}
+	rows := [][]models.InlineKeyboardButton{
+		widgetModeRow("wg:me:", state.Mode, personal),
+		widgetModeRow("wg:all:", state.GlobalMode, global),
+	}
 	if breaker.Paused {
-		rows = append(rows, button(widgetRecheckBtn, "wcheck"))
+		rows = append(rows, button(widgetRecheckBtn, "wg:recheck"))
 	}
 	return view{text: text.String(), markup: inline(rows...)}
 }

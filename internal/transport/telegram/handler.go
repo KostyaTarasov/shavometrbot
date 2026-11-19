@@ -36,6 +36,7 @@ type Users interface {
 	SetLang(ctx context.Context, userID int64, code string) (domain.Lang, error)
 	WidgetAdminState(ctx context.Context, userID int64) (domain.WidgetAdminState, error)
 	SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error
+	SetGlobalWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error
 	ResetAdminWidgetCheck(ctx context.Context, userID int64) error
 	PrepareWidget(ctx context.Context, userID int64) (bool, bool, error)
 	RecordWidgetProbe(ctx context.Context, userID int64) error
@@ -242,8 +243,8 @@ func (h *Handler) Handle(ctx context.Context, b *bot.Bot, update *models.Update)
 			h.onRateCard(ctx, b, q, lang)
 			return
 		}
-		if ok && q.Data == "wcheck" {
-			h.onWidgetRecheck(ctx, b, q, lang)
+		if ok && strings.HasPrefix(q.Data, "wg:") {
+			h.onWidgetAdmin(ctx, b, q, lang)
 			return
 		}
 		if _, err := b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID}); err != nil {
@@ -356,7 +357,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			h.send(ctx, b, userID, statsView(stats))
 		}
 		return
-	case command == "/widgets":
+	case command == "/widgets" || isWidgetsButton(text):
 		state, err := h.users.WidgetAdminState(ctx, userID)
 		h.sendWidgetMode(ctx, b, nil, userID, state, err)
 		return
@@ -606,20 +607,6 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.preferredCitySavedText, html.EscapeString(city.Name)), markup: h.profileReplyMarkup(ctx, userID, lang)})
 	case "p":
 		h.showPlace(ctx, b, userID, lang, id)
-	case "wmode":
-		mode, err := strconv.Atoi(idText)
-		if err != nil {
-			return
-		}
-		err = h.users.SetWidgetMode(ctx, userID, domain.WidgetMode(mode))
-		if err == nil {
-			h.syncChatMenuButton(ctx, b, userID, lang)
-		}
-		state, stateErr := h.users.WidgetAdminState(ctx, userID)
-		if err == nil {
-			err = stateErr
-		}
-		h.sendWidgetMode(ctx, b, q, userID, state, err)
 	case "yarev":
 		if !h.users.IsAdmin(userID) {
 			h.send(ctx, b, userID, view{text: statsForbiddenText})
@@ -817,23 +804,50 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 	}
 }
 
-func (h *Handler) onWidgetRecheck(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
+func (h *Handler) onWidgetAdmin(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
 	userID := q.From.ID
+	m := q.Message.Message
+	if !h.users.IsAdmin(userID) || m == nil || m.Chat.ID != userID || m.Chat.Type != models.ChatTypePrivate {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		return
+	}
+	scope, modeText, _ := strings.Cut(strings.TrimPrefix(q.Data, "wg:"), ":")
 	var (
 		state domain.WidgetAdminState
 		err   error
 		toast string
 	)
-	if !h.users.IsAdmin(userID) {
-		err = user.ErrForbidden
-	} else {
+	switch scope {
+	case "me", "all":
+		mode, convErr := strconv.ParseInt(modeText, 10, 64)
+		if convErr != nil {
+			_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+			return
+		}
+		if scope == "me" {
+			err = h.users.SetWidgetMode(ctx, userID, domain.WidgetMode(mode))
+		} else {
+			err = h.users.SetGlobalWidgetMode(ctx, userID, domain.WidgetMode(mode))
+			if err == nil && domain.WidgetMode(mode) != domain.WidgetModeOff {
+				h.widgetBreaker.reset()
+			}
+		}
+		if err == nil {
+			h.syncChatMenuButton(ctx, b, userID, lang)
+		}
+	case "recheck":
 		h.widgetBreaker.reset()
 		if err = h.users.ResetAdminWidgetCheck(ctx, userID); err == nil {
 			h.syncChatMenuButton(ctx, b, userID, lang)
-			if state, err = h.users.WidgetAdminState(ctx, userID); err == nil {
-				toast = widgetPauseResetToast
-			}
+			toast = widgetPauseResetToast
 		}
+	default:
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID})
+		return
+	}
+	state, stateErr := h.users.WidgetAdminState(ctx, userID)
+	if err == nil {
+		err = stateErr
 	}
 	_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: q.ID, Text: toast})
 	h.sendWidgetMode(ctx, b, q, userID, state, err)
@@ -1812,7 +1826,11 @@ func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {
 }
 
 func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
-	return mainMenuFor(lang, h.mapURL == "" || !h.inlineCardStars(ctx, userID))
+	menu := mainMenuFor(lang, h.mapURL == "" || !h.inlineCardStars(ctx, userID))
+	if h.users.IsAdmin(userID) {
+		menu.Keyboard = append(menu.Keyboard, []models.KeyboardButton{{Text: tr(lang).btnWidgets}})
+	}
+	return menu
 }
 
 func (h *Handler) onRateCard(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
