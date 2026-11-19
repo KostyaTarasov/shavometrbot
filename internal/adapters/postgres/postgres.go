@@ -132,6 +132,23 @@ func (s *Store) SetWidgetMode(ctx context.Context, userID int64, mode domain.Wid
 	return affected(tag, err)
 }
 
+func (s *Store) GlobalWidgetMode(ctx context.Context) (domain.WidgetMode, error) {
+	var mode int16
+	err := s.pool.QueryRow(ctx, `SELECT global_mode FROM widget_settings WHERE id = 1`).Scan(&mode)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.WidgetModeOff, nil
+	}
+	if err != nil {
+		return domain.WidgetModeOff, err
+	}
+	return domain.WidgetMode(mode), nil
+}
+
+func (s *Store) SetGlobalWidgetMode(ctx context.Context, mode domain.WidgetMode) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE widget_settings SET global_mode = $1 WHERE id = 1`, int16(mode))
+	return affected(tag, err)
+}
+
 func (s *Store) Dialog(ctx context.Context, userID int64) (domain.Dialog, error) {
 	var d domain.Dialog
 	err := s.pool.QueryRow(ctx, `SELECT step, target_id, dish_name FROM user_dialogs WHERE user_id = $1`, userID).

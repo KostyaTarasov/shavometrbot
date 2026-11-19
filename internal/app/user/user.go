@@ -63,6 +63,8 @@ type Repository interface {
 	RecordMiniAppOpen(ctx context.Context, userID int64, webAppVersion string, resetUnseen, resetOnVersionUpgrade bool) error
 	WidgetMode(ctx context.Context, userID int64) (domain.WidgetMode, error)
 	SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error
+	GlobalWidgetMode(ctx context.Context) (domain.WidgetMode, error)
+	SetGlobalWidgetMode(ctx context.Context, mode domain.WidgetMode) error
 	Dialog(ctx context.Context, userID int64) (domain.Dialog, error)
 	SaveDialog(ctx context.Context, userID int64, d domain.Dialog, now time.Time) error
 	DeleteUser(ctx context.Context, userID int64) error
@@ -291,6 +293,16 @@ func (s *Service) PrepareWidget(ctx context.Context, userID int64) (bool, bool, 
 	if userID <= 0 {
 		return false, false, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
 	}
+	global, err := s.repo.GlobalWidgetMode(ctx)
+	if err != nil {
+		return false, false, err
+	}
+	switch global {
+	case domain.WidgetModeOff:
+		return false, false, nil
+	case domain.WidgetModeOn:
+		return true, false, nil
+	}
 	if s.IsAdmin(userID) {
 		mode, err := s.repo.WidgetMode(ctx, userID)
 		if err != nil {
@@ -345,15 +357,30 @@ func (s *Service) WidgetAdminState(ctx context.Context, userID int64) (domain.Wi
 	if err != nil {
 		return domain.WidgetAdminState{}, err
 	}
+	global, err := s.repo.GlobalWidgetMode(ctx)
+	if err != nil {
+		return domain.WidgetAdminState{}, err
+	}
 	_, _, unseenFallback, webAppVersion, err := s.repo.WidgetState(ctx, userID)
 	if err != nil {
 		return domain.WidgetAdminState{}, err
 	}
 	return domain.WidgetAdminState{
 		Mode:           mode,
+		GlobalMode:     global,
 		WebAppVersion:  webAppVersion,
 		UnseenFallback: unseenFallback,
 	}, nil
+}
+
+func (s *Service) SetGlobalWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error {
+	if !s.IsAdmin(userID) {
+		return ErrForbidden
+	}
+	if mode != domain.WidgetModeOff && mode != domain.WidgetModeAuto && mode != domain.WidgetModeOn {
+		return fmt.Errorf("%w: неизвестный режим виджетов", domain.ErrValidation)
+	}
+	return s.repo.SetGlobalWidgetMode(ctx, mode)
 }
 
 func (s *Service) SetWidgetMode(ctx context.Context, userID int64, mode domain.WidgetMode) error {

@@ -79,6 +79,15 @@ func TestCatalogQueries(t *testing.T) {
 	if mode, err := s.WidgetMode(ctx, 1); err != nil || mode != domain.WidgetModeOff {
 		t.Fatalf("режим виджетов: %d, %v", mode, err)
 	}
+	if mode, err := s.GlobalWidgetMode(ctx); err != nil || mode != domain.WidgetModeOff {
+		t.Fatalf("глобальный режим по умолчанию: %d, %v", mode, err)
+	}
+	if err := s.SetGlobalWidgetMode(ctx, domain.WidgetModeAuto); err != nil {
+		t.Fatal(err)
+	}
+	if mode, err := s.GlobalWidgetMode(ctx); err != nil || mode != domain.WidgetModeAuto {
+		t.Fatalf("глобальный режим виджетов: %d, %v", mode, err)
+	}
 	if _, err := s.UpsertCity(ctx, domain.GeoCity{OSMType: "R", OSMID: 9, CountryCode: "XX", Name: "Нигде"}, now); !errors.Is(err, domain.ErrUnsupportedCountry) {
 		t.Fatalf("неизвестная страна: %v", err)
 	}

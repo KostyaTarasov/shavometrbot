@@ -21,21 +21,22 @@ type recordedEvent struct {
 }
 
 type fakeRepo struct {
-	saved          []domain.User
-	lang           domain.Lang
-	source         string
-	dialog         domain.Dialog
-	bounds         []time.Time
-	widgetStatus   domain.WidgetStatus
-	widgetAt       *time.Time
-	unseenFallback bool
-	webAppVersion  string
-	widgetMode     domain.WidgetMode
-	deletedID      int64
-	publicName     bool
-	events         []recordedEvent
-	eventErr       error
-	purgedBefore   time.Time
+	saved            []domain.User
+	lang             domain.Lang
+	source           string
+	dialog           domain.Dialog
+	bounds           []time.Time
+	widgetStatus     domain.WidgetStatus
+	widgetAt         *time.Time
+	unseenFallback   bool
+	webAppVersion    string
+	widgetMode       domain.WidgetMode
+	widgetGlobalMode domain.WidgetMode
+	deletedID        int64
+	publicName       bool
+	events           []recordedEvent
+	eventErr         error
+	purgedBefore     time.Time
 }
 
 func (f *fakeRepo) ClaimBadgeNotifications(_ context.Context, _ int64, mask int16) (int16, error) {
@@ -75,6 +76,15 @@ func (f *fakeRepo) WidgetMode(context.Context, int64) (domain.WidgetMode, error)
 
 func (f *fakeRepo) SetWidgetMode(_ context.Context, _ int64, mode domain.WidgetMode) error {
 	f.widgetMode = mode
+	return nil
+}
+
+func (f *fakeRepo) GlobalWidgetMode(context.Context) (domain.WidgetMode, error) {
+	return f.widgetGlobalMode, nil
+}
+
+func (f *fakeRepo) SetGlobalWidgetMode(_ context.Context, mode domain.WidgetMode) error {
+	f.widgetGlobalMode = mode
 	return nil
 }
 
@@ -402,6 +412,46 @@ func TestWidgetLifecycle(t *testing.T) {
 	}
 	if repo.unseenFallback || repo.widgetStatus != domain.WidgetUnknown {
 		t.Fatalf("ручной сброс админа должен очищать пробу: status=%d unseen=%v", repo.widgetStatus, repo.unseenFallback)
+	}
+}
+
+func TestGlobalWidgetMode(t *testing.T) {
+	repo := &fakeRepo{widgetGlobalMode: domain.WidgetModeOff, widgetStatus: domain.WidgetSupported, webAppVersion: "9.5"}
+	svc := New(repo, []int64{99})
+
+	for _, userID := range []int64{1, 99} {
+		use, probe, err := svc.PrepareWidget(t.Context(), userID)
+		if err != nil || use || probe {
+			t.Fatalf("глобально выключенные виджеты: пользователь %d получил use=%v probe=%v err=%v", userID, use, probe, err)
+		}
+	}
+
+	repo.widgetGlobalMode = domain.WidgetModeOn
+	repo.widgetMode = domain.WidgetModeOff
+	for _, userID := range []int64{1, 99} {
+		use, probe, err := svc.PrepareWidget(t.Context(), userID)
+		if err != nil || !use || probe {
+			t.Fatalf("глобально включённые виджеты: пользователь %d получил use=%v probe=%v err=%v", userID, use, probe, err)
+		}
+	}
+
+	if err := svc.SetGlobalWidgetMode(t.Context(), 1, domain.WidgetModeAuto); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("не-админ смог сменить глобальный режим: %v", err)
+	}
+	if err := svc.SetGlobalWidgetMode(t.Context(), 99, domain.WidgetMode(7)); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("неизвестный режим принят: %v", err)
+	}
+	if err := svc.SetGlobalWidgetMode(t.Context(), 99, domain.WidgetModeAuto); err != nil {
+		t.Fatalf("админ не смог сменить глобальный режим: %v", err)
+	}
+	if repo.widgetGlobalMode != domain.WidgetModeAuto {
+		t.Fatalf("глобальный режим не сохранён: %d", repo.widgetGlobalMode)
+	}
+
+	repo.widgetGlobalMode = domain.WidgetModeOn
+	state, err := svc.WidgetAdminState(t.Context(), 99)
+	if err != nil || state.GlobalMode != domain.WidgetModeOn {
+		t.Fatalf("состояние админа: %+v, err=%v", state, err)
 	}
 }
 

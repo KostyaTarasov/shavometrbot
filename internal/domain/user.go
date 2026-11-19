@@ -70,6 +70,7 @@ const (
 
 type WidgetAdminState struct {
 	Mode           WidgetMode
+	GlobalMode     WidgetMode
 	WebAppVersion  string
 	UnseenFallback bool
 }
