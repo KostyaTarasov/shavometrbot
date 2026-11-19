@@ -76,6 +76,31 @@ func (c *Client) Reverse(ctx context.Context, p domain.Point) (domain.GeoCity, e
 	return city, nil
 }
 
+func (c *Client) Search(ctx context.Context, address string) (domain.Point, error) {
+	q := url.Values{
+		"q": {address}, "format": {"jsonv2"}, "limit": {"1"},
+	}
+	var r []struct {
+		Lat string `json:"lat"`
+		Lon string `json:"lon"`
+	}
+	if err := c.get(ctx, "/search", q, &r); err != nil {
+		return domain.Point{}, err
+	}
+	if len(r) == 0 || r[0].Lat == "" || r[0].Lon == "" {
+		return domain.Point{}, fmt.Errorf("%w: не найдено по адресу", domain.ErrNotFound)
+	}
+	lat, err := strconv.ParseFloat(r[0].Lat, 64)
+	if err != nil {
+		return domain.Point{}, fmt.Errorf("%w: некорректный lat ответа", domain.ErrNotFound)
+	}
+	lon, err := strconv.ParseFloat(r[0].Lon, 64)
+	if err != nil {
+		return domain.Point{}, fmt.Errorf("%w: некорректный lon ответа", domain.ErrNotFound)
+	}
+	return domain.Point{Lat: lat, Lon: lon}, nil
+}
+
 func roundCoord(v float64) string {
 	r := math.Round(v*100) / 100
 	if r == 0 {

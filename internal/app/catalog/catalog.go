@@ -104,13 +104,23 @@ type Repository interface {
 	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason, since, now time.Time) (bool, error)
 }
 
+type Geocoder interface {
+	Search(ctx context.Context, address string) (domain.Point, error)
+}
+
 type Service struct {
-	repo Repository
-	now  func() time.Time
+	repo     Repository
+	geocoder Geocoder
+	now      func() time.Time
 }
 
 func New(repo Repository) *Service {
 	return &Service{repo: repo, now: time.Now}
+}
+
+func (s *Service) WithGeocoder(g Geocoder) *Service {
+	s.geocoder = g
+	return s
 }
 
 func validatePoint(p domain.Point) error {
@@ -265,6 +275,11 @@ func (s *Service) AddPlace(ctx context.Context, userID, cityID int64, name, addr
 	}
 	if err := s.canContribute(ctx, userID); err != nil {
 		return 0, err
+	}
+	if p == nil && address != "" && s.geocoder != nil {
+		if point, err := s.geocoder.Search(ctx, address); err == nil && validatePoint(point) == nil {
+			p = &point
+		}
 	}
 	aliases := domain.TransliterateAliases(name, nil, maxNameLen)
 	return s.repo.AddPlace(ctx, domain.Place{CityID: cityID, Name: name, Aliases: aliases, Address: address, Point: p}, userID, s.now())

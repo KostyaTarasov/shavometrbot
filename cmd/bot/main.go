@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/KostyaTarasov/shavometrbot/assets"
+	"github.com/KostyaTarasov/shavometrbot/internal/adapters/nominatim"
 	"github.com/KostyaTarasov/shavometrbot/internal/adapters/postgres"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/app/user"
@@ -88,7 +89,7 @@ func run(logger *slog.Logger) error {
 	}
 	defer store.Close()
 
-	cat := catalog.New(store)
+	cat := catalog.New(store).WithGeocoder(nominatim.New(nominatim.DefaultBaseURL))
 	users := user.New(store, adminIDs)
 	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL).WithProfilePhoto(assets.Logo).WithWidgetsDisabled(widgetsDisabled)
 	if mapURL != nil {

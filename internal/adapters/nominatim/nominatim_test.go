@@ -83,3 +83,20 @@ func TestReverseRoundsCoordinates(t *testing.T) {
 		t.Fatalf("ожидались округлённые координаты lat=41.72&lon=44.83 и namedetails=1, получено %q", rawQuery)
 	}
 }
+
+func TestSearchFound(t *testing.T) {
+	point, err := server(t, `[{"lat":"41.7167","lon":"44.8276"}]`).Search(context.Background(), "улица Победы")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if point.Lat != 41.7167 || point.Lon != 44.8276 {
+		t.Errorf("получен %+v", point)
+	}
+}
+
+func TestSearchNotFound(t *testing.T) {
+	_, err := server(t, `[]`).Search(context.Background(), "нет такого")
+	if !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("ожидалось «не найдено», получено %v", err)
+	}
+}

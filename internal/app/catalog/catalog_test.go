@@ -393,6 +393,83 @@ func TestAddPlace(t *testing.T) {
 	}
 }
 
+type fakeGeocoder struct {
+	point     domain.Point
+	err       error
+	called    int
+	lastQuery string
+}
+
+func (f *fakeGeocoder) Search(_ context.Context, q string) (domain.Point, error) {
+	f.called++
+	f.lastQuery = q
+	return f.point, f.err
+}
+
+func TestAddPlaceGeocoding(t *testing.T) {
+	tests := []struct {
+		name          string
+		point         *domain.Point
+		address       string
+		geocPoint     domain.Point
+		geocErr       error
+		wantGeocCalls int
+		wantPoint     *domain.Point
+	}{
+		{
+			name:          "адрес без точки — геокодируется",
+			address:       "Руставели, 1",
+			geocPoint:     domain.Point{Lat: 41.7167, Lon: 44.8276},
+			wantGeocCalls: 1,
+			wantPoint:     &domain.Point{Lat: 41.7167, Lon: 44.8276},
+		},
+		{
+			name:          "ошибка геокода — публикуется без точки",
+			address:       "Руставели, 1",
+			geocErr:       errors.New("nominatim ответил 500"),
+			wantGeocCalls: 1,
+			wantPoint:     nil,
+		},
+		{
+			name:          "точка дана — геокод не нужен",
+			point:         &domain.Point{Lat: 41.7, Lon: 44.8},
+			address:       "Руставели, 1",
+			wantGeocCalls: 0,
+			wantPoint:     &domain.Point{Lat: 41.7, Lon: 44.8},
+		},
+		{
+			name:          "нет адреса и точки — без геокода",
+			wantGeocCalls: 0,
+			wantPoint:     nil,
+		},
+		{
+			name:          "некорректная точка от геокода — без точки",
+			address:       "Руставели, 1",
+			geocPoint:     domain.Point{Lat: 100},
+			wantGeocCalls: 1,
+			wantPoint:     nil,
+		},
+	}
+	for _, tt := range tests {
+		repo := &fakeRepo{}
+		geoc := &fakeGeocoder{point: tt.geocPoint, err: tt.geocErr}
+		id, err := New(repo).WithGeocoder(geoc).AddPlace(context.Background(), 1, 7, "Шаурма у Ашота", tt.address, tt.point)
+		if err != nil || id <= 0 {
+			t.Fatalf("%s: AddPlace: %v, id=%d", tt.name, err, id)
+		}
+		if geoc.called != tt.wantGeocCalls {
+			t.Fatalf("%s: геокодер вызван %d раз, ожидалось %d", tt.name, geoc.called, tt.wantGeocCalls)
+		}
+		if len(repo.places) != 1 {
+			t.Fatalf("%s: заведений: %d", tt.name, len(repo.places))
+		}
+		got := repo.places[0].Point
+		if tt.wantPoint == nil && got != nil || tt.wantPoint != nil && (got == nil || *got != *tt.wantPoint) {
+			t.Fatalf("%s: точка: %v, ожидалось %v", tt.name, got, tt.wantPoint)
+		}
+	}
+}
+
 func TestAddDishPrice(t *testing.T) {
 	tests := []struct {
 		price string
