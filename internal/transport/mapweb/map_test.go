@@ -274,6 +274,10 @@ func (c *catalogFixture) HasForeignPlaceContent(_ context.Context, _, _ int64) (
 	return c.foreign, c.foreignErr
 }
 
+func (c *catalogFixture) PhotoExists(_ context.Context, fileID string) (bool, error) {
+	return strings.HasPrefix(fileID, "file_"), nil
+}
+
 func (c *catalogFixture) SavedPlaceIDs(_ context.Context, _ int64, ids []int64) (map[int64]bool, error) {
 	if c.savedIDsErr != nil {
 		return nil, c.savedIDsErr
@@ -1583,6 +1587,8 @@ func TestPhotoUpload(t *testing.T) {
 		{"без файла", map[string]string{"place_id": "55"}, "", "image/jpeg", nil, &photoFixture{}, nil, signed("42"), http.StatusBadRequest},
 		{"тип не совпал", map[string]string{"place_id": "55"}, "photo.jpg", "image/gif", testJPEG, &photoFixture{}, nil, signed("42"), http.StatusUnsupportedMediaType},
 		{"магические байты не совпали", map[string]string{"place_id": "55"}, "photo.jpg", "image/jpeg", testPNG, &photoFixture{}, nil, signed("42"), http.StatusUnsupportedMediaType},
+		{"расширение не совпало", map[string]string{"place_id": "55"}, "photo.png", "image/jpeg", testJPEG, &photoFixture{}, nil, signed("42"), http.StatusUnsupportedMediaType},
+		{"подмена имени файла", map[string]string{"place_id": "55"}, "../../photo.php.jpg", "image/jpeg", testJPEG, &photoFixture{fileID: "file_123"}, nil, signed("42"), http.StatusOK},
 		{"png с правильными байтами", map[string]string{"place_id": "55"}, "photo.png", "image/png", testPNG, &photoFixture{fileID: "file_png"}, nil, signed("42"), http.StatusOK},
 		{"webp с правильными байтами", map[string]string{"dish_id": "7"}, "photo.webp", "image/webp", testWEBP, &photoFixture{fileID: "file_webp"}, nil, signed("42"), http.StatusOK},
 		{"telegram не принял файл", map[string]string{"place_id": "55"}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{uploadErr: errors.New("telegram down")}, nil, signed("42"), http.StatusBadGateway},
@@ -1615,6 +1621,9 @@ func TestPhotoUpload(t *testing.T) {
 			}
 			if tc.photos.uploadedUser != 42 || len(tc.photos.uploadedData) == 0 || tc.photos.uploadedName == "" {
 				t.Fatalf("upload не передан: %+v", tc.photos)
+			}
+			if want := "photo" + photoExtension(tc.declared); tc.photos.uploadedName != want {
+				t.Fatalf("имя файла: %q, хочется %q", tc.photos.uploadedName, want)
 			}
 			if cat.savedPhoto != "file_123" && cat.savedPhoto != "file_png" && cat.savedPhoto != "file_webp" {
 				t.Fatalf("file_id не сохранён в отзыв: %q", cat.savedPhoto)
@@ -1660,6 +1669,7 @@ func TestPhotoProxy(t *testing.T) {
 	}{
 		{"без file_id", "", &photoFixture{data: testJPEG}, http.StatusBadRequest, ""},
 		{"слишком длинный file_id", "?file_id=" + strings.Repeat("a", 300), &photoFixture{data: testJPEG}, http.StatusBadRequest, ""},
+		{"неизвестный file_id", "?file_id=other", &photoFixture{data: testJPEG}, http.StatusNotFound, ""},
 		{"файл не image/*", "?file_id=file_1", &photoFixture{data: testJPEG, contentType: "text/html"}, http.StatusBadGateway, ""},
 		{"ошибка telegram", "?file_id=file_1", &photoFixture{bytesErr: errors.New("telegram down")}, http.StatusBadGateway, ""},
 		{"валидный jpeg", "?file_id=file_1", &photoFixture{data: testJPEG}, http.StatusOK, "image/jpeg"},

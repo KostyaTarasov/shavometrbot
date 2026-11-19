@@ -564,7 +564,7 @@ func sniffImageType(data []byte) string {
 	}
 }
 
-func extForContentType(contentType string) string {
+func photoExtension(contentType string) string {
 	switch contentType {
 	case "image/jpeg":
 		return ".jpg"
@@ -573,24 +573,22 @@ func extForContentType(contentType string) string {
 	case "image/webp":
 		return ".webp"
 	default:
-		return ".img"
+		return ""
 	}
 }
 
-func photoUploadFilename(raw, contentType string) string {
-	base := filepath.Base(strings.TrimSpace(raw))
-	if base == "." || base == "/" || base == `\` || base == "" {
-		base = "photo" + extForContentType(contentType)
+func photoExtensionAllowed(contentType, filename string) bool {
+	ext := strings.ToLower(filepath.Ext(strings.TrimSpace(filename)))
+	switch ext {
+	case ".jpg", ".jpeg":
+		return contentType == "image/jpeg"
+	case ".png":
+		return contentType == "image/png"
+	case ".webp":
+		return contentType == "image/webp"
+	default:
+		return false
 	}
-	if len(base) > 128 {
-		ext := filepath.Ext(base)
-		if ext != "" && len(ext) < 8 {
-			base = base[:128-len(ext)] + ext
-		} else {
-			base = base[:128]
-		}
-	}
-	return base
 }
 
 func handlePhotoUpload(photos photoService, catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
@@ -660,7 +658,7 @@ func handlePhotoUpload(photos photoService, catalog catalogSource, users userSou
 			declared = ""
 		}
 		sniffed := sniffImageType(data)
-		if sniffed == "" || declared != sniffed {
+		if sniffed == "" || declared != sniffed || !photoExtensionAllowed(sniffed, header.Filename) {
 			http.Error(w, "Unsupported photo type", http.StatusUnsupportedMediaType)
 			return
 		}
@@ -684,7 +682,7 @@ func handlePhotoUpload(photos photoService, catalog catalogSource, users userSou
 		if !registerMapUser(ctx, w, users, tgUser, "Photo temporarily unavailable") {
 			return
 		}
-		fileID, err := photos.Upload(ctx, tgUser.ID, photoUploadFilename(header.Filename, sniffed), data)
+		fileID, err := photos.Upload(ctx, tgUser.ID, "photo"+photoExtension(sniffed), data)
 		if err != nil {
 			http.Error(w, "Photo temporarily unavailable", http.StatusBadGateway)
 			return
