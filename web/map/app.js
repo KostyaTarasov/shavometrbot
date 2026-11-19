@@ -65,7 +65,7 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterWant: 'Хочу посетить', filterRated: 'Оценённое',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterWant: 'Хочу посетить', filterRated: 'Оценённое', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -116,7 +116,7 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterWant: 'Want to go', filterRated: 'Rated',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterWant: 'Want to go', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
@@ -167,7 +167,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterWant: 'წასვლა მინდა', filterRated: 'შეფასებული',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterWant: 'წასვლა მინდა', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
     },
   }[lang]
 
@@ -1745,6 +1745,107 @@
         renderSelectedCard()
       },
     })
+
+    const editActions = $('place-edit-actions')
+    editActions.textContent = ''
+    const canEdit = Boolean(chosenDetail?.can_edit)
+    const canDelete = Boolean(chosenDetail?.can_delete)
+    editActions.hidden = !(canEdit || canDelete)
+    if (canEdit) {
+      const editBtn = document.createElement('button')
+      editBtn.type = 'button'
+      editBtn.className = 'chip-action'
+      editBtn.textContent = text.editPlace
+      const form = document.createElement('form')
+      form.className = 'inline-form'
+      form.hidden = true
+      const nameInput = document.createElement('input')
+      nameInput.type = 'text'
+      nameInput.maxLength = 120
+      nameInput.value = place.name || ''
+      nameInput.placeholder = 'Название'
+      const addrInput = document.createElement('input')
+      addrInput.type = 'text'
+      addrInput.maxLength = 200
+      addrInput.value = place.address || ''
+      addrInput.placeholder = 'Адрес'
+      const latInput = document.createElement('input')
+      latInput.type = 'text'
+      latInput.inputMode = 'decimal'
+      latInput.value = place.lat != null ? String(place.lat) : ''
+      latInput.placeholder = 'Широта'
+      const lonInput = document.createElement('input')
+      lonInput.type = 'text'
+      lonInput.inputMode = 'decimal'
+      lonInput.value = place.lon != null ? String(place.lon) : ''
+      lonInput.placeholder = 'Долгота'
+      const submitBtn = document.createElement('button')
+      submitBtn.type = 'submit'
+      submitBtn.className = 'btn-save'
+      submitBtn.textContent = text.saveScore
+      const cancelBtn = document.createElement('button')
+      cancelBtn.type = 'button'
+      cancelBtn.className = 'btn-ghost'
+      cancelBtn.textContent = text.cancel
+      const feedback = document.createElement('p')
+      feedback.className = 'form-feedback'
+      feedback.setAttribute('role', 'status')
+      form.append(nameInput, addrInput, latInput, lonInput, submitBtn, cancelBtn, feedback)
+      editBtn.addEventListener('click', () => { form.hidden = !form.hidden })
+      cancelBtn.addEventListener('click', () => { form.hidden = true })
+      form.addEventListener('submit', async event => {
+        event.preventDefault()
+        submitBtn.disabled = true
+        setFeedback(feedback, text.saving)
+        try {
+          const body = { place_id: place.id }
+          const name = nameInput.value.trim()
+          if (name) body.name = name
+          const addr = addrInput.value.trim()
+          if (addr) body.address = addr
+          const lat = parseFloat(latInput.value)
+          const lon = parseFloat(lonInput.value)
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            body.lat = lat
+            body.lon = lon
+          }
+          const resp = await apiRequest('./api/place/edit', { method: 'POST', body })
+          if (resp?.place) syncPlaceInCatalog(resp.place)
+          await refreshPlaceDetail(place.id)
+          form.hidden = true
+          setFeedback(feedback, text.ratingSaved, 'saved')
+        } catch (err) {
+          setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
+        } finally {
+          submitBtn.disabled = false
+        }
+      })
+      editActions.append(editBtn, form)
+    }
+    if (canDelete) {
+      const delBtn = document.createElement('button')
+      delBtn.type = 'button'
+      delBtn.className = 'btn-rate-delete'
+      delBtn.textContent = text.deletePlace
+      delBtn.addEventListener('click', async () => {
+        const app = telegram()
+        const ok = app?.showConfirm ? await new Promise(resolve => app.showConfirm(text.deletePlace + '?', resolve)) : confirm(text.deletePlace + '?')
+        if (!ok) return
+        delBtn.disabled = true
+        try {
+          await apiRequest('./api/place', { method: 'DELETE', search: { place_id: String(place.id) } })
+          if (singlePlaceID) {
+            setStatus(text.placeDeleted)
+          } else {
+            openOverview()
+            await loadPlaces()
+          }
+        } catch (err) {
+          delBtn.disabled = false
+        }
+      })
+      editActions.append(delBtn)
+    }
 
     renderDishes()
     if (focus) $('place-name').focus({ preventScroll: false })
