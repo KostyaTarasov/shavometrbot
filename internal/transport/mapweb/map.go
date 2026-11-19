@@ -10,8 +10,10 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"mime"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -50,6 +52,11 @@ type catalogSource interface {
 	HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error)
 }
 
+type photoService interface {
+	Upload(ctx context.Context, userID int64, filename string, data []byte) (string, error)
+	Bytes(ctx context.Context, fileID string) ([]byte, string, error)
+}
+
 type userSource interface {
 	NearbyPoint(userID int64, ref string) (domain.Point, bool)
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error)
@@ -74,10 +81,11 @@ type mapPlace struct {
 }
 
 type mapReview struct {
-	Author string       `json:"author,omitempty"`
-	Score  domain.Score `json:"score"`
-	Text   string       `json:"text,omitempty"`
-	Mine   bool         `json:"mine,omitempty"`
+	Author      string       `json:"author,omitempty"`
+	Score       domain.Score `json:"score"`
+	Text        string       `json:"text,omitempty"`
+	Mine        bool         `json:"mine,omitempty"`
+	PhotoFileID string       `json:"photo_file_id,omitempty"`
 }
 
 type mapDish struct {
@@ -180,7 +188,7 @@ type editPlaceRequest struct {
 	Lon     *float64 `json:"lon,omitempty"`
 }
 
-func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string) http.Handler {
+func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string, photos photoService) http.Handler {
 	secret := hmac.New(sha256.New, []byte("WebAppData"))
 	_, _ = secret.Write([]byte(token))
 	key := secret.Sum(nil)
@@ -207,6 +215,8 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.HandleFunc("POST /api/dishes/price", handleUpdateDishPrice(catalog, users, key))
 	mux.HandleFunc("POST /api/review", handleReview(catalog, users, key))
 	mux.HandleFunc("DELETE /api/review", handleDeleteReview(catalog, users, key))
+	mux.HandleFunc("POST /api/photo", handlePhotoUpload(photos, catalog, users, key))
+	mux.HandleFunc("GET /api/photo", handlePhotoProxy(photos))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -532,6 +542,205 @@ func handlePlaceDelete(catalog catalogSource, users userSource, key []byte) http
 			return
 		}
 		writeJSON(w, map[string]bool{"deleted": true}, "Delete temporarily unavailable")
+	}
+}
+
+const (
+	maxPhotoUploadBytes = 5 << 20
+	maxPhotoFileIDLen   = 256
+)
+
+func sniffImageType(data []byte) string {
+	switch {
+	case len(data) >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF:
+		return "image/jpeg"
+	case len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n":
+		return "image/png"
+	case len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		return "image/webp"
+	default:
+		return ""
+	}
+}
+
+func extForContentType(contentType string) string {
+	switch contentType {
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ".img"
+	}
+}
+
+func photoUploadFilename(raw, contentType string) string {
+	base := filepath.Base(strings.TrimSpace(raw))
+	if base == "." || base == "/" || base == `\` || base == "" {
+		base = "photo" + extForContentType(contentType)
+	}
+	if len(base) > 128 {
+		ext := filepath.Ext(base)
+		if ext != "" && len(ext) < 8 {
+			base = base[:128-len(ext)] + ext
+		} else {
+			base = base[:128]
+		}
+	}
+	return base
+}
+
+func handlePhotoUpload(photos photoService, catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxPhotoUploadBytes+256*1024)
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "multipart/form-data" {
+			http.Error(w, "Expected multipart form", http.StatusBadRequest)
+			return
+		}
+		if err := r.ParseMultipartForm(maxPhotoUploadBytes); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				http.Error(w, "Photo too large", http.StatusRequestEntityTooLarge)
+				return
+			}
+			http.Error(w, "Invalid form", http.StatusBadRequest)
+			return
+		}
+		placeRaw, dishRaw := r.FormValue("place_id"), r.FormValue("dish_id")
+		if (placeRaw == "") == (dishRaw == "") {
+			http.Error(w, "Provide exactly one of place_id or dish_id", http.StatusBadRequest)
+			return
+		}
+		var placeID, dishID int64
+		if placeRaw != "" {
+			placeID, err = strconv.ParseInt(placeRaw, 10, 64)
+			if err == nil && placeID <= 0 {
+				err = errors.New("invalid place")
+			}
+		} else {
+			dishID, err = strconv.ParseInt(dishRaw, 10, 64)
+			if err == nil && dishID <= 0 {
+				err = errors.New("invalid dish")
+			}
+		}
+		if err != nil {
+			http.Error(w, "Invalid target", http.StatusBadRequest)
+			return
+		}
+		file, header, err := r.FormFile("photo")
+		if err != nil {
+			http.Error(w, "Missing photo", http.StatusBadRequest)
+			return
+		}
+		defer func() { _ = file.Close() }()
+		if header.Size > maxPhotoUploadBytes {
+			http.Error(w, "Photo too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		data, err := io.ReadAll(io.LimitReader(file, maxPhotoUploadBytes+1))
+		if err != nil {
+			http.Error(w, "Invalid photo", http.StatusBadRequest)
+			return
+		}
+		if len(data) > maxPhotoUploadBytes {
+			http.Error(w, "Photo too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		declared, _, declaredErr := mime.ParseMediaType(header.Header.Get("Content-Type"))
+		if declaredErr != nil {
+			declared = ""
+		}
+		sniffed := sniffImageType(data)
+		if sniffed == "" || declared != sniffed {
+			http.Error(w, "Unsupported photo type", http.StatusUnsupportedMediaType)
+			return
+		}
+		if photos == nil {
+			http.Error(w, "Photo temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		if placeRaw != "" {
+			if _, _, err := catalog.Place(ctx, placeID); err != nil {
+				writeCatalogErr(w, err, "Place not found", "Invalid request", "Photo temporarily unavailable")
+				return
+			}
+		} else {
+			if _, err := catalog.Dish(ctx, dishID); err != nil {
+				writeCatalogErr(w, err, "Dish not found", "Invalid request", "Photo temporarily unavailable")
+				return
+			}
+		}
+		if !registerMapUser(ctx, w, users, tgUser, "Photo temporarily unavailable") {
+			return
+		}
+		fileID, err := photos.Upload(ctx, tgUser.ID, photoUploadFilename(header.Filename, sniffed), data)
+		if err != nil {
+			http.Error(w, "Photo temporarily unavailable", http.StatusBadGateway)
+			return
+		}
+		if placeRaw != "" {
+			if _, err := catalog.SavePlaceReview(ctx, tgUser.ID, placeID, "", fileID); err != nil {
+				writeCatalogErr(w, err, "Place not found", "Invalid request", "Photo temporarily unavailable")
+				return
+			}
+			place, _, err := catalog.Place(ctx, placeID)
+			if err != nil {
+				writeCatalogErr(w, err, "Place not found", "Invalid request", "Photo temporarily unavailable")
+				return
+			}
+			writeJSON(w, reviewResponse{Reviews: buildMapReviews(place.Reviews, tgUser.ID)}, "Photo temporarily unavailable")
+			return
+		}
+		if _, err := catalog.SaveDishReview(ctx, tgUser.ID, dishID, "", fileID); err != nil {
+			writeCatalogErr(w, err, "Dish not found", "Invalid request", "Photo temporarily unavailable")
+			return
+		}
+		dish, err := catalog.Dish(ctx, dishID)
+		if err != nil {
+			writeCatalogErr(w, err, "Dish not found", "Invalid request", "Photo temporarily unavailable")
+			return
+		}
+		writeJSON(w, reviewResponse{Reviews: buildMapReviews(dish.Reviews, tgUser.ID)}, "Photo temporarily unavailable")
+	}
+}
+
+func handlePhotoProxy(photos photoService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		fileID := r.URL.Query().Get("file_id")
+		if fileID == "" || len(fileID) > maxPhotoFileIDLen || strings.TrimSpace(fileID) != fileID {
+			http.Error(w, "Invalid file_id", http.StatusBadRequest)
+			return
+		}
+		if photos == nil {
+			http.Error(w, "Photo temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		data, contentType, err := photos.Bytes(ctx, fileID)
+		if err != nil {
+			http.Error(w, "Photo temporarily unavailable", http.StatusBadGateway)
+			return
+		}
+		mediaType, _, err := mime.ParseMediaType(contentType)
+		if err != nil || !strings.HasPrefix(mediaType, "image/") {
+			http.Error(w, "Photo temporarily unavailable", http.StatusBadGateway)
+			return
+		}
+		w.Header().Set("Content-Type", mediaType)
+		w.Header().Set("Cache-Control", "public, max-age=604800, immutable")
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		_, _ = w.Write(data)
 	}
 }
 
@@ -984,10 +1193,11 @@ func buildMapReviews(reviews []domain.Review, viewerID int64) []mapReview {
 	out := make([]mapReview, 0, len(reviews))
 	for _, rv := range reviews {
 		out = append(out, mapReview{
-			Author: rv.Author,
-			Score:  rv.Score,
-			Text:   rv.Text,
-			Mine:   viewerID > 0 && rv.UserID == viewerID,
+			Author:      rv.Author,
+			Score:       rv.Score,
+			Text:        rv.Text,
+			Mine:        viewerID > 0 && rv.UserID == viewerID,
+			PhotoFileID: rv.PhotoFileID,
 		})
 	}
 	return out

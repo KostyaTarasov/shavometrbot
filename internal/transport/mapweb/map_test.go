@@ -1,14 +1,17 @@
 package mapweb
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
@@ -51,6 +54,7 @@ type catalogFixture struct {
 	addedDishName  string
 	addedPrice     string
 	reviewText     string
+	savedPhoto     string
 	savedIDs       map[int64]bool
 	savedIDsErr    error
 	randomPlaces   []domain.Place
@@ -195,20 +199,22 @@ func upsertFixtureReview(reviews []domain.Review, userID int64, text string) []d
 	return append(reviews, domain.Review{UserID: userID, Score: 50, Text: text})
 }
 
-func (c *catalogFixture) SavePlaceReview(_ context.Context, userID, _ int64, review, _ string) (bool, error) {
+func (c *catalogFixture) SavePlaceReview(_ context.Context, userID, _ int64, review, photo string) (bool, error) {
 	if c.actionErr != nil {
 		return false, c.actionErr
 	}
 	c.reviewText = review
+	c.savedPhoto = photo
 	c.place.Reviews = upsertFixtureReview(c.place.Reviews, userID, review)
 	return false, nil
 }
 
-func (c *catalogFixture) SaveDishReview(_ context.Context, userID, _ int64, review, _ string) (bool, error) {
+func (c *catalogFixture) SaveDishReview(_ context.Context, userID, _ int64, review, photo string) (bool, error) {
 	if c.actionErr != nil {
 		return false, c.actionErr
 	}
 	c.reviewText = review
+	c.savedPhoto = photo
 	c.dish.Reviews = upsertFixtureReview(c.dish.Reviews, userID, review)
 	return false, nil
 }
@@ -291,6 +297,39 @@ func (c *catalogFixture) RandomRatedPlaces(_ context.Context, userID int64, excl
 	return c.randomPlaces, nil
 }
 
+type photoFixture struct {
+	uploadErr    error
+	bytesErr     error
+	fileID       string
+	data         []byte
+	contentType  string
+	uploadedUser int64
+	uploadedName string
+	uploadedData []byte
+}
+
+func (p *photoFixture) Upload(_ context.Context, userID int64, filename string, data []byte) (string, error) {
+	if p.uploadErr != nil {
+		return "", p.uploadErr
+	}
+	p.uploadedUser, p.uploadedName, p.uploadedData = userID, filename, data
+	if p.fileID == "" {
+		return "file_from_upload", nil
+	}
+	return p.fileID, nil
+}
+
+func (p *photoFixture) Bytes(_ context.Context, fileID string) ([]byte, string, error) {
+	if p.bytesErr != nil {
+		return nil, "", p.bytesErr
+	}
+	contentType := p.contentType
+	if contentType == "" {
+		contentType = "image/jpeg"
+	}
+	return p.data, contentType, nil
+}
+
 type userFixture struct {
 	point         func(int64, string) (domain.Point, bool)
 	registerErr   error
@@ -355,7 +394,7 @@ func TestMapAccessAndResponse(t *testing.T) {
 		},
 	}
 	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
-	handler := New(assets, cat, users, "shavometrbot", token)
+	handler := New(assets, cat, users, "shavometrbot", token, nil)
 	now := time.Now()
 	signed := func(id string, issued time.Time) string {
 		return signInitData(t, token, `{"id":`+id+`,"first_name":"A+B %20"}`, issued)
@@ -516,7 +555,7 @@ func TestRatePlace(t *testing.T) {
 				place:    tc.place,
 			}
 			users := &userFixture{registerErr: tc.registerErr}
-			handler := New(assets, cat, users, "shavometrbot", token)
+			handler := New(assets, cat, users, "shavometrbot", token, nil)
 			req := httptest.NewRequest("POST", "/api/rate", strings.NewReader(tc.body))
 			if tc.data != "" {
 				req.Header.Set("X-Telegram-Init-Data", tc.data)
@@ -608,7 +647,7 @@ func TestDeletePlaceRating(t *testing.T) {
 				place:     tc.place,
 			}
 			users := &userFixture{registerErr: tc.registerErr}
-			handler := New(assets, cat, users, "shavometrbot", token)
+			handler := New(assets, cat, users, "shavometrbot", token, nil)
 			req := httptest.NewRequest("DELETE", "/api/rate"+tc.query, nil)
 			if tc.data != "" {
 				req.Header.Set("X-Telegram-Init-Data", tc.data)
@@ -640,7 +679,7 @@ func TestPrivacyPageIsPublic(t *testing.T) {
 		"privacy.html": {Data: []byte("<h1>privacy</h1>")},
 		"privacy.css":  {Data: []byte("body{}")},
 	}
-	handler := New(assets, &catalogFixture{}, nil, "shavometrbot", "123:fixture")
+	handler := New(assets, &catalogFixture{}, nil, "shavometrbot", "123:fixture", nil)
 	for path, want := range map[string]string{"/privacy": "<h1>privacy</h1>", "/privacy.css": "body{}"} {
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, httptest.NewRequest("GET", path, nil))
@@ -679,7 +718,7 @@ func TestPlaceDetailAndPanelActions(t *testing.T) {
 		},
 	}
 	users := &userFixture{}
-	handler := New(assets, cat, users, "shavometrbot", token)
+	handler := New(assets, cat, users, "shavometrbot", token, nil)
 
 	res := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/api/place?id=10", nil)
@@ -750,7 +789,7 @@ func TestNearbyPlacesEndpoint(t *testing.T) {
 	now := time.Now()
 	valid := signInitData(t, token, `{"id":42,"username":"kostya","first_name":"Костя","language_code":"ru"}`, now)
 	cat := &catalogFixture{scores: map[int64]domain.Score{1: 45}}
-	handler := New(assets, cat, nil, "shavometrbot", token)
+	handler := New(assets, cat, nil, "shavometrbot", token, nil)
 
 	unauth := httptest.NewRecorder()
 	handler.ServeHTTP(unauth, httptest.NewRequest("POST", "/api/nearby", strings.NewReader(`{"lat":40.001,"lon":45.002}`)))
@@ -840,7 +879,7 @@ func TestReviewMineFlag(t *testing.T) {
 			Reviews: dishReviews,
 		},
 	}
-	handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 
 	t.Run("GET /api/place authenticated", func(t *testing.T) {
 		req := httptest.NewRequest("GET", "/api/place?id=10", nil)
@@ -979,7 +1018,7 @@ func TestPlaceAliasesJSON(t *testing.T) {
 			Rating:  domain.Rating{Score: 46, Count: 3},
 		},
 	}
-	handler := New(assets, cat, nil, "shavometrbot", token)
+	handler := New(assets, cat, nil, "shavometrbot", token, nil)
 
 	wantLatin := domain.GeorgianToLatin("ფუდმენი")
 	wantCyr := domain.GeorgianToCyrillic("ფუდმენი")
@@ -1058,7 +1097,7 @@ func TestMiniAppClientVersionSync(t *testing.T) {
 	const token = "123:fixture"
 	cat := &catalogFixture{}
 	users := &userFixture{}
-	handler := New(fstest.MapFS{}, cat, users, "shavometrbot", token)
+	handler := New(fstest.MapFS{}, cat, users, "shavometrbot", token, nil)
 	valid := signInitData(t, token, `{"id":42,"first_name":"Test"}`, time.Now())
 
 	unauth := httptest.NewRecorder()
@@ -1122,7 +1161,7 @@ func TestDeleteReviewText(t *testing.T) {
 				place:   domain.Place{ID: 10, Reviews: []domain.Review{{UserID: 42, Score: 50}}},
 				dish:    domain.Dish{ID: 5, Reviews: []domain.Review{{UserID: 42, Score: 50}}},
 			}
-			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 			req := httptest.NewRequest("DELETE", "/api/review"+tc.query, nil)
 			if tc.data != "" {
 				req.Header.Set("X-Telegram-Init-Data", tc.data)
@@ -1172,7 +1211,7 @@ func TestDeleteDishEndpoint(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cat := &catalogFixture{deleteErr: tc.deleteErr}
-			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 			req := httptest.NewRequest("DELETE", "/api/dish"+tc.query, nil)
 			if tc.data != "" {
 				req.Header.Set("X-Telegram-Init-Data", tc.data)
@@ -1209,7 +1248,7 @@ func TestDishMineFlag(t *testing.T) {
 			{ID: 6, CreatedBy: 99, Name: "Чужое блюдо"},
 		},
 	}
-	handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 	req := httptest.NewRequest("GET", "/api/place?id=10", nil)
 	req.Header.Set("X-Telegram-Init-Data", valid)
 	rec := httptest.NewRecorder()
@@ -1230,7 +1269,7 @@ func TestPlacesSavedFlag(t *testing.T) {
 	const token = "123:fixture"
 	cat := &catalogFixture{savedIDs: map[int64]bool{105: true, 901: true}}
 	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
-	handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 	signed := signInitData(t, token, `{"id":42,"first_name":"A"}`, time.Now())
 	req := httptest.NewRequest("GET", "/api/places?city=2", nil)
 	req.Header.Set("X-Telegram-Init-Data", signed)
@@ -1293,7 +1332,7 @@ func TestDiscover(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cat := newCat()
 			assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
-			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 			req := httptest.NewRequest("GET", "/api/discover"+tc.query, nil)
 			req.Header.Set("X-Telegram-Init-Data", signed)
 			res := httptest.NewRecorder()
@@ -1318,7 +1357,7 @@ func TestDiscover(t *testing.T) {
 	}
 	cat := newCat()
 	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
-	handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 	res := httptest.NewRecorder()
 	handler.ServeHTTP(res, httptest.NewRequest("GET", "/api/discover", nil))
 	if res.Code != http.StatusUnauthorized {
@@ -1360,7 +1399,7 @@ func TestPlaceEdit(t *testing.T) {
 				updateErr: tc.update,
 			}
 			assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
-			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 			req := httptest.NewRequest("POST", "/api/place/edit", strings.NewReader(tc.body))
 			if tc.signed != "" {
 				req.Header.Set("X-Telegram-Init-Data", tc.signed)
@@ -1413,7 +1452,7 @@ func TestPlaceDelete(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cat := &catalogFixture{placeDeleteErr: tc.deleteErr}
 			assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
-			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
 			req := httptest.NewRequest("DELETE", "/api/place"+tc.query, nil)
 			if tc.signed != "" {
 				req.Header.Set("X-Telegram-Init-Data", tc.signed)
@@ -1444,7 +1483,7 @@ func TestPlaceDetailCanEditCanDeletePhoto(t *testing.T) {
 			foreign: foreign,
 		}
 		assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
-		return New(assets, cat, &userFixture{}, "shavometrbot", token), cat
+		return New(assets, cat, &userFixture{}, "shavometrbot", token, nil), cat
 	}
 	signed := func(id string) string { return signInitData(t, token, `{"id":`+id+`,"first_name":"A"}`, time.Now()) }
 	for _, tc := range []struct {
@@ -1473,6 +1512,9 @@ func TestPlaceDetailCanEditCanDeletePhoto(t *testing.T) {
 			if data.CanEdit != tc.wantEdit || data.CanDelete != tc.wantDelete {
 				t.Fatalf("can_edit=%v can_delete=%v: %+v", data.CanEdit, data.CanDelete, data)
 			}
+			if len(data.Reviews) != 1 || data.Reviews[0].PhotoFileID != "photo_77" {
+				t.Fatalf("фото отзыва не проброшено: %+v", data.Reviews)
+			}
 		})
 	}
 	handler, _ := newHandler(false)
@@ -1484,5 +1526,175 @@ func TestPlaceDetailCanEditCanDeletePhoto(t *testing.T) {
 	}
 	if data.CanEdit || data.CanDelete || data.Saved {
 		t.Fatalf("без initData can_edit/can_delete/saved должны быть false: %+v", data)
+	}
+}
+
+func photoMultipart(t *testing.T, fields map[string]string, filename, contentType string, data []byte) (*bytes.Buffer, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		if err := w.WriteField(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if filename != "" {
+		header := make(textproto.MIMEHeader)
+		header.Set("Content-Disposition", `form-data; name="photo"; filename="`+filename+`"`)
+		header.Set("Content-Type", contentType)
+		part, err := w.CreatePart(header)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return &buf, w.FormDataContentType()
+}
+
+var testJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01}
+
+var testPNG = []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D}
+
+var testWEBP = []byte{'R', 'I', 'F', 'F', 0x10, 0x00, 0x00, 0x00, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' '}
+
+func TestPhotoUpload(t *testing.T) {
+	const token = "123:fixture"
+	signed := func(id string) string { return signInitData(t, token, `{"id":`+id+`,"first_name":"A"}`, time.Now()) }
+	for _, tc := range []struct {
+		name      string
+		fields    map[string]string
+		filename  string
+		declared  string
+		data      []byte
+		photos    *photoFixture
+		actionErr error
+		signed    string
+		status    int
+	}{
+		{"без авторизации", map[string]string{"place_id": "55"}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{}, nil, "", http.StatusUnauthorized},
+		{"нет места и блюда", map[string]string{}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{}, nil, signed("42"), http.StatusBadRequest},
+		{"и место и блюдо", map[string]string{"place_id": "55", "dish_id": "7"}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{}, nil, signed("42"), http.StatusBadRequest},
+		{"некорректное place_id", map[string]string{"place_id": "x"}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{}, nil, signed("42"), http.StatusBadRequest},
+		{"без файла", map[string]string{"place_id": "55"}, "", "image/jpeg", nil, &photoFixture{}, nil, signed("42"), http.StatusBadRequest},
+		{"тип не совпал", map[string]string{"place_id": "55"}, "photo.jpg", "image/gif", testJPEG, &photoFixture{}, nil, signed("42"), http.StatusUnsupportedMediaType},
+		{"магические байты не совпали", map[string]string{"place_id": "55"}, "photo.jpg", "image/jpeg", testPNG, &photoFixture{}, nil, signed("42"), http.StatusUnsupportedMediaType},
+		{"png с правильными байтами", map[string]string{"place_id": "55"}, "photo.png", "image/png", testPNG, &photoFixture{fileID: "file_png"}, nil, signed("42"), http.StatusOK},
+		{"webp с правильными байтами", map[string]string{"dish_id": "7"}, "photo.webp", "image/webp", testWEBP, &photoFixture{fileID: "file_webp"}, nil, signed("42"), http.StatusOK},
+		{"telegram не принял файл", map[string]string{"place_id": "55"}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{uploadErr: errors.New("telegram down")}, nil, signed("42"), http.StatusBadGateway},
+		{"нет оценки для отзыва", map[string]string{"place_id": "55"}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{fileID: "file_123"}, domain.ErrNotFound, signed("42"), http.StatusNotFound},
+		{"успешная загрузка к месту", map[string]string{"place_id": "55"}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{fileID: "file_123"}, nil, signed("42"), http.StatusOK},
+		{"успешная загрузка к блюду", map[string]string{"dish_id": "7"}, "photo.jpg", "image/jpeg", testJPEG, &photoFixture{fileID: "file_123"}, nil, signed("42"), http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &catalogFixture{
+				actionErr: tc.actionErr,
+				place:     domain.Place{ID: 55, Rating: domain.Rating{Score: 45, Count: 2}, Reviews: []domain.Review{{UserID: 42, Score: 47, PhotoFileID: "file_123"}}},
+				dish:      domain.Dish{ID: 7, Rating: domain.Rating{Score: 44, Count: 2}, Reviews: []domain.Review{{UserID: 42, Score: 47, PhotoFileID: "file_123"}}},
+			}
+			users := &userFixture{}
+			assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+			handler := New(assets, cat, users, "shavometrbot", token, tc.photos)
+			body, contentType := photoMultipart(t, tc.fields, tc.filename, tc.declared, tc.data)
+			req := httptest.NewRequest("POST", "/api/photo", body)
+			req.Header.Set("Content-Type", contentType)
+			if tc.signed != "" {
+				req.Header.Set("X-Telegram-Init-Data", tc.signed)
+			}
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tc.status {
+				t.Fatalf("status=%d body=%s", res.Code, res.Body)
+			}
+			if tc.status != http.StatusOK {
+				return
+			}
+			if tc.photos.uploadedUser != 42 || len(tc.photos.uploadedData) == 0 || tc.photos.uploadedName == "" {
+				t.Fatalf("upload не передан: %+v", tc.photos)
+			}
+			if cat.savedPhoto != "file_123" && cat.savedPhoto != "file_png" && cat.savedPhoto != "file_webp" {
+				t.Fatalf("file_id не сохранён в отзыв: %q", cat.savedPhoto)
+			}
+			var parsed reviewResponse
+			if err := json.Unmarshal(res.Body.Bytes(), &parsed); err != nil {
+				t.Fatal(err)
+			}
+			if len(parsed.Reviews) != 1 || parsed.Reviews[0].PhotoFileID == "" {
+				t.Fatalf("ответ без фото: %+v", parsed)
+			}
+		})
+	}
+}
+
+func TestPhotoUploadTooLarge(t *testing.T) {
+	const token = "123:fixture"
+	signed := signInitData(t, token, `{"id":42,"first_name":"A"}`, time.Now())
+	big := make([]byte, maxPhotoUploadBytes+1)
+	copy(big, testJPEG)
+	cat := &catalogFixture{}
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token, &photoFixture{})
+	body, contentType := photoMultipart(t, map[string]string{"place_id": "55"}, "photo.jpg", "image/jpeg", big)
+	req := httptest.NewRequest("POST", "/api/photo", body)
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("X-Telegram-Init-Data", signed)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status=%d body=%s", res.Code, res.Body)
+	}
+}
+
+func TestPhotoProxy(t *testing.T) {
+	const token = "123:fixture"
+	for _, tc := range []struct {
+		name        string
+		query       string
+		photos      *photoFixture
+		status      int
+		contentType string
+	}{
+		{"без file_id", "", &photoFixture{data: testJPEG}, http.StatusBadRequest, ""},
+		{"слишком длинный file_id", "?file_id=" + strings.Repeat("a", 300), &photoFixture{data: testJPEG}, http.StatusBadRequest, ""},
+		{"файл не image/*", "?file_id=file_1", &photoFixture{data: testJPEG, contentType: "text/html"}, http.StatusBadGateway, ""},
+		{"ошибка telegram", "?file_id=file_1", &photoFixture{bytesErr: errors.New("telegram down")}, http.StatusBadGateway, ""},
+		{"валидный jpeg", "?file_id=file_1", &photoFixture{data: testJPEG}, http.StatusOK, "image/jpeg"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var photos photoService
+			if tc.photos != nil {
+				photos = tc.photos
+			}
+			assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+			handler := New(assets, &catalogFixture{}, nil, "shavometrbot", token, photos)
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, httptest.NewRequest("GET", "/api/photo"+tc.query, nil))
+			if res.Code != tc.status {
+				t.Fatalf("status=%d body=%s", res.Code, res.Body)
+			}
+			if tc.status != http.StatusOK {
+				return
+			}
+			if res.Header().Get("Content-Type") != tc.contentType {
+				t.Fatalf("Content-Type: %q", res.Header().Get("Content-Type"))
+			}
+			if res.Header().Get("Cache-Control") != "public, max-age=604800, immutable" {
+				t.Fatalf("Cache-Control: %q", res.Header().Get("Cache-Control"))
+			}
+			if !strings.Contains(res.Body.String(), "JFIF") {
+				t.Fatalf("body: %q", res.Body.String())
+			}
+		})
+	}
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	handler := New(assets, &catalogFixture{}, nil, "shavometrbot", token, nil)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest("GET", "/api/photo?file_id=file_1", nil))
+	if res.Code != http.StatusServiceUnavailable {
+		t.Fatalf("без photos сервис должен дать 503, получено %d", res.Code)
 	}
 }
