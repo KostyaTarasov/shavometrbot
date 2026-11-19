@@ -42,6 +42,7 @@ type catalogSource interface {
 	UserPlaceScores(context.Context, int64) (map[int64]domain.Score, error)
 	UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error)
 	UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error)
+	SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error)
 }
 
 type userSource interface {
@@ -64,6 +65,7 @@ type mapPlace struct {
 	Count     int          `json:"count"`
 	Distance  *int         `json:"distance_m,omitempty"`
 	Uncertain bool         `json:"uncertain,omitempty"`
+	Saved     bool         `json:"saved"`
 }
 
 type mapReview struct {
@@ -115,6 +117,7 @@ type rateResponse struct {
 	Count     int          `json:"count"`
 	MyScore   domain.Score `json:"my_score"`
 	Uncertain bool         `json:"uncertain,omitempty"`
+	Saved     bool         `json:"saved"`
 }
 
 type savePlaceRequest struct {
@@ -326,14 +329,8 @@ func writeCityPlaces(ctx context.Context, w http.ResponseWriter, catalog catalog
 		http.Error(w, "Map temporarily unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	var myScores map[int64]domain.Score
-	if viewerID > 0 {
-		if scores, scoresErr := catalog.UserPlaceScores(ctx, viewerID); scoresErr == nil {
-			myScores = scores
-		}
-	}
 	result.City = city.Name
-	result.Places = cityMarkers(places, distances, myScores)
+	result.Places = buildMapPlaces(ctx, catalog, viewerID, places, distances)
 	writeJSON(w, result, "Map temporarily unavailable")
 }
 
@@ -369,7 +366,7 @@ func handlePlaceDetail(catalog catalogSource, users userSource, botUsername stri
 				dishScores = ds
 			}
 		}
-		item := toMapPlace(place, myScore, nil)
+		item := toMapPlace(place, myScore, nil, saved)
 		writeJSON(w, placeDetailResponse{
 			BotUsername:      botUsername,
 			Place:            item,
@@ -381,6 +378,24 @@ func handlePlaceDetail(catalog catalogSource, users userSource, botUsername stri
 			Dishes:           buildMapDishes(dishes, dishScores, viewerID),
 		}, "Place temporarily unavailable")
 	}
+}
+
+func buildMapPlaces(ctx context.Context, catalog catalogSource, viewerID int64, places []domain.Place, distances map[int64]int) []mapPlace {
+	var myScores map[int64]domain.Score
+	var saved map[int64]bool
+	if viewerID > 0 && len(places) > 0 {
+		if scores, scoresErr := catalog.UserPlaceScores(ctx, viewerID); scoresErr == nil {
+			myScores = scores
+		}
+		ids := make([]int64, 0, len(places))
+		for _, place := range places {
+			ids = append(ids, place.ID)
+		}
+		if set, savedErr := catalog.SavedPlaceIDs(ctx, viewerID, ids); savedErr == nil {
+			saved = set
+		}
+	}
+	return cityMarkers(places, distances, myScores, saved)
 }
 
 func handleRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
@@ -853,7 +868,7 @@ func toMapDish(d domain.Dish, myScore domain.Score, viewerID int64) mapDish {
 	}
 }
 
-func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]int) mapPlace {
+func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]int, saved bool) mapPlace {
 	latinName := place.LatinName()
 	item := mapPlace{
 		ID:        place.ID,
@@ -865,6 +880,7 @@ func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]in
 		MyScore:   myScore,
 		Count:     place.Rating.Count,
 		Uncertain: place.NeedsShawarmaConfirmation(),
+		Saved:     saved,
 	}
 	if place.Point != nil {
 		lat, lon := place.Point.Lat, place.Point.Lon
@@ -907,14 +923,14 @@ func placeSearchAliases(place domain.Place, latinName string) []string {
 	return out
 }
 
-func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[int64]domain.Score) []mapPlace {
+func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[int64]domain.Score, saved map[int64]bool) []mapPlace {
 	pinned := make([]mapPlace, 0, len(places))
 	var unpinned []mapPlace
 	for _, place := range places {
 		if strings.TrimSpace(place.Name) == "" {
 			continue
 		}
-		item := toMapPlace(place, myScores[place.ID], distances)
+		item := toMapPlace(place, myScores[place.ID], distances, saved[place.ID])
 		if place.Point == nil {
 			unpinned = append(unpinned, item)
 			continue

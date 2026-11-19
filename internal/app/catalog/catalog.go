@@ -94,6 +94,7 @@ type Repository interface {
 	UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error)
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
+	SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, since, now time.Time) (bool, error)
@@ -847,4 +848,11 @@ func cleanReview(review, photoFileID string) (string, string, error) {
 		return "", "", domain.ValidationError(domain.ErrReviewEmpty)
 	}
 	return review, photoFileID, nil
+}
+
+func (s *Service) SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error) {
+	if userID <= 0 || len(ids) == 0 {
+		return map[int64]bool{}, nil
+	}
+	return s.repo.SavedPlaceIDs(ctx, userID, ids)
 }

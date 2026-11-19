@@ -1149,6 +1149,26 @@ func scanDishesPage(rows pgx.Rows, withExtra bool) ([]domain.Dish, int, error) {
 	return out, total, rows.Err()
 }
 
+func (s *Store) SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error) {
+	saved := make(map[int64]bool, len(ids))
+	if len(ids) == 0 {
+		return saved, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT place_id FROM saved_places WHERE user_id = $1 AND place_id = ANY($2::bigint[])`, userID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("проверка сохранённых заведений: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var placeID int64
+		if err := rows.Scan(&placeID); err != nil {
+			return nil, fmt.Errorf("чтение сохранённого заведения: %w", err)
+		}
+		saved[placeID] = true
+	}
+	return saved, rows.Err()
+}
+
 func notFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrNotFound

@@ -50,6 +50,8 @@ type catalogFixture struct {
 	addedDishName string
 	addedPrice    string
 	reviewText    string
+	savedIDs      map[int64]bool
+	savedIDsErr   error
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -226,6 +228,20 @@ func (c *catalogFixture) UserDishScore(_ context.Context, _, dishID int64) (doma
 func (c *catalogFixture) UserPlaceDishScores(_ context.Context, _, _ int64) (map[int64]domain.Score, error) {
 	return c.dishScores, nil
 }
+
+func (c *catalogFixture) SavedPlaceIDs(_ context.Context, _ int64, ids []int64) (map[int64]bool, error) {
+	if c.savedIDsErr != nil {
+		return nil, c.savedIDsErr
+	}
+	out := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		if c.savedIDs[id] {
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
 
 type userFixture struct {
 	point         func(int64, string) (domain.Point, bool)
@@ -1159,5 +1175,45 @@ func TestDishMineFlag(t *testing.T) {
 	}
 	if len(detail.Dishes) != 2 || !detail.Dishes[0].Mine || detail.Dishes[1].Mine {
 		t.Fatalf("unexpected mine flags: %+v", detail.Dishes)
+	}
+}
+
+func TestPlacesSavedFlag(t *testing.T) {
+	const token = "123:fixture"
+	cat := &catalogFixture{savedIDs: map[int64]bool{105: true, 901: true}}
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+	signed := signInitData(t, token, `{"id":42,"first_name":"A"}`, time.Now())
+	req := httptest.NewRequest("GET", "/api/places?city=2", nil)
+	req.Header.Set("X-Telegram-Init-Data", signed)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", res.Code, res.Body)
+	}
+	var data placesResponse
+	if err := json.Unmarshal(res.Body.Bytes(), &data); err != nil {
+		t.Fatal(err)
+	}
+	byID := map[int64]bool{}
+	for _, place := range data.Places {
+		byID[place.ID] = place.Saved
+	}
+	if !byID[105] || byID[1] {
+		t.Fatalf("saved flag не выставлен: %+v", byID)
+	}
+	nearbyReq := httptest.NewRequest("POST", "/api/nearby", strings.NewReader(`{"lat":40.001,"lon":45.002}`))
+	nearbyReq.Header.Set("X-Telegram-Init-Data", signed)
+	nearbyRes := httptest.NewRecorder()
+	handler.ServeHTTP(nearbyRes, nearbyReq)
+	if nearbyRes.Code != http.StatusOK {
+		t.Fatalf("nearby status=%d body=%s", nearbyRes.Code, nearbyRes.Body)
+	}
+	var nearby placesResponse
+	if err := json.Unmarshal(nearbyRes.Body.Bytes(), &nearby); err != nil {
+		t.Fatal(err)
+	}
+	if len(nearby.Places) == 0 || nearby.Places[0].Saved {
+		t.Fatalf("в nearby saved должен быть false для несохранённого места: %+v", nearby.Places)
 	}
 }

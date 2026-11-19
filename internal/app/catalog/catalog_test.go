@@ -55,6 +55,10 @@ type fakeRepo struct {
 	updatedPrice        *domain.Money
 	updatedBy           int64
 	lastSince           time.Time
+	savedIDsUserID      int64
+	savedIDsQueried     []int64
+	savedIDs            map[int64]bool
+	savedIDsErr         error
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -128,6 +132,12 @@ func (f *fakeRepo) UserPlaceScores(context.Context, int64) (map[int64]domain.Sco
 
 func (f *fakeRepo) UserPlaceDishScores(context.Context, int64, int64) (map[int64]domain.Score, error) {
 	return f.userPlaceDishScores, nil
+}
+
+func (f *fakeRepo) SavedPlaceIDs(_ context.Context, userID int64, ids []int64) (map[int64]bool, error) {
+	f.savedIDsUserID = userID
+	f.savedIDsQueried = ids
+	return f.savedIDs, f.savedIDsErr
 }
 
 func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
