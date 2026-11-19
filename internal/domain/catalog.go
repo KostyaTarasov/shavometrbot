@@ -15,7 +15,10 @@ var (
 	ErrNameEmpty          = errors.New("пустое название")
 	ErrNameTooLong        = errors.New("название длиннее 100 символов")
 	ErrAddressTooLong     = errors.New("адрес длиннее 200 символов")
+	ErrNameTooLong120     = errors.New("название длиннее 120 символов")
 	ErrQueryTooLong       = errors.New("запрос длиннее 100 символов")
+	ErrCityNotFound       = errors.New("город не найден")
+	ErrForeignContent     = errors.New("у заведения есть чужие оценки, отзывы, блюда или фото")
 	ErrDuplicateDish      = errors.New("такое блюдо уже есть")
 	ErrReviewEmpty        = errors.New("напиши отзыв или отправь фото")
 	ErrReviewTooLong      = errors.New("отзыв длиннее 300 символов")
@@ -104,6 +107,7 @@ type Place struct {
 	Distance          int
 	OSMID             int64
 	OSMShawarmaTagged bool
+	CreatedBy         int64
 	Reviews           []Review
 }
 

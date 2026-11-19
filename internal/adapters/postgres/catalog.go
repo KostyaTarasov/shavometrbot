@@ -20,7 +20,7 @@ const nearbyPointFilter = `p.lat BETWEEN $1 - $3 AND $1 + $3
 
 const placeColumns = `p.id, p.city_id, c.name, p.name, coalesce(p.osm_aliases, '{}'), p.address, p.lat, p.lon, coalesce(p.osm_id, 0),
 	p.osm_shawarma_tagged, coalesce(round(avg(r.score))::int, 0), count(r.score), min(r.created_at), max(r.updated_at),
-	p.yandex_reviews_url`
+	p.yandex_reviews_url, p.created_by`
 
 const dishColumns = `d.id, d.place_id, d.created_by, p.name, coalesce(p.osm_aliases, '{}'), p.city_id, c.name, d.name, d.price_minor, d.currency,
 	coalesce(co.currency_minor, 2), d.price_updated_at, coalesce(round(avg(r.score))::int, 0), count(r.score), max(r.updated_at)`
@@ -1100,10 +1100,10 @@ func scanPlacesPage(rows pgx.Rows, withTotal bool) ([]domain.Place, int, error) 
 		var err error
 		if withTotal {
 			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Aliases, &p.Address, &lat, &lon, &p.OSMID,
-				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.YandexReviewsURL, &p.Distance, &total)
+				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.YandexReviewsURL, &p.CreatedBy, &p.Distance, &total)
 		} else {
 			err = rows.Scan(&p.ID, &p.CityID, &p.CityName, &p.Name, &p.Aliases, &p.Address, &lat, &lon, &p.OSMID,
-				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.YandexReviewsURL, &p.Distance)
+				&p.OSMShawarmaTagged, &p.Rating.Score, &p.Rating.Count, &p.FirstRatedAt, &p.LastRatedAt, &p.YandexReviewsURL, &p.CreatedBy, &p.Distance)
 		}
 		if err != nil {
 			return nil, 0, err
@@ -1181,6 +1181,136 @@ func (s *Store) RandomRatedPlaces(ctx context.Context, userID int64, exclude []i
 		return nil, fmt.Errorf("выборка случайных оценённых заведений: %w", err)
 	}
 	return scanPlaces(rows)
+}
+
+const placeForeignContentSQL = `SELECT
+	(SELECT count(*) FROM place_ratings WHERE place_id = $1 AND user_id <> $2) +
+	(SELECT count(*) FROM dishes d WHERE d.place_id = $1 AND d.created_by <> $2) +
+	(SELECT count(*) FROM dish_ratings r JOIN dishes d ON d.id = r.dish_id WHERE d.place_id = $1 AND r.user_id <> $2)`
+
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func placeForeignContent(ctx context.Context, q rowQuerier, placeID, authorID int64) (int, error) {
+	var count int
+	if err := q.QueryRow(ctx, placeForeignContentSQL, placeID, authorID).Scan(&count); err != nil {
+		return 0, fmt.Errorf("подсчёт чужих строк заведения: %w", err)
+	}
+	return count, nil
+}
+
+func (s *Store) HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error) {
+	count, err := placeForeignContent(ctx, s.pool, placeID, authorID)
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+func (s *Store) UpdatePlace(ctx context.Context, placeID, userID int64, name, address *string, cityID *int64, point *domain.Point) error {
+	var lat, lon *float64
+	hasPoint := point != nil
+	if point != nil {
+		lat, lon = &point.Lat, &point.Lon
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE places SET
+		name = coalesce($3, name),
+		address = coalesce($4, address),
+		city_id = coalesce($5, city_id),
+		lat = CASE WHEN $6 THEN $7 ELSE lat END,
+		lon = CASE WHEN $6 THEN $8 ELSE lon END
+		WHERE id = $1 AND created_by = $2 AND hidden_at IS NULL`,
+		placeID, userID, name, address, cityID, hasPoint, lat, lon)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return domain.ValidationError(domain.ErrCityNotFound)
+		}
+		return fmt.Errorf("обновление заведения: %w", err)
+	}
+	return affected(tag, nil)
+}
+
+func (s *Store) DeletePlace(ctx context.Context, placeID, userID int64) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("начало транзакции удаления заведения: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var createdBy int64
+	err = tx.QueryRow(ctx, `SELECT created_by FROM places WHERE id = $1 AND hidden_at IS NULL FOR UPDATE`, placeID).Scan(&createdBy)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("блокировка заведения при удалении: %w", err)
+	}
+	if createdBy != userID {
+		return domain.ErrNotFound
+	}
+	foreign, err := placeForeignContent(ctx, tx, placeID, userID)
+	if err != nil {
+		return err
+	}
+	if foreign > 0 {
+		return domain.ErrForeignContent
+	}
+	dishRows, err := tx.Query(ctx, `SELECT id FROM dishes WHERE place_id = $1`, placeID)
+	if err != nil {
+		return fmt.Errorf("выборка блюд заведения при удалении: %w", err)
+	}
+	var dishIDs []int64
+	for dishRows.Next() {
+		var dishID int64
+		if err := dishRows.Scan(&dishID); err != nil {
+			dishRows.Close()
+			return fmt.Errorf("чтение блюда заведения при удалении: %w", err)
+		}
+		dishIDs = append(dishIDs, dishID)
+	}
+	if err := dishRows.Err(); err != nil {
+		dishRows.Close()
+		return fmt.Errorf("обход блюд заведения при удалении: %w", err)
+	}
+	dishRows.Close()
+	if len(dishIDs) > 0 {
+		if _, err := tx.Exec(ctx, `DELETE FROM dish_ratings WHERE dish_id = ANY($1::bigint[])`, dishIDs); err != nil {
+			return fmt.Errorf("удаление оценок блюд при удалении заведения: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM reports WHERE target_kind = 'dish' AND target_id = ANY($1::bigint[])`, dishIDs); err != nil {
+			return fmt.Errorf("удаление жалоб на блюда при удалении заведения: %w", err)
+		}
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM dishes WHERE place_id = $1`, placeID); err != nil {
+		return fmt.Errorf("удаление блюд при удалении заведения: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM place_ratings WHERE place_id = $1`, placeID); err != nil {
+		return fmt.Errorf("удаление оценок при удалении заведения: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM saved_places WHERE place_id = $1`, placeID); err != nil {
+		return fmt.Errorf("удаление сохранений при удалении заведения: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM rating_reminders WHERE place_id = $1`, placeID); err != nil {
+		return fmt.Errorf("удаление напоминаний при удалении заведения: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM reports WHERE target_kind = 'place' AND target_id = $1`, placeID); err != nil {
+		return fmt.Errorf("удаление жалоб при удалении заведения: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE places SET merged_into = NULL WHERE merged_into = $1`, placeID); err != nil {
+		return fmt.Errorf("отвязка объединённых заведений при удалении: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM places WHERE id = $1`, placeID)
+	if err != nil {
+		return fmt.Errorf("удаление заведения: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return domain.ErrNotFound
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("фиксация удаления заведения: %w", err)
+	}
+	return nil
 }
 
 func notFound(err error) error {

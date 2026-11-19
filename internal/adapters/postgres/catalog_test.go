@@ -11,6 +11,8 @@ import (
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
+func valuePtr[T any](v T) *T { return &v }
+
 func TestParsePoolConfig(t *testing.T) {
 	cfg, err := parsePoolConfig("postgres://user:pass@localhost:5432/shavometr")
 	if err != nil {
@@ -810,6 +812,43 @@ func TestCatalogQueries(t *testing.T) {
 	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, nil, 1)
 	if err != nil || len(randomPlaces) != 1 {
 		t.Fatalf("лимит случайных заведений: %+v, err=%v", randomPlaces, err)
+	}
+	if err := s.UpdatePlace(ctx, oneFive, 16, valuePtr("Чужая правка"), nil, nil, nil); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("правка чужого заведения должна вернуть ErrNotFound: %v", err)
+	}
+	if err := s.UpdatePlace(ctx, oneFive, 10, valuePtr("Одна пятёрка после правки"), nil, nil, nil); err != nil {
+		t.Fatalf("правка своего заведения: %v", err)
+	}
+	if place, err := s.Place(ctx, oneFive); err != nil || place.Name != "Одна пятёрка после правки" || place.CreatedBy != 10 {
+		t.Fatalf("заведение после правки: %+v, err=%v", place, err)
+	}
+	delID, err := s.AddPlace(ctx, domain.Place{CityID: tbilisi.ID, Name: "К удалению", Point: &tbPt}, 16, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddDish(ctx, domain.Dish{PlaceID: delID, Name: "Блюдо к удалению"}, 16, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RatePlace(ctx, delID, 16, 44, since, 20, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RatePlace(ctx, delID, 10, 45, since, 20, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeletePlace(ctx, delID, 16); !errors.Is(err, domain.ErrForeignContent) {
+		t.Fatalf("чужие оценки блокируют удаление: %v", err)
+	}
+	if err := s.DeletePlaceRating(ctx, delID, 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeletePlace(ctx, delID, 16); err != nil {
+		t.Fatalf("удаление своего заведения: %v", err)
+	}
+	if _, err := s.Place(ctx, delID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("заведение должно быть удалено: %v", err)
+	}
+	if dishes, err := s.Dishes(ctx, delID, prior); err != nil || len(dishes) != 0 {
+		t.Fatalf("блюда удаляемого заведения должны быть удалены: %+v, err=%v", dishes, err)
 	}
 	if err := s.DeletePlaceRating(ctx, lowRated, 16); err != nil {
 		t.Fatal(err)

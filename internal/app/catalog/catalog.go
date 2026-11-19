@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -37,6 +38,7 @@ const (
 	randomRatedDefaultLimit              = 20
 	randomRatedMaxLimit                  = 50
 	maxDiscoverExclude                   = 1000
+	maxPlaceEditNameLen                  = 120
 )
 
 func defaultPrior() domain.RankPrior {
@@ -99,6 +101,9 @@ type Repository interface {
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
 	SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error)
 	RandomRatedPlaces(ctx context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error)
+	UpdatePlace(ctx context.Context, placeID, userID int64, name, address *string, cityID *int64, point *domain.Point) error
+	DeletePlace(ctx context.Context, placeID, userID int64) error
+	HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, since, now time.Time) (bool, error)
@@ -849,6 +854,14 @@ func (s *Service) RandomRatedPlaces(ctx context.Context, userID int64, exclude [
 	return s.repo.RandomRatedPlaces(ctx, userID, cleaned, limit)
 }
 
+type PlaceEdit struct {
+	Name    *string
+	Address *string
+	CityID  *int64
+	Lat     *float64
+	Lon     *float64
+}
+
 func text(s string, limit int, emptyErr, longErr error) (string, error) {
 	s = strings.Join(strings.Fields(s), " ")
 	n := utf8.RuneCountInString(s)
@@ -881,4 +894,64 @@ func (s *Service) SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) 
 		return map[int64]bool{}, nil
 	}
 	return s.repo.SavedPlaceIDs(ctx, userID, ids)
+}
+
+func (s *Service) HasForeignPlaceContent(ctx context.Context, placeID, userID int64) (bool, error) {
+	if placeID <= 0 || userID <= 0 {
+		return false, nil
+	}
+	return s.repo.HasForeignPlaceContent(ctx, placeID, userID)
+}
+
+func (s *Service) DeletePlace(ctx context.Context, userID, placeID int64) error {
+	if userID <= 0 || placeID <= 0 {
+		return fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	return s.repo.DeletePlace(ctx, placeID, userID)
+}
+
+func (s *Service) EditPlace(ctx context.Context, userID, placeID int64, edit PlaceEdit) error {
+	if userID <= 0 || placeID <= 0 {
+		return fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	name := edit.Name
+	if name != nil {
+		v, err := text(*name, maxPlaceEditNameLen, domain.ErrNameEmpty, domain.ErrNameTooLong120)
+		if err != nil {
+			return err
+		}
+		name = &v
+	}
+	address := edit.Address
+	if address != nil {
+		v := strings.TrimSpace(*address)
+		if utf8.RuneCountInString(v) > maxAddressLen {
+			return domain.ValidationError(domain.ErrAddressTooLong)
+		}
+		address = &v
+	}
+	cityID := edit.CityID
+	if cityID != nil {
+		if *cityID <= 0 {
+			return fmt.Errorf("%w: некорректный город", domain.ErrValidation)
+		}
+		if _, err := s.repo.City(ctx, *cityID); err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				return domain.ValidationError(domain.ErrCityNotFound)
+			}
+			return err
+		}
+	}
+	var point *domain.Point
+	if (edit.Lat == nil) != (edit.Lon == nil) {
+		return fmt.Errorf("%w: координаты задаются парой", domain.ErrValidation)
+	}
+	if edit.Lat != nil {
+		p := domain.Point{Lat: *edit.Lat, Lon: *edit.Lon}
+		if err := validatePoint(p); err != nil {
+			return err
+		}
+		point = &p
+	}
+	return s.repo.UpdatePlace(ctx, placeID, userID, name, address, cityID, point)
 }

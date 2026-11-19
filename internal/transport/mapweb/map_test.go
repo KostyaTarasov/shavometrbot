@@ -16,46 +16,57 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
 type catalogFixture struct {
-	nearbyCalls   int
-	scores        map[int64]domain.Score
-	dishScores    map[int64]domain.Score
-	scoresErr     error
-	rateErr       error
-	deleteErr     error
-	placeErr      error
-	dishErr       error
-	actionErr     error
-	place         domain.Place
-	dishes        []domain.Dish
-	dish          domain.Dish
-	saved         bool
-	ratedUserID   int64
-	ratedPlaceID  int64
-	ratedDishID   int64
-	ratedScore    domain.Score
-	rateCalls     int
-	deletedUserID int64
-	deletedPlace  int64
-	deletedDish   int64
-	deleteCalls   int
-	hiddenUserID  int64
-	hiddenPlace   int64
-	hiddenDish    int64
-	hideCalls     int
-	hideErr       error
-	addedDishName string
-	addedPrice    string
-	reviewText    string
-	savedIDs      map[int64]bool
-	savedIDsErr   error
-	randomPlaces  []domain.Place
-	randomErr     error
-	randomExclude []int64
-	randomLimit   int
+	nearbyCalls    int
+	scores         map[int64]domain.Score
+	dishScores     map[int64]domain.Score
+	scoresErr      error
+	rateErr        error
+	deleteErr      error
+	placeErr       error
+	dishErr        error
+	actionErr      error
+	place          domain.Place
+	dishes         []domain.Dish
+	dish           domain.Dish
+	saved          bool
+	ratedUserID    int64
+	ratedPlaceID   int64
+	ratedDishID    int64
+	ratedScore     domain.Score
+	rateCalls      int
+	deletedUserID  int64
+	deletedPlace   int64
+	deletedDish    int64
+	deleteCalls    int
+	hiddenUserID   int64
+	hiddenPlace    int64
+	hiddenDish     int64
+	hideCalls      int
+	hideErr        error
+	addedDishName  string
+	addedPrice     string
+	reviewText     string
+	savedIDs       map[int64]bool
+	savedIDsErr    error
+	randomPlaces   []domain.Place
+	randomErr      error
+	randomExclude  []int64
+	randomLimit    int
+	foreign        bool
+	foreignErr     error
+	updatedPlace   int64
+	updatedBy      int64
+	updatedName    *string
+	updatedAddress *string
+	updatedCityID  *int64
+	updatedPoint   *domain.Point
+	updateErr      error
+	placeDeleteErr error
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -231,6 +242,30 @@ func (c *catalogFixture) UserDishScore(_ context.Context, _, dishID int64) (doma
 
 func (c *catalogFixture) UserPlaceDishScores(_ context.Context, _, _ int64) (map[int64]domain.Score, error) {
 	return c.dishScores, nil
+}
+
+func (c *catalogFixture) EditPlace(_ context.Context, userID, placeID int64, edit catalog.PlaceEdit) error {
+	if c.updateErr != nil {
+		return c.updateErr
+	}
+	c.updatedPlace, c.updatedBy = placeID, userID
+	c.updatedName, c.updatedAddress, c.updatedCityID = edit.Name, edit.Address, edit.CityID
+	if edit.Lat != nil && edit.Lon != nil {
+		c.updatedPoint = &domain.Point{Lat: *edit.Lat, Lon: *edit.Lon}
+	}
+	return nil
+}
+
+func (c *catalogFixture) DeletePlace(_ context.Context, userID, placeID int64) error {
+	if c.placeDeleteErr != nil {
+		return c.placeDeleteErr
+	}
+	c.deletedPlace, c.deletedUserID = placeID, userID
+	return nil
+}
+
+func (c *catalogFixture) HasForeignPlaceContent(_ context.Context, _, _ int64) (bool, error) {
+	return c.foreign, c.foreignErr
 }
 
 func (c *catalogFixture) SavedPlaceIDs(_ context.Context, _ int64, ids []int64) (map[int64]bool, error) {
@@ -1297,4 +1332,157 @@ func fmtSprintInts(values []int64) []string {
 		out = append(out, strconv.FormatInt(v, 10))
 	}
 	return out
+}
+
+func TestPlaceEdit(t *testing.T) {
+	const token = "123:fixture"
+	signed := func(id string) string { return signInitData(t, token, `{"id":`+id+`,"first_name":"A"}`, time.Now()) }
+	for _, tc := range []struct {
+		name   string
+		body   string
+		signed string
+		update error
+		status int
+	}{
+		{"без авторизации", `{"place_id":55}`, "", nil, http.StatusUnauthorized},
+		{"некорректный JSON", `{`, signed("42"), nil, http.StatusBadRequest},
+		{"без place_id", `{"name":"Новое"}`, signed("42"), nil, http.StatusBadRequest},
+		{"нулевой place_id", `{"place_id":0}`, signed("42"), nil, http.StatusBadRequest},
+		{"полукоординаты", `{"place_id":55,"lat":41.7}`, signed("42"), nil, http.StatusBadRequest},
+		{"ошибка валидации сервиса", `{"place_id":55,"name":"Ш"}`, signed("42"), domain.ValidationError(domain.ErrNameTooLong120), http.StatusBadRequest},
+		{"чужое заведение", `{"place_id":55,"name":"Шаурма"}`, signed("42"), domain.ErrNotFound, http.StatusNotFound},
+		{"ошибка сервиса", `{"place_id":55,"name":"Шаурма"}`, signed("42"), errors.New("db failure"), http.StatusServiceUnavailable},
+		{"успешная правка", `{"place_id":55,"name":"Новая шаурма","lat":41.7,"lon":44.8}`, signed("42"), nil, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &catalogFixture{
+				place:     domain.Place{ID: 55, CreatedBy: 42, Name: "Шаурма", Rating: domain.Rating{Score: 45, Count: 2}},
+				updateErr: tc.update,
+			}
+			assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			req := httptest.NewRequest("POST", "/api/place/edit", strings.NewReader(tc.body))
+			if tc.signed != "" {
+				req.Header.Set("X-Telegram-Init-Data", tc.signed)
+			}
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tc.status {
+				t.Fatalf("status=%d body=%s", res.Code, res.Body)
+			}
+			if tc.status != http.StatusOK {
+				return
+			}
+			if cat.updatedPlace != 55 || cat.updatedBy != 42 {
+				t.Fatalf("обновление заведения: id=%d user=%d", cat.updatedPlace, cat.updatedBy)
+			}
+			if cat.updatedName == nil || *cat.updatedName != "Новая шаурма" || cat.updatedPoint == nil || cat.updatedPoint.Lat != 41.7 {
+				t.Fatalf("правка не проброшена: name=%v point=%+v", cat.updatedName, cat.updatedPoint)
+			}
+			var data placeDetailResponse
+			if err := json.Unmarshal(res.Body.Bytes(), &data); err != nil {
+				t.Fatal(err)
+			}
+			if data.Place.ID != 55 || !data.CanEdit {
+				t.Fatalf("ответ правки: %+v", data)
+			}
+		})
+	}
+}
+
+func TestPlaceDelete(t *testing.T) {
+	const token = "123:fixture"
+	signed := signInitData(t, token, `{"id":42,"first_name":"A"}`, time.Now())
+	for _, tc := range []struct {
+		name      string
+		query     string
+		signed    string
+		deleteErr error
+		status    int
+	}{
+		{"без авторизации", "?place_id=55", "", nil, http.StatusUnauthorized},
+		{"без place_id", "", signed, nil, http.StatusBadRequest},
+		{"нулевой place_id", "?place_id=0", signed, nil, http.StatusBadRequest},
+		{"не число", "?place_id=abc", signed, nil, http.StatusBadRequest},
+		{"лишний параметр", "?place_id=55&x=1", signed, nil, http.StatusBadRequest},
+		{"чужое или отсутствующее", "?place_id=55", signed, domain.ErrNotFound, http.StatusNotFound},
+		{"есть чужие строки", "?place_id=55", signed, domain.ErrForeignContent, http.StatusForbidden},
+		{"ошибка сервиса", "?place_id=55", signed, errors.New("db failure"), http.StatusServiceUnavailable},
+		{"успешное удаление", "?place_id=55", signed, nil, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &catalogFixture{placeDeleteErr: tc.deleteErr}
+			assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			req := httptest.NewRequest("DELETE", "/api/place"+tc.query, nil)
+			if tc.signed != "" {
+				req.Header.Set("X-Telegram-Init-Data", tc.signed)
+			}
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tc.status {
+				t.Fatalf("status=%d body=%s", res.Code, res.Body)
+			}
+			if tc.status != http.StatusOK {
+				return
+			}
+			if cat.deletedPlace != 55 || cat.deletedUserID != 42 {
+				t.Fatalf("удаление: id=%d user=%d", cat.deletedPlace, cat.deletedUserID)
+			}
+			if !strings.Contains(res.Body.String(), `"deleted":true`) {
+				t.Fatalf("ответ: %s", res.Body)
+			}
+		})
+	}
+}
+
+func TestPlaceDetailCanEditCanDeletePhoto(t *testing.T) {
+	const token = "123:fixture"
+	newHandler := func(foreign bool) (http.Handler, *catalogFixture) {
+		cat := &catalogFixture{
+			place:   domain.Place{ID: 55, CreatedBy: 42, CityName: "Тбилиси", Name: "Шаурма", Rating: domain.Rating{Score: 45, Count: 3}, Reviews: []domain.Review{{UserID: 43, Author: "А", Score: 44, Text: "Вкусно", PhotoFileID: "photo_77"}}},
+			foreign: foreign,
+		}
+		assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+		return New(assets, cat, &userFixture{}, "shavometrbot", token), cat
+	}
+	signed := func(id string) string { return signInitData(t, token, `{"id":`+id+`,"first_name":"A"}`, time.Now()) }
+	for _, tc := range []struct {
+		name, id   string
+		foreign    bool
+		wantEdit   bool
+		wantDelete bool
+	}{
+		{"владелец без чужих строк", "42", false, true, true},
+		{"владелец с чужими строками", "42", true, true, false},
+		{"не владелец", "44", false, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler, _ := newHandler(tc.foreign)
+			req := httptest.NewRequest("GET", "/api/place?id=55", nil)
+			req.Header.Set("X-Telegram-Init-Data", signed(tc.id))
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != http.StatusOK {
+				t.Fatalf("status=%d body=%s", res.Code, res.Body)
+			}
+			var data placeDetailResponse
+			if err := json.Unmarshal(res.Body.Bytes(), &data); err != nil {
+				t.Fatal(err)
+			}
+			if data.CanEdit != tc.wantEdit || data.CanDelete != tc.wantDelete {
+				t.Fatalf("can_edit=%v can_delete=%v: %+v", data.CanEdit, data.CanDelete, data)
+			}
+		})
+	}
+	handler, _ := newHandler(false)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest("GET", "/api/place?id=55", nil))
+	var data placeDetailResponse
+	if err := json.Unmarshal(res.Body.Bytes(), &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.CanEdit || data.CanDelete || data.Saved {
+		t.Fatalf("без initData can_edit/can_delete/saved должны быть false: %+v", data)
+	}
 }

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	appcatalog "github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
 	"github.com/KostyaTarasov/shavometrbot/internal/domain"
 )
 
@@ -44,6 +45,9 @@ type catalogSource interface {
 	UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error)
 	SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error)
 	RandomRatedPlaces(ctx context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error)
+	EditPlace(ctx context.Context, userID, placeID int64, edit appcatalog.PlaceEdit) error
+	DeletePlace(ctx context.Context, userID, placeID int64) error
+	HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error)
 }
 
 type userSource interface {
@@ -99,6 +103,8 @@ type placeDetailResponse struct {
 	Place            mapPlace    `json:"place"`
 	City             string      `json:"city,omitempty"`
 	Saved            bool        `json:"saved"`
+	CanEdit          bool        `json:"can_edit"`
+	CanDelete        bool        `json:"can_delete"`
 	PioneerName      string      `json:"pioneer_name,omitempty"`
 	YandexReviewsURL string      `json:"yandex_reviews_url,omitempty"`
 	Reviews          []mapReview `json:"reviews"`
@@ -165,6 +171,15 @@ type clientInfoRequest struct {
 	Version string `json:"version"`
 }
 
+type editPlaceRequest struct {
+	PlaceID int64    `json:"place_id"`
+	Name    *string  `json:"name,omitempty"`
+	Address *string  `json:"address,omitempty"`
+	CityID  *int64   `json:"city_id,omitempty"`
+	Lat     *float64 `json:"lat,omitempty"`
+	Lon     *float64 `json:"lon,omitempty"`
+}
+
 func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string) http.Handler {
 	secret := hmac.New(sha256.New, []byte("WebAppData"))
 	_, _ = secret.Write([]byte(token))
@@ -181,6 +196,8 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.HandleFunc("POST /api/nearby", handleNearbyPlaces(catalog, users, botUsername, key))
 	mux.HandleFunc("POST /api/client", handleClientInfo(users, key))
 	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, users, botUsername, key))
+	mux.HandleFunc("POST /api/place/edit", handlePlaceEdit(catalog, users, botUsername, key))
+	mux.HandleFunc("DELETE /api/place", handlePlaceDelete(catalog, users, key))
 	mux.HandleFunc("GET /api/discover", handleDiscover(catalog, botUsername, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
@@ -346,58 +363,53 @@ func handlePlaceDetail(catalog catalogSource, users userSource, botUsername stri
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
-		place, dishes, err := catalog.Place(ctx, placeID)
-		if err != nil {
-			writeCatalogErr(w, err, "Place not found", "Invalid request", "Place temporarily unavailable")
-			return
-		}
-		viewerID := optionalViewerID(ctx, r, users, key)
-		var (
-			myScore    domain.Score
-			saved      bool
-			dishScores map[int64]domain.Score
-		)
-		if viewerID > 0 {
-			if sc, scErr := catalog.UserPlaceScore(ctx, viewerID, place.ID); scErr == nil {
-				myScore = sc
-			}
-			if sv, svErr := catalog.IsPlaceSaved(ctx, viewerID, place.ID); svErr == nil {
-				saved = sv
-			}
-			if ds, dsErr := catalog.UserPlaceDishScores(ctx, viewerID, place.ID); dsErr == nil {
-				dishScores = ds
-			}
-		}
-		item := toMapPlace(place, myScore, nil, saved)
-		writeJSON(w, placeDetailResponse{
-			BotUsername:      botUsername,
-			Place:            item,
-			City:             place.CityName,
-			Saved:            saved,
-			PioneerName:      place.PioneerName,
-			YandexReviewsURL: place.YandexReviewsURL,
-			Reviews:          buildMapReviews(place.Reviews, viewerID),
-			Dishes:           buildMapDishes(dishes, dishScores, viewerID),
-		}, "Place temporarily unavailable")
+		writePlaceDetailBody(ctx, w, catalog, users, botUsername, placeID, r, key)
 	}
 }
 
-func buildMapPlaces(ctx context.Context, catalog catalogSource, viewerID int64, places []domain.Place, distances map[int64]int) []mapPlace {
-	var myScores map[int64]domain.Score
-	var saved map[int64]bool
-	if viewerID > 0 && len(places) > 0 {
-		if scores, scoresErr := catalog.UserPlaceScores(ctx, viewerID); scoresErr == nil {
-			myScores = scores
+func writePlaceDetailBody(ctx context.Context, w http.ResponseWriter, catalog catalogSource, users userSource, botUsername string, placeID int64, r *http.Request, key []byte) {
+	place, dishes, err := catalog.Place(ctx, placeID)
+	if err != nil {
+		writeCatalogErr(w, err, "Place not found", "Invalid request", "Place temporarily unavailable")
+		return
+	}
+	viewerID := optionalViewerID(ctx, r, users, key)
+	var (
+		myScore    domain.Score
+		saved      bool
+		dishScores map[int64]domain.Score
+	)
+	if viewerID > 0 {
+		if sc, scErr := catalog.UserPlaceScore(ctx, viewerID, place.ID); scErr == nil {
+			myScore = sc
 		}
-		ids := make([]int64, 0, len(places))
-		for _, place := range places {
-			ids = append(ids, place.ID)
+		if sv, svErr := catalog.IsPlaceSaved(ctx, viewerID, place.ID); svErr == nil {
+			saved = sv
 		}
-		if set, savedErr := catalog.SavedPlaceIDs(ctx, viewerID, ids); savedErr == nil {
-			saved = set
+		if ds, dsErr := catalog.UserPlaceDishScores(ctx, viewerID, place.ID); dsErr == nil {
+			dishScores = ds
 		}
 	}
-	return cityMarkers(places, distances, myScores, saved)
+	canEdit := viewerID > 0 && place.CreatedBy == viewerID
+	canDelete := false
+	if canEdit {
+		if foreign, foreignErr := catalog.HasForeignPlaceContent(ctx, place.ID, viewerID); foreignErr == nil {
+			canDelete = !foreign
+		}
+	}
+	item := toMapPlace(place, myScore, nil, saved)
+	writeJSON(w, placeDetailResponse{
+		BotUsername:      botUsername,
+		Place:            item,
+		City:             place.CityName,
+		Saved:            saved,
+		CanEdit:          canEdit,
+		CanDelete:        canDelete,
+		PioneerName:      place.PioneerName,
+		YandexReviewsURL: place.YandexReviewsURL,
+		Reviews:          buildMapReviews(place.Reviews, viewerID),
+		Dishes:           buildMapDishes(dishes, dishScores, viewerID),
+	}, "Place temporarily unavailable")
 }
 
 func handleDiscover(catalog catalogSource, botUsername string, key []byte) http.HandlerFunc {
@@ -446,6 +458,99 @@ func handleDiscover(catalog catalogSource, botUsername string, key []byte) http.
 		}
 		writeJSON(w, placesResponse{BotUsername: botUsername, Places: buildMapPlaces(ctx, catalog, tgUser.ID, places, nil)}, "Discover temporarily unavailable")
 	}
+}
+
+func handlePlaceEdit(catalog catalogSource, users userSource, botUsername string, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		var req editPlaceRequest
+		if !decodeJSON(w, r, &req, 4096) {
+			return
+		}
+		if req.PlaceID <= 0 {
+			http.Error(w, "Invalid place", http.StatusBadRequest)
+			return
+		}
+		if (req.Lat == nil) != (req.Lon == nil) {
+			http.Error(w, "Coordinates come in pair", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Edit temporarily unavailable") {
+			return
+		}
+		point := (*domain.Point)(nil)
+		if req.Lat != nil {
+			point = &domain.Point{Lat: *req.Lat, Lon: *req.Lon}
+		}
+		edit := appcatalog.PlaceEdit{Name: req.Name, Address: req.Address, CityID: req.CityID}
+		if point != nil {
+			edit.Lat, edit.Lon = &point.Lat, &point.Lon
+		}
+		if err := catalog.EditPlace(ctx, tgUser.ID, req.PlaceID, edit); err != nil {
+			writeCatalogErr(w, err, "Place not found", "Invalid place", "Edit temporarily unavailable")
+			return
+		}
+		writePlaceDetailBody(ctx, w, catalog, users, botUsername, req.PlaceID, r, key)
+	}
+}
+
+func handlePlaceDelete(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		q := r.URL.Query()
+		placeRaw := q.Get("place_id")
+		if len(q) != 1 || placeRaw == "" {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		placeID, err := strconv.ParseInt(placeRaw, 10, 64)
+		if err != nil || placeID <= 0 {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Delete temporarily unavailable") {
+			return
+		}
+		if err := catalog.DeletePlace(ctx, tgUser.ID, placeID); err != nil {
+			if errors.Is(err, domain.ErrForeignContent) {
+				http.Error(w, "Place has contributions from other users", http.StatusForbidden)
+				return
+			}
+			writeCatalogErr(w, err, "Place not found", "Invalid request", "Delete temporarily unavailable")
+			return
+		}
+		writeJSON(w, map[string]bool{"deleted": true}, "Delete temporarily unavailable")
+	}
+}
+
+func buildMapPlaces(ctx context.Context, catalog catalogSource, viewerID int64, places []domain.Place, distances map[int64]int) []mapPlace {
+	var myScores map[int64]domain.Score
+	var saved map[int64]bool
+	if viewerID > 0 && len(places) > 0 {
+		if scores, scoresErr := catalog.UserPlaceScores(ctx, viewerID); scoresErr == nil {
+			myScores = scores
+		}
+		ids := make([]int64, 0, len(places))
+		for _, place := range places {
+			ids = append(ids, place.ID)
+		}
+		if set, savedErr := catalog.SavedPlaceIDs(ctx, viewerID, ids); savedErr == nil {
+			saved = set
+		}
+	}
+	return cityMarkers(places, distances, myScores, saved)
 }
 
 func handleRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {

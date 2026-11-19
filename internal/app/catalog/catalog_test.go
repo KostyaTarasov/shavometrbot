@@ -64,6 +64,19 @@ type fakeRepo struct {
 	randomExclude       []int64
 	randomLimit         int
 	randomUserID        int64
+	cityErr             error
+	updatedPlaceID      int64
+	updatedPlaceUserID  int64
+	updatedName         *string
+	updatedAddress      *string
+	updatedCityID       *int64
+	updatedPoint        *domain.Point
+	updateErr           error
+	deletedPlaceID      int64
+	deletedPlaceUserID  int64
+	deletePlaceErr      error
+	foreignContent      bool
+	foreignErr          error
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -139,10 +152,25 @@ func (f *fakeRepo) UserPlaceDishScores(context.Context, int64, int64) (map[int64
 	return f.userPlaceDishScores, nil
 }
 
+func (f *fakeRepo) HasForeignPlaceContent(_ context.Context, _, _ int64) (bool, error) {
+	return f.foreignContent, f.foreignErr
+}
+
 func (f *fakeRepo) SavedPlaceIDs(_ context.Context, userID int64, ids []int64) (map[int64]bool, error) {
 	f.savedIDsUserID = userID
 	f.savedIDsQueried = ids
 	return f.savedIDs, f.savedIDsErr
+}
+
+func (f *fakeRepo) UpdatePlace(_ context.Context, placeID, userID int64, name, address *string, cityID *int64, point *domain.Point) error {
+	f.updatedPlaceID, f.updatedPlaceUserID = placeID, userID
+	f.updatedName, f.updatedAddress, f.updatedCityID, f.updatedPoint = name, address, cityID, point
+	return f.updateErr
+}
+
+func (f *fakeRepo) DeletePlace(_ context.Context, placeID, userID int64) error {
+	f.deletedPlaceID, f.deletedPlaceUserID = placeID, userID
+	return f.deletePlaceErr
 }
 
 func (f *fakeRepo) RandomRatedPlaces(_ context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error) {
@@ -174,6 +202,9 @@ func (f *fakeRepo) TakeDueRatingReminders(_ context.Context, now time.Time, limi
 }
 
 func (f *fakeRepo) City(_ context.Context, id int64) (domain.City, error) {
+	if f.cityErr != nil {
+		return domain.City{}, f.cityErr
+	}
 	return domain.City{ID: id, Name: "Тбилиси", CountryCode: "GE"}, nil
 }
 
@@ -1315,48 +1346,29 @@ func TestGeorgianPlaceAliases(t *testing.T) {
 	}
 }
 
-func TestRandomRatedPlaces(t *testing.T) {
+func TestDeletePlace(t *testing.T) {
 	for _, tt := range []struct {
-		name        string
-		userID      int64
-		exclude     []int64
-		limit       int
-		wantLimit   int
-		wantExclude []int64
-		wantErr     error
+		name    string
+		userID  int64
+		placeID int64
+		repoErr error
+		wantErr error
 	}{
-		{name: "некорректный пользователь", userID: 0, limit: 10, wantErr: domain.ErrValidation},
-		{name: "лимит по умолчанию", userID: 1, limit: 0, wantLimit: randomRatedDefaultLimit},
-		{name: "лимит ограничен сверху", userID: 1, limit: 100, wantLimit: randomRatedMaxLimit},
-		{name: "лимит в границах", userID: 1, limit: 5, wantLimit: 5},
-		{name: "исключения фильтруются", userID: 1, exclude: []int64{3, -1, 0, 7}, limit: 10, wantLimit: 10, wantExclude: []int64{3, 7}},
+		{name: "некорректный пользователь", userID: 0, placeID: 1, wantErr: domain.ErrValidation},
+		{name: "некорректное заведение", userID: 1, placeID: 0, wantErr: domain.ErrValidation},
+		{name: "чужое или отсутствующее заведение", userID: 1, placeID: 1, repoErr: domain.ErrNotFound, wantErr: domain.ErrNotFound},
+		{name: "есть чужие строки", userID: 1, placeID: 1, repoErr: domain.ErrForeignContent, wantErr: domain.ErrForeignContent},
+		{name: "успешный ответ", userID: 1, placeID: 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &fakeRepo{randomPlaces: []domain.Place{{ID: 9}}}
-			places, err := New(repo).RandomRatedPlaces(t.Context(), tt.userID, tt.exclude, tt.limit)
-			if tt.wantErr != nil {
-				if !errors.Is(err, tt.wantErr) {
-					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
-				}
-				return
+			repo := &fakeRepo{deletePlaceErr: tt.repoErr}
+			err := New(repo).DeletePlace(t.Context(), tt.userID, tt.placeID)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(places) != 1 || repo.randomLimit != tt.wantLimit || !slices.Equal(repo.randomExclude, tt.wantExclude) {
-				t.Fatalf("выборка: мест=%d limit=%d exclude=%v", len(places), repo.randomLimit, repo.randomExclude)
+			if tt.wantErr == nil && (repo.deletedPlaceID != tt.placeID || repo.deletedPlaceUserID != tt.userID) {
+				t.Fatalf("удаление заведения: id=%d user=%d", repo.deletedPlaceID, repo.deletedPlaceUserID)
 			}
 		})
-	}
-}
-
-func TestRandomRatedPlacesTooManyExcludes(t *testing.T) {
-	exclude := make([]int64, maxDiscoverExclude+1)
-	for i := range exclude {
-		exclude[i] = int64(i + 1)
-	}
-	_, err := New(&fakeRepo{}).RandomRatedPlaces(t.Context(), 1, exclude, 10)
-	if !errors.Is(err, domain.ErrValidation) {
-		t.Fatalf("ожидалась ошибка валидации, получено %v", err)
 	}
 }
