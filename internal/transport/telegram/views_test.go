@@ -223,14 +223,14 @@ func TestMainMenuFor(t *testing.T) {
 		withNearby := mainMenuFor(lang, true)
 		if len(withNearby.Keyboard) != 2 || len(withNearby.Keyboard[0]) != 1 ||
 			withNearby.Keyboard[0][0].Text != msg.btnNearby || !withNearby.Keyboard[0][0].RequestLocation ||
-			len(withNearby.Keyboard[1]) != 2 || withNearby.Keyboard[1][0].Text != msg.btnAdd || withNearby.Keyboard[1][1].Text != msg.btnProfile ||
+			len(withNearby.Keyboard[1]) != 3 || withNearby.Keyboard[1][0].Text != msg.btnAdd || withNearby.Keyboard[1][1].Text != msg.btnProfile || withNearby.Keyboard[1][2].Text != msg.btnRandomPlace ||
 			!withNearby.ResizeKeyboard || !withNearby.IsPersistent || withNearby.InputFieldPlaceholder == "" {
 			t.Fatalf("%s: неожиданное меню с кнопкой рядом: %+v", lang, withNearby)
 		}
 
 		withoutNearby := mainMenuFor(lang, false)
-		if len(withoutNearby.Keyboard) != 1 || len(withoutNearby.Keyboard[0]) != 2 ||
-			withoutNearby.Keyboard[0][0].Text != msg.btnAdd || withoutNearby.Keyboard[0][1].Text != msg.btnProfile ||
+		if len(withoutNearby.Keyboard) != 1 || len(withoutNearby.Keyboard[0]) != 3 ||
+			withoutNearby.Keyboard[0][0].Text != msg.btnAdd || withoutNearby.Keyboard[0][1].Text != msg.btnProfile || withoutNearby.Keyboard[0][2].Text != msg.btnRandomPlace ||
 			!withoutNearby.ResizeKeyboard || !withoutNearby.IsPersistent || withoutNearby.InputFieldPlaceholder == "" {
 			t.Fatalf("%s: неожиданное меню без кнопки рядом: %+v", lang, withoutNearby)
 		}
@@ -576,7 +576,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		kbd := empty.markup.(*models.ReplyKeyboardMarkup)
 		if len(kbd.Keyboard) != 2 ||
 			len(kbd.Keyboard[0]) != 3 || kbd.Keyboard[0][0].Text != tr(lang).btnPublicNameOff || kbd.Keyboard[0][1].Text != tr(lang).btnLang || kbd.Keyboard[0][2].Text != tr(lang).btnMyCity ||
-			len(kbd.Keyboard[1]) != 3 || kbd.Keyboard[1][0].Text != tr(lang).btnBackMain || kbd.Keyboard[1][1].Text != tr(lang).btnMyRatings || kbd.Keyboard[1][2].Text != tr(lang).btnOpenSaved {
+			len(kbd.Keyboard[1]) != 2 || kbd.Keyboard[1][0].Text != tr(lang).btnBackMain || kbd.Keyboard[1][1].Text != tr(lang).btnSaved {
 			t.Fatalf("%s: неожиданная нижняя клавиатура профиля: %+v", lang, kbd.Keyboard)
 		}
 		onKbd := profileView(lang, domain.AuthorProfile{PublicName: true}, false).markup.(*models.ReplyKeyboardMarkup)
@@ -585,8 +585,8 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		}
 	}
 
-	if got := tr(domain.LangRU).btnOpenSaved; got != "📌 Метки" {
-		t.Fatalf("ожидалась короткая подпись кнопки сохранённых мест, получено %q", got)
+	if got := tr(domain.LangRU).btnSaved; got != "💾 Сохранённое" {
+		t.Fatalf("ожидалась подпись объединённой кнопки, получено %q", got)
 	}
 	full := profileView(domain.LangRU, domain.AuthorProfile{
 		RatingsCount:      7,
@@ -654,131 +654,19 @@ func viewHasCallback(v view, want string) bool {
 	return hasCallbackButton(v.markup, want)
 }
 
-func findCallbackButton(markup any, want string) *models.InlineKeyboardButton {
-	m, ok := markup.(*models.InlineKeyboardMarkup)
-	if !ok || m == nil {
-		return nil
-	}
-	for _, row := range m.InlineKeyboard {
-		for i := range row {
-			if row[i].CallbackData == want {
-				return &row[i]
-			}
-		}
-	}
-	return nil
-}
-
-func TestComparisonViewsAndCallbackDataLimit(t *testing.T) {
+func TestRatingViewsCallbackDataLimit(t *testing.T) {
 	maxID := int64(math.MaxInt64)
-	prevID := maxID - 1
-
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
-		one := userRatingsView(lang, []domain.UserRating{{Place: true, ID: 1, Name: "А", Context: "Тбилиси", Score: 45}})
-		if viewHasCallback(one, "cmp") {
-			t.Fatalf("%s: при одном оценённом заведении кнопка cmp не нужна", lang)
-		}
 		two := userRatingsView(lang, []domain.UserRating{
 			{Place: true, ID: 1, Name: "А", Context: "Тбилиси", Score: 45},
 			{Place: true, ID: 2, Name: "Б", Context: "Тбилиси", Score: 44},
 		})
 		assertCallbackDataLimit(t, two)
-		cmpBtn := findCallbackButton(two.markup, "cmp")
-		if cmpBtn == nil {
-			t.Fatalf("%s: в списке оценок при ≥2 заведениях ожидалась кнопка cmp", lang)
+		if viewHasCallback(two, "cmp") {
+			t.Fatalf("%s: кнопка сравнения больше не нужна", lang)
 		}
-		if cmpBtn.Style != btnStylePrimary {
-			t.Fatalf("%s: стиль кнопки cmp = %q, ожидалось %q", lang, cmpBtn.Style, btnStylePrimary)
-		}
-
-		empty := placeComparisonEmptyView(lang)
-		assertCallbackDataLimit(t, empty)
-		if empty.text != tr(lang).compareEmptyText || !viewHasCallback(empty, "me") {
-			t.Fatalf("%s: неожиданный экран пустого сравнения: %+v", lang, empty)
-		}
-	}
-
-	duel := placeComparisonView(domain.LangRU,
-		domain.UserRating{Place: true, ID: maxID, Name: "Точка <А>", Context: "Тбилиси", Score: 44},
-		domain.UserRating{Place: true, ID: prevID, Name: "Точка &Б", Context: "Батуми", Score: 44},
-	)
-	assertCallbackDataLimit(t, duel)
-	if !strings.Contains(duel.text, "1. 🌯 <b>Точка &lt;А&gt;</b> (Тбилиси) — ★4.4") || !strings.Contains(duel.text, "2. 🌯 <b>Точка &amp;Б</b> (Батуми) — ★4.4") {
-		t.Fatalf("неожиданный текст дуэли: %s", duel.text)
-	}
-
-	saved := placeComparisonSavedView(domain.LangEN,
-		domain.UserRating{Place: true, ID: maxID, Name: "Alpha", Context: "Tbilisi", Score: 45},
-		domain.UserRating{Place: true, ID: prevID, Name: "Beta", Context: "Batumi", Score: 43},
-	)
-	assertCallbackDataLimit(t, saved)
-	if !strings.Contains(saved.text, "🏆 <b>Alpha</b> (Tbilisi) — ★<b>4.5</b>") || !strings.Contains(saved.text, "🌯 <b>Beta</b> (Batumi) — ★<b>4.3</b>") {
-		t.Fatalf("неожиданный итог сравнения: %s", saved.text)
-	}
-
-	rateNoCmp := rateView(domain.LangRU, "Шаурма", "p", maxID, 0, false)
-	assertCallbackDataLimit(t, rateNoCmp)
-	if viewHasCallback(rateNoCmp, "rcm:9223372036854775807:10:50:0") {
-		t.Fatalf("при canCompare=false не должно быть кнопки rcm")
-	}
-	rateDish := rateView(domain.LangRU, "Классика", "d", maxID, 0, true)
-	if viewHasCallback(rateDish, "rcm:9223372036854775807:10:50:0") {
-		t.Fatalf("для блюда не должно быть кнопки rcm")
-	}
-	rateCmp := rateView(domain.LangKA, "შაურმა", "p", maxID, 42, true)
-	assertCallbackDataLimit(t, rateCmp)
-	if !viewHasCallback(rateCmp, "rcm:9223372036854775807:10:50:0") {
-		t.Fatalf("при canCompare=true для места ожидалась кнопка rcm")
-	}
-
-	stepMid := rateCompareStepView(domain.LangRU, maxID, "Новая", domain.UserRating{ID: prevID, Name: "Эталон", Context: "Тбилиси", Score: 44}, 10, 50, 0)
-	assertCallbackDataLimit(t, stepMid)
-	for _, want := range []string{
-		"rcm:9223372036854775807:45:50:1",
-		"rps:9223372036854775807:44",
-		"rcm:9223372036854775807:10:43:1",
-		"rp:9223372036854775807",
-	} {
-		if !viewHasCallback(stepMid, want) {
-			t.Fatalf("в шаге сравнения нет кнопки %s", want)
-		}
-	}
-
-	stepTop := rateCompareStepView(domain.LangRU, 7, "Новая", domain.UserRating{ID: 8, Name: "Макс", Context: "Тбилиси", Score: 50}, 10, 50, 0)
-	assertCallbackDataLimit(t, stepTop)
-	if !viewHasCallback(stepTop, "rcm:7:50:50:3") {
-		t.Fatalf("верхняя граница ★5.0 должна завершать поиск на step=3")
-	}
-
-	stepLow := rateCompareStepView(domain.LangRU, 7, "Новая", domain.UserRating{ID: 8, Name: "Мин", Context: "Тбилиси", Score: 10}, 10, 50, 0)
-	assertCallbackDataLimit(t, stepLow)
-	if !viewHasCallback(stepLow, "rcm:7:10:10:3") {
-		t.Fatalf("нижняя граница ★1.0 должна завершать поиск на step=3")
-	}
-
-	resMid := rateCompareResultView(domain.LangRU, maxID, "Новая", 45, 50)
-	assertCallbackDataLimit(t, resMid)
-	for _, want := range []string{
-		"rps:9223372036854775807:47",
-		"rps:9223372036854775807:46",
-		"rps:9223372036854775807:48",
-		"rp:9223372036854775807",
-	} {
-		if !viewHasCallback(resMid, want) {
-			t.Fatalf("в результате сравнения нет кнопки %s", want)
-		}
-	}
-
-	resMin := rateCompareResultView(domain.LangEN, 7, "New", 10, 10)
-	assertCallbackDataLimit(t, resMin)
-	if !viewHasCallback(resMin, "rps:7:10") || !viewHasCallback(resMin, "rps:7:11") || viewHasCallback(resMin, "rps:7:9") {
-		t.Fatalf("неожиданные кнопки на нижней границе ★1.0: %+v", resMin.markup)
-	}
-
-	resMax := rateCompareResultView(domain.LangKA, 7, "ახალი", 50, 50)
-	assertCallbackDataLimit(t, resMax)
-	if !viewHasCallback(resMax, "rps:7:50") || !viewHasCallback(resMax, "rps:7:49") || viewHasCallback(resMax, "rps:7:51") {
-		t.Fatalf("неожиданные кнопки на верхней границе ★5.0: %+v", resMax.markup)
+		rate := rateView(lang, "Шаурма", "p", maxID, 42)
+		assertCallbackDataLimit(t, rate)
 	}
 }
 
@@ -834,19 +722,17 @@ func TestRateViewStarsPrimaryStyleBackAndWidgetMarkup(t *testing.T) {
 		kind        string
 		id          int64
 		myScore     domain.Score
-		canCompare  bool
 		wantPrimary int
-		wantCompare bool
 		wantBack    string
 	}{
-		{name: "место без оценки", lang: domain.LangRU, kind: "p", id: 5, myScore: 0, canCompare: false, wantPrimary: 0, wantCompare: false, wantBack: "p:5"},
-		{name: "место целая оценка и сравнение", lang: domain.LangEN, kind: "p", id: 5, myScore: 40, canCompare: true, wantPrimary: 4, wantCompare: true, wantBack: "p:5"},
-		{name: "место дробная оценка без подсветки", lang: domain.LangKA, kind: "p", id: 5, myScore: 43, canCompare: true, wantPrimary: 0, wantCompare: true, wantBack: "p:5"},
-		{name: "блюдо целая оценка", lang: domain.LangRU, kind: "d", id: 17, myScore: 50, canCompare: true, wantPrimary: 5, wantCompare: false, wantBack: "d:17"},
+		{name: "место без оценки", lang: domain.LangRU, kind: "p", id: 5, myScore: 0, wantPrimary: 0, wantBack: "p:5"},
+		{name: "место целая оценка", lang: domain.LangEN, kind: "p", id: 5, myScore: 40, wantPrimary: 4, wantBack: "p:5"},
+		{name: "место дробная оценка без подсветки", lang: domain.LangKA, kind: "p", id: 5, myScore: 43, wantPrimary: 0, wantBack: "p:5"},
+		{name: "блюдо целая оценка", lang: domain.LangRU, kind: "d", id: 17, myScore: 50, wantPrimary: 5, wantBack: "d:17"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			v := rateView(tt.lang, "Шаурма", tt.kind, tt.id, tt.myScore, tt.canCompare)
+			v := rateView(tt.lang, "Шаурма", tt.kind, tt.id, tt.myScore)
 			assertCallbackDataLimit(t, v)
 			if viewHasCallback(v, "x") || hasCallbackButton(v.widgetMarkup, "x") {
 				t.Fatalf("в экране оценки не должно остаться кнопки отмены x: markup=%+v widget=%+v", v.markup, v.widgetMarkup)
@@ -876,19 +762,11 @@ func TestRateViewStarsPrimaryStyleBackAndWidgetMarkup(t *testing.T) {
 				t.Fatalf("неожиданная кнопка возврата: %+v, ожидалось %q (%q)", backBtn, wantBackLabel, tt.wantBack)
 			}
 			wRows := v.widgetMarkup.(*models.InlineKeyboardMarkup).InlineKeyboard
-			wantExtraRows := 1
-			if tt.wantCompare {
-				wantExtraRows = 2
+			if len(rows) != 2 || len(wRows) != 1 {
+				t.Fatalf("неожиданное число строк клавиатуры: rows=%d widgetRows=%d", len(rows), len(wRows))
 			}
-			if len(rows) != 1+wantExtraRows || len(wRows) != wantExtraRows {
-				t.Fatalf("неожиданное число строк клавиатуры: rows=%d widgetRows=%d wantExtra=%d", len(rows), len(wRows), wantExtraRows)
-			}
-			if wRows[len(wRows)-1][0].CallbackData != tt.wantBack {
+			if wRows[0][0].CallbackData != tt.wantBack {
 				t.Fatalf("под виджетом нет возврата %s: %+v", tt.wantBack, wRows)
-			}
-			wantCmp := fmt.Sprintf("rcm:%d:%d:%d:0", tt.id, domain.MinScore, domain.MaxScore)
-			if tt.wantCompare && wRows[0][0].CallbackData != wantCmp {
-				t.Fatalf("под виджетом ожидалась кнопка сравнения %s: %+v", wantCmp, wRows)
 			}
 		})
 	}
@@ -1162,7 +1040,7 @@ func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
 func TestPlaceAddedView(t *testing.T) {
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
 		t.Run(string(lang), func(t *testing.T) {
-			v := placeAddedView(lang, "Тбилиси", "Шаурма у Гиви", 7, "https://map.example.test/place?place=7&lang=ru")
+			v := placeAddedView(lang, "Тбилиси", "Шаурма у Гиви", "https://map.example.test/place?place=7&lang=ru")
 			if !strings.Contains(v.text, "Тбилиси") || !strings.Contains(v.text, "Шаурма у Гиви") {
 				t.Fatalf("lang=%s: нет города или названия: %q", lang, v.text)
 			}
@@ -1182,14 +1060,13 @@ func TestPlaceAddedView(t *testing.T) {
 			if !slices.Contains(flat, tr(lang).btnOpenPanel) {
 				t.Fatalf("lang=%s: нет кнопки «Открыть в панели»: %q", lang, v.text)
 			}
-			if !slices.Contains(flat, tr(lang).btnRateLater) {
-				t.Fatalf("lang=%s: нет кнопки «Оценить позже»: %q", lang, v.text)
+			if len(markup.InlineKeyboard) != 1 || len(markup.InlineKeyboard[0]) != 1 {
+				t.Fatalf("lang=%s: мост должен содержать только одну кнопку: %+v", lang, markup.InlineKeyboard)
 			}
 		})
 	}
 
-	// без карты кнопка «Открыть в панели» не показывается
-	v := placeAddedView(domain.LangRU, "Тбилиси", "Место", 1, "")
+	v := placeAddedView(domain.LangRU, "Тбилиси", "Место", "")
 	markup := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	flat := []string{}
 	for _, row := range markup {
@@ -1200,7 +1077,7 @@ func TestPlaceAddedView(t *testing.T) {
 	if slices.Contains(flat, tr(domain.LangRU).btnOpenPanel) {
 		t.Fatalf("без карты кнопка «Открыть в панели» не должна показываться: %q", v.text)
 	}
-	if !slices.Contains(flat, tr(domain.LangRU).btnRateLater) {
-		t.Fatalf("кнопка «Оценить позже» должна остаться: %q", v.text)
+	if len(markup) != 0 {
+		t.Fatalf("без карты лишних кнопок быть не должно: %+v", markup)
 	}
 }

@@ -17,6 +17,9 @@ import (
 //go:embed widget.html
 var widgetHTML string
 
+//go:embed random_widget.html
+var randomWidgetHTML string
+
 const (
 	widgetWidth        = 360
 	widgetHeight       = 0
@@ -43,6 +46,9 @@ type widgetSpec struct {
 func (w *widgetSpec) params(probe bool) (string, int, int, string) {
 	if w.list != nil {
 		return listWidgetHTML, listWidgetWidth, listWidgetHeight, buildListChatData(*w.list, probe)
+	}
+	if w.kind == "r" {
+		return randomWidgetHTML, widgetWidth, widgetHeight, buildChatData(*w, probe)
 	}
 	return widgetHTML, widgetWidth, widgetHeight, buildChatData(*w, probe)
 }
@@ -94,6 +100,22 @@ func dishWidget(lang domain.Lang, d domain.Dish, myScore domain.Score) *widgetSp
 	}
 }
 
+func randomWidget(lang domain.Lang, p domain.Place) *widgetSpec {
+	where := p.CityName
+	if p.Address != "" {
+		where += ", " + p.Address
+	}
+	return &widgetSpec{
+		kind:  "r",
+		id:    p.ID,
+		title: p.DisplayName(lang),
+		sub:   where,
+		avg:   int(p.Rating.Score),
+		count: p.Rating.Count,
+		lang:  lang,
+	}
+}
+
 func rateWidget(lang domain.Lang, name, kind string, id int64, myScore domain.Score) *widgetSpec {
 	return &widgetSpec{
 		kind:    kind,
@@ -110,6 +132,20 @@ func buildChatData(spec widgetSpec, probe bool) string {
 	if probe {
 		p = 1
 	}
+	labels := [9]string{
+		t.wPresetMeh,
+		t.wPresetOkay,
+		t.wPresetGreat,
+		t.wBtnRate,
+		t.wBtnChange,
+		t.wSaving,
+		t.wSavedPrefix,
+		t.wDragHint,
+		t.internalErrorText,
+	}
+	if spec.kind == "r" {
+		labels = [9]string{t.wRandomHdr, t.wRandomNextLike, t.wRandomNextSkip, t.wRandomEmpty}
+	}
 	payload := widgetData{
 		Kind:    spec.kind,
 		ID:      spec.id,
@@ -120,17 +156,7 @@ func buildChatData(spec widgetSpec, probe bool) string {
 		MyScore: spec.myScore,
 		Probe:   p,
 		Err:     truncateUTF8Bytes(spec.errText, maxErrBytes),
-		Labels: [9]string{
-			t.wPresetMeh,
-			t.wPresetOkay,
-			t.wPresetGreat,
-			t.wBtnRate,
-			t.wBtnChange,
-			t.wSaving,
-			t.wSavedPrefix,
-			t.wDragHint,
-			t.internalErrorText,
-		},
+		Labels:  labels,
 	}
 	for {
 		raw, err := json.Marshal(payload)
@@ -206,6 +232,15 @@ func parseWidgetQuery(data string) (string, int64, domain.Score, bool) {
 	return kind, id, score, true
 }
 
+func parseRandomWidgetQuery(data string) (int64, bool) {
+	parts := strings.Split(strings.TrimSpace(data), ":")
+	if len(parts) != 2 || parts[0] != "rnd" {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(parts[1], 10, 64)
+	return id, err == nil && id > 0
+}
+
 func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.WidgetQuery) {
 	userID := q.From.ID
 	if userID <= 0 {
@@ -237,6 +272,10 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 	}
 	if openKind, openID, ok := parseOpenWidgetQuery(q.Data); ok {
 		h.onListWidgetOpen(ctx, b, q, userID, lang, openKind, openID)
+		return
+	}
+	if excludeID, ok := parseRandomWidgetQuery(q.Data); ok {
+		h.onRandomWidgetQuery(ctx, b, q, userID, lang, excludeID)
 		return
 	}
 	kind, id, score, ok := parseWidgetQuery(q.Data)
@@ -296,11 +335,7 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 		}); err != nil && !messageNotModified(err) {
 			h.logger.WarnContext(ctx, "не удалось обновить состояние виджета", ErrorAttrs(err, "event", "widget_edit_failed", "user_id", userID)...)
 		}
-		canCompare := false
-		if isPlace {
-			_, canCompare, _ = h.catalog.PickPlacePivot(ctx, userID, id, domain.MinScore, domain.MaxScore)
-		}
-		updatedView := rateView(lang, name, kind, id, score, canCompare)
+		updatedView := rateView(lang, name, kind, id, score)
 		if _, err := b.EditMessageCaption(ctx, &bot.EditMessageCaptionParams{
 			ChatID:    q.Chat.ID,
 			MessageID: q.MessageID,
@@ -322,6 +357,23 @@ func (h *Handler) onWidgetQuery(ctx context.Context, b *bot.Bot, q *models.Widge
 	h.reset(ctx, userID)
 	h.send(ctx, b, userID, rateSavedView(lang, isPlace, id, score))
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
+}
+
+func (h *Handler) onRandomWidgetQuery(ctx context.Context, b *bot.Bot, q *models.WidgetQuery, userID int64, lang domain.Lang, excludeID int64) {
+	if h.random == nil {
+		h.answerWidget(ctx, b, q.ID, "")
+		return
+	}
+	places, err := h.random.RandomRatedPlaces(ctx, userID, []int64{excludeID}, 1)
+	if err != nil {
+		h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: "r", errText: h.widgetErrorText(lang, err), lang: lang}, false))
+		return
+	}
+	if len(places) == 0 {
+		h.answerWidget(ctx, b, q.ID, buildChatData(widgetSpec{kind: "r", errText: tr(lang).wRandomEmpty, lang: lang}, false))
+		return
+	}
+	h.answerWidget(ctx, b, q.ID, buildChatData(*randomWidget(lang, places[0]), false))
 }
 
 func (h *Handler) widgetErrorText(lang domain.Lang, err error) string {

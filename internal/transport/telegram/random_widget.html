@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root { color-scheme: light dark; --fg: var(--tg-theme-text-color, light-dark(#251B23, #FFF3E8)); --hint: var(--tg-theme-hint-color, light-dark(#6C5864, #C9B7C2)); --sec: var(--tg-theme-secondary-bg-color, light-dark(#FFF8EF, #2A2029)); --acc: light-dark(#48243F, #FFB76B); --acc-fg: light-dark(#FFF8EF, #48243F); --err: light-dark(#B42318, #FDA29B); }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+body { font-family: system-ui, sans-serif; font-size: var(--tg-text-font-size, 15px); color: var(--fg); padding: 0.85em; }
+.hdr { font-weight: 700; margin-bottom: 0.6em; }
+.ttl, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ttl { font-size: 1.2em; }
+.sub { font-size: 0.85em; color: var(--hint); margin-top: 0.2em; }
+.bdg { font-size: 0.85em; color: var(--hint); margin-top: 0.5em; }
+.st { min-height: 1.2em; font-size: 0.85em; color: var(--err); margin-top: 0.4em; }
+.row { display: flex; gap: 0.5em; margin-top: 0.7em; }
+button { flex: 1; min-height: 48px; border: 1px solid var(--acc); border-radius: 0.7em; background: var(--sec); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
+button:active { background: var(--acc); color: var(--acc-fg); }
+</style>
+</head>
+<body>
+<div class="hdr" id="hdr"></div>
+<div class="ttl" id="ttl"></div>
+<div class="sub" id="sub"></div>
+<div class="bdg" id="bdg"></div>
+<div class="st" id="st"></div>
+<div class="row"><button type="button" id="like"></button><button type="button" id="skip"></button></div>
+<script>
+(function () {
+  var w = typeof TelegramWidget !== "undefined" ? TelegramWidget : {};
+  var nf = typeof Intl !== "undefined" && Intl.NumberFormat
+    ? new Intl.NumberFormat(navigator.language || "ru", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : { format: function (x) { return x.toFixed(1); } };
+  var state = { k: "r", i: 0, t: "", s: "", a: 0, c: 0, m: 0, p: 0, e: "", l: [] };
+  function $(id) { return document.getElementById(id); }
+  function fmt(v) { return nf.format(v / 10); }
+  function render() {
+    var l = state.l || [];
+    $("hdr").textContent = l[0] || "";
+    $("ttl").textContent = state.t || "";
+    $("sub").textContent = state.s || "";
+    $("bdg").textContent = state.a > 0 ? ("★ " + fmt(state.a) + " (" + state.c + ")") : "☆ —";
+    $("st").textContent = state.e || (state.i ? "" : (l[3] || ""));
+    $("like").textContent = l[1] || "";
+    $("skip").textContent = l[2] || "";
+  }
+  function applyData(raw) {
+    if (raw) {
+      try {
+        var parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (parsed && typeof parsed === "object") {
+          for (var k in parsed) state[k] = parsed[k];
+        }
+      } catch (e) {}
+    }
+    render();
+  }
+  applyData(w.chatData);
+  if (state.p === 1 && w.request) {
+    try { w.request("seen").catch(function () {}); } catch (e) {}
+  }
+  if (w.onEvent) {
+    w.onEvent("chatDataChanged", function () {
+      state.e = "";
+      applyData(w.chatData);
+    });
+  }
+  function next() {
+    if (!w.request || !state.i) return;
+    try {
+      w.request("rnd:" + state.i).then(function (answer) {
+        var data = JSON.parse(answer.result);
+        if (!data || data.e) {
+          state.e = data && data.e || (state.l[8] || "⚠");
+          render();
+          return;
+        }
+        applyData(data);
+      }).catch(function () {
+        state.e = state.l[8] || "⚠";
+        render();
+      });
+    } catch (e) {
+      state.e = state.l[8] || "⚠";
+      render();
+    }
+  }
+  $("like").addEventListener("click", next);
+  $("skip").addEventListener("click", next);
+})();
+</script>
+</body>
+</html>

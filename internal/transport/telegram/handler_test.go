@@ -409,6 +409,9 @@ type stubCatalog struct {
 	photos         map[int64]string
 	reportReasons  []domain.ReportReason
 	userRatings    []domain.UserRating
+	randomPlaces   []domain.Place
+	randomExclude  []int64
+	randomErr      error
 	reminders      map[int64]bool
 	reminderMorn   bool
 	dueReminders   []domain.RatingReminder
@@ -511,107 +514,22 @@ func (c *stubCatalog) UserRatings(context.Context, int64) ([]domain.UserRating, 
 	return c.userRatings, nil
 }
 
-func (c *stubCatalog) ratedPlaceItems() []domain.UserRating {
-	var items []domain.UserRating
-	seen := map[int64]bool{}
-	for _, p := range c.places {
-		if sc := c.placeScores[p.ID]; sc > 0 {
-			seen[p.ID] = true
-			items = append(items, domain.UserRating{
-				Place:   true,
-				ID:      p.ID,
-				Name:    p.Name,
-				Context: p.CityName,
-				Score:   sc,
-			})
-		}
+func (c *stubCatalog) RandomRatedPlaces(_ context.Context, _ int64, exclude []int64, limit int) ([]domain.Place, error) {
+	if c.randomErr != nil {
+		return nil, c.randomErr
 	}
-	for _, r := range c.userRatings {
-		if r.Place && !seen[r.ID] && r.Score > 0 {
-			seen[r.ID] = true
-			items = append(items, r)
-		}
-	}
-	return items
-}
-
-func (c *stubCatalog) PickPlaceComparison(_ context.Context, _, excludeA, excludeB int64) (domain.UserRating, domain.UserRating, bool, error) {
-	items := c.ratedPlaceItems()
-	if len(items) < 2 {
-		return domain.UserRating{}, domain.UserRating{}, false, nil
-	}
-	if len(items) == 2 {
-		return items[0], items[1], true, nil
-	}
-	bestI, bestJ := 0, 1
-	bestDiff := int(domain.MaxScore)*2 + 1
-	for i := 0; i < len(items); i++ {
-		for j := i + 1; j < len(items); j++ {
-			if (items[i].ID == excludeA && items[j].ID == excludeB) || (items[i].ID == excludeB && items[j].ID == excludeA) {
-				continue
-			}
-			d := int(items[i].Score) - int(items[j].Score)
-			if d < 0 {
-				d = -d
-			}
-			if d < bestDiff {
-				bestDiff, bestI, bestJ = d, i, j
-			}
-		}
-	}
-	return items[bestI], items[bestJ], true, nil
-}
-
-func (c *stubCatalog) ApplyPlaceComparison(_ context.Context, _, winnerID, loserID int64, version string) (domain.UserRating, domain.UserRating, error) {
-	if winnerID == loserID {
-		return domain.UserRating{}, domain.UserRating{}, domain.ErrValidation
-	}
-	items := c.ratedPlaceItems()
-	var winner, loser domain.UserRating
-	var hasW, hasL bool
-	for _, r := range items {
-		if r.ID == winnerID {
-			winner, hasW = r, true
-		}
-		if r.ID == loserID {
-			loser, hasL = r, true
-		}
-	}
-	if !hasW || !hasL || version != domain.ComparisonVersion(winner, loser) {
-		return domain.UserRating{}, domain.UserRating{}, domain.ErrComparisonStale
-	}
-	if winner.Score < domain.MaxScore {
-		winner.Score++
-	}
-	if loser.Score > domain.MinScore {
-		loser.Score--
-	}
-	if c.placeScores == nil {
-		c.placeScores = map[int64]domain.Score{}
-	}
-	c.placeScores[winner.ID] = winner.Score
-	c.placeScores[loser.ID] = loser.Score
-	return winner, loser, nil
-}
-
-func (c *stubCatalog) PickPlacePivot(_ context.Context, _, targetPlaceID int64, low, high domain.Score) (domain.UserRating, bool, error) {
-	sum := int(low) + int(high)
-	var best domain.UserRating
-	bestDist := int(domain.MaxScore)*2 + 1
-	found := false
-	for _, r := range c.ratedPlaceItems() {
-		if r.ID == targetPlaceID || r.Score < low || r.Score > high {
+	c.randomExclude = append([]int64(nil), exclude...)
+	out := make([]domain.Place, 0, limit)
+	for _, p := range c.randomPlaces {
+		if slices.Contains(exclude, p.ID) {
 			continue
 		}
-		dist := int(r.Score)*2 - sum
-		if dist < 0 {
-			dist = -dist
-		}
-		if !found || dist < bestDist {
-			best, bestDist, found = r, dist, true
+		out = append(out, p)
+		if len(out) == limit {
+			break
 		}
 	}
-	return best, found, nil
+	return out, nil
 }
 
 func (c *stubCatalog) ToggleSavedPlace(_ context.Context, _, placeID int64) (bool, error) {
@@ -1083,8 +1001,8 @@ func TestCreatePlaceInlineCardRestoresMenu(t *testing.T) {
 			sent = append(sent, c)
 		}
 	}
-	if len(sent) != 2 || sent[0].method != "sendMessage" || sent[1].method != "sendMessage" {
-		t.Fatalf("после карточки должно быть сообщение с меню: %+v", sent)
+	if len(sent) != 1 || sent[0].method != "sendMessage" {
+		t.Fatalf("после добавления места должно быть одно сообщение: %+v", sent)
 	}
 	text, _ := sent[0].body["text"].(string)
 	for _, want := range []string{"Тбилиси", "Шаурма у Гиви", "пока без оценок", "Блюд пока нет", "поставь первую оценку"} {
@@ -1093,21 +1011,8 @@ func TestCreatePlaceInlineCardRestoresMenu(t *testing.T) {
 		}
 	}
 	markup, _ := sent[0].body["reply_markup"].(string)
-	if !strings.Contains(markup, "Оценить позже") {
-		t.Fatalf("нет кнопки «Оценить позже»: %s", markup)
-	}
-	if strings.Contains(markup, "Ещё") {
-		t.Fatalf("кнопки «Ещё» не должно быть: %s", markup)
-	}
-	if strings.Contains(markup, "Открыть в панели") {
-		t.Fatalf("без карты кнопки «Открыть в панели» не должно быть: %s", markup)
-	}
-	if hint, _ := sent[1].body["text"].(string); hint != tr(domain.LangRU).deepLinkMenuHint {
-		t.Fatalf("второе сообщение должно возвращать меню: %s", hint)
-	}
-	menu, _ := sent[1].body["reply_markup"].(string)
-	if !strings.Contains(menu, tr(domain.LangRU).btnAdd) || !strings.Contains(menu, tr(domain.LangRU).btnProfile) {
-		t.Fatalf("нижняя панель не восстановлена: %s", menu)
+	if strings.Contains(markup, "Оценить позже") || strings.Contains(markup, "Ещё") || strings.Contains(markup, "Открыть в панели") {
+		t.Fatalf("в сообщении не должно быть лишних кнопок: %s", markup)
 	}
 	if users.dialog.Step != domain.StepNone {
 		t.Fatalf("диалог не сброшен: %+v", users.dialog)
@@ -2683,14 +2588,11 @@ func TestHandlerProfileMenuButton(t *testing.T) {
 		}
 		trL := tr(lang)
 		profCall := press(trL.btnProfile)
-		if markup := fmt.Sprint(profCall.body["reply_markup"]); !strings.Contains(markup, trL.btnMyRatings) || !strings.Contains(markup, trL.btnBackMain) {
+		if markup := fmt.Sprint(profCall.body["reply_markup"]); !strings.Contains(markup, trL.btnSaved) || !strings.Contains(markup, trL.btnBackMain) {
 			t.Fatalf("%s: кнопка меню не открыла нижнюю панель профиля: %+v", lang, profCall)
 		}
-		if call := press(trL.btnMyRatings); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") || !strings.Contains(fmt.Sprint(call.body["reply_markup"]), `"cmp"`) {
-			t.Fatalf("%s: кнопка оценок не показала список с переходом к сравнению: %+v", lang, call)
-		}
-		if call := press(trL.btnOpenSaved); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") {
-			t.Fatalf("%s: кнопка сохранённых не показала список: %+v", lang, call)
+		if call := press(trL.btnSaved); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") {
+			t.Fatalf("%s: кнопка сохранённого не показала оценки и метки: %+v", lang, call)
 		}
 		toggleCall := press(trL.btnPublicNameOff)
 		if !strings.Contains(fmt.Sprint(toggleCall.body["text"]), trL.toastPubNameOn) || !strings.Contains(fmt.Sprint(toggleCall.body["reply_markup"]), trL.btnPublicNameOn) {
@@ -2933,176 +2835,6 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 	})
 }
 
-func TestHandlerPlaceComparisonDuel(t *testing.T) {
-	fb := newFakeBotServer(t)
-	users := &stubUsers{lang: domain.LangRU}
-	cat := &stubCatalog{
-		places: []domain.Place{
-			{ID: 1, Name: "Точка А", CityID: 1, CityName: "Тбилиси"},
-			{ID: 2, Name: "Точка Б", CityID: 1, CityName: "Тбилиси"},
-			{ID: 3, Name: "Точка В", CityID: 2, CityName: "Батуми"},
-		},
-		placeScores: map[int64]domain.Score{1: 42},
-	}
-	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_cmp_empty", From: models.User{ID: 10}, Data: "cmp"},
-	})
-	calls := fb.listCalls()
-	last := calls[len(calls)-1]
-	if txt, _ := last.body["text"].(string); txt != tr(domain.LangRU).compareEmptyText {
-		t.Fatalf("при < 2 оценённых мест ожидалась подсказка compareEmptyText: %+v", last)
-	}
-
-	cat.placeScores[2] = 42
-	cat.placeScores[3] = 48
-	cat.canRateErr = domain.ErrRateLimit
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_cmp_pair", From: models.User{ID: 10}, Data: "cmp"},
-	})
-	calls = fb.listCalls()
-	duelMsg := calls[len(calls)-1]
-	duelMarkup, _ := duelMsg.body["reply_markup"].(string)
-	for _, want := range []string{"cmw:1:2", "cmw:2:1", "cmn:1:2", `"callback_data":"me"`} {
-		if !strings.Contains(duelMarkup, want) {
-			t.Fatalf("в дуэли ожидалась кнопка %s: %s", want, duelMarkup)
-		}
-	}
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_cmn", From: models.User{ID: 10}, Data: "cmn:1:2"},
-	})
-	calls = fb.listCalls()
-	nextMarkup, _ := calls[len(calls)-1].body["reply_markup"].(string)
-	if strings.Contains(nextMarkup, "cmn:1:2") || strings.Contains(nextMarkup, "cmn:2:1") {
-		t.Fatalf("кнопка пропуска должна предлагать другую пару при >= 3 местах: %s", nextMarkup)
-	}
-
-	version := domain.ComparisonVersion(domain.UserRating{ID: 1, Score: 42}, domain.UserRating{ID: 2, Score: 42})
-	callback := "cmw:2:1:" + version
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_cmw", From: models.User{ID: 10}, Data: callback},
-	})
-	if cat.placeScores[2] != 43 || cat.placeScores[1] != 41 {
-		t.Fatalf("ожидался сдвиг оценок пары до 43 и 41 без блокировки дневным лимитом: %+v", cat.placeScores)
-	}
-	calls = fb.listCalls()
-	savedText, _ := calls[len(calls)-1].body["text"].(string)
-	if !strings.Contains(savedText, "🏆 <b>Точка Б</b> (Тбилиси) — ★<b>4.3</b>") || !strings.Contains(savedText, "🌯 <b>Точка А</b> (Тбилиси) — ★<b>4.1</b>") {
-		t.Fatalf("неожиданный итог попарного сравнения: %s", savedText)
-	}
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_cmw_again", From: models.User{ID: 10}, Data: callback},
-	})
-	calls = fb.listCalls()
-	if cat.placeScores[2] != 43 || cat.placeScores[1] != 41 || calls[len(calls)-1].body["text"] != tr(domain.LangRU).compareStaleText {
-		t.Fatalf("повторная кнопка не должна менять оценки: %+v", cat.placeScores)
-	}
-}
-
-func TestHandlerRateCompareBinarySearch(t *testing.T) {
-	fb := newFakeBotServer(t)
-	users := &stubUsers{lang: domain.LangRU}
-	cat := &stubCatalog{
-		places: []domain.Place{
-			{ID: 1, Name: "Южная", CityID: 1, CityName: "Тбилиси"},
-			{ID: 2, Name: "Центральная", CityID: 1, CityName: "Тбилиси"},
-			{ID: 3, Name: "Северная", CityID: 2, CityName: "Батуми"},
-			{ID: 4, Name: "Новинка", CityID: 2, CityName: "Батуми"},
-		},
-		placeScores: map[int64]domain.Score{},
-	}
-	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rp_first", From: models.User{ID: 10}, Data: "rp:4"},
-	})
-	calls := fb.listCalls()
-	firstRateMarkup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
-	if strings.Contains(string(firstRateMarkup), "rcm:") {
-		t.Fatalf("без других оценённых мест кнопка rcm не должна показываться: %s", string(firstRateMarkup))
-	}
-
-	cat.placeScores[1] = 25
-	cat.placeScores[2] = 38
-	cat.placeScores[3] = 46
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rp_cmp", From: models.User{ID: 10}, Data: "rp:4"},
-	})
-	calls = fb.listCalls()
-	rateMarkup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
-	if !strings.Contains(string(rateMarkup), "rcm:4:10:50:0") {
-		t.Fatalf("при наличии других оценённых мест ожидалась кнопка rcm:4:10:50:0: %s", string(rateMarkup))
-	}
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rcm_0", From: models.User{ID: 10}, Data: "rcm:4:10:50:0"},
-	})
-	calls = fb.listCalls()
-	step0Markup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
-	if !strings.Contains(string(step0Markup), "rcm:4:26:50:1") || !strings.Contains(string(step0Markup), "rps:4:25") {
-		t.Fatalf("шаг 0 должен сравнивать с Южной (★2.5): %s", string(step0Markup))
-	}
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rcm_1", From: models.User{ID: 10}, Data: "rcm:4:26:50:1"},
-	})
-	calls = fb.listCalls()
-	step1Markup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
-	if !strings.Contains(string(step1Markup), "rcm:4:39:50:2") || !strings.Contains(string(step1Markup), "rps:4:38") {
-		t.Fatalf("шаг 1 должен сравнивать с Центральной (★3.8): %s", string(step1Markup))
-	}
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rcm_2", From: models.User{ID: 10}, Data: "rcm:4:39:50:2"},
-	})
-	calls = fb.listCalls()
-	step2Markup, _ := json.Marshal(calls[len(calls)-1].body["reply_markup"])
-	if !strings.Contains(string(step2Markup), "rcm:4:39:45:3") || !strings.Contains(string(step2Markup), "rps:4:46") {
-		t.Fatalf("шаг 2 должен сравнивать с Северной (★4.6): %s", string(step2Markup))
-	}
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rcm_3", From: models.User{ID: 10}, Data: "rcm:4:39:45:3"},
-	})
-	calls = fb.listCalls()
-	resMsg := calls[len(calls)-1]
-	resMarkup, _ := json.Marshal(resMsg.body["reply_markup"])
-	for _, want := range []string{"rps:4:42", "rps:4:41", "rps:4:43", "rp:4"} {
-		if !strings.Contains(string(resMarkup), want) {
-			t.Fatalf("после 3 вопросов ожидалось предложение оценки ★4.2 с соседними ±0.1 (%s): %s", want, string(resMarkup))
-		}
-	}
-
-	badgeStep := 0
-	users.profileFn = func() domain.AuthorProfile {
-		badgeStep++
-		if badgeStep == 1 {
-			return domain.AuthorProfile{CitiesRatedCount: 1}
-		}
-		return domain.AuthorProfile{CitiesRatedCount: 2}
-	}
-
-	h.Handle(t.Context(), fb.bot, &models.Update{
-		CallbackQuery: &models.CallbackQuery{ID: "cb_rps", From: models.User{ID: 10}, Data: "rps:4:43"},
-	})
-	if cat.placeScores[4] != 43 {
-		t.Fatalf("ожидалось сохранение точной оценки 43 (★4.3): %+v", cat.placeScores)
-	}
-	calls = fb.listCalls()
-	savedText, _ := calls[len(calls)-2].body["text"].(string)
-	if !strings.Contains(savedText, "4.3") {
-		t.Fatalf("ожидалось сообщение о сохранённой оценке 4.3: %s", savedText)
-	}
-	badgeText, _ := calls[len(calls)-1].body["text"].(string)
-	if badgeText != "🎉 <b>Новый бейдж:</b> 🗺 Путешественник" {
-		t.Fatalf("ожидалось поздравление с новым бейджем после сохранения оценки через rps: %s", badgeText)
-	}
-}
-
 func TestHandlerRateButtonsBackKeepsNearbyAndConfirmedWidgetHidesStars(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
@@ -3141,7 +2873,7 @@ func TestHandlerRateButtonsBackKeepsNearbyAndConfirmedWidgetHidesStars(t *testin
 	users.probe = true
 	probeWidget := tap("rp:5")
 	probeMarkup := fmt.Sprint(probeWidget.body["reply_markup"])
-	if probeWidget.method != "sendWidget" || !strings.Contains(probeMarkup, "sp:5:4") || !strings.Contains(probeMarkup, "rcm:5:10:50:0") || !strings.Contains(probeMarkup, `"callback_data":"p:5"`) {
+	if probeWidget.method != "sendWidget" || !strings.Contains(probeMarkup, "sp:5:4") || !strings.Contains(probeMarkup, `"callback_data":"p:5"`) {
 		t.Fatalf("при первой пробе виджета ряд звёзд 1–5 должен оставаться доступным: %+v", probeWidget)
 	}
 
@@ -3149,7 +2881,7 @@ func TestHandlerRateButtonsBackKeepsNearbyAndConfirmedWidgetHidesStars(t *testin
 	confirmedPlace := tap("rp:5")
 	confirmedPlaceMarkup := fmt.Sprint(confirmedPlace.body["reply_markup"])
 	if confirmedPlace.method != "sendWidget" || strings.Contains(confirmedPlaceMarkup, "sp:5:") ||
-		!strings.Contains(confirmedPlaceMarkup, "rcm:5:10:50:0") || !strings.Contains(confirmedPlaceMarkup, `"callback_data":"p:5"`) {
+		!strings.Contains(confirmedPlaceMarkup, `"callback_data":"p:5"`) {
 		t.Fatalf("под подтверждённым виджетом места не должно быть дублирующего ряда 1–5: %+v", confirmedPlace)
 	}
 
@@ -3170,7 +2902,7 @@ func TestHandlerRateButtonsBackKeepsNearbyAndConfirmedWidgetHidesStars(t *testin
 	}
 }
 
-func TestHandlerTextRatingAndCompareEditInPlace(t *testing.T) {
+func TestHandlerTextRatingEditInPlace(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}
 	cat := &stubCatalog{
@@ -3222,31 +2954,10 @@ func TestHandlerTextRatingAndCompareEditInPlace(t *testing.T) {
 		t.Fatalf("текстовая оценка блюда должна обновиться в том же сообщении: %+v", dishCalls)
 	}
 
-	for _, stepData := range []string{"rcm:5:10:50:0", "rcm:5:31:50:1", "rcm:5:31:45:3", "rps:5:38"} {
-		stepCalls := tapOn(textMsg, stepData)
-		if len(stepCalls) != 2 || stepCalls[1].method != "editMessageText" || stepCalls[1].body["message_id"] != "50" {
-			t.Fatalf("шаг %s должен редактировать то же текстовое сообщение 50 без лишних отправок: %+v", stepData, stepCalls)
-		}
-	}
-	if cat.placeScores[5] != 38 {
-		t.Fatalf("ожидалось сохранение оценки 38 (★3.8): %+v", cat.placeScores)
-	}
-
-	delete(cat.placeScores, 1)
-	delete(cat.placeScores, 2)
-	noPivotCalls := tapOn(textMsg, "rcm:5:10:50:0")
-	noPivotMarkup := fmt.Sprint(noPivotCalls[1].body["reply_markup"])
-	if len(noPivotCalls) != 2 || noPivotCalls[1].method != "editMessageText" || strings.Contains(noPivotMarkup, "rcm:") || !strings.Contains(noPivotMarkup, "sp:5:1") {
-		t.Fatalf("если эталонов больше нет, шаг 0 должен на месте вернуть обычные звёзды без rcm: %+v", noPivotCalls)
-	}
-	cat.placeScores[1], cat.placeScores[2] = 30, 46
-
 	widgetMsg := &models.Message{ID: 60, Chat: chat, Widget: &models.Widget{}, Caption: "Оцени «Новинка»"}
-	for _, wData := range []string{"rcm:5:10:50:0", "sp:5:4"} {
-		wCalls := tapOn(widgetMsg, wData)
-		if len(wCalls) != 2 || wCalls[1].method != "sendMessage" {
-			t.Fatalf("кнопка %s под виджетом должна отправлять новое текстовое сообщение: %+v", wData, wCalls)
-		}
+	wCalls := tapOn(widgetMsg, "sp:5:4")
+	if len(wCalls) != 2 || wCalls[1].method != "sendMessage" {
+		t.Fatalf("кнопка под виджетом должна отправлять новое текстовое сообщение: %+v", wCalls)
 	}
 
 	fb.mu.Lock()
@@ -3260,21 +2971,15 @@ func TestHandlerTextRatingAndCompareEditInPlace(t *testing.T) {
 	fb.mu.Lock()
 	fb.editTextErrDesc = "Bad Request: message can't be edited"
 	fb.mu.Unlock()
-	for _, fData := range []string{"rcm:5:10:50:0", "sp:5:5"} {
-		fCalls := tapOn(textMsg, fData)
-		if len(fCalls) != 3 || fCalls[1].method != "editMessageText" || fCalls[2].method != "sendMessage" {
-			t.Fatalf("при невозможности редактирования (%s) ожидался фоллбэк на sendMessage: %+v", fData, fCalls)
-		}
+	fCalls := tapOn(textMsg, "sp:5:5")
+	if len(fCalls) != 3 || fCalls[1].method != "editMessageText" || fCalls[2].method != "sendMessage" {
+		t.Fatalf("при невозможности редактирования ожидался фоллбэк на sendMessage: %+v", fCalls)
 	}
 
 	fb.mu.Lock()
 	fb.editTextStatus = http.StatusInternalServerError
 	fb.editTextErrDesc = "Internal Server Error"
 	fb.mu.Unlock()
-	cmpTransient := tapOn(textMsg, "rcm:5:10:50:0")
-	if len(cmpTransient) != 2 || cmpTransient[1].method != "editMessageText" {
-		t.Fatalf("временная ошибка 500 на промежуточном шаге сравнения не должна спамить новым сообщением: %+v", cmpTransient)
-	}
 	saveTransient := tapOn(textMsg, "sp:5:3")
 	if len(saveTransient) != 3 || saveTransient[1].method != "editMessageText" || saveTransient[2].method != "sendMessage" || cat.placeScores[5] != 30 {
 		t.Fatalf("после записи оценки в базу сбой editMessageText (500) обязан доставить подтверждение через sendMessage: %+v", saveTransient)
@@ -3515,7 +3220,7 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	first := openProfile()
 	if len(first) != 1 || first[0].method != "sendPhoto" || first[0].body["photo_filename"] != "logo.jpg" ||
 		!strings.Contains(fmt.Sprint(first[0].body["caption"]), "Твой профиль") ||
-		!strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), tr(domain.LangRU).btnMyRatings) {
+		!strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), tr(domain.LangRU).btnSaved) {
 		t.Fatalf("первый показ профиля должен загрузить logo.jpg с подписью и нижней клавиатурой: %+v", first)
 	}
 
@@ -3944,5 +3649,147 @@ func TestWidgetQueryOwnershipAndNonPrivateIgnored(t *testing.T) {
 	calls := fb.listCalls()
 	if len(calls) != 2 || calls[0].method != "answerWidgetQuery" || calls[1].method != "answerWidgetQuery" {
 		t.Fatalf("отклонение запроса виджета должно только закрывать callback виджета: %+v", calls)
+	}
+}
+
+func TestPublicNameTextsExplicit(t *testing.T) {
+	texts := tr(domain.LangRU)
+	if texts.toastPubNameOn != "🧭 Твоё имя видно другим в оценках и отзывах" ||
+		texts.toastPubNameOff != "🙈 Твоё имя скрыто от других в оценках и отзывах" {
+		t.Fatalf("неожиданные подсказки показ имени: %q / %q", texts.toastPubNameOn, texts.toastPubNameOff)
+	}
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		if !strings.Contains(tr(lang).profileText, "%s") || !strings.Contains(tr(lang).profileText, "👁") {
+			t.Fatalf("%s: в профиле должна быть строка про имя", lang)
+		}
+	}
+}
+
+func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
+	press := func(t *testing.T, h *Handler, fb *fakeBotServer) apiCall {
+		t.Helper()
+		before := len(fb.listCalls())
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			Message: &models.Message{
+				Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+				From: &models.User{ID: 10},
+				Text: tr(domain.LangRU).btnSaved,
+			},
+		})
+		calls := fb.listCalls()[before:]
+		if len(calls) == 0 {
+			t.Fatalf("ожидался ответ на кнопку сохранённого: %+v", calls)
+		}
+		return calls[len(calls)-1]
+	}
+	cat := &stubCatalog{
+		places:      []domain.Place{{ID: 5, Name: "Шаурма №1", CityName: "Тбилиси"}},
+		userRatings: []domain.UserRating{{Place: true, ID: 5, Name: "Шаурма №1", Context: "Тбилиси", Score: 45}},
+		saved:       map[int64]bool{5: true},
+	}
+
+	fb := newFakeBotServer(t)
+	widget := New(&stubUsers{lang: domain.LangRU, useWidget: true}, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	call := press(t, widget, fb)
+	text := fmt.Sprint(call.body["text"])
+	if !strings.Contains(text, tr(domain.LangRU).myRatingsTitle) || !strings.Contains(text, tr(domain.LangRU).savedPlacesTitle) {
+		t.Fatalf("в чате должны быть две секции — оценки и метки: %s", text)
+	}
+
+	fb = newFakeBotServer(t)
+	plain := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+	call = press(t, plain, fb)
+	markup := fmt.Sprint(call.body["reply_markup"])
+	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") || !strings.Contains(markup, "web_app") {
+		t.Fatalf("без виджета кнопка должна открывать панель сохранённого: %+v", call)
+	}
+}
+
+func TestHandlerCreatePlaceMapBridgeSingleButton(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:   domain.LangRU,
+		dialog: domain.Dialog{Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"}, PlaceName: "Шаурма у Гиви", DraftID: "draft1"},
+	}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q", From: models.User{ID: 10}, Data: "apf:" + users.dialog.DraftID},
+	})
+	var sent []apiCall
+	for _, c := range fb.listCalls() {
+		if c.method == "sendMessage" {
+			sent = append(sent, c)
+		}
+	}
+	if len(sent) != 1 {
+		t.Fatalf("ожидался один мост-сообщение: %+v", sent)
+	}
+	markup := fmt.Sprint(sent[0].body["reply_markup"])
+	if !strings.Contains(markup, "place=1") || !strings.Contains(markup, "lang=ru") || !strings.Contains(markup, "web_app") {
+		t.Fatalf("мост должен вести в панель с place: %s", markup)
+	}
+	if strings.Contains(markup, "callback_data") || strings.Contains(markup, "rm:") {
+		t.Fatalf("в мосте не должно быть других кнопок: %s", markup)
+	}
+}
+
+func TestHandlerRandomWidgetNoRatingWrite(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, useWidget: true}
+	cat := &stubCatalog{
+		randomPlaces: []domain.Place{
+			{ID: 1, Name: "Первое", CityName: "Тбилиси"},
+			{ID: 2, Name: "Второе", CityName: "Батуми"},
+		},
+		placeScores: map[int64]domain.Score{},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: tr(domain.LangRU).btnRandomPlace,
+		},
+	})
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	chatData, _ := last.body["chat_data"].(string)
+	htmlDoc, _ := last.body["html"].(string)
+	if last.method != "sendWidget" || !strings.Contains(chatData, `"k":"r"`) || !strings.Contains(chatData, "Первое") || !strings.Contains(htmlDoc, `rnd:`) {
+		t.Fatalf("ожидался виджет случайного места: %+v", last)
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		WidgetQuery: &models.WidgetQuery{ID: "wq", From: models.User{ID: 10}, Data: "rnd:1"},
+	})
+	calls = fb.listCalls()
+	last = calls[len(calls)-1]
+	answer := fmt.Sprint(last.body["data"], last.body["text"])
+	if last.method != "answerWidgetQuery" || !strings.Contains(answer, "Второе") || strings.Contains(answer, "Первое") {
+		t.Fatalf("следующее место должно заменить текущее: %+v", last)
+	}
+	if len(cat.randomExclude) != 1 || cat.randomExclude[0] != 1 {
+		t.Fatalf("следующее место должно исключать текущее: %+v", cat.randomExclude)
+	}
+	if len(cat.placeScores) != 0 {
+		t.Fatalf("свайп не должен писать оценки в БД: %+v", cat.placeScores)
+	}
+}
+
+func TestHandlerRandomPlacePanelForTextClient(t *testing.T) {
+	fb := newFakeBotServer(t)
+	h := New(&stubUsers{lang: domain.LangRU}, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: tr(domain.LangRU).btnRandomPlace,
+		},
+	})
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	markup := fmt.Sprint(last.body["reply_markup"])
+	if last.method != "sendMessage" || !strings.Contains(markup, "view=discover") || !strings.Contains(markup, "lang=ru") {
+		t.Fatalf("текстовый клиент должен получить панель discover: %+v", last)
 	}
 }

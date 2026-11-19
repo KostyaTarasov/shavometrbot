@@ -91,6 +91,60 @@ func TestWidgetHTMLSizeGuard(t *testing.T) {
 	}
 }
 
+func TestRandomWidgetHTMLSizeGuard(t *testing.T) {
+	assertWidgetHTMLSafe(t, "виджета случайного места", randomWidgetHTML)
+	for _, needle := range []string{
+		`typeof TelegramWidget !== "undefined"`,
+		"chatDataChanged",
+		`request("rnd:" + state.i)`,
+		`id="like"`,
+		`id="skip"`,
+	} {
+		if !strings.Contains(randomWidgetHTML, needle) {
+			t.Errorf("в HTML случайного места отсутствует %q", needle)
+		}
+	}
+	for _, forbidden := range []string{
+		"opacity",
+		"line-clamp",
+		"clip-path",
+		"position: sticky",
+		"text-shadow",
+		"box-shadow",
+		"oklch",
+		"color-mix",
+		"innerHTML",
+	} {
+		if strings.Contains(randomWidgetHTML, forbidden) {
+			t.Errorf("в HTML случайного места найдено запрещённое свойство %q", forbidden)
+		}
+	}
+}
+
+func TestRandomWidgetChatDataAndQuery(t *testing.T) {
+	place := domain.Place{ID: 42, Name: "შაურმა", CityName: "თბილისი", Rating: domain.Rating{Score: 47, Count: 12}}
+	spec := randomWidget(domain.LangRU, place)
+	_, _, _, raw := spec.params(false)
+	var data widgetData
+	if err := json.Unmarshal([]byte(raw), &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Kind != "r" || data.ID != 42 || data.Avg != 47 || data.Count != 12 || len(raw) > maxWidgetDataBytes {
+		t.Fatalf("неожиданные данные случайного места: %s", raw)
+	}
+	if data.Labels[0] != tr(domain.LangRU).wRandomHdr || data.Labels[1] != tr(domain.LangRU).wRandomNextLike || data.Labels[2] != tr(domain.LangRU).wRandomNextSkip {
+		t.Fatalf("неожиданные подписи кнопок: %+v", data.Labels)
+	}
+	if id, ok := parseRandomWidgetQuery("rnd:42"); !ok || id != 42 {
+		t.Fatalf("разбор запроса следующего места: %d, %v", id, ok)
+	}
+	for _, bad := range []string{"", "rnd", "rnd:0", "rnd:x:42", "r:42:50"} {
+		if _, ok := parseRandomWidgetQuery(bad); ok {
+			t.Errorf("ожидался отказ для %q", bad)
+		}
+	}
+}
+
 func TestChatDataGeorgianByteLimitGuard(t *testing.T) {
 	longGeorgianName := strings.Repeat("შაურმა ", 20)
 	longGeorgianAddr := strings.Repeat("თბილისი, რუსთაველის გამზირი ", 15)

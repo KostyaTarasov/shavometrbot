@@ -96,9 +96,6 @@ type Catalog interface {
 	UserPlaceScore(ctx context.Context, userID, placeID int64) (domain.Score, error)
 	UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
-	PickPlaceComparison(ctx context.Context, userID, excludeA, excludeB int64) (domain.UserRating, domain.UserRating, bool, error)
-	ApplyPlaceComparison(ctx context.Context, userID, winnerID, loserID int64, version string) (domain.UserRating, domain.UserRating, error)
-	PickPlacePivot(ctx context.Context, userID, targetPlaceID int64, low, high domain.Score) (domain.UserRating, bool, error)
 	Place(ctx context.Context, id int64) (domain.Place, []domain.Dish, error)
 	Dish(ctx context.Context, id int64) (domain.Dish, error)
 	CitiesPage(ctx context.Context, page, size int) ([]domain.CityStat, int, int, error)
@@ -112,9 +109,14 @@ type Catalog interface {
 	MergePlace(ctx context.Context, targetID, duplicateID int64) error
 }
 
+type RandomCatalog interface {
+	RandomRatedPlaces(ctx context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error)
+}
+
 type Handler struct {
 	users              Users
 	catalog            Catalog
+	random             RandomCatalog
 	username           string
 	mapURL             string
 	privacyURL         string
@@ -130,9 +132,11 @@ type Handler struct {
 }
 
 func New(users Users, catalog Catalog, logger *slog.Logger) *Handler {
+	random, _ := catalog.(RandomCatalog)
 	return &Handler{
 		users:         users,
 		catalog:       catalog,
+		random:        random,
 		username:      defaultBotUsername,
 		logger:        logger,
 		reviewAlbums:  make(map[int64]string),
@@ -416,9 +420,9 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.showProfile(ctx, b, userID, lang)
 		return
-	case isMyRatingsButton(text):
+	case isRandomPlaceButton(text):
 		h.reset(ctx, userID)
-		h.showUserRatings(ctx, b, userID, lang)
+		h.openRandomPlace(ctx, b, userID, lang)
 		return
 	case isPublicNameButton(text):
 		h.reset(ctx, userID)
@@ -557,24 +561,7 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.send(ctx, b, userID, v)
 	case "me":
 		h.showProfile(ctx, b, userID, lang)
-	case "myr":
-		h.showUserRatings(ctx, b, userID, lang)
-	case "cmp":
-		h.showPlaceComparison(ctx, b, userID, lang, 0, 0)
-	case "cmn":
-		excludeB, err := strconv.ParseInt(extra, 10, 64)
-		if err != nil || id <= 0 || excludeB <= 0 {
-			return
-		}
-		h.showPlaceComparison(ctx, b, userID, lang, id, excludeB)
-	case "cmw":
-		loserText, version, _ := strings.Cut(extra, ":")
-		loserID, err := strconv.ParseInt(loserText, 10, 64)
-		if err != nil || id <= 0 || loserID <= 0 || id == loserID {
-			return
-		}
-		h.applyPlaceComparison(ctx, b, userID, lang, id, loserID, version)
-	case "mys":
+	case "myr", "mys":
 		h.savedPlaces(ctx, b, userID, lang)
 	case "c":
 		if err := h.showCityErr(ctx, b, userID, lang, id); err != nil {
@@ -679,14 +666,6 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			return
 		}
 		h.saveScore(ctx, b, q, lang, action == "sp", id, domain.Score(n*10), "button")
-	case "rcm":
-		h.onRateCompare(ctx, b, q, lang, id, extra)
-	case "rps":
-		sc, err := strconv.Atoi(extra)
-		if err != nil || id <= 0 || domain.Score(sc) < domain.MinScore || domain.Score(sc) > domain.MaxScore {
-			return
-		}
-		h.saveScore(ctx, b, q, lang, true, id, domain.Score(sc), "button")
 	case "rvp", "rvd":
 		step := domain.StepDishReview
 		if action == "rvp" {
@@ -1223,7 +1202,6 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 	myScore := h.userTargetScore(ctx, userID, place, id)
 	var placeCard domain.Place
 	var hasPlace bool
-	canCompare := false
 	if place {
 		if p, _, err := h.catalog.Place(ctx, id); err == nil {
 			placeCard, hasPlace = p, true
@@ -1233,9 +1211,8 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 			}
 			name = p.DisplayName(lang)
 		}
-		_, canCompare, _ = h.catalog.PickPlacePivot(ctx, userID, id, domain.MinScore, domain.MaxScore)
 	}
-	v := rateView(lang, name, kind, id, myScore, canCompare)
+	v := rateView(lang, name, kind, id, myScore)
 	if place {
 		if hasPlace {
 			v.widget = placeWidget(lang, placeCard, myScore)
@@ -1246,69 +1223,6 @@ func (h *Handler) promptRate(ctx context.Context, b *bot.Bot, userID int64, lang
 		}
 	}
 	h.send(ctx, b, userID, v)
-}
-
-func (h *Handler) onRateCompare(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang, placeID int64, extra string) {
-	userID := q.From.ID
-	lowText, rest, ok := strings.Cut(extra, ":")
-	if !ok {
-		return
-	}
-	highText, stepText, ok := strings.Cut(rest, ":")
-	if !ok {
-		return
-	}
-	lowNum, err := strconv.Atoi(lowText)
-	if err != nil {
-		return
-	}
-	highNum, err := strconv.Atoi(highText)
-	if err != nil {
-		return
-	}
-	step, err := strconv.Atoi(stepText)
-	if err != nil || placeID <= 0 || step < 0 || step > maxCompareSteps {
-		return
-	}
-	low, high := domain.Score(lowNum), domain.Score(highNum)
-	if low < domain.MinScore || high > domain.MaxScore || low > high {
-		return
-	}
-	place, _, err := h.catalog.Place(ctx, placeID)
-	if err != nil {
-		h.fail(ctx, b, userID, lang, err)
-		return
-	}
-	rateErr := h.catalog.CanRate(ctx, userID)
-	if errors.Is(rateErr, domain.ErrRateLimit) && h.userTargetScore(ctx, userID, true, place.ID) > 0 {
-		rateErr = nil
-	}
-	if rateErr != nil {
-		h.fail(ctx, b, userID, lang, rateErr)
-		return
-	}
-	h.reset(ctx, userID)
-	displayName := place.DisplayName(lang)
-	if step < maxCompareSteps && low < high {
-		pivot, found, pErr := h.catalog.PickPlacePivot(ctx, userID, place.ID, low, high)
-		if pErr != nil {
-			h.fail(ctx, b, userID, lang, pErr)
-			return
-		}
-		if found {
-			h.updateRateText(ctx, b, q, rateCompareStepView(lang, place.ID, displayName, pivot, low, high, step), false)
-			return
-		}
-		if step == 0 {
-			if m := q.Message.Message; m != nil && m.Widget == nil && m.Text != "" {
-				h.updateRateText(ctx, b, q, rateView(lang, displayName, "p", place.ID, h.userTargetScore(ctx, userID, true, place.ID), false), false)
-				return
-			}
-			h.promptRate(ctx, b, userID, lang, true, place.ID, displayName)
-			return
-		}
-	}
-	h.updateRateText(ctx, b, q, rateCompareResultView(lang, place.ID, displayName, low, high), false)
 }
 
 func (h *Handler) report(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, place bool, id int64, reason domain.ReportReason) {
@@ -1408,8 +1322,7 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.City.ID)
 	h.reset(ctx, userID)
 	if h.inlineCardStars(ctx, userID) {
-		h.send(ctx, b, userID, placeAddedView(lang, d.City.Name, name, id, h.panelPlaceURL(lang, id, 0)))
-		h.send(ctx, b, userID, view{text: tr(lang).deepLinkMenuHint, markup: h.userMainMenu(ctx, userID, lang)})
+		h.send(ctx, b, userID, placeAddedView(lang, d.City.Name, name, h.panelPlaceURL(lang, id, 0)))
 	} else {
 		h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: h.userMainMenu(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, id)
@@ -1937,6 +1850,20 @@ func (h *Handler) panelPlaceURL(lang domain.Lang, placeID, dishID int64) string 
 	return h.mapURL + "?" + query.Encode()
 }
 
+func (h *Handler) panelSavedURL(lang domain.Lang) string {
+	if h.mapURL == "" {
+		return ""
+	}
+	return h.mapURL + "?" + url.Values{"view": {"saved"}, "lang": {string(lang)}}.Encode()
+}
+
+func (h *Handler) panelDiscoverURL(lang domain.Lang) string {
+	if h.mapURL == "" {
+		return ""
+	}
+	return h.mapURL + "?" + url.Values{"view": {"discover"}, "lang": {string(lang)}}.Encode()
+}
+
 func (h *Handler) updateCardMessage(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, v view) bool {
 	userID := q.From.ID
 	m := q.Message.Message
@@ -2007,13 +1934,51 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 }
 
 func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	if h.inlineCardStars(ctx, userID) && h.mapURL != "" {
+		h.send(ctx, b, userID, savedPanelView(lang, h.panelSavedURL(lang)))
+		return
+	}
 	places, err := h.catalog.SavedPlaces(ctx, userID)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.logger.InfoContext(ctx, "загружен список сохранённых", "event", "saved_places_loaded", "user_id", userID, "result_count", len(places))
-	h.send(ctx, b, userID, savedPlacesView(lang, places))
+	items, err := h.catalog.UserRatings(ctx, userID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	h.logger.InfoContext(ctx, "загружено сохранённое", "event", "saved_loaded", "user_id", userID, "result_count", len(places)+len(items))
+	h.send(ctx, b, userID, savedSectionsView(lang, items, places))
+}
+
+func (h *Handler) openRandomPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+	t := tr(lang)
+	if h.random == nil || h.inlineCardStars(ctx, userID) {
+		if panelURL := h.panelDiscoverURL(lang); panelURL != "" {
+			h.send(ctx, b, userID, view{
+				text:   t.wRandomHdr,
+				markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
+			})
+			return
+		}
+	}
+	if h.random == nil {
+		h.send(ctx, b, userID, view{text: t.helpText, markup: h.userMainMenu(ctx, userID, lang)})
+		return
+	}
+	places, err := h.random.RandomRatedPlaces(ctx, userID, nil, 1)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	v := view{text: t.wRandomHdr}
+	if len(places) == 0 {
+		v.text = t.wRandomEmpty
+	} else {
+		v.widget = randomWidget(lang, places[0])
+	}
+	h.send(ctx, b, userID, v)
 }
 
 func (h *Handler) showProfile(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -2026,47 +1991,6 @@ func (h *Handler) showProfile(ctx context.Context, b *bot.Bot, userID int64, lan
 	v := profileView(lang, prof, h.users.IsAdmin(userID))
 	v.photoBytes = h.profilePhoto
 	h.send(ctx, b, userID, v)
-}
-
-func (h *Handler) showUserRatings(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
-	items, err := h.catalog.UserRatings(ctx, userID)
-	if err != nil {
-		h.fail(ctx, b, userID, lang, err)
-		return
-	}
-	h.logger.InfoContext(ctx, "загружены оценки автора", "event", "author_ratings_loaded", "user_id", userID, "result_count", len(items))
-	h.send(ctx, b, userID, userRatingsView(lang, items))
-}
-
-func (h *Handler) showPlaceComparison(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, excludeA, excludeB int64) {
-	h.reset(ctx, userID)
-	first, second, ok, err := h.catalog.PickPlaceComparison(ctx, userID, excludeA, excludeB)
-	if err != nil {
-		h.fail(ctx, b, userID, lang, err)
-		return
-	}
-	if !ok {
-		h.send(ctx, b, userID, placeComparisonEmptyView(lang))
-		return
-	}
-	h.logger.InfoContext(ctx, "загружена пара для сравнения", "event", "place_comparison_loaded", "user_id", userID, "place_a", first.ID, "place_b", second.ID)
-	h.send(ctx, b, userID, placeComparisonView(lang, first, second))
-}
-
-func (h *Handler) applyPlaceComparison(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, winnerID, loserID int64, version string) {
-	winner, loser, err := h.catalog.ApplyPlaceComparison(ctx, userID, winnerID, loserID, version)
-	if errors.Is(err, domain.ErrComparisonStale) {
-		t := tr(lang)
-		h.send(ctx, b, userID, view{text: t.compareStaleText, markup: inline([]models.InlineKeyboardButton{{Text: t.btnComparePlaces, CallbackData: "cmp", Style: btnStylePrimary}})})
-		return
-	}
-	if err != nil {
-		h.fail(ctx, b, userID, lang, err)
-		return
-	}
-	h.logger.InfoContext(ctx, "сохранено попарное сравнение", "event", "place_comparison_saved", "user_id", userID, "winner_id", winner.ID, "loser_id", loser.ID)
-	h.reset(ctx, userID)
-	h.send(ctx, b, userID, placeComparisonSavedView(lang, winner, loser))
 }
 
 func (h *Handler) syncChatMenuButton(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {

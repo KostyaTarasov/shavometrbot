@@ -101,281 +101,264 @@ const (
 	pageHeaderSuffix    = " (%d/%d)"
 	btnPagePrev         = "‹"
 	btnPageNext         = "›"
-	comparePlaceLine    = "%d. 🌯 <b>%s</b> (%s) — ★%s"
-	compareChoiceBtnFmt = "🌯 %s (★%s)"
-	compareWinnerLine   = "🏆 <b>%s</b> (%s) — ★<b>%s</b>"
-	compareLoserLine    = "🌯 <b>%s</b> (%s) — ★<b>%s</b>"
-	btnScoreMinusFmt    = "−0.1 (★%s)"
-	btnScorePlusFmt     = "+0.1 (★%s)"
 	btnRateStarFmt      = "⭐%d"
 )
 
 var badgeIcons = [domain.BadgeCount]string{"🧭", "📸", "✍️", "🍽", "🗺", "📍"}
 
 type texts struct {
-	preferredCitySavedText  string
-	cmdPrivacyDesc          string
-	publishPlaceText        string
-	btnSkipAddress          string
-	btnShareLocation        string
-	btnPublishPlace         string
-	pickPlaceCityText       string
-	noPlaceCitiesText       string
-	noPlaceCityMatchesText  string
-	placeLocationStepText   string
-	placeDraftExpiredText   string
-	nearbyExpiredText       string
-	welcomeText             string
-	deepLinkMenuHint        string
-	helpText                string
-	commandHelpText         string
-	privacyText             string
-	askDeleteMeText         string
-	deletedMeText           string
-	btnDeleteMe             string
-	btnFullPolicy           string
-	btnConfirmDeleteMe      string
-	askNearbyText           string
-	cancelledText           string
-	botName                 string
-	botShortDesc            string
-	botDesc                 string
-	cmdNearbyDesc           string
-	cmdTopDesc              string
-	cmdSavedDesc            string
-	cmdMeDesc               string
-	cmdAddDesc              string
-	cmdLangDesc             string
-	cmdHelpDesc             string
-	searchPlaceholder       string
-	phPlaceWhere            string
-	phPlaceName             string
-	phDishName              string
-	phDishPrice             string
-	phDishPriceUpdate       string
-	phReview                string
-	searchTitle             string
-	searchCitiesTitle       string
-	searchPlacesTitle       string
-	searchEmptyText         string
-	searchPlaceUnrated      string
-	btnNearby               string
-	btnTop                  string
-	btnChooseCity           string
-	chooseCityText          string
-	nearbyLoadingText       string
-	btnAdd                  string
-	btnLang                 string
-	btnMyCity               string
-	pickMyCityText          string
-	btnProfile              string
-	btnRateLater            string
-	btnCancelReminder       string
-	reminderSetText         string
-	reminderSetMorningText  string
-	reminderCancelledText   string
-	reminderText            string
-	btnDeleteRating         string
-	btnConfirmDeleteRating  string
-	askDeleteRatingText     string
-	ratingDeletedText       string
-	btnRate                 string
-	btnAddDish              string
-	btnChangeRating         string
-	btnUpdatePrice          string
-	btnSetPrice             string
-	btnAllDishesFmt         string
-	btnSavePlace            string
-	btnSaveFavPlace         string
-	btnSavedPlace           string
-	btnMyRatings            string
-	btnOpenSaved            string
-	btnPublicNameOn         string
-	btnPublicNameOff        string
-	btnBackProfile          string
-	btnBackMain             string
-	backToMainText          string
-	btnMap                  string
-	btnPlacesMap            string
-	btnMenuMap              string
-	btnWidgets              string
-	btnOpenPanel            string
-	btnGoogleReviews        string
-	btnYandexReviews        string
-	btnYandexReviewsEdit    string
-	askYandexReviewsText    string
-	phYandexReviews         string
-	yandexUpdatedText       string
-	btnBack                 string
-	btnBackCard             string
-	btnBackDishCard         string
-	btnCancel               string
-	btnShowList             string
-	btnCollapseList         string
-	btnOnlyConfirmed        string
-	wOnlyConfirmed          string
-	btnShare                string
-	btnOpenInBot            string
-	inlineEmptyTitle        string
-	inlineEmptyDesc         string
-	inlineEmptyMsg          string
-	btnReport               string
-	btnReportClosed         string
-	btnReportDuplicate      string
-	btnReportWrongInfo      string
-	btnReportInappropriate  string
-	btnReview               string
-	btnAddReview            string
-	btnPhoto                string
-	btnHide                 string
-	btnModeration           string
-	btnConfirmHide          string
-	btnHideReview           string
-	btnMerge                string
-	btnModOpenPlace         string
-	btnModOpenDish          string
-	btnModUnhidePlace       string
-	btnDupMatchPrefix       string
-	duplicatePlacesText     string
-	dupOpenedText           string
-	duplicateDishText       string
-	dupDishOpenedText       string
-	askLangText             string
-	langSavedText           string
-	askPlaceWhereText       string
-	askPlaceNameText        string
-	askDishNameText         string
-	askDishPriceText        string
-	askUpdateDishPriceText  string
-	askRateText             string
-	askReviewText           string
-	rateLimitText           string
-	contributionLimitText   string
-	askMergeTargetText      string
-	mergeNoTargetsText      string
-	rateSavedText           string
-	myScoreLine             string
-	reviewSavedText         string
-	placeSavedText          string
-	dishSavedText           string
-	dishPriceUpdatedText    string
-	priceUpdatedLine        string
-	toastPlaceSaved         string
-	toastPlaceUnsaved       string
-	toastRatingSavedFmt     string
-	savedPlacesTitle        string
-	savedPlacesEmpty        string
-	pioneerLine             string
-	profileText             string
-	rankNames               [4]string
-	nextRankFmt             string
-	badgeNames              [domain.BadgeCount]string
-	profileBadgesEmpty      string
-	badgeUnlockedOneFmt     string
-	badgeUnlockedManyFmt    string
-	btnComparePlaces        string
-	compareEmptyText        string
-	compareStaleText        string
-	compareTitle            string
-	btnCompareTieNext       string
-	compareSavedTitle       string
-	btnCompareNext          string
-	btnCompareWithMine      string
-	rateCompareAskText      string
-	btnCompareBetter        string
-	btnCompareSameFmt       string
-	btnCompareWorse         string
-	btnBackNormalRate       string
-	rateCompareResultText   string
-	btnSaveComparedScoreFmt string
-	pubNameOn               string
-	pubNameOff              string
-	toastPubNameOn          string
-	toastPubNameOff         string
-	myRatingsTitle          string
-	myRatingsEmpty          string
-	askReportPlaceText      string
-	askReportDishText       string
-	reportSavedText         string
-	askHidePlaceText        string
-	askHideDishText         string
-	placeHiddenText         string
-	placeUnhiddenText       string
-	dishHiddenText          string
-	reviewHiddenText        string
-	placeMergedText         string
-	modReportPlaceText      string
-	modReportDishText       string
-	modNewPlaceText         string
-	modPhotoPlaceText       string
-	modPhotoDishText        string
-	unsupportedText         string
-	notFoundText            string
-	internalErrorText       string
-	errScoreRange           string
-	errPriceFormat          string
-	errNameEmpty            string
-	errNameTooLong          string
-	errAddressTooLong       string
-	errQueryTooLong         string
-	errDuplicateDish        string
-	errReviewEmpty          string
-	errReviewTooLong        string
-	errInvalidPhoto         string
-	errMergeSamePlace       string
-	errInvalidReport        string
-	errYandexReviewsURL     string
-	invalidInputText        string
-	nearbyTitle             string
-	nearbyExtTitle          string
-	nearbyMapSummaryFmt     string
-	nearbyUnratedHint       string
-	nearbyEmpty             string
-	citiesTitle             string
-	citiesEmpty             string
-	cityTitle               string
-	cityMapSummaryFmt       string
-	cityEmpty               string
-	cityNoPlaces            string
-	noRatings               string
-	fewRatings              string
-	placeLineUnrated        string
-	osmShawarmaUncertain    string
-	osmFirstRatingFmt       string
-	unratedLine             string
-	lastRatedSuffix         string
-	dishesTitle             string
-	placeDishesTitle        string
-	dishesEmpty             string
-	placeAddedDishes        string
-	reviewsTitle            string
-	anonymousAuthor         string
-	metersText              string
-	kilometersText          string
-	wPresetGreat            string
-	wPresetOkay             string
-	wPresetMeh              string
-	wBtnRate                string
-	wBtnChange              string
-	wSaving                 string
-	wSavedPrefix            string
-	wDragHint               string
-	wNearbyHdr              string
-	wCitiesHdr              string
-	wNearbyShortHdr         string
-	wNearbyExtHdr           string
-	wNearbyExtShortHdr      string
-	wTabPlaces              string
-	wTabDishes              string
-	wSortNear               string
-	wSortRating             string
-	wSortReviews            string
-	wListEmpty              string
-	wLoading                string
-	wOpening                string
-	wWaitHint               string
-	ratingWords             [3]string
-	placeWords              [3]string
+	preferredCitySavedText string
+	cmdPrivacyDesc         string
+	publishPlaceText       string
+	btnSkipAddress         string
+	btnShareLocation       string
+	btnPublishPlace        string
+	pickPlaceCityText      string
+	noPlaceCitiesText      string
+	noPlaceCityMatchesText string
+	placeLocationStepText  string
+	placeDraftExpiredText  string
+	nearbyExpiredText      string
+	welcomeText            string
+	deepLinkMenuHint       string
+	helpText               string
+	commandHelpText        string
+	privacyText            string
+	askDeleteMeText        string
+	deletedMeText          string
+	btnDeleteMe            string
+	btnFullPolicy          string
+	btnConfirmDeleteMe     string
+	askNearbyText          string
+	cancelledText          string
+	botName                string
+	botShortDesc           string
+	botDesc                string
+	cmdNearbyDesc          string
+	cmdTopDesc             string
+	cmdSavedDesc           string
+	cmdMeDesc              string
+	cmdAddDesc             string
+	cmdLangDesc            string
+	cmdHelpDesc            string
+	searchPlaceholder      string
+	phPlaceWhere           string
+	phPlaceName            string
+	phDishName             string
+	phDishPrice            string
+	phDishPriceUpdate      string
+	phReview               string
+	searchTitle            string
+	searchCitiesTitle      string
+	searchPlacesTitle      string
+	searchEmptyText        string
+	searchPlaceUnrated     string
+	btnNearby              string
+	btnRandomPlace         string
+	btnTop                 string
+	btnChooseCity          string
+	chooseCityText         string
+	nearbyLoadingText      string
+	btnAdd                 string
+	btnLang                string
+	btnMyCity              string
+	pickMyCityText         string
+	btnProfile             string
+	btnRateLater           string
+	btnCancelReminder      string
+	reminderSetText        string
+	reminderSetMorningText string
+	reminderCancelledText  string
+	reminderText           string
+	btnDeleteRating        string
+	btnConfirmDeleteRating string
+	askDeleteRatingText    string
+	ratingDeletedText      string
+	btnRate                string
+	btnAddDish             string
+	btnChangeRating        string
+	btnUpdatePrice         string
+	btnSetPrice            string
+	btnAllDishesFmt        string
+	btnSavePlace           string
+	btnSaveFavPlace        string
+	btnSavedPlace          string
+	btnSaved               string
+	btnPublicNameOn        string
+	btnPublicNameOff       string
+	btnBackProfile         string
+	btnBackMain            string
+	backToMainText         string
+	btnMap                 string
+	btnPlacesMap           string
+	btnMenuMap             string
+	btnWidgets             string
+	btnOpenPanel           string
+	btnGoogleReviews       string
+	btnYandexReviews       string
+	btnYandexReviewsEdit   string
+	askYandexReviewsText   string
+	phYandexReviews        string
+	yandexUpdatedText      string
+	btnBack                string
+	btnBackCard            string
+	btnBackDishCard        string
+	btnCancel              string
+	btnShowList            string
+	btnCollapseList        string
+	btnOnlyConfirmed       string
+	wOnlyConfirmed         string
+	btnShare               string
+	btnOpenInBot           string
+	inlineEmptyTitle       string
+	inlineEmptyDesc        string
+	inlineEmptyMsg         string
+	btnReport              string
+	btnReportClosed        string
+	btnReportDuplicate     string
+	btnReportWrongInfo     string
+	btnReportInappropriate string
+	btnReview              string
+	btnAddReview           string
+	btnPhoto               string
+	btnHide                string
+	btnModeration          string
+	btnConfirmHide         string
+	btnHideReview          string
+	btnMerge               string
+	btnModOpenPlace        string
+	btnModOpenDish         string
+	btnModUnhidePlace      string
+	btnDupMatchPrefix      string
+	duplicatePlacesText    string
+	dupOpenedText          string
+	duplicateDishText      string
+	dupDishOpenedText      string
+	askLangText            string
+	langSavedText          string
+	askPlaceWhereText      string
+	askPlaceNameText       string
+	askDishNameText        string
+	askDishPriceText       string
+	askUpdateDishPriceText string
+	askRateText            string
+	askReviewText          string
+	rateLimitText          string
+	contributionLimitText  string
+	askMergeTargetText     string
+	mergeNoTargetsText     string
+	rateSavedText          string
+	myScoreLine            string
+	reviewSavedText        string
+	placeSavedText         string
+	dishSavedText          string
+	dishPriceUpdatedText   string
+	priceUpdatedLine       string
+	toastPlaceSaved        string
+	toastPlaceUnsaved      string
+	toastRatingSavedFmt    string
+	savedPlacesTitle       string
+	savedPlacesEmpty       string
+	pioneerLine            string
+	profileText            string
+	rankNames              [4]string
+	nextRankFmt            string
+	badgeNames             [domain.BadgeCount]string
+	profileBadgesEmpty     string
+	badgeUnlockedOneFmt    string
+	badgeUnlockedManyFmt   string
+	pubNameOn              string
+	pubNameOff             string
+	toastPubNameOn         string
+	toastPubNameOff        string
+	myRatingsTitle         string
+	myRatingsEmpty         string
+	askReportPlaceText     string
+	askReportDishText      string
+	reportSavedText        string
+	askHidePlaceText       string
+	askHideDishText        string
+	placeHiddenText        string
+	placeUnhiddenText      string
+	dishHiddenText         string
+	reviewHiddenText       string
+	placeMergedText        string
+	modReportPlaceText     string
+	modReportDishText      string
+	modNewPlaceText        string
+	modPhotoPlaceText      string
+	modPhotoDishText       string
+	unsupportedText        string
+	notFoundText           string
+	internalErrorText      string
+	errScoreRange          string
+	errPriceFormat         string
+	errNameEmpty           string
+	errNameTooLong         string
+	errAddressTooLong      string
+	errQueryTooLong        string
+	errDuplicateDish       string
+	errReviewEmpty         string
+	errReviewTooLong       string
+	errInvalidPhoto        string
+	errMergeSamePlace      string
+	errInvalidReport       string
+	errYandexReviewsURL    string
+	invalidInputText       string
+	nearbyTitle            string
+	nearbyExtTitle         string
+	nearbyMapSummaryFmt    string
+	nearbyUnratedHint      string
+	nearbyEmpty            string
+	citiesTitle            string
+	citiesEmpty            string
+	cityTitle              string
+	cityMapSummaryFmt      string
+	cityEmpty              string
+	cityNoPlaces           string
+	noRatings              string
+	fewRatings             string
+	placeLineUnrated       string
+	osmShawarmaUncertain   string
+	osmFirstRatingFmt      string
+	unratedLine            string
+	lastRatedSuffix        string
+	dishesTitle            string
+	placeDishesTitle       string
+	dishesEmpty            string
+	placeAddedDishes       string
+	reviewsTitle           string
+	anonymousAuthor        string
+	metersText             string
+	kilometersText         string
+	wPresetGreat           string
+	wPresetOkay            string
+	wPresetMeh             string
+	wBtnRate               string
+	wBtnChange             string
+	wSaving                string
+	wSavedPrefix           string
+	wDragHint              string
+	wNearbyHdr             string
+	wCitiesHdr             string
+	wNearbyShortHdr        string
+	wNearbyExtHdr          string
+	wNearbyExtShortHdr     string
+	wTabPlaces             string
+	wTabDishes             string
+	wSortNear              string
+	wSortRating            string
+	wSortReviews           string
+	wListEmpty             string
+	wLoading               string
+	wOpening               string
+	wWaitHint              string
+	wRandomHdr             string
+	wRandomNextLike        string
+	wRandomNextSkip        string
+	wRandomEmpty           string
+	ratingWords            [3]string
+	placeWords             [3]string
 }
 
 var locales = map[domain.Lang]texts{
@@ -399,7 +382,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — политика данных и удаление аккаунта\n" +
 			"• /cancel — отменить текущий шаг\n\n" +
 			"Оценки ставятся от 1.0 до 5.0 с шагом 0.1, к оценке можно добавить короткий отзыв и фото.",
-		privacyText:        "🔒 <b>Политика данных Шавометра</b>\n\nБот хранит Telegram ID, имя, язык, выбранный город, оценки, отзывы, фото и жалобы. Геопозиция для «Рядом» хранится в памяти сервера до 10 минут, /cancel очищает её сразу (при прямом открытии карты — используется только для ответа и не сохраняется). Город, найденный по первому поиску «Рядом», запоминается как текущий; его можно сменить в списке городов. Координаты при этом не сохраняются. При добавлении места введённый адрес уходит в Nominatim, чтобы получить координаты метки на карте; координаты пользователя («Рядом») Nominatim не получает. Данные не продаются и не передаются рекламным сетям.\n\n/delete_me удаляет профиль, оценки и отзывы из рабочей базы. Запросы о доступе и исправлении данных — на k.a.tarasov@yandex.ru.",
+		privacyText:        "🔒 <b>Политика данных Шавометра</b>\n\nБот хранит Telegram ID, имя, язык, выбранный город, оценки, отзывы, фото и жалобы. Геопозиция для «Рядом» хранится в памяти сервера до 10 минут, /cancel очищает её сразу (при прямом открытии карты — используется только для ответа и не сохраняется). Город, найденный по первому поиску «Рядом», запоминается как текущий; его можно сменить в списке городов. Координаты при этом не сохраняются. При добавлении места введённый адрес уходит в Nominatim, чтобы получить координаты метки на карте; координаты пользователя («Рядом») Nominatim не получает. Данные не продаются и не передаются рекламным сетям.\n\nФото, отправленное через веб-панель, попадает на сервер бота, затем в Telegram для получения идентификатора; хранится только идентификатор; изображение браузер получает через сервер, токен бота недоступен; удаление — вместе с отзывом/оценкой или заведением.\n\n/delete_me удаляет профиль, оценки и отзывы из рабочей базы. Запросы о доступе и исправлении данных — на k.a.tarasov@yandex.ru.",
 		askDeleteMeText:    "🗑 Удалить твой профиль, выбранный город, оценки, отзывы и привязки к фото?\nЭто действие нельзя отменить.",
 		cmdPrivacyDesc:     "Политика данных и удаление аккаунта",
 		deletedMeText:      "✅ Твои данные, оценки и отзывы удалены.",
@@ -430,6 +413,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — пока без оценок",
 
 		btnNearby:              "🔍 Найти шаурму",
+		btnRandomPlace:         "🎲 Случайное место",
 		btnTop:                 "🏆 Лучшие",
 		btnChooseCity:          "🏙 Выбрать город",
 		chooseCityText:         "Выбери город из списка ниже.",
@@ -458,8 +442,7 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:           "Хочу сходить",
 		btnSaveFavPlace:        "В избранное",
 		btnSavedPlace:          "✓ Сохранено",
-		btnMyRatings:           "📋 Оценки",
-		btnOpenSaved:           "📌 Метки",
+		btnSaved:               "💾 Сохранённое",
 		btnPublicNameOn:        "👁 Имя: ✓",
 		btnPublicNameOff:       "🙈 Имя: ✕",
 		btnBackProfile:         "← В профиль",
@@ -541,66 +524,51 @@ var locales = map[domain.Lang]texts{
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 Бейджи: %s\n" +
 			"⭐ Оценок: <b>%d</b>\n" +
-			"👁 Имя в отзывах: <b>%s</b>",
-		rankNames:               [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
-		nextRankFmt:             " · «%s» с %d",
-		badgeNames:              [domain.BadgeCount]string{"Первооткрыватель", "Фотоохотник", "Автор отзывов", "Знаток меню", "Путешественник", "Картограф"},
-		profileBadgesEmpty:      "пока нет",
-		badgeUnlockedOneFmt:     "🎉 <b>Новый бейдж:</b> %s",
-		badgeUnlockedManyFmt:    "🎉 <b>Новые бейджи:</b> %s",
-		btnComparePlaces:        "⚖️ Сравнить места",
-		compareEmptyText:        "⚖️ Для дуэли нужны два заведения с разницей в оценках не больше 0,1.",
-		compareStaleText:        "Эта пара устарела. Открой сравнение заново.",
-		compareTitle:            "⚖️ <b>Где шаурма вкуснее?</b>\nВыбери фаворита — твои оценки уточнятся на 0.1:",
-		btnCompareTieNext:       "🤝 Ничья / Другая пара",
-		compareSavedTitle:       "✅ <b>Оценки уточнены</b>",
-		btnCompareNext:          "🔄 Следующая пара",
-		btnCompareWithMine:      "⚖️ Сравнить с моими",
-		rateCompareAskText:      "⚖️ Как «<b>%s</b>» по сравнению с «<b>%s</b>» (%s, твоя ★<b>%s</b>)?",
-		btnCompareBetter:        "😋 Вкуснее",
-		btnCompareSameFmt:       "🤝 Так же (★%s)",
-		btnCompareWorse:         "😕 Слабее",
-		btnBackNormalRate:       "← К обычной оценке",
-		rateCompareResultText:   "⚖️ Для «<b>%s</b>» по сравнению с твоими местами подходит оценка ★<b>%s</b>.\nСохранить или подправить на 0.1?",
-		btnSaveComparedScoreFmt: "✅ Поставить ★%s",
-		pubNameOn:               "включено",
-		pubNameOff:              "выключено",
-		toastPubNameOn:          "🧭 Показ имени включён",
-		toastPubNameOff:         "🙈 Показ имени выключен",
-		myRatingsTitle:          "📋 <b>Твои оценки</b>",
-		myRatingsEmpty:          "📋 У тебя пока нет оценок.\nОткрой заведение рядом или в городе и поставь первую оценку!",
-		askReportPlaceText:      "🚩 <b>Что не так с «%s»?</b>",
-		askReportDishText:       "🚩 <b>Что не так с блюдом «%s»?</b>",
-		reportSavedText:         "🚩 Жалоба отправлена модераторам",
-		askHidePlaceText:        "🙈 Скрыть заведение «%s» из каталога?",
-		askHideDishText:         "🙈 Скрыть блюдо «%s» из карточки заведения?",
-		placeHiddenText:         "🙈 Заведение скрыто",
-		placeUnhiddenText:       "↩️ Заведение возвращено в каталог",
-		dishHiddenText:          "🙈 Блюдо скрыто",
-		reviewHiddenText:        "🧹 Отзыв скрыт",
-		placeMergedText:         "🔀 Заведения объединены",
-		modReportPlaceText:      "🚩 Жалоба на заведение «%s» (%s) — %s",
-		modReportDishText:       "🚩 Жалоба на блюдо «%s» (%s) — %s",
-		modNewPlaceText:         "🆕 Новое заведение «%s» (%s)",
-		modPhotoPlaceText:       "📷 Новое фото в отзыве к «%s» (%s)",
-		modPhotoDishText:        "📷 Новое фото к блюду «%s» (%s)",
-		unsupportedText:         "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
-		notFoundText:            "Не нашёл — возможно, запись скрыли",
-		internalErrorText:       "Что-то пошло не так, попробуй ещё раз",
-		errScoreRange:           "оценка должна быть числом от 1 до 5",
-		errPriceFormat:          "цена должна быть числом, например 14 или 12.50",
-		errNameEmpty:            "напиши название",
-		errNameTooLong:          "название длиннее 100 символов",
-		errAddressTooLong:       "адрес длиннее 200 символов",
-		errQueryTooLong:         "запрос длиннее 100 символов",
-		errDuplicateDish:        "такое блюдо уже есть в этом заведении",
-		errReviewEmpty:          "напиши отзыв или отправь фото",
-		errReviewTooLong:        "отзыв длиннее 300 символов",
-		errInvalidPhoto:         "не удалось принять это фото",
-		errMergeSamePlace:       "выбери другое заведение для объединения",
-		errInvalidReport:        "выбери причину жалобы кнопкой",
-		errYandexReviewsURL:     "нужна ссылка на вкладку «Отзывы» филиала вида https://yandex.ru/maps/org/.../.../reviews/ или «-», чтобы убрать",
-		invalidInputText:        "проверь введённые данные",
+			"👁 Имя видно другим в оценках и отзывах: <b>%s</b>",
+		rankNames:            [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
+		nextRankFmt:          " · «%s» с %d",
+		badgeNames:           [domain.BadgeCount]string{"Первооткрыватель", "Фотоохотник", "Автор отзывов", "Знаток меню", "Путешественник", "Картограф"},
+		profileBadgesEmpty:   "пока нет",
+		badgeUnlockedOneFmt:  "🎉 <b>Новый бейдж:</b> %s",
+		badgeUnlockedManyFmt: "🎉 <b>Новые бейджи:</b> %s",
+		pubNameOn:            "включено",
+		pubNameOff:           "выключено",
+		toastPubNameOn:       "🧭 Твоё имя видно другим в оценках и отзывах",
+		toastPubNameOff:      "🙈 Твоё имя скрыто от других в оценках и отзывах",
+		myRatingsTitle:       "📋 <b>Твои оценки</b>",
+		myRatingsEmpty:       "📋 У тебя пока нет оценок.\nОткрой заведение рядом или в городе и поставь первую оценку!",
+		askReportPlaceText:   "🚩 <b>Что не так с «%s»?</b>",
+		askReportDishText:    "🚩 <b>Что не так с блюдом «%s»?</b>",
+		reportSavedText:      "🚩 Жалоба отправлена модераторам",
+		askHidePlaceText:     "🙈 Скрыть заведение «%s» из каталога?",
+		askHideDishText:      "🙈 Скрыть блюдо «%s» из карточки заведения?",
+		placeHiddenText:      "🙈 Заведение скрыто",
+		placeUnhiddenText:    "↩️ Заведение возвращено в каталог",
+		dishHiddenText:       "🙈 Блюдо скрыто",
+		reviewHiddenText:     "🧹 Отзыв скрыт",
+		placeMergedText:      "🔀 Заведения объединены",
+		modReportPlaceText:   "🚩 Жалоба на заведение «%s» (%s) — %s",
+		modReportDishText:    "🚩 Жалоба на блюдо «%s» (%s) — %s",
+		modNewPlaceText:      "🆕 Новое заведение «%s» (%s)",
+		modPhotoPlaceText:    "📷 Новое фото в отзыве к «%s» (%s)",
+		modPhotoDishText:     "📷 Новое фото к блюду «%s» (%s)",
+		unsupportedText:      "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
+		notFoundText:         "Не нашёл — возможно, запись скрыли",
+		internalErrorText:    "Что-то пошло не так, попробуй ещё раз",
+		errScoreRange:        "оценка должна быть числом от 1 до 5",
+		errPriceFormat:       "цена должна быть числом, например 14 или 12.50",
+		errNameEmpty:         "напиши название",
+		errNameTooLong:       "название длиннее 100 символов",
+		errAddressTooLong:    "адрес длиннее 200 символов",
+		errQueryTooLong:      "запрос длиннее 100 символов",
+		errDuplicateDish:     "такое блюдо уже есть в этом заведении",
+		errReviewEmpty:       "напиши отзыв или отправь фото",
+		errReviewTooLong:     "отзыв длиннее 300 символов",
+		errInvalidPhoto:      "не удалось принять это фото",
+		errMergeSamePlace:    "выбери другое заведение для объединения",
+		errInvalidReport:     "выбери причину жалобы кнопкой",
+		errYandexReviewsURL:  "нужна ссылка на вкладку «Отзывы» филиала вида https://yandex.ru/maps/org/.../.../reviews/ или «-», чтобы убрать",
+		invalidInputText:     "проверь введённые данные",
 
 		nearbyTitle:            "📍 <b>Рядом с тобой</b>",
 		nearbyExtTitle:         "📍 <b>В 3 км пусто — ближайшие в 10 км</b>",
@@ -650,6 +618,10 @@ var locales = map[domain.Lang]texts{
 		wLoading:               "Загрузка…",
 		wOpening:               "Открываю…",
 		wWaitHint:              "Подожди пару секунд…",
+		wRandomHdr:             "🎲 Случайное место",
+		wRandomNextLike:        "❤️ Дальше",
+		wRandomNextSkip:        "✖️ Дальше",
+		wRandomEmpty:           "Нет оценённых мест — поставь первую оценку",
 		ratingWords:            [3]string{"оценка", "оценки", "оценок"},
 		placeWords:             [3]string{"место", "места", "мест"},
 		btnSkipAddress:         "Без адреса",
@@ -685,7 +657,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — privacy policy and data deletion\n" +
 			"• /cancel — cancel the current step\n\n" +
 			"Rate places and dishes from 1.0 to 5.0 (step 0.1) and attach a short review or photo.",
-		privacyText:        "🔒 <b>Shavometr Privacy Policy</b>\n\nThe bot stores your Telegram ID, name, language, chosen city, ratings, reviews, photos and reports. Your location for Nearby stays in server memory for up to 10 minutes, and /cancel clears it at once (when opened directly in the map panel, it is used for that response only and not stored). The city found by your first Nearby search is remembered as your current one; you can change it in the city list. Coordinates are not saved. When adding a new place, the address typed by the user is sent to Nominatim to compute the map point; user coordinates (Nearby) are never sent to Nominatim. Data is not sold or passed to ad networks.\n\n/delete_me removes your profile, ratings and reviews from the live database. To request access to or correction of your data, write to k.a.tarasov@yandex.ru.",
+		privacyText:        "🔒 <b>Shavometr Privacy Policy</b>\n\nThe bot stores your Telegram ID, name, language, chosen city, ratings, reviews, photos and reports. Your location for Nearby stays in server memory for up to 10 minutes, and /cancel clears it at once (when opened directly in the map panel, it is used for that response only and not stored). The city found by your first Nearby search is remembered as your current one; you can change it in the city list. Coordinates are not saved. When adding a new place, the address typed by the user is sent to Nominatim to compute the map point; user coordinates (Nearby) are never sent to Nominatim. Data is not sold or passed to ad networks.\n\nA photo uploaded in the web panel goes to the bot server and then to Telegram to obtain an identifier; only the identifier is stored; the browser receives the image through the server, and the bot token is never exposed; deletion happens together with the review, rating, or place.\n\n/delete_me removes your profile, ratings and reviews from the live database. To request access to or correction of your data, write to k.a.tarasov@yandex.ru.",
 		askDeleteMeText:    "🗑 Delete your profile, chosen city, ratings, reviews and photo references?\nThis cannot be undone.",
 		cmdPrivacyDesc:     "Privacy policy and account deletion",
 		deletedMeText:      "✅ Your data, ratings, and reviews have been deleted.",
@@ -717,6 +689,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — no ratings yet",
 
 		btnNearby:              "🔍 Find shawarma",
+		btnRandomPlace:         "🎲 Random place",
 		btnTop:                 "🏆 Best",
 		btnChooseCity:          "🏙 Choose city",
 		chooseCityText:         "Choose a city from the list below.",
@@ -745,8 +718,7 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:           "Want to try",
 		btnSaveFavPlace:        "Favorite",
 		btnSavedPlace:          "✓ Saved",
-		btnMyRatings:           "📋 Ratings",
-		btnOpenSaved:           "📌 Saved",
+		btnSaved:               "💾 Saved",
 		btnPublicNameOn:        "👁 Name: ✓",
 		btnPublicNameOff:       "🙈 Name: ✕",
 		btnBackProfile:         "← Back to profile",
@@ -828,66 +800,51 @@ var locales = map[domain.Lang]texts{
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 Badges: %s\n" +
 			"⭐ Ratings: <b>%d</b>\n" +
-			"👁 Name in reviews: <b>%s</b>",
-		rankNames:               [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
-		nextRankFmt:             " · %s at %d",
-		badgeNames:              [domain.BadgeCount]string{"Pioneer", "Photo hunter", "Reviewer", "Menu critic", "Traveler", "Mapper"},
-		profileBadgesEmpty:      "none yet",
-		badgeUnlockedOneFmt:     "🎉 <b>New badge:</b> %s",
-		badgeUnlockedManyFmt:    "🎉 <b>New badges:</b> %s",
-		btnComparePlaces:        "⚖️ Compare places",
-		compareEmptyText:        "⚖️ To compare two places, their ratings must be within 0.1 of each other.",
-		compareStaleText:        "This comparison has expired. Open a new pair.",
-		compareTitle:            "⚖️ <b>Where is the shawarma better?</b>\nPick your favorite to fine-tune your ratings by 0.1:",
-		btnCompareTieNext:       "🤝 Tie / Another pair",
-		compareSavedTitle:       "✅ <b>Ratings updated</b>",
-		btnCompareNext:          "🔄 Next pair",
-		btnCompareWithMine:      "⚖️ Compare with mine",
-		rateCompareAskText:      "⚖️ How does “<b>%s</b>” compare to “<b>%s</b>” (%s, your ★<b>%s</b>)?",
-		btnCompareBetter:        "😋 Better",
-		btnCompareSameFmt:       "🤝 Same (★%s)",
-		btnCompareWorse:         "😕 Worse",
-		btnBackNormalRate:       "← Regular rating",
-		rateCompareResultText:   "⚖️ For “<b>%s</b>”, based on your places, the suggested score is ★<b>%s</b>.\nSave it or adjust by 0.1?",
-		btnSaveComparedScoreFmt: "✅ Save ★%s",
-		pubNameOn:               "on",
-		pubNameOff:              "off",
-		toastPubNameOn:          "🧭 Name display on",
-		toastPubNameOff:         "🙈 Name display off",
-		myRatingsTitle:          "📋 <b>Your ratings</b>",
-		myRatingsEmpty:          "📋 You haven't rated anything yet.\nOpen a spot nearby or in your city to leave your first score!",
-		askReportPlaceText:      "🚩 <b>What's wrong with \"%s\"?</b>",
-		askReportDishText:       "🚩 <b>What's wrong with dish \"%s\"?</b>",
-		reportSavedText:         "🚩 Report sent to moderators",
-		askHidePlaceText:        "🙈 Hide place \"%s\" from the catalog?",
-		askHideDishText:         "🙈 Hide dish \"%s\" from this place?",
-		placeHiddenText:         "🙈 Place hidden",
-		placeUnhiddenText:       "↩️ Place restored to catalog",
-		dishHiddenText:          "🙈 Dish hidden",
-		reviewHiddenText:        "🧹 Review hidden",
-		placeMergedText:         "🔀 Places merged",
-		modReportPlaceText:      "🚩 Report on place \"%s\" (%s) — %s",
-		modReportDishText:       "🚩 Report on dish \"%s\" (%s) — %s",
-		modNewPlaceText:         "🆕 New place \"%s\" (%s)",
-		modPhotoPlaceText:       "📷 New review photo on \"%s\" (%s)",
-		modPhotoDishText:        "📷 New review photo on dish \"%s\" (%s)",
-		unsupportedText:         "This country is not supported yet 🙏 We're already aware of it",
-		notFoundText:            "Not found — it may have been hidden",
-		internalErrorText:       "Something went wrong, please try again",
-		errScoreRange:           "Score must be a number from 1 to 5",
-		errPriceFormat:          "Price must be a number, e.g. 14 or 12.50",
-		errNameEmpty:            "Please enter a name",
-		errNameTooLong:          "Name must be up to 100 characters",
-		errAddressTooLong:       "Address must be up to 200 characters",
-		errQueryTooLong:         "Search query must be up to 100 characters",
-		errDuplicateDish:        "This dish already exists at this place",
-		errReviewEmpty:          "Write a review or send a photo",
-		errReviewTooLong:        "Review must be up to 300 characters",
-		errInvalidPhoto:         "Invalid photo",
-		errMergeSamePlace:       "Choose a different place to merge with",
-		errInvalidReport:        "Please select a report reason",
-		errYandexReviewsURL:     "send a link to a branch's Reviews tab like https://yandex.ru/maps/org/.../.../reviews/ or \"-\" to remove it",
-		invalidInputText:        "Please check your input",
+			"👁 Your name is visible to others in ratings and reviews: <b>%s</b>",
+		rankNames:            [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
+		nextRankFmt:          " · %s at %d",
+		badgeNames:           [domain.BadgeCount]string{"Pioneer", "Photo hunter", "Reviewer", "Menu critic", "Traveler", "Mapper"},
+		profileBadgesEmpty:   "none yet",
+		badgeUnlockedOneFmt:  "🎉 <b>New badge:</b> %s",
+		badgeUnlockedManyFmt: "🎉 <b>New badges:</b> %s",
+		pubNameOn:            "on",
+		pubNameOff:           "off",
+		toastPubNameOn:       "🧭 Your name is visible to others in ratings and reviews",
+		toastPubNameOff:      "🙈 Your name is hidden from others in ratings and reviews",
+		myRatingsTitle:       "📋 <b>Your ratings</b>",
+		myRatingsEmpty:       "📋 You haven't rated anything yet.\nOpen a spot nearby or in your city to leave your first score!",
+		askReportPlaceText:   "🚩 <b>What's wrong with \"%s\"?</b>",
+		askReportDishText:    "🚩 <b>What's wrong with dish \"%s\"?</b>",
+		reportSavedText:      "🚩 Report sent to moderators",
+		askHidePlaceText:     "🙈 Hide place \"%s\" from the catalog?",
+		askHideDishText:      "🙈 Hide dish \"%s\" from this place?",
+		placeHiddenText:      "🙈 Place hidden",
+		placeUnhiddenText:    "↩️ Place restored to catalog",
+		dishHiddenText:       "🙈 Dish hidden",
+		reviewHiddenText:     "🧹 Review hidden",
+		placeMergedText:      "🔀 Places merged",
+		modReportPlaceText:   "🚩 Report on place \"%s\" (%s) — %s",
+		modReportDishText:    "🚩 Report on dish \"%s\" (%s) — %s",
+		modNewPlaceText:      "🆕 New place \"%s\" (%s)",
+		modPhotoPlaceText:    "📷 New review photo on \"%s\" (%s)",
+		modPhotoDishText:     "📷 New review photo on dish \"%s\" (%s)",
+		unsupportedText:      "This country is not supported yet 🙏 We're already aware of it",
+		notFoundText:         "Not found — it may have been hidden",
+		internalErrorText:    "Something went wrong, please try again",
+		errScoreRange:        "Score must be a number from 1 to 5",
+		errPriceFormat:       "Price must be a number, e.g. 14 or 12.50",
+		errNameEmpty:         "Please enter a name",
+		errNameTooLong:       "Name must be up to 100 characters",
+		errAddressTooLong:    "Address must be up to 200 characters",
+		errQueryTooLong:      "Search query must be up to 100 characters",
+		errDuplicateDish:     "This dish already exists at this place",
+		errReviewEmpty:       "Write a review or send a photo",
+		errReviewTooLong:     "Review must be up to 300 characters",
+		errInvalidPhoto:      "Invalid photo",
+		errMergeSamePlace:    "Choose a different place to merge with",
+		errInvalidReport:     "Please select a report reason",
+		errYandexReviewsURL:  "send a link to a branch's Reviews tab like https://yandex.ru/maps/org/.../.../reviews/ or \"-\" to remove it",
+		invalidInputText:     "Please check your input",
 
 		nearbyTitle:            "📍 <b>Near you</b>",
 		nearbyExtTitle:         "📍 <b>Nothing within 3 km — nearest within 10 km</b>",
@@ -937,6 +894,10 @@ var locales = map[domain.Lang]texts{
 		wLoading:               "Loading…",
 		wOpening:               "Opening…",
 		wWaitHint:              "Wait a moment…",
+		wRandomHdr:             "🎲 Random place",
+		wRandomNextLike:        "❤️ Next",
+		wRandomNextSkip:        "✖️ Next",
+		wRandomEmpty:           "No rated places yet — leave your first rating",
 		ratingWords:            [3]string{"rating", "ratings", "ratings"},
 		placeWords:             [3]string{"place", "places", "places"},
 		btnSkipAddress:         "Skip address",
@@ -972,7 +933,7 @@ var locales = map[domain.Lang]texts{
 			"• /privacy — მონაცემთა პოლიტიკა და წაშლა\n" +
 			"• /cancel — მიმდინარე ნაბიჯის გაუქმება\n\n" +
 			"შეფასება იწერება 1.0-დან 5.0-მდე (0.1 ბიჯით), შეგიძლია დაურთო მოკლე მიმოხილვა და ფოტო.",
-		privacyText:        "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\nბოტი ინახავს Telegram ID-ს, სახელს, ენას, არჩეულ ქალაქს, შეფასებებს, მიმოხილვებს, ფოტოებსა და საჩივრებს. ახალი ობიექტის დამატებისას მისამართი, რომელიც შეიყვანს, Nominatim-ში ახლის да „ახლოს“ ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება, /cancel მას მაშინვე შლის (რუკის პანელში პირდაპირი გახსნისას მხოლოდ პასუხისთვის გამოიყენება და არ ინახება). პირველი „ახლოს“ ძიებით ნაპოვნი ქალაქი მიმდინარედ ინახება; მისი შეცვლა ქალაქების სიაში შეიძლება. კოორდინატები არ ინახება. მონაცემები არ იყიდება და სარეკლამო ქსელებს არ გადაეცემა.\n\n/delete_me პროფილს, შეფასებებსა და მიმოხილვებს სამუშაო ბაზიდან შლის. მონაცემებზე წვდომის ან მათი გასწორების მოთხოვნისთვის მოგვწერეთ k.a.tarasov@yandex.ru-ზე.",
+		privacyText:        "🔒 <b>შავომეტრის მონაცემთა პოლიტიკა</b>\n\nბოტი ინახავს Telegram ID-ს, სახელს, ენას, არჩეულ ქალაქს, შეფასებებს, მიმოხილვებს, ფოტოებსა და საჩივრებს. ახალი ობიექტის დამატებისას მისამართი, რომელიც შეიყვანს, Nominatim-ში ახლის да „ახლოს“ ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება, /cancel მას მაშინვე შლის (რუკის პანელში პირდაპირი გახსნისას მხოლოდ პასუხისთვის გამოიყენება და არ ინახება). პირველი „ახლოს“ ძიებით ნაპოვნი ქალაქი მიმდინარედ ინახება; მისი შეცვლა ქალაქების სიაში შეიძლება. კოორდინატები არ ინახება. მონაცემები არ იყიდება და სარეკლამო ქსელებს არ გადაეცემა.\n\nვებ-პანელიდან გაგზავნილი ფოტო ჯერ ბოტის სერვერზე, შემდეგ Telegram-ში მიდის იდენტიფიკატორის მისაღებად; ინახება მხოლოდ იდენტიფიკატორი; სურათს ბრაუზერი სერვერის მეშვეობით იღებს, ბოტის ტოკენი მიუწვდომელია; წაშლა — მიმოხილვასთან, შეფასებასთან ან ობიექტთან ერთად.\n\n/delete_me პროფილს, შეფასებებსა და მიმოხილვებს სამუშაო ბაზიდან შლის. მონაცემებზე წვდომის ან მათი გასწორების მოთხოვნისთვის მოგვწერეთ k.a.tarasov@yandex.ru-ზე.",
 		askDeleteMeText:    "🗑 წავშალოთ შენი პროფილი, არჩეული ქალაქი, შეფასებები, მიმოხილვები და ფოტოს ბმულები?\nეს მოქმედება შეუქცევადია.",
 		cmdPrivacyDesc:     "მონაცემთა პოლიტიკა და ანგარიშის წაშლა",
 		deletedMeText:      "✅ შენი მონაცემები, შეფასებები და მიმოხილვები წაშლილია.",
@@ -1004,6 +965,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
 
 		btnNearby:              "🔍 შაურმის ძებნა",
+		btnRandomPlace:         "🎲 შემთხვევითი ობიექტი",
 		btnTop:                 "🏆 საუკეთესო",
 		btnChooseCity:          "🏙 ქალაქის არჩევა",
 		chooseCityText:         "აირჩიე ქალაქი ქვემოთ მოცემული სიიდან.",
@@ -1032,8 +994,7 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:           "მინდა ვცადო",
 		btnSaveFavPlace:        "რჩეულში",
 		btnSavedPlace:          "✓ შენახულია",
-		btnMyRatings:           "📋 შეფასება",
-		btnOpenSaved:           "📌 ჩემი",
+		btnSaved:               "💾 შენახული",
 		btnPublicNameOn:        "👁 სახელი ✓",
 		btnPublicNameOff:       "🙈 სახელი ✕",
 		btnBackProfile:         "← პროფილზე",
@@ -1115,66 +1076,51 @@ var locales = map[domain.Lang]texts{
 			"🎖 <b>%s</b>%s\n" +
 			"🏅 ნიშნები: %s\n" +
 			"⭐ შეფასება: <b>%d</b>\n" +
-			"👁 სახელი მიმოხილვებში: <b>%s</b>",
-		rankNames:               [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
-		nextRankFmt:             " · «%s» %d-დან",
-		badgeNames:              [domain.BadgeCount]string{"პირველაღმომჩენი", "ფოტომონადირე", "მიმომხილველი", "მენიუს მცოდნე", "მოგზაური", "კარტოგრაფი"},
-		profileBadgesEmpty:      "ჯერ არა",
-		badgeUnlockedOneFmt:     "🎉 <b>ახალი ნიშანი:</b> %s",
-		badgeUnlockedManyFmt:    "🎉 <b>ახალი ნიშნები:</b> %s",
-		btnComparePlaces:        "⚖️ ობიექტების შედარება",
-		compareEmptyText:        "⚖️ შესადარებლად აირჩიე ორი ობიექტი, რომელთა შეფასებების სხვაობა მაქსიმუმ 0,1-ია.",
-		compareStaleText:        "ეს შედარება მოძველდა. გახსენი ახალი წყვილი.",
-		compareTitle:            "⚖️ <b>სად არის უკეთესი შაურმა?</b>\nაირჩიე ფავორიტი — შენი შეფასებები 0.1-ით დაზუსტდება:",
-		btnCompareTieNext:       "🤝 ფრე / სხვა წყვილი",
-		compareSavedTitle:       "✅ <b>შეფასებები განახლდა</b>",
-		btnCompareNext:          "🔄 შემდეგი წყვილი",
-		btnCompareWithMine:      "⚖️ ჩემებთან შედარება",
-		rateCompareAskText:      "⚖️ როგორია «<b>%s</b>» «<b>%s</b>»-თან შედარებით (%s, შენი ★<b>%s</b>)?",
-		btnCompareBetter:        "😋 უკეთესია",
-		btnCompareSameFmt:       "🤝 ასევე (★%s)",
-		btnCompareWorse:         "😕 უარესია",
-		btnBackNormalRate:       "← ჩვეულებრივ შეფასებაზე",
-		rateCompareResultText:   "⚖️ «<b>%s</b>»-ისთვის შენს შეფასებებთან შედარებით გამოდის ★<b>%s</b>.\nშევინახოთ თუ შევცვალოთ 0.1-ით?",
-		btnSaveComparedScoreFmt: "✅ ★%s შენახვა",
-		pubNameOn:               "ჩართულია",
-		pubNameOff:              "გამორთულია",
-		toastPubNameOn:          "🧭 სახელის ჩვენება ჩართულია",
-		toastPubNameOff:         "🙈 სახელის ჩვენება გამორთულია",
-		myRatingsTitle:          "📋 <b>შენი შეფასებები</b>",
-		myRatingsEmpty:          "📋 ჯერ შეფასებები არ გაქვს.\nგახსენი ობიექტი და დაწერე პირველი შეფასება!",
-		askReportPlaceText:      "🚩 <b>რა პრობლემაა «%s»-ზე?</b>",
-		askReportDishText:       "🚩 <b>რა პრობლემაა კერძზე «%s»?</b>",
-		reportSavedText:         "🚩 საჩივარი გაეგზავნა მოდერატორებს",
-		askHidePlaceText:        "🙈 დავმალოთ ობიექტი «%s» კატალოგიდან?",
-		askHideDishText:         "🙈 დავმალოთ კერძი «%s» ობიექტის ბარათიდან?",
-		placeHiddenText:         "🙈 ობიექტი დამალულია",
-		placeUnhiddenText:       "↩️ ობიექტი დაბრუნდა კატალოგში",
-		dishHiddenText:          "🙈 კერძი დამალულია",
-		reviewHiddenText:        "🧹 მიმოხილვა დამალულია",
-		placeMergedText:         "🔀 ობიექტები გაერთიანდა",
-		modReportPlaceText:      "🚩 საჩივარი ობიექტზე «%s» (%s) — %s",
-		modReportDishText:       "🚩 საჩივარი კერძზე «%s» (%s) — %s",
-		modNewPlaceText:         "🆕 ახალი ობიექტი «%s» (%s)",
-		modPhotoPlaceText:       "📷 ახალი ფოტო ობიექტზე «%s» (%s)",
-		modPhotoDishText:        "📷 ახალი ფოტო კერძზე «%s» (%s)",
-		unsupportedText:         "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏 უკვე ვიცით მის შესახებ",
-		notFoundText:            "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
-		internalErrorText:       "დაფიქსირდა შეცდომა, სცადე თავიდან",
-		errScoreRange:           "შეფასება უნდა იყოს რიცხვი 1-დან 5-მდე",
-		errPriceFormat:          "ფასი უნდა იყოს რიცხვი, მაგალითად 14 ან 12.50",
-		errNameEmpty:            "შეიყვანე დასახელება",
-		errNameTooLong:          "დასახელება 100 სიმბოლომდე უნდა იყოს",
-		errAddressTooLong:       "მისამართი 200 სიმბოლომდე უნდა იყოს",
-		errQueryTooLong:         "საძიებო მოთხოვნა 100 სიმბოლომდე უნდა იყოს",
-		errDuplicateDish:        "ასეთი კერძი აქ უკვე დამატებულია",
-		errReviewEmpty:          "დაწერე მიმოხილვა ან გამოაგზავნე ფოტო",
-		errReviewTooLong:        "მიმოხილვა 300 სიმბოლომდე უნდა იყოს",
-		errInvalidPhoto:         "ფოტოს მიღება ვერ მოხერხდა",
-		errMergeSamePlace:       "აირჩიე სხვა ობიექტი გასაერთიანებლად",
-		errInvalidReport:        "აირჩიე საჩივრის მიზეზი ღილაკით",
-		errYandexReviewsURL:     "საჭიროა ფილიალის «მიმოხილვების» ჩანართის ბმული სახით https://yandex.ru/maps/org/.../.../reviews/ ან «-» მოსაშორებლად",
-		invalidInputText:        "შეამოწმე შეყვანილი მონაცემები",
+			"👁 შენი სახელი სხვებისთვის ხილვადია შეფასებებსა და მიმოხილვებში: <b>%s</b>",
+		rankNames:            [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
+		nextRankFmt:          " · «%s» %d-დან",
+		badgeNames:           [domain.BadgeCount]string{"პირველაღმომჩენი", "ფოტომონადირე", "მიმომხილველი", "მენიუს მცოდნე", "მოგზაური", "კარტოგრაფი"},
+		profileBadgesEmpty:   "ჯერ არა",
+		badgeUnlockedOneFmt:  "🎉 <b>ახალი ნიშანი:</b> %s",
+		badgeUnlockedManyFmt: "🎉 <b>ახალი ნიშნები:</b> %s",
+		pubNameOn:            "ჩართულია",
+		pubNameOff:           "გამორთულია",
+		toastPubNameOn:       "🧭 შენი სახელი სხვებს ხილვადია შეფასებებსა და მიმოხილვებში",
+		toastPubNameOff:      "🙈 შენი სახელი სხვებისთვის დაფარულია შეფასებებსა და მიმოხილვებში",
+		myRatingsTitle:       "📋 <b>შენი შეფასებები</b>",
+		myRatingsEmpty:       "📋 ჯერ შეფასებები არ გაქვს.\nგახსენი ობიექტი და დაწერე პირველი შეფასება!",
+		askReportPlaceText:   "🚩 <b>რა პრობლემაა «%s»-ზე?</b>",
+		askReportDishText:    "🚩 <b>რა პრობლემაა კერძზე «%s»?</b>",
+		reportSavedText:      "🚩 საჩივარი გაეგზავნა მოდერატორებს",
+		askHidePlaceText:     "🙈 დავმალოთ ობიექტი «%s» კატალოგიდან?",
+		askHideDishText:      "🙈 დავმალოთ კერძი «%s» ობიექტის ბარათიდან?",
+		placeHiddenText:      "🙈 ობიექტი დამალულია",
+		placeUnhiddenText:    "↩️ ობიექტი დაბრუნდა კატალოგში",
+		dishHiddenText:       "🙈 კერძი დამალულია",
+		reviewHiddenText:     "🧹 მიმოხილვა დამალულია",
+		placeMergedText:      "🔀 ობიექტები გაერთიანდა",
+		modReportPlaceText:   "🚩 საჩივარი ობიექტზე «%s» (%s) — %s",
+		modReportDishText:    "🚩 საჩივარი კერძზე «%s» (%s) — %s",
+		modNewPlaceText:      "🆕 ახალი ობიექტი «%s» (%s)",
+		modPhotoPlaceText:    "📷 ახალი ფოტო ობიექტზე «%s» (%s)",
+		modPhotoDishText:     "📷 ახალი ფოტო კერძზე «%s» (%s)",
+		unsupportedText:      "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏 უკვე ვიცით მის შესახებ",
+		notFoundText:         "ვერ მოიძებნა — შესაძლოა ჩანაწერი დაიმალა",
+		internalErrorText:    "დაფიქსირდა შეცდომა, სცადე თავიდან",
+		errScoreRange:        "შეფასება უნდა იყოს რიცხვი 1-დან 5-მდე",
+		errPriceFormat:       "ფასი უნდა იყოს რიცხვი, მაგალითად 14 ან 12.50",
+		errNameEmpty:         "შეიყვანე დასახელება",
+		errNameTooLong:       "დასახელება 100 სიმბოლომდე უნდა იყოს",
+		errAddressTooLong:    "მისამართი 200 სიმბოლომდე უნდა იყოს",
+		errQueryTooLong:      "საძიებო მოთხოვნა 100 სიმბოლომდე უნდა იყოს",
+		errDuplicateDish:     "ასეთი კერძი აქ უკვე დამატებულია",
+		errReviewEmpty:       "დაწერე მიმოხილვა ან გამოაგზავნე ფოტო",
+		errReviewTooLong:     "მიმოხილვა 300 სიმბოლომდე უნდა იყოს",
+		errInvalidPhoto:      "ფოტოს მიღება ვერ მოხერხდა",
+		errMergeSamePlace:    "აირჩიე სხვა ობიექტი გასაერთიანებლად",
+		errInvalidReport:     "აირჩიე საჩივრის მიზეზი ღილაკით",
+		errYandexReviewsURL:  "საჭიროა ფილიალის «მიმოხილვების» ჩანართის ბმული სახით https://yandex.ru/maps/org/.../.../reviews/ ან «-» მოსაშორებლად",
+		invalidInputText:     "შეამოწმე შეყვანილი მონაცემები",
 
 		nearbyTitle:            "📍 <b>შენთან ახლოს</b>",
 		nearbyExtTitle:         "📍 <b>3 კმ-ში ცარიელია — უახლოესი 10 კმ-ში</b>",
@@ -1224,6 +1170,10 @@ var locales = map[domain.Lang]texts{
 		wLoading:               "იტვირთება…",
 		wOpening:               "იხსნება…",
 		wWaitHint:              "მოიცადე…",
+		wRandomHdr:             "🎲 შემთხვევითი ობიექტი",
+		wRandomNextLike:        "❤️ შემდეგ",
+		wRandomNextSkip:        "✖️ შემდეგ",
+		wRandomEmpty:           "ჯერ შეფასებული ობიექტები არ არის — დაწერე პირველი შეფასება",
 		ratingWords:            [3]string{"შეფასება", "შეფასება", "შეფასება"},
 		placeWords:             [3]string{"ადგილი", "ადგილი", "ადგილი"},
 		btnSkipAddress:         "მისამართის გარეშე",
@@ -1277,12 +1227,12 @@ func isProfileButton(text string) bool {
 	return isLocaleButton(text, func(t texts) string { return t.btnProfile })
 }
 
-func isMyRatingsButton(text string) bool {
-	return isLocaleButton(text, func(t texts) string { return t.btnMyRatings })
+func isSavedButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnSaved })
 }
 
-func isSavedButton(text string) bool {
-	return isLocaleButton(text, func(t texts) string { return t.btnOpenSaved })
+func isRandomPlaceButton(text string) bool {
+	return isLocaleButton(text, func(t texts) string { return t.btnRandomPlace })
 }
 
 func isPublicNameButton(text string) bool {

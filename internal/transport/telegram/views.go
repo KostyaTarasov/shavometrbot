@@ -148,7 +148,7 @@ func mainMenuFor(lang domain.Lang, showNearby bool) *models.ReplyKeyboardMarkup 
 	if showNearby {
 		rows = append(rows, []models.KeyboardButton{{Text: t.btnNearby, RequestLocation: true}})
 	}
-	rows = append(rows, []models.KeyboardButton{{Text: t.btnAdd}, {Text: t.btnProfile}})
+	rows = append(rows, []models.KeyboardButton{{Text: t.btnAdd}, {Text: t.btnProfile}, {Text: t.btnRandomPlace}})
 	return &models.ReplyKeyboardMarkup{
 		Keyboard:              rows,
 		ResizeKeyboard:        true,
@@ -165,7 +165,7 @@ func profileMenu(lang domain.Lang, publicName, admin bool) *models.ReplyKeyboard
 	}
 	keyboard := [][]models.KeyboardButton{
 		{{Text: pubBtn}, {Text: t.btnLang}, {Text: t.btnMyCity}},
-		{{Text: t.btnBackMain}, {Text: t.btnMyRatings}, {Text: t.btnOpenSaved}},
+		{{Text: t.btnBackMain}, {Text: t.btnSaved}},
 	}
 	if admin {
 		keyboard = append(keyboard, []models.KeyboardButton{{Text: t.btnWidgets}})
@@ -579,6 +579,32 @@ func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
+func savedSectionsView(lang domain.Lang, items []domain.UserRating, places []domain.Place) view {
+	ratings := userRatingsView(lang, items)
+	marks := savedPlacesView(lang, places)
+	var rows [][]models.InlineKeyboardButton
+	if k, ok := ratings.markup.(*models.InlineKeyboardMarkup); ok {
+		rows = append(rows, k.InlineKeyboard...)
+		if len(rows) > 0 {
+			if last := rows[len(rows)-1]; len(last) == 1 && last[0].CallbackData == "me" {
+				rows = rows[:len(rows)-1]
+			}
+		}
+	}
+	if k, ok := marks.markup.(*models.InlineKeyboardMarkup); ok {
+		rows = append(rows, k.InlineKeyboard...)
+	}
+	return view{text: ratings.text + "\n\n" + marks.text, markup: inline(rows...)}
+}
+
+func savedPanelView(lang domain.Lang, panelURL string) view {
+	t := tr(lang)
+	return view{
+		text:   t.savedPlacesTitle,
+		markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
+	}
+}
+
 func profileView(lang domain.Lang, prof domain.AuthorProfile, admin bool) view {
 	t := tr(lang)
 	pubState := t.pubNameOff
@@ -633,57 +659,6 @@ func badgeUnlockedView(lang domain.Lang, badges []domain.Badge) view {
 	return view{text: fmt.Sprintf(format, formatProfileBadges(lang, badges))}
 }
 
-func placeComparisonEmptyView(lang domain.Lang) view {
-	t := tr(lang)
-	return view{
-		text:   t.compareEmptyText,
-		markup: inline(button(t.btnBackProfile, "me")),
-	}
-}
-
-func placeComparisonView(lang domain.Lang, a, b domain.UserRating) view {
-	t := tr(lang)
-	idA := strconv.FormatInt(a.ID, 10)
-	idB := strconv.FormatInt(b.ID, 10)
-	version := domain.ComparisonVersion(a, b)
-	nameA := a.DisplayName(lang)
-	nameB := b.DisplayName(lang)
-	lines := []string{
-		t.compareTitle,
-		"",
-		fmt.Sprintf(comparePlaceLine, 1, html.EscapeString(nameA), html.EscapeString(a.Context), a.Score),
-		fmt.Sprintf(comparePlaceLine, 2, html.EscapeString(nameB), html.EscapeString(b.Context), b.Score),
-	}
-	return view{
-		text: strings.Join(lines, "\n"),
-		markup: inline(
-			button(fmt.Sprintf(compareChoiceBtnFmt, nameA, a.Score), "cmw:"+idA+":"+idB+":"+version),
-			button(fmt.Sprintf(compareChoiceBtnFmt, nameB, b.Score), "cmw:"+idB+":"+idA+":"+version),
-			button(t.btnCompareTieNext, "cmn:"+idA+":"+idB),
-			button(t.btnBackProfile, "me"),
-		),
-	}
-}
-
-func placeComparisonSavedView(lang domain.Lang, winner, loser domain.UserRating) view {
-	t := tr(lang)
-	idW := strconv.FormatInt(winner.ID, 10)
-	idL := strconv.FormatInt(loser.ID, 10)
-	lines := []string{
-		t.compareSavedTitle,
-		"",
-		fmt.Sprintf(compareWinnerLine, html.EscapeString(winner.DisplayName(lang)), html.EscapeString(winner.Context), winner.Score),
-		fmt.Sprintf(compareLoserLine, html.EscapeString(loser.DisplayName(lang)), html.EscapeString(loser.Context), loser.Score),
-	}
-	return view{
-		text: strings.Join(lines, "\n"),
-		markup: inline(
-			[]models.InlineKeyboardButton{{Text: t.btnCompareNext, CallbackData: "cmn:" + idW + ":" + idL, Style: btnStylePrimary}},
-			button(t.btnBackProfile, "me"),
-		),
-	}
-}
-
 func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 	t := tr(lang)
 	if len(items) == 0 {
@@ -699,12 +674,10 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 	hideCity := sameCity(cities)
 	lines := []string{t.myRatingsTitle, ""}
 	var rows [][]models.InlineKeyboardButton
-	ratedPlaces := 0
 	for _, r := range items {
 		cbPrefix := "d:"
 		if r.Place {
 			cbPrefix = "p:"
-			ratedPlaces++
 		}
 		name := r.DisplayContext(lang)
 		if r.Place {
@@ -718,10 +691,6 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 		}
 		label += fmt.Sprintf(" ★%s", r.Score)
 		rows = append(rows, button(label, cbPrefix+strconv.FormatInt(r.ID, 10)))
-	}
-	if ratedPlaces >= 2 {
-		compareRow := []models.InlineKeyboardButton{{Text: t.btnComparePlaces, CallbackData: "cmp", Style: btnStylePrimary}}
-		rows = append([][]models.InlineKeyboardButton{compareRow}, rows...)
 	}
 	rows = append(rows, button(t.btnBackProfile, "me"))
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
@@ -818,7 +787,7 @@ func placeShareText(lang domain.Lang, p domain.Place) string {
 	return fmt.Sprintf(sharePlaceText, displayName, p.CityName)
 }
 
-func placeAddedView(lang domain.Lang, city, name string, placeID int64, panelURL string) view {
+func placeAddedView(lang domain.Lang, city, name, panelURL string) view {
 	t := tr(lang)
 	lines := []string{
 		fmt.Sprintf(placeCardWhere, html.EscapeString(city)),
@@ -830,7 +799,6 @@ func placeAddedView(lang domain.Lang, city, name string, placeID int64, panelURL
 	if panelURL != "" {
 		rows = append(rows, []models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}})
 	}
-	rows = append(rows, []models.InlineKeyboardButton{{Text: t.btnRateLater, CallbackData: "rm:" + strconv.FormatInt(placeID, 10)}})
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
@@ -1346,8 +1314,6 @@ func validationReason(lang domain.Lang, err error) string {
 	}
 }
 
-const maxCompareSteps = 3
-
 func starRatingRow(prefix string, id int64, myScore domain.Score) []models.InlineKeyboardButton {
 	data := prefix + ":" + strconv.FormatInt(id, 10) + ":"
 	stars := make([]models.InlineKeyboardButton, 0, 5)
@@ -1364,20 +1330,15 @@ func starRatingRow(prefix string, id int64, myScore domain.Score) []models.Inlin
 	return stars
 }
 
-func rateView(lang domain.Lang, name, kind string, id int64, myScore domain.Score, canCompare bool) view {
+func rateView(lang domain.Lang, name, kind string, id int64, myScore domain.Score) view {
 	t := tr(lang)
 	idStr := strconv.FormatInt(id, 10)
 	stars := starRatingRow("s"+kind, id, myScore)
-	var extraRows [][]models.InlineKeyboardButton
-	if canCompare && kind == "p" {
-		cmpData := fmt.Sprintf("rcm:%s:%d:%d:0", idStr, domain.MinScore, domain.MaxScore)
-		extraRows = append(extraRows, button(t.btnCompareWithMine, cmpData))
-	}
 	backPrefix, backLabel := "d:", t.btnBackDishCard
 	if kind == "p" {
 		backPrefix, backLabel = "p:", t.btnBackCard
 	}
-	extraRows = append(extraRows, button(backLabel, backPrefix+idStr))
+	extraRows := [][]models.InlineKeyboardButton{button(backLabel, backPrefix+idStr)}
 	rows := make([][]models.InlineKeyboardButton, 0, 1+len(extraRows))
 	rows = append(rows, stars)
 	rows = append(rows, extraRows...)
@@ -1390,63 +1351,6 @@ func rateView(lang domain.Lang, name, kind string, id int64, myScore domain.Scor
 		markup:       inline(rows...),
 		widgetMarkup: inline(extraRows...),
 		widget:       rateWidget(lang, name, kind, id, myScore),
-	}
-}
-
-func rateCompareStepView(lang domain.Lang, placeID int64, placeName string, pivot domain.UserRating, low, high domain.Score, step int) view {
-	t := tr(lang)
-	idStr := strconv.FormatInt(placeID, 10)
-	betterLow := min(high, pivot.Score+1)
-	betterStep := step + 1
-	if pivot.Score >= high || betterLow >= high {
-		betterStep = maxCompareSteps
-	}
-	worseHigh := max(low, pivot.Score-1)
-	worseStep := step + 1
-	if pivot.Score <= low || low >= worseHigh {
-		worseStep = maxCompareSteps
-	}
-	betterData := fmt.Sprintf("rcm:%s:%d:%d:%d", idStr, betterLow, high, betterStep)
-	sameData := fmt.Sprintf("rps:%s:%d", idStr, pivot.Score)
-	worseData := fmt.Sprintf("rcm:%s:%d:%d:%d", idStr, low, worseHigh, worseStep)
-	return view{
-		text: fmt.Sprintf(t.rateCompareAskText, html.EscapeString(placeName), html.EscapeString(pivot.DisplayName(lang)), html.EscapeString(pivot.Context), pivot.Score),
-		markup: inline(
-			button(t.btnCompareBetter, betterData),
-			button(fmt.Sprintf(t.btnCompareSameFmt, pivot.Score), sameData),
-			button(t.btnCompareWorse, worseData),
-			button(t.btnBackNormalRate, "rp:"+idStr),
-		),
-	}
-}
-
-func rateCompareResultView(lang domain.Lang, placeID int64, placeName string, low, high domain.Score) view {
-	t := tr(lang)
-	idStr := strconv.FormatInt(placeID, 10)
-	mid := (low + high) / 2
-	rows := [][]models.InlineKeyboardButton{{
-		{Text: fmt.Sprintf(t.btnSaveComparedScoreFmt, mid), CallbackData: fmt.Sprintf("rps:%s:%d", idStr, mid), Style: btnStylePrimary},
-	}}
-	var neighbors []models.InlineKeyboardButton
-	if mid > domain.MinScore {
-		neighbors = append(neighbors, models.InlineKeyboardButton{
-			Text:         fmt.Sprintf(btnScoreMinusFmt, mid-1),
-			CallbackData: fmt.Sprintf("rps:%s:%d", idStr, mid-1),
-		})
-	}
-	if mid < domain.MaxScore {
-		neighbors = append(neighbors, models.InlineKeyboardButton{
-			Text:         fmt.Sprintf(btnScorePlusFmt, mid+1),
-			CallbackData: fmt.Sprintf("rps:%s:%d", idStr, mid+1),
-		})
-	}
-	if len(neighbors) > 0 {
-		rows = append(rows, neighbors)
-	}
-	rows = append(rows, button(t.btnBackNormalRate, "rp:"+idStr))
-	return view{
-		text:   fmt.Sprintf(t.rateCompareResultText, html.EscapeString(placeName), mid),
-		markup: inline(rows...),
 	}
 }
 
