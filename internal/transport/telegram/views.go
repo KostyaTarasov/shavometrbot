@@ -157,17 +157,21 @@ func mainMenuFor(lang domain.Lang, showNearby bool) *models.ReplyKeyboardMarkup 
 	}
 }
 
-func profileMenu(lang domain.Lang, publicName bool) *models.ReplyKeyboardMarkup {
+func profileMenu(lang domain.Lang, publicName, admin bool) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
 	pubBtn := t.btnPublicNameOff
 	if publicName {
 		pubBtn = t.btnPublicNameOn
 	}
+	keyboard := [][]models.KeyboardButton{
+		{{Text: pubBtn}, {Text: t.btnLang}, {Text: t.btnMyCity}},
+		{{Text: t.btnBackMain}, {Text: t.btnMyRatings}, {Text: t.btnOpenSaved}},
+	}
+	if admin {
+		keyboard = append(keyboard, []models.KeyboardButton{{Text: t.btnWidgets}})
+	}
 	return &models.ReplyKeyboardMarkup{
-		Keyboard: [][]models.KeyboardButton{
-			{{Text: pubBtn}, {Text: t.btnLang}, {Text: t.btnMyCity}},
-			{{Text: t.btnBackMain}, {Text: t.btnMyRatings}, {Text: t.btnOpenSaved}},
-		},
+		Keyboard:              keyboard,
 		ResizeKeyboard:        true,
 		IsPersistent:          true,
 		InputFieldPlaceholder: t.searchPlaceholder,
@@ -575,7 +579,7 @@ func savedPlacesView(lang domain.Lang, places []domain.Place) view {
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
+func profileView(lang domain.Lang, prof domain.AuthorProfile, admin bool) view {
 	t := tr(lang)
 	pubState := t.pubNameOff
 	if prof.PublicName {
@@ -589,7 +593,7 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatProfileBadges(lang, prof.Badges()), prof.RatingsCount, pubState)
 	return view{
 		text:   text,
-		markup: profileMenu(lang, prof.PublicName),
+		markup: profileMenu(lang, prof.PublicName, admin),
 	}
 }
 

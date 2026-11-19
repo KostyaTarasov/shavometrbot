@@ -1407,6 +1407,50 @@ func TestHandlerProfileAndUserRatings(t *testing.T) {
 	}
 }
 
+func TestHandlerWidgetsButtonOnlyForAdminInProfile(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		adminIDs []int64
+		want     bool
+	}{
+		{"админ", []int64{10}, true},
+		{"обычный пользователь", nil, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fb := newFakeBotServer(t)
+			users := &stubUsers{lang: domain.LangRU, adminIDs: tt.adminIDs}
+			h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			h.Handle(t.Context(), fb.bot, &models.Update{
+				Message: &models.Message{
+					Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+					From: &models.User{ID: 10},
+					Text: "/me",
+				},
+			})
+			calls := fb.listCalls()
+			if len(calls) != 1 {
+				t.Fatalf("ожидался один ответ на /me: %+v", calls)
+			}
+			if got := strings.Contains(fmt.Sprint(calls[0].body["reply_markup"]), tr(domain.LangRU).btnWidgets); got != tt.want {
+				t.Fatalf("кнопка виджетов в профиле = %v, ожидалось %v", got, tt.want)
+			}
+
+			fbMain := newFakeBotServer(t)
+			h.Handle(t.Context(), fbMain.bot, &models.Update{
+				Message: &models.Message{
+					Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+					From: &models.User{ID: 10},
+					Text: "/help",
+				},
+			})
+			mainCalls := fbMain.listCalls()
+			if len(mainCalls) != 1 || strings.Contains(fmt.Sprint(mainCalls[0].body["reply_markup"]), tr(domain.LangRU).btnWidgets) {
+				t.Fatalf("кнопка виджетов не должна оставаться в главном меню: %+v", mainCalls)
+			}
+		})
+	}
+}
+
 func TestHandlerInlineQuery(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}

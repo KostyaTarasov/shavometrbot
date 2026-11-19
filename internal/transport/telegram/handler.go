@@ -1826,11 +1826,7 @@ func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {
 }
 
 func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
-	menu := mainMenuFor(lang, h.mapURL == "" || !h.inlineCardStars(ctx, userID))
-	if h.users.IsAdmin(userID) {
-		menu.Keyboard = append(menu.Keyboard, []models.KeyboardButton{{Text: tr(lang).btnWidgets}})
-	}
-	return menu
+	return mainMenuFor(lang, h.mapURL == "" || !h.inlineCardStars(ctx, userID))
 }
 
 func (h *Handler) onRateCard(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
@@ -2043,7 +2039,7 @@ func (h *Handler) showProfile(ctx context.Context, b *bot.Bot, userID int64, lan
 		return
 	}
 	h.logger.InfoContext(ctx, "загружен профиль автора", "event", "author_profile_loaded", "user_id", userID)
-	v := profileView(lang, prof)
+	v := profileView(lang, prof, h.users.IsAdmin(userID))
 	v.photoBytes = h.profilePhoto
 	h.send(ctx, b, userID, v)
 }
@@ -2129,9 +2125,9 @@ func (h *Handler) syncChatMenuButton(ctx context.Context, b *bot.Bot, userID int
 func (h *Handler) profileReplyMarkup(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
 	prof, err := h.users.Profile(ctx, userID)
 	if err != nil {
-		return profileMenu(lang, false)
+		return profileMenu(lang, false, h.users.IsAdmin(userID))
 	}
-	return profileMenu(lang, prof.PublicName)
+	return profileMenu(lang, prof.PublicName, h.users.IsAdmin(userID))
 }
 
 func (h *Handler) flipPublicName(ctx context.Context, userID int64, lang domain.Lang) (string, bool, error) {
@@ -2153,7 +2149,7 @@ func (h *Handler) onPublicNameButton(ctx context.Context, b *bot.Bot, userID int
 		h.fail(ctx, b, userID, lang, err)
 		return
 	}
-	h.send(ctx, b, userID, view{text: toast, markup: profileMenu(lang, enabled)})
+	h.send(ctx, b, userID, view{text: toast, markup: profileMenu(lang, enabled, h.users.IsAdmin(userID))})
 }
 
 func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
@@ -2171,7 +2167,7 @@ func (h *Handler) onTogglePublicName(ctx context.Context, b *bot.Bot, q *models.
 	if err != nil {
 		return
 	}
-	v := profileView(lang, prof)
+	v := profileView(lang, prof, h.users.IsAdmin(userID))
 	v.photoBytes = h.profilePhoto
 	if m := q.Message.Message; m != nil {
 		isPhoto := len(m.Photo) > 0 || (m.Text == "" && m.Caption != "")
