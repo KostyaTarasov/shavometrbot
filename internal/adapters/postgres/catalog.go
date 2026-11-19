@@ -1169,6 +1169,20 @@ func (s *Store) SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (m
 	return saved, rows.Err()
 }
 
+func (s *Store) RandomRatedPlaces(ctx context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+placeColumns+`, 0 `+placeJoins+`
+		WHERE p.hidden_at IS NULL AND p.merged_into IS NULL
+			AND NOT p.id = ANY(coalesce($1::bigint[], '{}'::bigint[]))
+			AND EXISTS (SELECT 1 FROM place_ratings pr WHERE pr.place_id = p.id AND pr.user_id = $2)
+		GROUP BY p.id, c.name
+		ORDER BY random()
+		LIMIT $3`, exclude, userID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("выборка случайных оценённых заведений: %w", err)
+	}
+	return scanPlaces(rows)
+}
+
 func notFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrNotFound

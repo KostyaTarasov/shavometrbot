@@ -43,6 +43,7 @@ type catalogSource interface {
 	UserDishScore(ctx context.Context, userID, dishID int64) (domain.Score, error)
 	UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error)
 	SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error)
+	RandomRatedPlaces(ctx context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error)
 }
 
 type userSource interface {
@@ -180,6 +181,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.HandleFunc("POST /api/nearby", handleNearbyPlaces(catalog, users, botUsername, key))
 	mux.HandleFunc("POST /api/client", handleClientInfo(users, key))
 	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, users, botUsername, key))
+	mux.HandleFunc("GET /api/discover", handleDiscover(catalog, botUsername, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/dish", handleDeleteDish(catalog, users, key))
@@ -396,6 +398,54 @@ func buildMapPlaces(ctx context.Context, catalog catalogSource, viewerID int64, 
 		}
 	}
 	return cityMarkers(places, distances, myScores, saved)
+}
+
+func handleDiscover(catalog catalogSource, botUsername string, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		query := r.URL.Query()
+		limit := 20
+		if raw := query.Get("limit"); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil || value < 1 || value > 50 {
+				http.Error(w, "Invalid limit", http.StatusBadRequest)
+				return
+			}
+			limit = value
+		}
+		var exclude []int64
+		if raw := strings.TrimSpace(query.Get("exclude")); raw != "" {
+			for _, part := range strings.Split(raw, ",") {
+				part = strings.TrimSpace(part)
+				if part == "" {
+					http.Error(w, "Invalid exclude", http.StatusBadRequest)
+					return
+				}
+				id, err := strconv.ParseInt(part, 10, 64)
+				if err != nil || id <= 0 {
+					http.Error(w, "Invalid exclude", http.StatusBadRequest)
+					return
+				}
+				exclude = append(exclude, id)
+			}
+			if len(exclude) > 1000 {
+				http.Error(w, "Invalid exclude", http.StatusBadRequest)
+				return
+			}
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		places, err := catalog.RandomRatedPlaces(ctx, tgUser.ID, exclude, limit)
+		if err != nil {
+			http.Error(w, "Discover temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		writeJSON(w, placesResponse{BotUsername: botUsername, Places: buildMapPlaces(ctx, catalog, tgUser.ID, places, nil)}, "Discover temporarily unavailable")
+	}
 }
 
 func handleRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {

@@ -12,28 +12,31 @@ import (
 )
 
 const (
-	ListPageSize                        = 5
-	ListLimit                           = 20
-	MinTrustedRatings                   = 3
-	bayesianPriorScore     domain.Score = 40
-	maxNameLen                          = 100
-	maxAddressLen                       = 200
-	maxReviewLen                        = 300
-	maxPhotoIDLen                       = 256
-	nearbyRadiusM                       = 3000
-	nearbyExtendedRadiusM               = 10000
-	duplicateRadiusM                    = 150
-	searchLimit                         = 10
-	inlineLimit                         = 15
-	similarLimit                        = 5
-	reviewLimit                         = 3
-	reminderDelay                       = 2 * time.Hour
-	reminderQuietFromHour               = 22
-	reminderQuietToHour                 = 10
-	reminderBatchLimit                  = 30
-	dailyRatingLimit                    = 20
-	dailyContributionLimit              = 30
-	ratingLimitWindow                   = 24 * time.Hour
+	ListPageSize                         = 5
+	ListLimit                            = 20
+	MinTrustedRatings                    = 3
+	bayesianPriorScore      domain.Score = 40
+	maxNameLen                           = 100
+	maxAddressLen                        = 200
+	maxReviewLen                         = 300
+	maxPhotoIDLen                        = 256
+	nearbyRadiusM                        = 3000
+	nearbyExtendedRadiusM                = 10000
+	duplicateRadiusM                     = 150
+	searchLimit                          = 10
+	inlineLimit                          = 15
+	similarLimit                         = 5
+	reviewLimit                          = 3
+	reminderDelay                        = 2 * time.Hour
+	reminderQuietFromHour                = 22
+	reminderQuietToHour                  = 10
+	reminderBatchLimit                   = 30
+	dailyRatingLimit                     = 20
+	dailyContributionLimit               = 30
+	ratingLimitWindow                    = 24 * time.Hour
+	randomRatedDefaultLimit              = 20
+	randomRatedMaxLimit                  = 50
+	maxDiscoverExclude                   = 1000
 )
 
 func defaultPrior() domain.RankPrior {
@@ -95,6 +98,7 @@ type Repository interface {
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
 	SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error)
+	RandomRatedPlaces(ctx context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, since, now time.Time) (bool, error)
@@ -821,6 +825,28 @@ func (s *Service) UserDishScore(ctx context.Context, userID, dishID int64) (doma
 		return 0, nil
 	}
 	return s.repo.UserDishScore(ctx, dishID, userID)
+}
+
+func (s *Service) RandomRatedPlaces(ctx context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error) {
+	if userID <= 0 {
+		return nil, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
+	}
+	if limit <= 0 {
+		limit = randomRatedDefaultLimit
+	}
+	if limit > randomRatedMaxLimit {
+		limit = randomRatedMaxLimit
+	}
+	cleaned := make([]int64, 0, len(exclude))
+	for _, id := range exclude {
+		if id > 0 {
+			cleaned = append(cleaned, id)
+		}
+	}
+	if len(cleaned) > maxDiscoverExclude {
+		return nil, fmt.Errorf("%w: слишком длинный список исключений", domain.ErrValidation)
+	}
+	return s.repo.RandomRatedPlaces(ctx, userID, cleaned, limit)
 }
 
 func text(s string, limit int, emptyErr, longErr error) (string, error) {

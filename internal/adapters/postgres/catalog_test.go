@@ -781,6 +781,36 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RatePlace(ctx, proven, 16, 49, since, 3, now); !errors.Is(err, domain.ErrRateLimit) {
 		t.Fatalf("ожидался дневной лимит после исчерпания лимита сегодня: %v", err)
 	}
+	if _, err := s.ToggleSavedPlace(ctx, 16, oneFive, now); err != nil {
+		t.Fatal(err)
+	}
+	savedIDs, err := s.SavedPlaceIDs(ctx, 16, []int64{oneFive, lowRated, unrated, proven})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(savedIDs) != 1 || !savedIDs[oneFive] {
+		t.Fatalf("SavedPlaceIDs: %+v", savedIDs)
+	}
+	randomPlaces, err := s.RandomRatedPlaces(ctx, 16, []int64{proven}, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(randomPlaces) != 3 {
+		t.Fatalf("ожидалось 3 случайных оценённых заведения пользователя: %+v", randomPlaces)
+	}
+	for _, place := range randomPlaces {
+		if place.ID == proven {
+			t.Fatalf("исключённое заведение не должно попадать в выборку: %+v", randomPlaces)
+		}
+	}
+	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, []int64{oneFive, lowRated, unrated}, 50)
+	if err != nil || len(randomPlaces) != 0 {
+		t.Fatalf("все оценённые заведения исключены: %+v, err=%v", randomPlaces, err)
+	}
+	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, nil, 1)
+	if err != nil || len(randomPlaces) != 1 {
+		t.Fatalf("лимит случайных заведений: %+v, err=%v", randomPlaces, err)
+	}
 	if err := s.DeletePlaceRating(ctx, lowRated, 16); err != nil {
 		t.Fatal(err)
 	}

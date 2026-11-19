@@ -59,6 +59,11 @@ type fakeRepo struct {
 	savedIDsQueried     []int64
 	savedIDs            map[int64]bool
 	savedIDsErr         error
+	randomPlaces        []domain.Place
+	randomErr           error
+	randomExclude       []int64
+	randomLimit         int
+	randomUserID        int64
 }
 
 func (f *fakeRepo) AddPlace(_ context.Context, p domain.Place, _ int64, _ time.Time) (int64, error) {
@@ -138,6 +143,11 @@ func (f *fakeRepo) SavedPlaceIDs(_ context.Context, userID int64, ids []int64) (
 	f.savedIDsUserID = userID
 	f.savedIDsQueried = ids
 	return f.savedIDs, f.savedIDsErr
+}
+
+func (f *fakeRepo) RandomRatedPlaces(_ context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error) {
+	f.randomUserID, f.randomExclude, f.randomLimit = userID, exclude, limit
+	return f.randomPlaces, f.randomErr
 }
 
 func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
@@ -1302,5 +1312,51 @@ func TestGeorgianPlaceAliases(t *testing.T) {
 				t.Fatalf("алиасы AddPlace: получено %+v, ожидалось %v", repo.places, tt.want)
 			}
 		})
+	}
+}
+
+func TestRandomRatedPlaces(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		userID      int64
+		exclude     []int64
+		limit       int
+		wantLimit   int
+		wantExclude []int64
+		wantErr     error
+	}{
+		{name: "некорректный пользователь", userID: 0, limit: 10, wantErr: domain.ErrValidation},
+		{name: "лимит по умолчанию", userID: 1, limit: 0, wantLimit: randomRatedDefaultLimit},
+		{name: "лимит ограничен сверху", userID: 1, limit: 100, wantLimit: randomRatedMaxLimit},
+		{name: "лимит в границах", userID: 1, limit: 5, wantLimit: 5},
+		{name: "исключения фильтруются", userID: 1, exclude: []int64{3, -1, 0, 7}, limit: 10, wantLimit: 10, wantExclude: []int64{3, 7}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeRepo{randomPlaces: []domain.Place{{ID: 9}}}
+			places, err := New(repo).RandomRatedPlaces(t.Context(), tt.userID, tt.exclude, tt.limit)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(places) != 1 || repo.randomLimit != tt.wantLimit || !slices.Equal(repo.randomExclude, tt.wantExclude) {
+				t.Fatalf("выборка: мест=%d limit=%d exclude=%v", len(places), repo.randomLimit, repo.randomExclude)
+			}
+		})
+	}
+}
+
+func TestRandomRatedPlacesTooManyExcludes(t *testing.T) {
+	exclude := make([]int64, maxDiscoverExclude+1)
+	for i := range exclude {
+		exclude[i] = int64(i + 1)
+	}
+	_, err := New(&fakeRepo{}).RandomRatedPlaces(t.Context(), 1, exclude, 10)
+	if !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("ожидалась ошибка валидации, получено %v", err)
 	}
 }

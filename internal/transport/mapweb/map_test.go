@@ -52,6 +52,10 @@ type catalogFixture struct {
 	reviewText    string
 	savedIDs      map[int64]bool
 	savedIDsErr   error
+	randomPlaces  []domain.Place
+	randomErr     error
+	randomExclude []int64
+	randomLimit   int
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -242,6 +246,15 @@ func (c *catalogFixture) SavedPlaceIDs(_ context.Context, _ int64, ids []int64) 
 	return out, nil
 }
 
+func (c *catalogFixture) RandomRatedPlaces(_ context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error) {
+	c.ratedUserID = userID
+	c.randomExclude = exclude
+	c.randomLimit = limit
+	if c.randomErr != nil {
+		return nil, c.randomErr
+	}
+	return c.randomPlaces, nil
+}
 
 type userFixture struct {
 	point         func(int64, string) (domain.Point, bool)
@@ -1216,4 +1229,72 @@ func TestPlacesSavedFlag(t *testing.T) {
 	if len(nearby.Places) == 0 || nearby.Places[0].Saved {
 		t.Fatalf("в nearby saved должен быть false для несохранённого места: %+v", nearby.Places)
 	}
+}
+
+func TestDiscover(t *testing.T) {
+	const token = "123:fixture"
+	newCat := func() *catalogFixture {
+		return &catalogFixture{
+			randomPlaces: []domain.Place{{ID: 901, Name: "ფუდმენი", Aliases: []string{"Foodman"}}, {ID: 900, Name: "В каталоге"}},
+			savedIDs:     map[int64]bool{901: true},
+		}
+	}
+	signed := signInitData(t, token, `{"id":42,"first_name":"A"}`, time.Now())
+	for _, tc := range []struct {
+		name    string
+		query   string
+		status  int
+		limit   int
+		exclude []int64
+	}{
+		{"defaults", "", http.StatusOK, 20, nil},
+		{"explicit limit and exclude", "?exclude=5,%208,7&limit=3", http.StatusOK, 3, []int64{5, 8, 7}},
+		{"limit zero", "?limit=0", http.StatusBadRequest, 0, nil},
+		{"limit too high", "?limit=51", http.StatusBadRequest, 0, nil},
+		{"limit not a number", "?limit=abc", http.StatusBadRequest, 0, nil},
+		{"exclude invalid", "?exclude=5,x", http.StatusBadRequest, 0, nil},
+		{"exclude zero", "?exclude=0", http.StatusBadRequest, 0, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := newCat()
+			assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+			req := httptest.NewRequest("GET", "/api/discover"+tc.query, nil)
+			req.Header.Set("X-Telegram-Init-Data", signed)
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tc.status {
+				t.Fatalf("status=%d body=%s", res.Code, res.Body)
+			}
+			if tc.status != http.StatusOK {
+				return
+			}
+			if cat.randomLimit != tc.limit || strings.Join(fmtSprintInts(cat.randomExclude), ",") != strings.Join(fmtSprintInts(tc.exclude), ",") {
+				t.Fatalf("repo args: exclude=%v limit=%d", cat.randomExclude, cat.randomLimit)
+			}
+			var data placesResponse
+			if err := json.Unmarshal(res.Body.Bytes(), &data); err != nil {
+				t.Fatal(err)
+			}
+			if data.BotUsername != "shavometrbot" || len(data.Places) != 2 || !data.Places[0].Saved || data.Places[1].Saved {
+				t.Fatalf("discover response: %+v", data)
+			}
+		})
+	}
+	cat := newCat()
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest("GET", "/api/discover", nil))
+	if res.Code != http.StatusUnauthorized {
+		t.Fatalf("без initData discover должен отдать 401, получено %d", res.Code)
+	}
+}
+
+func fmtSprintInts(values []int64) []string {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		out = append(out, strconv.FormatInt(v, 10))
+	}
+	return out
 }
