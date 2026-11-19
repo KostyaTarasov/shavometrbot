@@ -965,7 +965,7 @@ func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]dom
 	var out []domain.UserRating
 	for rows.Next() {
 		var r domain.UserRating
-		if err := rows.Scan(&r.Place, &r.ID, &r.Name, &r.Aliases, &r.Context, &r.Score); err != nil {
+		if err := rows.Scan(&r.Place, &r.ID, &r.Name, &r.Aliases, &r.Context, &r.City, &r.Score); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
