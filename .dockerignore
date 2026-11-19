@@ -5,12 +5,15 @@
 !internal/**/*.go
 !internal/transport/telegram/widget.html
 !internal/transport/telegram/list_widget.html
+!internal/transport/telegram/random_widget.html
 !web/
 !web/map/
 !web/map/assets.go
 !web/map/index.html
 !web/map/style.css
 !web/map/app.js
+!web/map/privacy.html
+!web/map/privacy.css
 !assets/
 !assets/assets.go
 !assets/logo.jpg
