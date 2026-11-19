@@ -50,6 +50,7 @@ type catalogSource interface {
 	EditPlace(ctx context.Context, userID, placeID int64, edit appcatalog.PlaceEdit) error
 	DeletePlace(ctx context.Context, userID, placeID int64) error
 	HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error)
+	PhotoExists(ctx context.Context, fileID string) (bool, error)
 }
 
 type photoService interface {
@@ -216,7 +217,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.HandleFunc("POST /api/review", handleReview(catalog, users, key))
 	mux.HandleFunc("DELETE /api/review", handleDeleteReview(catalog, users, key))
 	mux.HandleFunc("POST /api/photo", handlePhotoUpload(photos, catalog, users, key))
-	mux.HandleFunc("GET /api/photo", handlePhotoProxy(photos))
+	mux.HandleFunc("GET /api/photo", handlePhotoProxy(photos, catalog))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -714,7 +715,7 @@ func handlePhotoUpload(photos photoService, catalog catalogSource, users userSou
 	}
 }
 
-func handlePhotoProxy(photos photoService) http.HandlerFunc {
+func handlePhotoProxy(photos photoService, catalog catalogSource) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		fileID := r.URL.Query().Get("file_id")
 		if fileID == "" || len(fileID) > maxPhotoFileIDLen || strings.TrimSpace(fileID) != fileID {
@@ -727,6 +728,15 @@ func handlePhotoProxy(photos photoService) http.HandlerFunc {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
+		exists, err := catalog.PhotoExists(ctx, fileID)
+		if err != nil {
+			http.Error(w, "Photo temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if !exists {
+			http.Error(w, "Photo not found", http.StatusNotFound)
+			return
+		}
 		data, contentType, err := photos.Bytes(ctx, fileID)
 		if err != nil {
 			http.Error(w, "Photo temporarily unavailable", http.StatusBadGateway)
