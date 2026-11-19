@@ -88,6 +88,10 @@ type Repository interface {
 	SearchPlaces(ctx context.Context, query string, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Place, error)
 	SearchDishes(ctx context.Context, query string, preferredCityID int64, prior domain.RankPrior, limit int) ([]domain.Dish, error)
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64, now time.Time) (bool, error)
+	SetPlaceLike(ctx context.Context, userID, placeID int64, value int8, now time.Time) error
+	RemovePlaceLike(ctx context.Context, userID, placeID int64) error
+	PlaceLikeValue(ctx context.Context, userID, placeID int64) (int8, bool, error)
+	PlaceLikeCounts(ctx context.Context, placeID int64) (int, int, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error)
 	SetRatingReminder(ctx context.Context, userID, placeID int64, dueAt time.Time) error
@@ -104,6 +108,7 @@ type Repository interface {
 	UpdatePlace(ctx context.Context, placeID, userID int64, name, address *string, cityID *int64, point *domain.Point) error
 	DeletePlace(ctx context.Context, placeID, userID int64) error
 	HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error)
+	PhotoExists(ctx context.Context, fileID string) (bool, error)
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, since, now time.Time) (bool, error)
@@ -730,6 +735,43 @@ func (s *Service) ToggleSavedPlace(ctx context.Context, userID, placeID int64) (
 	return s.repo.ToggleSavedPlace(ctx, userID, placeID, s.now())
 }
 
+func (s *Service) SetPlaceLike(ctx context.Context, userID, placeID int64, value int8) error {
+	if userID <= 0 || placeID <= 0 {
+		return fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	if value != 1 && value != -1 {
+		return fmt.Errorf("%w: некорректное значение лайка", domain.ErrValidation)
+	}
+	if err := s.repo.SetPlaceLike(ctx, userID, placeID, value, s.now()); err != nil {
+		return fmt.Errorf("сохранение лайка: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) RemovePlaceLike(ctx context.Context, userID, placeID int64) error {
+	if userID <= 0 || placeID <= 0 {
+		return fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	if err := s.repo.RemovePlaceLike(ctx, userID, placeID); err != nil {
+		return fmt.Errorf("удаление лайка: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) PlaceLikeValue(ctx context.Context, userID, placeID int64) (int8, bool, error) {
+	if userID <= 0 || placeID <= 0 {
+		return 0, false, fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	return s.repo.PlaceLikeValue(ctx, userID, placeID)
+}
+
+func (s *Service) PlaceLikeCounts(ctx context.Context, placeID int64) (int, int, error) {
+	if placeID <= 0 {
+		return 0, 0, fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
+	}
+	return s.repo.PlaceLikeCounts(ctx, placeID)
+}
+
 func (s *Service) SetRatingReminder(ctx context.Context, userID, placeID int64) (bool, error) {
 	if userID <= 0 || placeID <= 0 {
 		return false, fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
@@ -901,6 +943,14 @@ func (s *Service) HasForeignPlaceContent(ctx context.Context, placeID, userID in
 		return false, nil
 	}
 	return s.repo.HasForeignPlaceContent(ctx, placeID, userID)
+}
+
+func (s *Service) PhotoExists(ctx context.Context, fileID string) (bool, error) {
+	fileID = strings.TrimSpace(fileID)
+	if fileID == "" || len(fileID) > maxPhotoIDLen {
+		return false, fmt.Errorf("%w: некорректный идентификатор фото", domain.ErrValidation)
+	}
+	return s.repo.PhotoExists(ctx, fileID)
 }
 
 func (s *Service) DeletePlace(ctx context.Context, userID, placeID int64) error {

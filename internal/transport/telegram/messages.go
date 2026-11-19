@@ -521,9 +521,9 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 Сохранённых мест пока нет.\nОткрой карточку заведения и нажми «Хочу сходить» или «В избранное».",
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
 		profileText: "👤 <b>Твой профиль</b>\n\n" +
-			"🎖 <b>%s</b>%s\n" +
-			"🏅 Бейджи: %s\n" +
-			"⭐ Оценок: <b>%d</b>\n" +
+			"<b>%s</b>%s\n" +
+			"Бейджи: %s\n" +
+			"Оценок: <b>%d</b>\n" +
 			"👁 Имя видно другим в оценках и отзывах: <b>%s</b>",
 		rankNames:            [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
 		nextRankFmt:          " · «%s» с %d",
@@ -797,9 +797,9 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 Your saved places list is empty.\nOpen any place card and tap \"Want to try\" or \"Favorite\".",
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
 		profileText: "👤 <b>Your profile</b>\n\n" +
-			"🎖 <b>%s</b>%s\n" +
-			"🏅 Badges: %s\n" +
-			"⭐ Ratings: <b>%d</b>\n" +
+			"<b>%s</b>%s\n" +
+			"Badges: %s\n" +
+			"Ratings: <b>%d</b>\n" +
 			"👁 Your name is visible to others in ratings and reviews: <b>%s</b>",
 		rankNames:            [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
 		nextRankFmt:          " · %s at %d",
@@ -1073,9 +1073,9 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «მინდა ვცადო» ან «რჩეულში».",
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",
 		profileText: "👤 <b>შენი პროფილი</b>\n\n" +
-			"🎖 <b>%s</b>%s\n" +
-			"🏅 ნიშნები: %s\n" +
-			"⭐ შეფასება: <b>%d</b>\n" +
+			"<b>%s</b>%s\n" +
+			"ნიშნები: %s\n" +
+			"შეფასება: <b>%d</b>\n" +
 			"👁 შენი სახელი სხვებისთვის ხილვადია შეფასებებსა და მიმოხილვებში: <b>%s</b>",
 		rankNames:            [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
 		nextRankFmt:          " · «%s» %d-დან",

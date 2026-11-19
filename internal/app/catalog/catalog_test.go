@@ -44,6 +44,7 @@ type fakeRepo struct {
 	nearbyRadii         []int
 	prior               domain.RankPrior
 	saved               map[int64]bool
+	likes               map[int64]int8
 	ratedPlaces         map[int64]bool
 	ratedDishes         map[int64]bool
 	pioneer             string
@@ -154,6 +155,10 @@ func (f *fakeRepo) UserPlaceDishScores(context.Context, int64, int64) (map[int64
 
 func (f *fakeRepo) HasForeignPlaceContent(_ context.Context, _, _ int64) (bool, error) {
 	return f.foreignContent, f.foreignErr
+}
+
+func (f *fakeRepo) PhotoExists(_ context.Context, fileID string) (bool, error) {
+	return fileID != "", nil
 }
 
 func (f *fakeRepo) SavedPlaceIDs(_ context.Context, userID int64, ids []int64) (map[int64]bool, error) {
@@ -369,6 +374,48 @@ func (f *fakeRepo) ToggleSavedPlace(_ context.Context, _, placeID int64, _ time.
 	}
 	f.saved[placeID] = true
 	return true, nil
+}
+
+func (f *fakeRepo) SetPlaceLike(_ context.Context, _, placeID int64, value int8, _ time.Time) error {
+	if f.likes == nil {
+		f.likes = map[int64]int8{}
+	}
+	f.likes[placeID] = value
+	return nil
+}
+
+func (f *fakeRepo) RemovePlaceLike(_ context.Context, _, placeID int64) error {
+	if f.likes != nil {
+		delete(f.likes, placeID)
+	}
+	return nil
+}
+
+func (f *fakeRepo) PlaceLikeValue(_ context.Context, _, placeID int64) (int8, bool, error) {
+	if f.likes == nil {
+		return 0, false, nil
+	}
+	v, ok := f.likes[placeID]
+	return v, ok, nil
+}
+
+func (f *fakeRepo) PlaceLikeCounts(_ context.Context, placeID int64) (int, int, error) {
+	if f.likes == nil {
+		return 0, 0, nil
+	}
+	var likes, dislikes int
+	for pid, v := range f.likes {
+		if pid != placeID {
+			continue
+		}
+		switch v {
+		case 1:
+			likes++
+		case -1:
+			dislikes++
+		}
+	}
+	return likes, dislikes, nil
 }
 
 func (f *fakeRepo) IsPlaceSaved(_ context.Context, _, placeID int64) (bool, error) {

@@ -835,6 +835,45 @@ func (s *Store) ToggleSavedPlace(ctx context.Context, userID, placeID int64, now
 	return true, nil
 }
 
+func (s *Store) SetPlaceLike(ctx context.Context, userID, placeID int64, value int8, now time.Time) error {
+	tag, err := s.pool.Exec(ctx, `INSERT INTO place_likes (user_id, place_id, value, created_at)
+		SELECT $1, id, $3, $4 FROM places WHERE id = $2 AND hidden_at IS NULL
+		ON CONFLICT (user_id, place_id) DO UPDATE SET value = EXCLUDED.value, created_at = EXCLUDED.created_at`, userID, placeID, value, now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) RemovePlaceLike(ctx context.Context, userID, placeID int64) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM place_likes WHERE user_id = $1 AND place_id = $2`, userID, placeID)
+	return err
+}
+
+func (s *Store) PlaceLikeValue(ctx context.Context, userID, placeID int64) (int8, bool, error) {
+	var v int8
+	err := s.pool.QueryRow(ctx, `SELECT value FROM place_likes WHERE user_id = $1 AND place_id = $2`, userID, placeID).Scan(&v)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, false, nil
+		}
+		return 0, false, err
+	}
+	return v, true, nil
+}
+
+func (s *Store) PlaceLikeCounts(ctx context.Context, placeID int64) (int, int, error) {
+	var likes, dislikes int
+	err := s.pool.QueryRow(ctx, `SELECT
+		COUNT(*) FILTER (WHERE value = 1),
+		COUNT(*) FILTER (WHERE value = -1)
+		FROM place_likes WHERE place_id = $1`, placeID).Scan(&likes, &dislikes)
+	return likes, dislikes, err
+}
+
 func (s *Store) SetRatingReminder(ctx context.Context, userID, placeID int64, dueAt time.Time) error {
 	tag, err := s.pool.Exec(ctx, `INSERT INTO rating_reminders (user_id, place_id, due_at)
 		SELECT $1, id, $3 FROM places WHERE id = $2 AND hidden_at IS NULL
@@ -1206,6 +1245,18 @@ func (s *Store) HasForeignPlaceContent(ctx context.Context, placeID, authorID in
 		return false, err
 	}
 	return count > 0, nil
+}
+
+func (s *Store) PhotoExists(ctx context.Context, fileID string) (bool, error) {
+	var exists bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM place_ratings WHERE photo_file_id = $1
+		UNION ALL SELECT 1 FROM dish_ratings WHERE photo_file_id = $1
+	)`, fileID).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("проверка фото отзыва: %w", err)
+	}
+	return exists, nil
 }
 
 func (s *Store) UpdatePlace(ctx context.Context, placeID, userID int64, name, address *string, cityID *int64, point *domain.Point) error {
