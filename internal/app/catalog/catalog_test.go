@@ -49,7 +49,6 @@ type fakeRepo struct {
 	pioneer             string
 	pioneerBadges       []domain.Badge
 	userRatings         []domain.UserRating
-	placeRatings        []domain.UserRating
 	userPlaceScores     map[int64]domain.Score
 	userPlaceScoresErr  error
 	userPlaceDishScores map[int64]domain.Score
@@ -123,34 +122,12 @@ func (f *fakeRepo) UserRatings(context.Context, int64, int) ([]domain.UserRating
 	return f.userRatings, nil
 }
 
-func (f *fakeRepo) UserPlaceRatings(context.Context, int64) ([]domain.UserRating, error) {
-	return f.placeRatings, nil
-}
-
 func (f *fakeRepo) UserPlaceScores(context.Context, int64) (map[int64]domain.Score, error) {
 	return f.userPlaceScores, f.userPlaceScoresErr
 }
 
 func (f *fakeRepo) UserPlaceDishScores(context.Context, int64, int64) (map[int64]domain.Score, error) {
 	return f.userPlaceDishScores, nil
-}
-
-func (f *fakeRepo) UpdateComparedPlaceScores(_ context.Context, _ int64, winner, loser domain.UserRating, now time.Time) error {
-	updated := 0
-	for i := range f.placeRatings {
-		switch f.placeRatings[i].ID {
-		case winner.ID:
-			f.placeRatings[i].Score, f.placeRatings[i].UpdatedAt = winner.Score, now
-			updated++
-		case loser.ID:
-			f.placeRatings[i].Score, f.placeRatings[i].UpdatedAt = loser.Score, now
-			updated++
-		}
-	}
-	if updated != 2 {
-		return domain.ErrNotFound
-	}
-	return nil
 }
 
 func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
@@ -1224,214 +1201,6 @@ func TestRatingReminders(t *testing.T) {
 			}
 			if err != nil || len(due) != 1 || due[0].Lang != domain.LangKA || !repo.dueNow.Equal(tt.now) || repo.dueLimit != reminderBatchLimit {
 				t.Fatalf("выборка напоминаний: %+v, %v, now=%v, limit=%d", due, err, repo.dueNow, repo.dueLimit)
-			}
-		})
-	}
-}
-
-func TestPickPlaceComparison(t *testing.T) {
-	tests := []struct {
-		name       string
-		userID     int64
-		items      []domain.UserRating
-		exA, exB   int64
-		wantA      int64
-		wantB      int64
-		wantOK     bool
-		wantValErr bool
-	}{
-		{
-			name:       "некорректный пользователь",
-			userID:     0,
-			wantValErr: true,
-		},
-		{
-			name:   "меньше двух мест",
-			userID: 1,
-			items:  []domain.UserRating{{Place: true, ID: 1, Score: 45}},
-			wantOK: false,
-		},
-		{
-			name:   "единственная пара не считается другой",
-			userID: 1,
-			items: []domain.UserRating{
-				{Place: true, ID: 1, Score: 45},
-				{Place: true, ID: 2, Score: 45},
-			},
-			exA:    1,
-			exB:    2,
-			wantOK: false,
-		},
-		{
-			name:   "две далёкие оценки без пары",
-			userID: 1,
-			items: []domain.UserRating{
-				{Place: true, ID: 1, Score: 10},
-				{Place: true, ID: 2, Score: 50},
-			},
-		},
-		{
-			name:   "приоритет равным оценкам",
-			userID: 1,
-			items: []domain.UserRating{
-				{Place: true, ID: 1, Score: 49},
-				{Place: true, ID: 2, Score: 44},
-				{Place: true, ID: 3, Score: 44},
-			},
-			wantA:  2,
-			wantB:  3,
-			wantOK: true,
-		},
-		{
-			name:   "исключение предыдущей пары и ближайшая разница",
-			userID: 1,
-			items: []domain.UserRating{
-				{Place: true, ID: 1, Score: 45},
-				{Place: true, ID: 2, Score: 45},
-				{Place: true, ID: 3, Score: 44},
-			},
-			exA:    3,
-			exB:    2,
-			wantA:  1,
-			wantB:  2,
-			wantOK: true,
-		},
-		{
-			name:   "прокрутка нескольких ничьих без повторения предыдущей пары",
-			userID: 1,
-			items: []domain.UserRating{
-				{Place: true, ID: 1, Score: 40},
-				{Place: true, ID: 2, Score: 40},
-				{Place: true, ID: 3, Score: 40},
-			},
-			exA:    1,
-			exB:    2,
-			wantA:  1,
-			wantB:  3,
-			wantOK: true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := &fakeRepo{placeRatings: tt.items}
-			a, b, ok, err := New(repo).PickPlaceComparison(t.Context(), tt.userID, tt.exA, tt.exB)
-			if tt.wantValErr {
-				if !errors.Is(err, domain.ErrValidation) {
-					t.Fatalf("ожидалась ошибка валидации: %v", err)
-				}
-				return
-			}
-			if err != nil || ok != tt.wantOK {
-				t.Fatalf("PickPlaceComparison: ok=%v err=%v", ok, err)
-			}
-			if ok && (a.ID != tt.wantA || b.ID != tt.wantB) {
-				t.Fatalf("выбрана пара (%d, %d), ожидалась (%d, %d)", a.ID, b.ID, tt.wantA, tt.wantB)
-			}
-		})
-	}
-}
-
-func TestApplyPlaceComparison(t *testing.T) {
-	tests := []struct {
-		name              string
-		userID, wID, lID  int64
-		scoreW, scoreL    domain.Score
-		dailyRatings      int
-		wantScoreW, wantL domain.Score
-		wantErr           error
-	}{
-		{name: "ничья в середине", userID: 7, wID: 1, lID: 2, scoreW: 40, scoreL: 40, dailyRatings: dailyRatingLimit, wantScoreW: 41, wantL: 39},
-		{name: "ничья на потолке 5.0", userID: 7, wID: 1, lID: 2, scoreW: 50, scoreL: 50, wantScoreW: 50, wantL: 49},
-		{name: "ничья на полу 1.0", userID: 7, wID: 1, lID: 2, scoreW: 10, scoreL: 10, wantScoreW: 11, wantL: 10},
-		{name: "разница больше 0,1", userID: 7, wID: 1, lID: 2, scoreW: 42, scoreL: 45, wantErr: domain.ErrComparisonStale},
-		{name: "победа меньшей оценки у потолка", userID: 7, wID: 1, lID: 2, scoreW: 49, scoreL: 50, wantScoreW: 50, wantL: 49},
-		{name: "победа меньшей оценки у пола", userID: 7, wID: 1, lID: 2, scoreW: 10, scoreL: 11, wantScoreW: 11, wantL: 10},
-		{name: "одинаковые идентификаторы", userID: 7, wID: 1, lID: 1, scoreW: 40, scoreL: 40, wantErr: domain.ErrValidation},
-		{name: "неоценённое заведение", userID: 7, wID: 1, lID: 99, scoreW: 40, scoreL: 40, wantErr: domain.ErrComparisonStale},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := &fakeRepo{
-				dailyRatings: tt.dailyRatings,
-				placeRatings: []domain.UserRating{
-					{Place: true, ID: 1, Name: "Первая", Context: "Тбилиси", Score: tt.scoreW},
-					{Place: true, ID: 2, Name: "Вторая", Context: "Тбилиси", Score: tt.scoreL},
-				},
-			}
-			version := domain.ComparisonVersion(repo.placeRatings[0], repo.placeRatings[1])
-			svc := New(repo)
-			w, l, err := svc.ApplyPlaceComparison(t.Context(), tt.userID, tt.wID, tt.lID, version)
-			if tt.wantErr != nil {
-				if !errors.Is(err, tt.wantErr) {
-					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
-				}
-				return
-			}
-			if err != nil || w.Score != tt.wantScoreW || l.Score != tt.wantL || w.Score <= l.Score {
-				t.Fatalf("результат сравнения: w=%+v l=%+v err=%v", w, l, err)
-			}
-			if repo.dailyRatings != tt.dailyRatings {
-				t.Fatalf("дневной лимит не должен расходоваться при сравнении: было %d, стало %d", tt.dailyRatings, repo.dailyRatings)
-			}
-			if _, _, err := svc.ApplyPlaceComparison(t.Context(), tt.userID, tt.wID, tt.lID, version); !errors.Is(err, domain.ErrComparisonStale) {
-				t.Fatalf("старая кнопка должна быть недействительной: %v", err)
-			}
-		})
-	}
-
-	mergedRepo := &fakeRepo{
-		redirectedID: 2,
-		placeRatings: []domain.UserRating{
-			{Place: true, ID: 1, Name: "Первая", Context: "Тбилиси", Score: 40},
-			{Place: true, ID: 2, Name: "Вторая", Context: "Тбилиси", Score: 40},
-			{Place: true, ID: 3, Name: "Третья", Context: "Тбилиси", Score: 40},
-		},
-	}
-	svc := New(mergedRepo)
-	if a, b, ok, err := svc.PickPlaceComparison(t.Context(), 7, 1, 77); err != nil || !ok || (a.ID == 1 && b.ID == 2) {
-		t.Fatalf("ожидалось исключение объединённого дубля (1, 77->2): (%d, %d) ok=%v err=%v", a.ID, b.ID, ok, err)
-	}
-	original := domain.UserRating{ID: 77, Score: 40}
-	version := domain.ComparisonVersion(mergedRepo.placeRatings[0], original)
-	if _, _, err := svc.ApplyPlaceComparison(t.Context(), 7, 1, 77, version); !errors.Is(err, domain.ErrComparisonStale) {
-		t.Fatalf("после объединения дубля старая пара должна устареть: %v", err)
-	}
-}
-
-func TestPickPlacePivot(t *testing.T) {
-	items := []domain.UserRating{
-		{Place: true, ID: 1, Name: "Слабая", Score: 25},
-		{Place: true, ID: 2, Name: "Средняя", Score: 34},
-		{Place: true, ID: 3, Name: "Топ", Score: 48},
-	}
-	tests := []struct {
-		name      string
-		userID    int64
-		targetID  int64
-		low, high domain.Score
-		wantID    int64
-		wantOK    bool
-		wantErr   error
-	}{
-		{name: "весь диапазон выбирает ближайшую к 3.0 и пропускает цель", userID: 1, targetID: 2, low: 10, high: 50, wantID: 1, wantOK: true},
-		{name: "весь диапазон для нового места выбирает 3.4", userID: 1, targetID: 9, low: 10, high: 50, wantID: 2, wantOK: true},
-		{name: "верхняя половина выбирает 4.8", userID: 1, targetID: 9, low: 35, high: 50, wantID: 3, wantOK: true},
-		{name: "пустой поддиапазон", userID: 1, targetID: 9, low: 36, high: 47, wantOK: false},
-		{name: "некорректные границы", userID: 1, targetID: 9, low: 45, high: 40, wantErr: domain.ErrValidation},
-		{name: "пустой пользователь", userID: 0, targetID: 9, low: 10, high: 50, wantErr: domain.ErrValidation},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := &fakeRepo{placeRatings: items}
-			got, ok, err := New(repo).PickPlacePivot(t.Context(), tt.userID, tt.targetID, tt.low, tt.high)
-			if tt.wantErr != nil {
-				if !errors.Is(err, tt.wantErr) {
-					t.Fatalf("ожидалась ошибка %v, получено %v", tt.wantErr, err)
-				}
-				return
-			}
-			if err != nil || ok != tt.wantOK || (ok && got.ID != tt.wantID) {
-				t.Fatalf("PickPlacePivot: got=%+v ok=%v err=%v", got, ok, err)
 			}
 		})
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -35,7 +34,6 @@ const (
 	dailyRatingLimit                    = 20
 	dailyContributionLimit              = 30
 	ratingLimitWindow                   = 24 * time.Hour
-	comparisonMaxGap                    = 1
 )
 
 func defaultPrior() domain.RankPrior {
@@ -96,8 +94,6 @@ type Repository interface {
 	UserPlaceDishScores(ctx context.Context, userID, placeID int64) (map[int64]domain.Score, error)
 	UserDishScore(ctx context.Context, dishID, userID int64) (domain.Score, error)
 	UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error)
-	UserPlaceRatings(ctx context.Context, userID int64) ([]domain.UserRating, error)
-	UpdateComparedPlaceScores(ctx context.Context, userID int64, winner, loser domain.UserRating, now time.Time) error
 	DailyRatings(ctx context.Context, userID int64, since time.Time) (int, error)
 	DailyContributions(ctx context.Context, userID int64, since time.Time) (int, error)
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason, since, now time.Time) (bool, error)
@@ -824,166 +820,6 @@ func (s *Service) UserDishScore(ctx context.Context, userID, dishID int64) (doma
 		return 0, nil
 	}
 	return s.repo.UserDishScore(ctx, dishID, userID)
-}
-
-func (s *Service) resolveRatedPlaceID(ctx context.Context, id int64, items []domain.UserRating) int64 {
-	if id <= 0 {
-		return id
-	}
-	for _, r := range items {
-		if r.ID == id {
-			return id
-		}
-	}
-	if p, err := s.repo.Place(ctx, id); err == nil && p.ID > 0 {
-		return p.ID
-	}
-	return id
-}
-
-func (s *Service) PickPlaceComparison(ctx context.Context, userID, excludeA, excludeB int64) (domain.UserRating, domain.UserRating, bool, error) {
-	if userID <= 0 {
-		return domain.UserRating{}, domain.UserRating{}, false, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
-	}
-	items, err := s.repo.UserPlaceRatings(ctx, userID)
-	if err != nil {
-		return domain.UserRating{}, domain.UserRating{}, false, fmt.Errorf("выборка оценок для сравнения: %w", err)
-	}
-	if len(items) < 2 {
-		return domain.UserRating{}, domain.UserRating{}, false, nil
-	}
-	if excludeA > 0 && excludeB > 0 {
-		excludeA = s.resolveRatedPlaceID(ctx, excludeA, items)
-		excludeB = s.resolveRatedPlaceID(ctx, excludeB, items)
-	}
-	var groups [domain.MaxScore + 1][]int
-	excludedA, excludedB := -1, -1
-	for i, rating := range items {
-		groups[rating.Score] = append(groups[rating.Score], i)
-		switch rating.ID {
-		case excludeA:
-			excludedA = i
-		case excludeB:
-			excludedB = i
-		}
-	}
-	excludedA, excludedB = min(excludedA, excludedB), max(excludedA, excludedB)
-	partnerAfter := func(score, gap, after int) int {
-		next := len(items)
-		for candidate := max(int(domain.MinScore), score-gap); candidate <= min(int(domain.MaxScore), score+gap); candidate++ {
-			if absInt(candidate-score) != gap {
-				continue
-			}
-			group := groups[candidate]
-			if index := sort.SearchInts(group, after+1); index < len(group) {
-				next = min(next, group[index])
-			}
-		}
-		return next
-	}
-	for gap := 0; gap <= comparisonMaxGap; gap++ {
-		rotate := excludedA >= 0 && absScoreDiff(items[excludedA].Score, items[excludedB].Score) == gap
-		firstA, firstB := -1, -1
-		for i, rating := range items {
-			j := partnerAfter(int(rating.Score), gap, i)
-			if rotate && i == excludedA && j == excludedB {
-				j = partnerAfter(int(rating.Score), gap, excludedB)
-			}
-			if j == len(items) {
-				continue
-			}
-			if !rotate || i > excludedA || i == excludedA && j > excludedB {
-				return rating, items[j], true, nil
-			}
-			if firstA < 0 {
-				firstA, firstB = i, j
-			}
-			if i == excludedA {
-				if next := partnerAfter(int(rating.Score), gap, excludedB); next < len(items) {
-					return rating, items[next], true, nil
-				}
-			}
-		}
-		if firstA >= 0 {
-			return items[firstA], items[firstB], true, nil
-		}
-	}
-	return domain.UserRating{}, domain.UserRating{}, false, nil
-}
-
-func (s *Service) ApplyPlaceComparison(ctx context.Context, userID, winnerID, loserID int64, version string) (domain.UserRating, domain.UserRating, error) {
-	if userID <= 0 || winnerID <= 0 || loserID <= 0 || winnerID == loserID {
-		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("%w: некорректная пара заведений", domain.ErrValidation)
-	}
-	if version == "" {
-		return domain.UserRating{}, domain.UserRating{}, domain.ErrComparisonStale
-	}
-	items, err := s.repo.UserPlaceRatings(ctx, userID)
-	if err != nil {
-		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("загрузка оценок для сравнения: %w", err)
-	}
-	var winner, loser domain.UserRating
-	var hasWinner, hasLoser bool
-	for _, r := range items {
-		switch r.ID {
-		case winnerID:
-			winner, hasWinner = r, true
-		case loserID:
-			loser, hasLoser = r, true
-		}
-	}
-	if !hasWinner || !hasLoser || absScoreDiff(winner.Score, loser.Score) > comparisonMaxGap ||
-		domain.ComparisonVersion(winner, loser) != version {
-		return domain.UserRating{}, domain.UserRating{}, domain.ErrComparisonStale
-	}
-	winner.Score, loser.Score = adjustComparedScores(winner.Score, loser.Score)
-	if err := s.repo.UpdateComparedPlaceScores(ctx, userID, winner, loser, s.now()); err != nil {
-		return domain.UserRating{}, domain.UserRating{}, fmt.Errorf("сохранение результата сравнения: %w", err)
-	}
-	return winner, loser, nil
-}
-
-func (s *Service) PickPlacePivot(ctx context.Context, userID, targetPlaceID int64, low, high domain.Score) (domain.UserRating, bool, error) {
-	if userID <= 0 || targetPlaceID <= 0 {
-		return domain.UserRating{}, false, fmt.Errorf("%w: некорректные параметры сравнения", domain.ErrValidation)
-	}
-	if low < domain.MinScore || high > domain.MaxScore || low > high {
-		return domain.UserRating{}, false, domain.ValidationError(domain.ErrScoreRange)
-	}
-	items, err := s.repo.UserPlaceRatings(ctx, userID)
-	if err != nil {
-		return domain.UserRating{}, false, fmt.Errorf("выборка опорного заведения: %w", err)
-	}
-	targetPlaceID = s.resolveRatedPlaceID(ctx, targetPlaceID, items)
-	sum := int(low) + int(high)
-	var best domain.UserRating
-	bestDist := int(domain.MaxScore)*2 + 1
-	found := false
-	for _, r := range items {
-		if r.ID == targetPlaceID || r.Score < low || r.Score > high {
-			continue
-		}
-		dist := absInt(int(r.Score)*2 - sum)
-		if !found || dist < bestDist {
-			best, bestDist, found = r, dist, true
-		}
-	}
-	return best, found, nil
-}
-
-func adjustComparedScores(scoreW, scoreL domain.Score) (domain.Score, domain.Score) {
-	return min(scoreW+1, domain.MaxScore), max(scoreL-1, domain.MinScore)
-}
-
-func absScoreDiff(a, b domain.Score) int {
-	return absInt(int(a) - int(b))
-}
-
-func absInt(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
 }
 
 func text(s string, limit int, emptyErr, longErr error) (string, error) {

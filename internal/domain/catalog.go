@@ -1,10 +1,7 @@
 package domain
 
 import (
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
-	"fmt"
 	"time"
 )
 
@@ -25,7 +22,6 @@ var (
 	ErrInvalidPhoto       = errors.New("некорректное фото")
 	ErrMergeSamePlace     = errors.New("выбери другое заведение для объединения")
 	ErrInvalidReport      = errors.New("некорректная причина жалобы")
-	ErrComparisonStale    = errors.New("пара для сравнения устарела")
 	ErrYandexReviewsURL   = errors.New("некорректная ссылка на отзывы Яндекс Карт")
 )
 
@@ -153,13 +149,4 @@ type UserRating struct {
 	City      string
 	Score     Score
 	UpdatedAt time.Time
-}
-
-func ComparisonVersion(a, b UserRating) string {
-	if a.ID > b.ID {
-		a, b = b, a
-	}
-	sum := sha256.Sum256(fmt.Appendf(nil, "%d:%d:%d:%d:%d:%d",
-		a.ID, a.Score, a.UpdatedAt.UnixMicro(), b.ID, b.Score, b.UpdatedAt.UnixMicro()))
-	return base64.RawURLEncoding.EncodeToString(sum[:8])
 }

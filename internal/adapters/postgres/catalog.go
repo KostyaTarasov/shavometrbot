@@ -973,66 +973,6 @@ func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]dom
 	return out, rows.Err()
 }
 
-func (s *Store) UserPlaceRatings(ctx context.Context, userID int64) ([]domain.UserRating, error) {
-	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, coalesce(p.osm_aliases, '{}'), c.name, pr.score, pr.updated_at
-		FROM place_ratings pr
-		JOIN places p ON p.id = pr.place_id
-		JOIN cities c ON c.id = p.city_id
-		WHERE pr.user_id = $1 AND p.hidden_at IS NULL
-		ORDER BY pr.updated_at DESC, p.id DESC`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("оценки заведений пользователя: %w", err)
-	}
-	defer rows.Close()
-	var out []domain.UserRating
-	for rows.Next() {
-		r := domain.UserRating{Place: true}
-		if err := rows.Scan(&r.ID, &r.Name, &r.Aliases, &r.Context, &r.Score, &r.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("чтение оценки заведения пользователя: %w", err)
-		}
-		out = append(out, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("обход оценок заведений пользователя: %w", err)
-	}
-	return out, nil
-}
-
-func (s *Store) UpdateComparedPlaceScores(ctx context.Context, userID int64, winner, loser domain.UserRating, now time.Time) error {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("начало транзакции сравнения: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, userID); err != nil {
-		return fmt.Errorf("блокировка пользователя при сравнении: %w", err)
-	}
-	locked, err := tx.Exec(ctx, `SELECT id FROM places
-		WHERE id IN ($1, $2) AND hidden_at IS NULL ORDER BY id FOR SHARE`, winner.ID, loser.ID)
-	if err != nil {
-		return fmt.Errorf("блокировка заведений при сравнении: %w", err)
-	}
-	if locked.RowsAffected() != 2 {
-		return domain.ErrComparisonStale
-	}
-	tag, err := tx.Exec(ctx, `UPDATE place_ratings
-		SET score = CASE WHEN place_id = $2 THEN $3::smallint ELSE $6::smallint END, updated_at = $8
-		WHERE user_id = $1 AND (
-			(place_id = $2 AND updated_at = $4) OR (place_id = $5 AND updated_at = $7)
-		)`, userID, winner.ID, winner.Score, winner.UpdatedAt, loser.ID, loser.Score, loser.UpdatedAt, now)
-	if err != nil {
-		return fmt.Errorf("обновление оценок при сравнении: %w", err)
-	}
-	if tag.RowsAffected() != 2 {
-		return domain.ErrComparisonStale
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("фиксация оценок при сравнении: %w", err)
-	}
-	return nil
-}
-
 func (s *Store) UserPlaceScore(ctx context.Context, placeID, userID int64) (domain.Score, error) {
 	return s.userScore(ctx, placeRatings, placeID, userID)
 }
