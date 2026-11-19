@@ -65,7 +65,7 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -116,7 +116,7 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…',
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
@@ -167,7 +167,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…',
     },
   }[lang]
 
@@ -620,6 +620,42 @@
     }
   }
 
+  async function uploadPhoto(target, file) {
+    const form = new FormData()
+    if (target.placeId) form.append('place_id', String(target.placeId))
+    if (target.dishId) form.append('dish_id', String(target.dishId))
+    form.append('photo', file)
+    const endpoint = new URL('./api/photo', location.href)
+    const initData = getInitData()
+    const headers = {}
+    if (initData) {
+      headers['X-Telegram-Init-Data'] = initData
+      const ver = String(telegram()?.version || '').trim()
+      if (ver) headers['X-Telegram-WebApp-Version'] = ver
+    }
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30000)
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        mode: 'same-origin',
+        cache: 'no-store',
+        credentials: 'omit',
+        headers,
+        body: form,
+        signal: controller.signal,
+      })
+      if (!response.ok) {
+        const err = new Error('http_' + response.status)
+        err.status = response.status
+        throw err
+      }
+      return await response.json()
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
   function errorMessage(err, fallback) {
     return ({ 400: text.actionInvalid, 401: text.rateAuth, 404: text.rateMissing, 410: text.expired, 429: text.rateLimit })[err?.status] || fallback
   }
@@ -1058,7 +1094,7 @@
     }
   }
 
-  function renderReviewsBlock({ container, reviews, canRate, hasScore, onSubmit, onDelete }) {
+  function renderReviewsBlock({ container, reviews, canRate, hasScore, onSubmit, onDelete, photoTarget = null, onPhoto }) {
     container.textContent = ''
     const head = document.createElement('div')
     head.className = 'subpanel-head'
@@ -1173,6 +1209,14 @@
           }
           meta.append(author, right)
           li.append(meta)
+          if (rv.photo_file_id) {
+            const img = document.createElement('img')
+            img.className = 'review-photo'
+            img.src = './api/photo?file_id=' + encodeURIComponent(rv.photo_file_id)
+            img.alt = ''
+            img.loading = 'lazy'
+            li.append(img)
+          }
           if (rv.text) {
             const body = document.createElement('p')
             body.className = 'review-text'
@@ -1198,6 +1242,36 @@
       hint.textContent = text.reviewNeedScore
       container.append(hint)
       return
+    }
+
+    if (canRate && hasScore && photoTarget) {
+      const photoWrap = document.createElement('div')
+      photoWrap.className = 'photo-upload'
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'chip-action review-photo-btn'
+      btn.textContent = text.addPhoto
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = 'image/jpeg,image/png,image/webp'
+      input.hidden = true
+      input.addEventListener('change', async () => {
+        const file = input.files && input.files[0]
+        if (!file) return
+        btn.disabled = true
+        btn.textContent = text.photoUploading
+        try {
+          const resp = await uploadPhoto(photoTarget, file)
+          if (Array.isArray(resp?.reviews) && onPhoto) onPhoto(resp.reviews)
+        } catch (err) {
+          btn.disabled = false
+          btn.textContent = text.addPhoto
+        }
+        input.value = ''
+      })
+      btn.addEventListener('click', () => input.click())
+      photoWrap.append(btn, input)
+      container.append(photoWrap)
     }
 
     const myReview = list.find(rv => rv.mine)
@@ -1457,6 +1531,11 @@
       reviews: dish.reviews,
       canRate,
       hasScore: (dish.my_score || 0) > 0,
+      photoTarget: { dishId: dish.id },
+      onPhoto: reviews => {
+        dish.reviews = reviews
+        renderDishes()
+      },
       onSubmit: async reviewText => {
         const resp = await apiRequest('./api/review', {
           method: 'POST',
@@ -1629,6 +1708,11 @@
       reviews: chosenDetail?.reviews || [],
       canRate,
       hasScore: (place.my_score || 0) > 0,
+      photoTarget: { placeId: place.id },
+      onPhoto: reviews => {
+        if (chosenDetail) chosenDetail.reviews = reviews
+        renderSelectedCard()
+      },
       onSubmit: async reviewText => {
         const resp = await apiRequest('./api/review', {
           method: 'POST',
