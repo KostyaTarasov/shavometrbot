@@ -69,7 +69,6 @@ main {
   padding: 0.875rem max(0.875rem, env(safe-area-inset-right)) calc(max(1rem, env(safe-area-inset-bottom)) + var(--kb-offset, 0px)) max(0.875rem, env(safe-area-inset-left));
 }
 h1, h2, h3, p { margin: 0; }
-h1 { font-size: 1.5rem; line-height: 1.18; letter-spacing: -0.02em; margin-bottom: 0.25rem; }
 h2 { font-size: 1.2rem; line-height: 1.25; letter-spacing: -0.015em; }
 header p, .status, .place-address { color: var(--muted); font-size: 0.9rem; }
 .status { margin-top: 0.65rem; }
@@ -96,6 +95,21 @@ button { cursor: pointer; }
   pointer-events: none;
 }
 .stage .map { position: absolute; inset: 0; touch-action: none; }
+  .map-city {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .map-city[hidden] { display: none; }
 .controls-row {
   display: flex;
   align-items: stretch;
@@ -434,19 +448,6 @@ button { cursor: pointer; }
 }
 .arc-tick[data-active="true"] {
   opacity: 0.95;
-}
-.arc-tick-label {
-  font-size: 11px;
-  font-weight: 650;
-  fill: var(--muted);
-  text-anchor: middle;
-  dominant-baseline: central;
-  font-variant-numeric: tabular-nums;
-  transition: fill 120ms ease;
-}
-.arc-tick-label[data-active="true"] {
-  fill: var(--text);
-  font-weight: 750;
 }
 @keyframes arcHintPulse {
   0%, 100% {

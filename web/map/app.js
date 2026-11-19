@@ -23,9 +23,7 @@
       searchPh: 'Поиск', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
       sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По оценкам',
-      onlyConfirmed: 'С шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
-      listWithUnpinned: 'Список заведений ({total} · {unpinned} без метки)',
-      unpinnedSummary: 'ещё {n} без метки — ниже в списке',
+      onlyConfirmed: 'Только с шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
       unpinnedHeading: 'Без точки на карте',
       noPinNote: 'Точка на карте не указана.',
       loading: 'Загружаю…', mapLoading: 'Загружаю карту…',
@@ -76,9 +74,7 @@
       searchPh: 'Search places', searchClear: 'Clear search',
       searchEmpty: 'Nothing found', searchReset: 'Reset search',
       sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By ratings',
-      onlyConfirmed: 'With shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
-      listWithUnpinned: 'List of places ({total} · {unpinned} without a pin)',
-      unpinnedSummary: '{n} more without a pin in the list below',
+      onlyConfirmed: 'Only shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
       unpinnedHeading: 'Not on the map',
       noPinNote: 'No map pin set yet.',
       loading: 'Loading…', mapLoading: 'Loading the map…',
@@ -129,9 +125,7 @@
       searchPh: 'შაურმის ძებნა', searchClear: 'ძებნის გასუფთავება',
       searchEmpty: 'ვერაფერი მოიძებნა', searchReset: 'ძებნის განულება',
       sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებებით',
-      onlyConfirmed: 'შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
-      listWithUnpinned: 'ობიექტების სია ({total} · {unpinned} ნიშნულის გარეშე)',
-      unpinnedSummary: 'კიდევ {n} ნიშნულის გარეშე — ქვემოთ სიაში',
+      onlyConfirmed: 'მხოლოდ შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       unpinnedHeading: 'რუკაზე წერტილის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
       loading: 'იტვირთება…', mapLoading: 'რუკა იტვირთება…',
@@ -343,8 +337,6 @@
 
   document.documentElement.lang = lang
   document.title = singlePlaceID ? text.placeTitle : text.title
-  $('title').textContent = singlePlaceID ? text.placeTitle : text.title
-  $('map').setAttribute('aria-label', text.title)
   $('back-to-overview').textContent = text.backToMap
   $('tab-overview').textContent = text.tabOverview
   $('tab-dishes').textContent = text.tabDishes
@@ -378,7 +370,14 @@
   filter.title = text.onlyConfirmedFull
 
   function syncControlsRow() {
-    if (controlsRow) controlsRow.hidden = searchWrap.hidden && filter.hidden
+    if (controlsRow) controlsRow.hidden = searchWrap.hidden
+  }
+
+  function syncMapCity(value) {
+    const node = $('map-city')
+    if (!node) return
+    node.textContent = value || ''
+    node.hidden = !value
   }
 
   function syncTelegramBackButton() {
@@ -628,7 +627,7 @@
   function createRater({ container, title, savedScore = 0, initialFeedback = null, deletable = true, onSave, onDelete }) {
     container.textContent = ''
     let confirmed = Number.isInteger(savedScore) && savedScore >= 10 && savedScore <= 50 ? savedScore : 0
-    let draft = confirmed || 40
+    let draft = confirmed || 10
     let interacted = confirmed > 0
     let busy = false
     let lastDragHapticAt = 0
@@ -715,17 +714,7 @@
         y2: (ARC_CY - rOut * sin).toFixed(1),
       })
       svg.append(tick)
-      let tickLabel = null
-      if (isMajor) {
-        tickLabel = svgEl('text', {
-          class: 'arc-tick-label',
-          x: (ARC_CX + (ARC_R + 23) * cos).toFixed(1),
-          y: (ARC_CY - (ARC_R + 23) * sin).toFixed(1),
-        })
-        tickLabel.textContent = String(step / 10)
-        svg.append(tickLabel)
-      }
-      ticks.push({ step, tick, tickLabel })
+      ticks.push({ step, tick })
     }
 
     const hintGroup = svgEl('g', { class: 'arc-hint' })
@@ -869,15 +858,13 @@
       const formatted = scoreFmt.format(scoreFloat)
       numberEl.textContent = formatted
 
-      for (const { step, tick, tickLabel } of ticks) {
+      for (const { step, tick } of ticks) {
         if (step <= clamped) {
           tick.dataset.active = 'true'
           tick.style.stroke = scoreColor(step)
-          if (tickLabel) tickLabel.dataset.active = 'true'
         } else {
           delete tick.dataset.active
           tick.style.stroke = ''
-          if (tickLabel) delete tickLabel.dataset.active
         }
       }
 
@@ -1042,6 +1029,7 @@
       try {
         await onDelete()
         confirmed = 0
+        draft = 10
         flash = { msg: text.ratingDeleted, state: 'saved' }
         haptic('notification', 'success')
       } catch (err) {
@@ -1333,6 +1321,11 @@
             search: { dish_id: String(dish.id) },
           })
           dishFeedbackFlash = { dishID: 0, msg: text.dishDeleted, state: 'saved' }
+          if (Array.isArray(chosenDetail?.dishes)) {
+            chosenDetail.dishes = chosenDetail.dishes.filter(item => item.id !== dish.id)
+          }
+          activeDishID = 0
+          renderDishes()
           await refreshPlaceDetail(chosen.id, { preserveDish: 0 })
         } catch (err) {
           delBtn.disabled = false
@@ -1793,10 +1786,7 @@
   }
 
   function listTitle(pinnedCount, unpinnedCount) {
-    const total = pinnedCount + unpinnedCount
-    return pinnedCount && unpinnedCount
-      ? text.listWithUnpinned.replace('{total}', countFmt.format(total)).replace('{unpinned}', countFmt.format(unpinnedCount))
-      : text.list + ' (' + countFmt.format(total) + ')'
+    return text.list + ' (' + countFmt.format(pinnedCount + unpinnedCount) + ')'
   }
 
   function matchesSearch(place) {
@@ -1941,15 +1931,9 @@
   }
 
   function fitNearbyBounds() {
-    if (!map || !isNearbyView || nearbyBoundsFitted || !userCoords || !mapBoundPlaces.length) return
-    if (!mapBoundPlaces.some(place => distanceMetres(userCoords.latitude, userCoords.longitude, place.lat, place.lon) <= 100000)) return
-    const bounds = new window.maplibregl.LngLatBounds()
-    for (const place of mapBoundPlaces) {
-      bounds.extend([place.lon, place.lat])
-    }
-    bounds.extend([userCoords.longitude, userCoords.latitude])
+    if (!map || !isNearbyView || nearbyBoundsFitted || !userCoords) return
     nearbyBoundsFitted = true
-    map.fitBounds(bounds, { padding: 56, maxZoom: 16 })
+    map.jumpTo({ center: [userCoords.longitude, userCoords.latitude], zoom: 14 })
   }
 
   async function loadMap(places) {
@@ -1985,20 +1969,14 @@
       const bounds = new gl.LngLatBounds()
       const nearbyPlaces = isNearbyView ? places.filter(place => Number.isFinite(place.distance_m)) : []
       const boundPlaces = nearbyPlaces.length ? nearbyPlaces : places
-      mapBoundPlaces = boundPlaces
       nearbyBoundsFitted = false
       for (const place of boundPlaces) {
         bounds.extend([place.lon, place.lat])
       }
-      if (isNearbyView && userCoords && boundPlaces.some(place => distanceMetres(userCoords.latitude, userCoords.longitude, place.lat, place.lon) <= 100000)) {
-        bounds.extend([userCoords.longitude, userCoords.latitude])
-        nearbyBoundsFitted = true
-      }
       map = new gl.Map({
         container: 'map',
         style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'),
-        bounds,
-        fitBoundsOptions: { padding: 56, maxZoom: 16 },
+        ...(isNearbyView && userCoords ? { center: [userCoords.longitude, userCoords.latitude], zoom: 14 } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 16 } }),
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
@@ -2196,6 +2174,7 @@
       if (typeof data.city === 'string' && data.city) {
         $('summary').textContent = data.city
         $('summary').hidden = false
+        syncMapCity(data.city)
       }
       viewMode = 'place'
       chosen = place
@@ -2236,13 +2215,11 @@
       return
     }
     catalogCity = typeof data.city === 'string' ? data.city : ''
-    const summaryParts = []
-    if (typeof data.city === 'string' && data.city) summaryParts.push(data.city)
-    if (pinned.length && unpinned.length) summaryParts.push(text.unpinnedSummary.replace('{n}', countFmt.format(unpinned.length)))
-    if (summaryParts.length) {
-      $('summary').textContent = summaryParts.join(' · ')
+    if (catalogCity) {
+      $('summary').textContent = catalogCity
       $('summary').hidden = false
     }
+    syncMapCity(catalogCity)
     pinnedPlaces = pinned
     unpinnedPlaces = unpinned
     placeRefs.clear()
@@ -2329,6 +2306,7 @@
   function setupKeyboardViewport() {
     let focusScrollTimer = 0
     let kbClearTimer = 0
+    let scrollForm = null
     const isTextField = el => Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))
     const updateOffset = () => {
       const vv = window.visualViewport
@@ -2336,8 +2314,26 @@
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
       document.documentElement.style.setProperty('--kb-offset', (kb > 100 ? kb : 0) + 'px')
     }
+    const scheduleFocusScroll = () => {
+      clearTimeout(focusScrollTimer)
+      focusScrollTimer = setTimeout(() => {
+        focusScrollTimer = 0
+        updateOffset()
+        const scope = scrollForm
+        if (!scope) return
+        const rect = scope.getBoundingClientRect?.()
+        if (!rect) return
+        const visibleHeight = window.visualViewport?.height || window.innerHeight
+        const bottomLimit = visibleHeight - 24
+        const delta = rect.bottom > bottomLimit ? Math.min(rect.bottom - bottomLimit, rect.top - 16) : 0
+        if (delta > 0) window.scrollBy?.({ top: delta, behavior: 'smooth' })
+      }, 140)
+    }
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', updateOffset)
+      window.visualViewport.addEventListener('resize', () => {
+        updateOffset()
+        if (scrollForm && isTextField(document.activeElement)) scheduleFocusScroll()
+      })
       window.visualViewport.addEventListener('scroll', updateOffset)
     }
     document.addEventListener('focusin', event => {
@@ -2346,25 +2342,15 @@
       const target = event.target
       if (!isTextField(target)) return
       const form = target.closest?.('.inline-form, .review-form')
-      if (!form) return
-      clearTimeout(focusScrollTimer)
-      focusScrollTimer = setTimeout(() => {
-        focusScrollTimer = 0
-        updateOffset()
-        const rect = form.getBoundingClientRect?.()
-        if (!rect) return
-        const visibleHeight = window.visualViewport?.height || window.innerHeight
-        if (rect.bottom > visibleHeight - 20) {
-          const delta = Math.min(rect.top - 16, rect.bottom - visibleHeight + 24)
-          if (delta > 0) window.scrollBy?.({ top: delta, behavior: 'smooth' })
-        }
-      }, 140)
+      scrollForm = form || target
+      scheduleFocusScroll()
     })
     document.addEventListener('focusout', () => {
       clearTimeout(kbClearTimer)
       kbClearTimer = setTimeout(() => {
         kbClearTimer = 0
         if (!isTextField(document.activeElement)) {
+          scrollForm = null
           document.documentElement.style.setProperty('--kb-offset', '0px')
         }
       }, 50)
