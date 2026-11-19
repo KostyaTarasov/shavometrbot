@@ -1973,7 +1973,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	panelPlaceCall := calls[len(calls)-1]
 	panelPlaceMarkup := fmt.Sprint(panelPlaceCall.body["reply_markup"])
 	if panelPlaceCall.method != "sendMessage" || !strings.Contains(panelPlaceMarkup, `lang=ru\u0026place=5`) ||
-		!strings.Contains(panelPlaceMarkup, "morep:5") || strings.Contains(panelPlaceMarkup, "spc:") || strings.Contains(panelPlaceMarkup, "sv:5") {
+		strings.Contains(panelPlaceMarkup, "morep:5") || !strings.Contains(panelPlaceMarkup, "spc:") || !strings.Contains(panelPlaceMarkup, "sv:5") {
 		t.Fatalf("карточка заведения на старом клиенте при включённой панели должна вести в панель: %+v", panelPlaceCall)
 	}
 
@@ -1984,8 +1984,8 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	panelDishCall := calls[len(calls)-1]
 	panelDishMarkup := fmt.Sprint(panelDishCall.body["reply_markup"])
 	if panelDishCall.method != "sendMessage" || !strings.Contains(panelDishMarkup, `dish=9\u0026lang=ru\u0026place=5`) ||
-		!strings.Contains(panelDishMarkup, "mored:9") || !strings.Contains(panelDishMarkup, `"callback_data":"p:5"`) ||
-		strings.Contains(panelDishMarkup, "sdc:") {
+		strings.Contains(panelDishMarkup, "mored:9") || !strings.Contains(panelDishMarkup, `"callback_data":"p:5"`) ||
+		!strings.Contains(panelDishMarkup, "sdc:") {
 		t.Fatalf("карточка блюда на старом клиенте при включённой панели должна вести в панель: %+v", panelDishCall)
 	}
 
@@ -2518,12 +2518,12 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 
 func TestHandlerDeleteOwnRating(t *testing.T) {
 	tests := []struct {
-		name                string
-		card, more, ask, ok string
-		review              string
+		name          string
+		card, ask, ok string
+		review        string
 	}{
-		{name: "заведение", card: "p:5", more: "morep:5", ask: "xpask:5", ok: "xp:5", review: "rvp:5"},
-		{name: "блюдо", card: "d:7", more: "mored:7", ask: "xdask:7", ok: "xd:7", review: "rvd:7"},
+		{name: "заведение", card: "p:5", ask: "xpask:5", ok: "xp:5", review: "rvp:5"},
+		{name: "блюдо", card: "d:7", ask: "xdask:7", ok: "xd:7", review: "rvd:7"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2543,11 +2543,8 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 				})
 				return fmt.Sprintf("%+v", fb.listCalls()[before:])
 			}
-			if card := press(tt.card); !strings.Contains(card, tt.more) || strings.Contains(card, tt.ask) {
-				t.Fatalf("карточка должна открывать действия по кнопке «Ещё»: %s", card)
-			}
-			if actions := press(tt.more); !strings.Contains(actions, tt.ask) || !strings.Contains(actions, tt.review) {
-				t.Fatalf("в действиях со своей оценкой нет кнопок отзыва и удаления: %s", actions)
+			if card := press(tt.card); !strings.Contains(card, tt.ask) || !strings.Contains(card, tt.review) {
+				t.Fatalf("в карточке нет кнопок отзыва и удаления: %s", card)
 			}
 			if press(tt.review); users.dialog.Step == "" {
 				t.Fatal("кнопка отзыва не открыла шаг отзыва")
@@ -2563,8 +2560,8 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 			if len(cat.placeScores)+len(cat.dishScores) != 1 || !strings.Contains(after, deleted) || !strings.Contains(after, "Шаурма №1") || strings.Contains(after, tt.ask) {
 				t.Fatalf("оценка не удалена, нет подтверждения с карточкой или кнопка осталась: %s", after)
 			}
-			if actions := press(tt.more); strings.Contains(actions, tt.ask) || strings.Contains(actions, tt.review) {
-				t.Fatalf("после удаления оценки кнопки отзыва и удаления пропадают: %s", actions)
+			if card := press(tt.card); strings.Contains(card, tt.ask) || strings.Contains(card, tt.review) {
+				t.Fatalf("после удаления оценки кнопки отзыва и удаления пропадают: %s", card)
 			}
 			if users.dialog.Step != "" {
 				t.Fatalf("шаг отзыва не сброшен после удаления оценки: %+v", users.dialog)

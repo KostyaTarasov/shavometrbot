@@ -622,27 +622,11 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 			return
 		}
 		h.send(ctx, b, userID, yandexReviewsEditView(lang, place))
-	case "morep":
-		place, _, err := h.catalog.Place(ctx, id)
-		if err != nil {
-			h.fail(ctx, b, userID, lang, err)
-			return
-		}
-		score := h.userTargetScore(ctx, userID, true, place.ID)
-		h.send(ctx, b, userID, placeActionsView(lang, h.username, place, score))
 	case "pd":
 		page, _ := strconv.Atoi(extra)
 		h.showPlaceDishes(ctx, b, userID, lang, id, page)
 	case "d":
 		h.showDish(ctx, b, userID, lang, id)
-	case "mored":
-		dish, err := h.catalog.Dish(ctx, id)
-		if err != nil {
-			h.fail(ctx, b, userID, lang, err)
-			return
-		}
-		score := h.userTargetScore(ctx, userID, false, dish.ID)
-		h.send(ctx, b, userID, dishActionsView(lang, h.username, dish, score))
 	case "ap", "ah":
 		h.startPlace(ctx, b, userID, lang)
 	case "apf":
@@ -1928,8 +1912,8 @@ func (h *Handler) inlineCardView(ctx context.Context, userID int64, lang domain.
 		}
 		saved, _ := h.catalog.IsPlaceSaved(ctx, userID, place.ID)
 		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
-		v := placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), true)
-		usePanelCard(&v, lang, h.panelPlaceURL(lang, place.ID, 0), "morep:"+strconv.FormatInt(place.ID, 10), "")
+		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), true)
+		usePanelCard(&v, lang, h.panelPlaceURL(lang, place.ID, 0))
 		return v, true
 	}
 	dish, err := h.catalog.Dish(ctx, id)
@@ -1937,8 +1921,8 @@ func (h *Handler) inlineCardView(ctx context.Context, userID int64, lang domain.
 		return view{}, false
 	}
 	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
-	v := dishView(lang, dish, myScore, h.users.IsAdmin(userID), true)
-	usePanelCard(&v, lang, h.panelPlaceURL(lang, dish.PlaceID, dish.ID), "mored:"+strconv.FormatInt(dish.ID, 10), "p:"+strconv.FormatInt(dish.PlaceID, 10))
+	v := dishView(lang, h.username, dish, myScore, h.users.IsAdmin(userID), true)
+	usePanelCard(&v, lang, h.panelPlaceURL(lang, dish.PlaceID, dish.ID))
 	return v, true
 }
 
@@ -2014,9 +1998,9 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", place.ID)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "place", false)
 	inlineStars := h.inlineCardStars(ctx, userID)
-	v := placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), inlineStars)
+	v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), inlineStars)
 	if inlineStars {
-		usePanelCard(&v, lang, h.panelPlaceURL(lang, place.ID, 0), "morep:"+strconv.FormatInt(place.ID, 10), "")
+		usePanelCard(&v, lang, h.panelPlaceURL(lang, place.ID, 0))
 	}
 	h.send(ctx, b, userID, v)
 	return nil
@@ -2228,7 +2212,7 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", place.ID, "saved", saved)
 	if q.Message.Message != nil {
 		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
-		v := placeView(lang, place, dishes, myScore, saved, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID))
+		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID))
 		if _, eErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
 			ChatID:      q.Message.Message.Chat.ID,
 			MessageID:   q.Message.Message.ID,
@@ -2254,9 +2238,9 @@ func (h *Handler) showDishErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.logger.InfoContext(ctx, "загружена карточка блюда", "event", "dish_card_loaded", "user_id", userID, "dish_id", id)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "dish", false)
 	inlineStars := h.inlineCardStars(ctx, userID)
-	v := dishView(lang, dish, myScore, h.users.IsAdmin(userID), inlineStars)
+	v := dishView(lang, h.username, dish, myScore, h.users.IsAdmin(userID), inlineStars)
 	if inlineStars {
-		usePanelCard(&v, lang, h.panelPlaceURL(lang, dish.PlaceID, dish.ID), "mored:"+strconv.FormatInt(dish.ID, 10), "p:"+strconv.FormatInt(dish.PlaceID, 10))
+		usePanelCard(&v, lang, h.panelPlaceURL(lang, dish.PlaceID, dish.ID))
 	}
 	h.send(ctx, b, userID, v)
 	return nil

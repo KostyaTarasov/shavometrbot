@@ -46,7 +46,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 		savedPlacesView(lang, items).text,
 		searchViews(lang, p.Name, items, nil)[0].text,
 		inlinePlaceResult(lang, "shavometrbot", p).Description,
-		placeView(lang, p, nil, 0, false, false, false).text,
+		placeView(lang, "shavometrbot", p, nil, 0, false, false, false).text,
 		cityListWidget(lang, domain.City{ID: 1}, items, 1).list.caption(list),
 	} {
 		if !strings.Contains(got, warning) {
@@ -57,7 +57,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 	ratedAt := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	p.FirstRatedAt = &ratedAt
 	p.Rating = domain.Rating{Score: 40, Count: 1}
-	card := placeView(lang, p, nil, 0, false, false, false).text
+	card := placeView(lang, "shavometrbot", p, nil, 0, false, false, false).text
 	if !strings.Contains(card, "Первая оценка: 14.11.2026") || strings.Contains(card, warning) {
 		t.Errorf("карточка после первой оценки: %q", card)
 	}
@@ -74,7 +74,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 
 func TestPlaceViewEscapesUserText(t *testing.T) {
 	ratedAt := time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
-	v := placeView(domain.LangRU, domain.Place{
+	v := placeView(domain.LangRU, "shavometrbot", domain.Place{
 		ID:          1,
 		CityName:    "Москва",
 		Name:        "<b>Ашот</b> & Co",
@@ -90,10 +90,12 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		t.Errorf("нет рейтинга или свежести: %s", v.text)
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 3 || len(rows[0]) != 1 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" || rows[1][1].CallbackData != "ad:1" || rows[2][0].CallbackData != "morep:1" {
+	if len(rows) != 4 || len(rows[0]) != 1 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" ||
+		rows[1][1].CallbackData != "ad:1" || rows[2][0].Text != tr(domain.LangRU).btnGoogleReviews ||
+		rows[3][1].CallbackData != "fgp:1" {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
 	}
-	adminView := placeView(domain.LangRU, domain.Place{
+	adminView := placeView(domain.LangRU, "shavometrbot", domain.Place{
 		ID:       1,
 		CityName: "Москва",
 		Name:     "Шаурма",
@@ -107,16 +109,17 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 	if len(adminRows[0]) != 1 || adminRows[0][0].Text != tr(domain.LangRU).btnChangeRating {
 		t.Fatalf("ожидалась кнопка изменения оценки: %+v", adminRows[0])
 	}
-	if adminView.photo != "ph1" || len(adminRows) != 5 || len(adminRows[2]) != 1 || adminRows[2][0].CallbackData != "loc:1" ||
+	if adminView.photo != "ph1" || len(adminRows) != 7 || len(adminRows[2]) != 1 || adminRows[2][0].CallbackData != "loc:1" ||
 		adminRows[1][0].Text != tr(domain.LangRU).btnSavedPlace ||
-		len(adminRows[4]) != 1 || adminRows[4][0].CallbackData != "modp:1" {
+		adminRows[3][0].CallbackData != "rvp:1" || adminRows[3][1].CallbackData != "xpask:1" ||
+		len(adminRows[6]) != 1 || adminRows[6][0].CallbackData != "modp:1" {
 		t.Fatalf("нет обложки фото, закладки, карты или модерации для администратора: photo=%q rows=%+v", adminView.photo, adminRows)
 	}
 }
 
 func TestPlaceViewPhotoCaptionShrinksReviewsNotDishes(t *testing.T) {
 	longReview := strings.Repeat("очень вкусная шаурма ", 15)
-	v := placeView(domain.LangRU, domain.Place{
+	v := placeView(domain.LangRU, "shavometrbot", domain.Place{
 		ID:       1,
 		CityName: "Тбилиси",
 		Name:     "Шаурма №1",
@@ -368,12 +371,12 @@ func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
 			{UserID: 12, Author: "Костя", Score: 39, Text: "Средне", PhotoFileID: "meh_photo"},
 		},
 	}
-	lowScoreCard := placeView(domain.LangRU, place, nil, 0, false, true, false)
+	lowScoreCard := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, true, false)
 	if lowScoreCard.photo != "" {
 		t.Fatalf("фото с оценкой ниже 4.0 не должно становиться обложкой карточки: %q", lowScoreCard.photo)
 	}
 	rows := lowScoreCard.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows) != 5 || rows[3][0].CallbackData != "php:3" || rows[4][0].CallbackData != "modp:3" {
+	if len(rows) != 6 || rows[4][0].CallbackData != "php:3" || rows[5][0].CallbackData != "modp:3" {
 		t.Fatalf("ожидались кнопки просмотра фото и открытия меню модерации: %+v", rows)
 	}
 	mod := placeModerationView(domain.LangRU, place)
@@ -488,17 +491,18 @@ func hasCallbackButton(markup any, want string) bool {
 
 func TestPlaceReminderViews(t *testing.T) {
 	place := domain.Place{ID: 14, Name: "<Шаурма>", CityName: "Тбилиси"}
-	unrated := placeActionsView(domain.LangRU, "shavometrbot", place, 0)
-	if !hasCallbackButton(unrated.markup, "rm:14") {
-		t.Fatalf("в карточке без своей оценки нет кнопки напоминания: %+v", unrated.markup)
+	unrated := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, false, false)
+	if hasCallbackButton(unrated.markup, "rm:14") || hasCallbackButton(unrated.markup, "xpask:14") {
+		t.Fatalf("в карточке без своей оценки нет напоминания и удаления: %+v", unrated.markup)
 	}
-	rated := placeActionsView(domain.LangRU, "shavometrbot", place, 45)
-	if rows := unrated.markup.(*models.InlineKeyboardMarkup).InlineKeyboard; rows[1][0].URL != googleMapsURLForPlace(place) ||
-		!strings.Contains(rows[2][0].URL, "start%3Dp_14") || rows[2][1].CallbackData != "fgp:14" {
-		t.Fatalf("дополнительные действия потеряли внешние отзывы, ссылку или жалобу: %+v", rows)
+	rows := unrated.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if rows[2][0].URL != googleMapsURLForPlace(place) ||
+		!strings.Contains(rows[3][0].URL, "start%3Dp_14") || rows[3][1].CallbackData != "fgp:14" {
+		t.Fatalf("карточка потеряла внешние отзывы, ссылку или жалобу: %+v", rows)
 	}
-	if hasCallbackButton(rated.markup, "rm:14") {
-		t.Fatalf("в карточке со своей оценкой не должно быть кнопки напоминания: %+v", rated.markup)
+	rated := placeView(domain.LangRU, "shavometrbot", place, nil, 45, false, false, false)
+	if !hasCallbackButton(rated.markup, "xpask:14") || !hasCallbackButton(rated.markup, "rvp:14") {
+		t.Fatalf("в карточке со своей оценкой нет удаления и отзыва: %+v", rated.markup)
 	}
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
 		dayView := reminderSetView(lang, place, false)
@@ -598,7 +602,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		t.Fatalf("неожиданная строка бейджей профиля: %s", full.text)
 	}
 
-	card := placeView(domain.LangRU, domain.Place{
+	card := placeView(domain.LangRU, "shavometrbot", domain.Place{
 		ID:            1,
 		CityName:      "Тбилиси",
 		Name:          "Шаурма №1",
@@ -789,24 +793,36 @@ func TestCommandHelpUsesGELanguageLabel(t *testing.T) {
 
 func TestPlaceActionsYandexLinkFallsBackToSearch(t *testing.T) {
 	place := domain.Place{ID: 1, Name: "Шаурма", Address: "ул. Абая, 1", CityName: "Тбилиси"}
-	rows := placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows[1]) != 2 || rows[1][1].Text != tr(domain.LangRU).btnYandexReviews || !strings.HasPrefix(rows[1][1].URL, yandexMapsSearchURL) || !strings.Contains(rows[1][1].URL, url.QueryEscape("ул. Абая, 1")) {
-		t.Fatalf("без точки ожидался поиск с адресом в Яндекс Картах: %v", rows[1])
+	yandex := func() models.InlineKeyboardButton {
+		rows := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, false, false).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+		for _, row := range rows {
+			for _, btn := range row {
+				if btn.Text == tr(domain.LangRU).btnYandexReviews {
+					return btn
+				}
+			}
+		}
+		t.Fatal("в карточке нет кнопки Яндекс Карт")
+		return models.InlineKeyboardButton{}
+	}
+	btn := yandex()
+	if !strings.HasPrefix(btn.URL, yandexMapsSearchURL) || !strings.Contains(btn.URL, url.QueryEscape("ул. Абая, 1")) {
+		t.Fatalf("без точки ожидался поиск с адресом в Яндекс Картах: %v", btn)
 	}
 	place.Point = &domain.Point{Lat: 41.716, Lon: 44.796}
-	rows = placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	parsed, err := url.Parse(rows[1][1].URL)
+	btn = yandex()
+	parsed, err := url.Parse(btn.URL)
 	if err != nil {
 		t.Fatalf("некорректный URL Яндекс Карт: %v", err)
 	}
 	q := parsed.Query()
 	if q.Get("ll") != "44.796,41.716" || q.Get("z") != "17" || q.Get("whatshere[point]") != "44.796,41.716" || q.Get("whatshere[zoom]") != "17" || q.Get("text") != "" {
-		t.Fatalf("с точкой ожидались lon,lat в ll и whatshere[point] с z=17 без text: url=%q query=%v", rows[1][1].URL, q)
+		t.Fatalf("с точкой ожидались lon,lat в ll и whatshere[point] с z=17 без text: url=%q query=%v", btn.URL, q)
 	}
 	place.YandexReviewsURL = "https://yandex.ru/maps/org/shawarma/123456789/reviews/"
-	rows = placeActionsView(domain.LangRU, "shavometrbot", place, 0).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if len(rows[1]) != 2 || rows[1][1].URL != place.YandexReviewsURL || rows[1][1].Text != tr(domain.LangRU).btnYandexReviews {
-		t.Fatalf("ожидалась сохранённая ссылка Яндекс Карт: %v", rows[1])
+	btn = yandex()
+	if btn.URL != place.YandexReviewsURL || btn.Text != tr(domain.LangRU).btnYandexReviews {
+		t.Fatalf("ожидалась сохранённая ссылка Яндекс Карт: %v", btn)
 	}
 }
 
@@ -923,18 +939,17 @@ func TestPlaceAndDishViewInlineStars(t *testing.T) {
 		inlineStars  bool
 		wantPrimary  int
 		wantSaveText string
-		wantReview   bool
 	}{
 		{name: "виджет без оценки", myScore: 0, saved: false, inlineStars: false, wantSaveText: tRU.btnSavePlace},
 		{name: "виджет с оценкой без сохранения", myScore: 40, saved: false, inlineStars: false, wantSaveText: tRU.btnSaveFavPlace},
 		{name: "без виджета без оценки", myScore: 0, saved: false, inlineStars: true, wantPrimary: 0, wantSaveText: tRU.btnSavePlace},
-		{name: "без виджета с целой оценкой без сохранения", myScore: 40, saved: false, inlineStars: true, wantPrimary: 4, wantSaveText: tRU.btnSaveFavPlace, wantReview: true},
-		{name: "без виджета с оценкой и сохранением", myScore: 40, saved: true, inlineStars: true, wantPrimary: 4, wantSaveText: tRU.btnSavedPlace, wantReview: true},
-		{name: "без виджета с дробной оценкой", myScore: 45, saved: false, inlineStars: true, wantPrimary: 0, wantSaveText: tRU.btnSaveFavPlace, wantReview: true},
+		{name: "без виджета с целой оценкой без сохранения", myScore: 40, saved: false, inlineStars: true, wantPrimary: 4, wantSaveText: tRU.btnSaveFavPlace},
+		{name: "без виджета с оценкой и сохранением", myScore: 40, saved: true, inlineStars: true, wantPrimary: 4, wantSaveText: tRU.btnSavedPlace},
+		{name: "без виджета с дробной оценкой", myScore: 45, saved: false, inlineStars: true, wantPrimary: 0, wantSaveText: tRU.btnSaveFavPlace},
 	}
 	for _, tc := range placeTests {
 		t.Run("place/"+tc.name, func(t *testing.T) {
-			v := placeView(domain.LangRU, place, nil, tc.myScore, tc.saved, false, tc.inlineStars)
+			v := placeView(domain.LangRU, "shavometrbot", place, nil, tc.myScore, tc.saved, false, tc.inlineStars)
 			assertCallbackDataLimit(t, v)
 			rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 			if !tc.inlineStars {
@@ -972,15 +987,24 @@ func TestPlaceAndDishViewInlineStars(t *testing.T) {
 			if rows[1][0].Text != tc.wantSaveText {
 				t.Fatalf("подпись кнопки сохранения = %q, ожидалось %q", rows[1][0].Text, tc.wantSaveText)
 			}
-			if rows[2][0].CallbackData != "loc:5" || rows[3][0].CallbackData != "morep:5" {
-				t.Fatalf("остальные ряды изменились: %+v", rows[2:])
+			if rows[2][0].CallbackData != "loc:5" {
+				t.Fatalf("ряд карты изменился: %+v", rows[2])
 			}
-			if tc.wantReview {
-				if len(rows) < 5 || len(rows[4]) != 1 || rows[4][0].CallbackData != "rvp:5" {
-					t.Fatalf("ожидалась кнопка отзыва rvp:5 после morep: %+v", rows)
+			linksRow := 3
+			if tc.myScore > 0 {
+				if len(rows[3]) != 2 || rows[3][0].CallbackData != "rvp:5" || rows[3][1].CallbackData != "xpask:5" {
+					t.Fatalf("ожидались кнопки отзыва и удаления оценки: %+v", rows[3])
 				}
-			} else if len(rows) > 4 && rows[4][0].CallbackData == "rvp:5" {
-				t.Fatalf("лишняя кнопка отзыва rvp:5: %+v", rows)
+				linksRow = 4
+			}
+			if len(rows[linksRow]) != 2 || rows[linksRow][0].Text != tRU.btnGoogleReviews || rows[linksRow][1].Text != tRU.btnYandexReviews {
+				t.Fatalf("ожидались ссылки на внешние отзывы: %+v", rows[linksRow])
+			}
+			if len(rows[linksRow+1]) != 2 || rows[linksRow+1][0].URL == "" || rows[linksRow+1][1].CallbackData != "fgp:5" {
+				t.Fatalf("ожидались поделиться и жалоба: %+v", rows[linksRow+1])
+			}
+			if len(rows) != linksRow+2 {
+				t.Fatalf("лишние ряды кнопок: %+v", rows)
 			}
 		})
 	}
@@ -990,48 +1014,52 @@ func TestPlaceAndDishViewInlineStars(t *testing.T) {
 		myScore     domain.Score
 		inlineStars bool
 		wantPrimary int
-		wantRow2CBs []string
 	}{
-		{name: "виджет без оценки", myScore: 0, inlineStars: false, wantRow2CBs: []string{"rd:7", "p:5"}},
-		{name: "виджет с оценкой", myScore: 40, inlineStars: false, wantRow2CBs: []string{"rd:7", "p:5"}},
-		{name: "без виджета без оценки", myScore: 0, inlineStars: true, wantPrimary: 0, wantRow2CBs: []string{"p:5"}},
-		{name: "без виджета с целой оценкой", myScore: 50, inlineStars: true, wantPrimary: 5, wantRow2CBs: []string{"rvd:7", "p:5"}},
-		{name: "без виджета с дробной оценкой", myScore: 43, inlineStars: true, wantPrimary: 0, wantRow2CBs: []string{"rvd:7", "p:5"}},
+		{name: "виджет без оценки", myScore: 0, inlineStars: false},
+		{name: "виджет с оценкой", myScore: 40, inlineStars: false},
+		{name: "без виджета без оценки", myScore: 0, inlineStars: true, wantPrimary: 0},
+		{name: "без виджета с целой оценкой", myScore: 50, inlineStars: true, wantPrimary: 5},
+		{name: "без виджета с дробной оценкой", myScore: 43, inlineStars: true, wantPrimary: 0},
 	}
 	for _, tc := range dishTests {
 		t.Run("dish/"+tc.name, func(t *testing.T) {
-			v := dishView(domain.LangRU, dish, tc.myScore, false, tc.inlineStars)
+			v := dishView(domain.LangRU, "shavometrbot", dish, tc.myScore, false, tc.inlineStars)
 			assertCallbackDataLimit(t, v)
 			rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 			if !tc.inlineStars {
-				if len(rows) != 2 || len(rows[0]) != 2 || rows[0][0].CallbackData != "rd:7" || rows[0][0].Style != btnStylePrimary || rows[0][1].CallbackData != "p:5" || rows[1][0].CallbackData != "mored:7" {
+				if len(rows[0]) != 1 || rows[0][0].CallbackData != "rd:7" || rows[0][0].Style != btnStylePrimary {
 					t.Fatalf("неожиданная клавиатура блюда с виджетом: %+v", rows)
 				}
-				return
-			}
-			if len(rows) != 3 || len(rows[0]) != 5 {
-				t.Fatalf("ожидались 5 звёзд и 3 ряда: %+v", rows)
-			}
-			for i, btn := range rows[0] {
-				wantCB := fmt.Sprintf("sdc:7:%d", i+1)
-				wantStyle := ""
-				if i+1 == tc.wantPrimary {
-					wantStyle = btnStylePrimary
+			} else {
+				if len(rows[0]) != 5 {
+					t.Fatalf("ожидалось 5 звёзд: %+v", rows[0])
 				}
-				if btn.Text != wantLabels[i] || btn.CallbackData != wantCB || btn.Style != wantStyle {
-					t.Fatalf("кнопка %d = %+v, ожидалось text=%q cb=%q style=%q", i+1, btn, wantLabels[i], wantCB, wantStyle)
-				}
-			}
-			if len(rows[1]) != len(tc.wantRow2CBs) {
-				t.Fatalf("ряд 2 = %+v, ожидалось %v", rows[1], tc.wantRow2CBs)
-			}
-			for i, wantCB := range tc.wantRow2CBs {
-				if rows[1][i].CallbackData != wantCB {
-					t.Fatalf("ряд 2[%d] = %+v, ожидалось %q", i, rows[1][i], wantCB)
+				for i, btn := range rows[0] {
+					wantCB := fmt.Sprintf("sdc:7:%d", i+1)
+					wantStyle := ""
+					if i+1 == tc.wantPrimary {
+						wantStyle = btnStylePrimary
+					}
+					if btn.Text != wantLabels[i] || btn.CallbackData != wantCB || btn.Style != wantStyle {
+						t.Fatalf("кнопка %d = %+v, ожидалось text=%q cb=%q style=%q", i+1, btn, wantLabels[i], wantCB, wantStyle)
+					}
 				}
 			}
-			if rows[2][0].CallbackData != "mored:7" {
-				t.Fatalf("ожидалась кнопка Ещё в 3 ряду: %+v", rows[2])
+			priceRow := 1
+			if tc.myScore > 0 {
+				if len(rows[1]) != 2 || rows[1][0].CallbackData != "rvd:7" || rows[1][1].CallbackData != "xdask:7" {
+					t.Fatalf("ожидались кнопки отзыва и удаления оценки блюда: %+v", rows[1])
+				}
+				priceRow = 2
+			}
+			if rows[priceRow][0].CallbackData != "up:7" {
+				t.Fatalf("ожидалась кнопка цены: %+v", rows[priceRow])
+			}
+			if len(rows[priceRow+1]) != 2 || rows[priceRow+1][1].CallbackData != "fgd:7" {
+				t.Fatalf("ожидались поделиться и жалоба: %+v", rows[priceRow+1])
+			}
+			if rows[priceRow+2][0].CallbackData != "p:5" || len(rows) != priceRow+3 {
+				t.Fatalf("ожидалась кнопка возврата к заведению: %+v", rows)
 			}
 		})
 	}
@@ -1106,7 +1134,7 @@ func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
 		Point:    &domain.Point{Lat: 41.72, Lon: 44.78},
 	}
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN} {
-		card := placeView(lang, place, nil, 0, false, false, false)
+		card := placeView(lang, "shavometrbot", place, nil, 0, false, false, false)
 		if !strings.Contains(card.text, "ფუდმენი (Foodman)") {
 			t.Fatalf("lang=%s: ожидалась пара в карточке: %s", lang, card.text)
 		}
@@ -1115,7 +1143,7 @@ func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
 			t.Fatalf("lang=%s: ожидалась пара в inline title: %q", lang, inlineItem.Title)
 		}
 	}
-	kaCard := placeView(domain.LangKA, place, nil, 0, false, false, false)
+	kaCard := placeView(domain.LangKA, "shavometrbot", place, nil, 0, false, false, false)
 	if strings.Contains(kaCard.text, "(Foodman)") || !strings.Contains(kaCard.text, "ფუდმენი") {
 		t.Fatalf("lang=ka не должна добавлять латинскую пару: %s", kaCard.text)
 	}
@@ -1156,9 +1184,6 @@ func TestPlaceAddedView(t *testing.T) {
 			}
 			if !slices.Contains(flat, tr(lang).btnRateLater) {
 				t.Fatalf("lang=%s: нет кнопки «Оценить позже»: %q", lang, v.text)
-			}
-			if slices.Contains(flat, tr(lang).btnMore) {
-				t.Fatalf("lang=%s: кнопки «Ещё» быть не должно: %q", lang, v.text)
 			}
 		})
 	}

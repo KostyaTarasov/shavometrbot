@@ -200,7 +200,6 @@ type texts struct {
 	btnMenuMap              string
 	btnWidgets              string
 	btnOpenPanel            string
-	btnMore                 string
 	btnGoogleReviews        string
 	btnYandexReviews        string
 	btnYandexReviewsEdit    string
@@ -471,7 +470,6 @@ var locales = map[domain.Lang]texts{
 		btnMenuMap:             "🔍 Найти шаурму",
 		btnWidgets:             "🧩 Живые карточки",
 		btnOpenPanel:           "🗺 Открыть в панели",
-		btnMore:                "⋯ Ещё",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Яндекс Карты",
 		btnYandexReviewsEdit:   "Ссылка на отзывы Яндекса",
@@ -759,7 +757,6 @@ var locales = map[domain.Lang]texts{
 		btnMenuMap:             "🔍 Find shawarma",
 		btnWidgets:             "🧩 Live cards",
 		btnOpenPanel:           "🗺 Open panel",
-		btnMore:                "⋯ More",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Yandex Maps",
 		btnYandexReviewsEdit:   "Yandex reviews link",
@@ -1047,7 +1044,6 @@ var locales = map[domain.Lang]texts{
 		btnMenuMap:             "🔍 შაურმის ძებნა",
 		btnWidgets:             "🧩 ცოცხალი ბარათები",
 		btnOpenPanel:           "🗺 პანელში გახსნა",
-		btnMore:                "⋯ მეტი",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Yandex Maps",
 		btnYandexReviewsEdit:   "Yandex-ის მიმოხილვების ბმული",

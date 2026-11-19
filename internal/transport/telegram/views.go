@@ -727,7 +727,7 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore domain.Score, saved, admin, inlineStars bool) view {
+func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, myScore domain.Score, saved, admin, inlineStars bool) view {
 	t := tr(lang)
 	where := p.CityName
 	if p.Address != "" {
@@ -763,17 +763,6 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 	if inlineStars {
 		firstRow = starRatingRow("spc", p.ID, myScore)
 	}
-	rows := [][]models.InlineKeyboardButton{
-		firstRow,
-		{{Text: saveLabel, CallbackData: "sv:" + id}},
-	}
-	if p.Point != nil {
-		rows = append(rows, button(t.btnMap, "loc:"+id))
-	}
-	rows = append(rows, button(t.btnMore, "morep:"+id))
-	if inlineStars && myScore > 0 {
-		rows = append(rows, button(t.btnAddReview, "rvp:"+id))
-	}
 	dishesButton := models.InlineKeyboardButton{Text: t.btnAddDish, CallbackData: "ad:" + id}
 	if len(dishes) == 0 {
 		lines = append(lines, t.dishesEmpty)
@@ -784,7 +773,29 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 			lines = append(lines, fmt.Sprintf(dishLine, html.EscapeString(dishLineSummary(lang, d))))
 		}
 	}
-	rows[1] = append(rows[1], dishesButton)
+	rows := [][]models.InlineKeyboardButton{
+		firstRow,
+		{
+			{Text: saveLabel, CallbackData: "sv:" + id},
+			dishesButton,
+		},
+	}
+	if p.Point != nil {
+		rows = append(rows, button(t.btnMap, "loc:"+id))
+	}
+	if myScore > 0 {
+		rows = append(rows, myRatingButtons(lang, "rvp:"+id, "xpask:"+id))
+	}
+	rows = append(rows,
+		[]models.InlineKeyboardButton{
+			{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)},
+			{Text: t.btnYandexReviews, URL: yandexMapsURLForPlace(p)},
+		},
+		[]models.InlineKeyboardButton{
+			shareButton(lang, botUsername, string(domain.DeepLinkPlace), p.ID, placeShareText(lang, p)),
+			{Text: t.btnReport, CallbackData: "fgp:" + id},
+		},
+	)
 	footer := ""
 	if p.OSMID > 0 {
 		footer = osmAttribution
@@ -797,6 +808,14 @@ func placeView(lang domain.Lang, p domain.Place, dishes []domain.Dish, myScore d
 		rows = append(rows, button(t.btnModeration, "modp:"+id))
 	}
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
+}
+
+func placeShareText(lang domain.Lang, p domain.Place) string {
+	displayName := p.DisplayName(lang)
+	if p.Rating.Count > 0 {
+		return fmt.Sprintf(sharePlaceRated, displayName, p.CityName, p.Rating.Score)
+	}
+	return fmt.Sprintf(sharePlaceText, displayName, p.CityName)
 }
 
 func placeAddedView(lang domain.Lang, city, name string, placeID int64, panelURL string) view {
@@ -815,7 +834,7 @@ func placeAddedView(lang domain.Lang, city, name string, placeID int64, panelURL
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func usePanelCard(v *view, lang domain.Lang, panelURL, moreCB, backCB string) {
+func usePanelCard(v *view, lang domain.Lang, panelURL string) {
 	if panelURL == "" {
 		return
 	}
@@ -823,35 +842,10 @@ func usePanelCard(v *view, lang domain.Lang, panelURL, moreCB, backCB string) {
 	rows := [][]models.InlineKeyboardButton{
 		{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}},
 	}
-	secondRow := []models.InlineKeyboardButton{{Text: t.btnMore, CallbackData: moreCB}}
-	if backCB != "" {
-		secondRow = []models.InlineKeyboardButton{
-			{Text: t.btnBack, CallbackData: backCB},
-			{Text: t.btnMore, CallbackData: moreCB},
-		}
-	}
-	rows = append(rows, secondRow)
 	if existing, ok := v.markup.(*models.InlineKeyboardMarkup); ok {
-		for _, row := range existing.InlineKeyboard {
-			if keepPanelCardRow(row) {
-				rows = append(rows, row)
-			}
-		}
+		rows = append(rows, existing.InlineKeyboard...)
 	}
 	v.markup = inline(rows...)
-}
-
-func keepPanelCardRow(row []models.InlineKeyboardButton) bool {
-	if len(row) == 0 {
-		return false
-	}
-	cb := row[0].CallbackData
-	for _, prefix := range []string{"php:", "phd:", "modp:", "hdask:", "hmd:"} {
-		if strings.HasPrefix(cb, prefix) {
-			return true
-		}
-	}
-	return false
 }
 
 func placeModerationView(lang domain.Lang, p domain.Place) view {
@@ -870,35 +864,6 @@ func placeModerationView(lang domain.Lang, p domain.Place) view {
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func placeActionsView(lang domain.Lang, botUsername string, p domain.Place, myScore domain.Score) view {
-	t := tr(lang)
-	id := strconv.FormatInt(p.ID, 10)
-	displayName := p.DisplayName(lang)
-	rows := [][]models.InlineKeyboardButton{button(t.btnRateLater, "rm:"+id)}
-	if myScore > 0 {
-		rows[0] = myRatingButtons(lang, "rvp:"+id, "xpask:"+id)
-	}
-	shareText := fmt.Sprintf(sharePlaceText, displayName, p.CityName)
-	if p.Rating.Count > 0 {
-		shareText = fmt.Sprintf(sharePlaceRated, displayName, p.CityName, p.Rating.Score)
-	}
-	mapLinks := []models.InlineKeyboardButton{
-		{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)},
-		{Text: t.btnYandexReviews, URL: yandexMapsURLForPlace(p)},
-	}
-	return view{
-		text: fmt.Sprintf(placeCardTitle, html.EscapeString(displayName)),
-		markup: inline(append(rows,
-			mapLinks,
-			[]models.InlineKeyboardButton{
-				shareButton(lang, botUsername, string(domain.DeepLinkPlace), p.ID, shareText),
-				{Text: t.btnReport, CallbackData: "fgp:" + id},
-			},
-			button(t.btnBackCard, "p:"+id),
-		)...),
-	}
-}
-
 func yandexReviewsEditView(lang domain.Lang, p domain.Place) view {
 	t := tr(lang)
 	where := p.CityName
@@ -915,7 +880,7 @@ func yandexReviewsEditView(lang domain.Lang, p domain.Place) view {
 	}
 }
 
-func dishView(lang domain.Lang, d domain.Dish, myScore domain.Score, admin, inlineStars bool) view {
+func dishView(lang domain.Lang, botUsername string, d domain.Dish, myScore domain.Score, admin, inlineStars bool) view {
 	t := tr(lang)
 	title := d.Name
 	if d.Price != nil {
@@ -938,30 +903,27 @@ func dishView(lang domain.Lang, d domain.Dish, myScore domain.Score, admin, inli
 	if myScore > 0 {
 		rateLabel = t.wBtnChange
 	}
-	backBtn := models.InlineKeyboardButton{Text: t.btnBack, CallbackData: "p:" + strconv.FormatInt(d.PlaceID, 10)}
 	var rows [][]models.InlineKeyboardButton
 	if inlineStars {
-		secondRow := []models.InlineKeyboardButton{backBtn}
-		if myScore > 0 {
-			secondRow = []models.InlineKeyboardButton{
-				{Text: t.btnAddReview, CallbackData: "rvd:" + id},
-				backBtn,
-			}
-		}
-		rows = [][]models.InlineKeyboardButton{
-			starRatingRow("sdc", d.ID, myScore),
-			secondRow,
-			button(t.btnMore, "mored:"+id),
-		}
+		rows = append(rows, starRatingRow("sdc", d.ID, myScore))
 	} else {
-		rows = [][]models.InlineKeyboardButton{
-			{
-				{Text: rateLabel, CallbackData: "rd:" + id, Style: btnStylePrimary},
-				backBtn,
-			},
-			button(t.btnMore, "mored:"+id),
-		}
+		rows = append(rows, []models.InlineKeyboardButton{{Text: rateLabel, CallbackData: "rd:" + id, Style: btnStylePrimary}})
 	}
+	if myScore > 0 {
+		rows = append(rows, myRatingButtons(lang, "rvd:"+id, "xdask:"+id))
+	}
+	priceLabel := t.btnSetPrice
+	if d.Price != nil {
+		priceLabel = t.btnUpdatePrice
+	}
+	rows = append(rows,
+		button(priceLabel, "up:"+id),
+		[]models.InlineKeyboardButton{
+			shareButton(lang, botUsername, string(domain.DeepLinkDish), d.ID, fmt.Sprintf(shareDishText, dishSummary(d), d.DisplayPlaceName(lang))),
+			{Text: t.btnReport, CallbackData: "fgd:" + id},
+		},
+		button(t.btnBack, "p:"+strconv.FormatInt(d.PlaceID, 10)),
+	)
 	if showPhotoBtn {
 		rows = append(rows, button(t.btnPhoto, "phd:"+id))
 	}
@@ -970,30 +932,6 @@ func dishView(lang domain.Lang, d domain.Dish, myScore domain.Score, admin, inli
 		rows = append(rows, reviewHideButtons(lang, "hmd", id, d.Reviews)...)
 	}
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
-}
-
-func dishActionsView(lang domain.Lang, botUsername string, d domain.Dish, myScore domain.Score) view {
-	t := tr(lang)
-	id := strconv.FormatInt(d.ID, 10)
-	priceLabel := t.btnSetPrice
-	if d.Price != nil {
-		priceLabel = t.btnUpdatePrice
-	}
-	var rows [][]models.InlineKeyboardButton
-	if myScore > 0 {
-		rows = append(rows, myRatingButtons(lang, "rvd:"+id, "xdask:"+id))
-	}
-	return view{
-		text: fmt.Sprintf(dishCardTitle, html.EscapeString(d.Name)),
-		markup: inline(append(rows,
-			button(priceLabel, "up:"+id),
-			[]models.InlineKeyboardButton{
-				shareButton(lang, botUsername, string(domain.DeepLinkDish), d.ID, fmt.Sprintf(shareDishText, dishSummary(d), d.DisplayPlaceName(lang))),
-				{Text: t.btnReport, CallbackData: "fgd:" + id},
-			},
-			button(t.btnBackDishCard, "d:"+id),
-		)...),
-	}
 }
 
 const (
