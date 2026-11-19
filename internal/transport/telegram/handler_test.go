@@ -1065,7 +1065,7 @@ func TestHandlerDuplicateCheckWhenAddingPlace(t *testing.T) {
 	}
 }
 
-func TestCreatePlaceNoWidgetOneMessage(t *testing.T) {
+func TestCreatePlaceInlineCardRestoresMenu(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{
 		lang:   domain.LangRU,
@@ -1083,8 +1083,8 @@ func TestCreatePlaceNoWidgetOneMessage(t *testing.T) {
 			sent = append(sent, c)
 		}
 	}
-	if len(sent) != 1 || sent[0].method != "sendMessage" {
-		t.Fatalf("без виджета должно быть одно текстовое сообщение: %+v", sent)
+	if len(sent) != 2 || sent[0].method != "sendMessage" || sent[1].method != "sendMessage" {
+		t.Fatalf("после карточки должно быть сообщение с меню: %+v", sent)
 	}
 	text, _ := sent[0].body["text"].(string)
 	for _, want := range []string{"Тбилиси", "Шаурма у Гиви", "пока без оценок", "Блюд пока нет", "поставь первую оценку"} {
@@ -1101,6 +1101,13 @@ func TestCreatePlaceNoWidgetOneMessage(t *testing.T) {
 	}
 	if strings.Contains(markup, "Открыть в панели") {
 		t.Fatalf("без карты кнопки «Открыть в панели» не должно быть: %s", markup)
+	}
+	if hint, _ := sent[1].body["text"].(string); hint != tr(domain.LangRU).deepLinkMenuHint {
+		t.Fatalf("второе сообщение должно возвращать меню: %s", hint)
+	}
+	menu, _ := sent[1].body["reply_markup"].(string)
+	if !strings.Contains(menu, tr(domain.LangRU).btnAdd) || !strings.Contains(menu, tr(domain.LangRU).btnProfile) {
+		t.Fatalf("нижняя панель не восстановлена: %s", menu)
 	}
 	if users.dialog.Step != domain.StepNone {
 		t.Fatalf("диалог не сброшен: %+v", users.dialog)
@@ -1140,6 +1147,79 @@ func TestCreatePlaceWithWidgetTwoMessages(t *testing.T) {
 	if users.dialog.Step != domain.StepNone {
 		t.Fatalf("диалог не сброшен: %+v", users.dialog)
 	}
+}
+
+func TestYandexReviewsErrorRestoresMenu(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, admin: true, dialog: domain.Dialog{Step: domain.StepYandexReviews, TargetID: 1}}
+	cat := &stubCatalog{yandexErr: fmt.Errorf("catalog down")}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+		Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &models.User{ID: 10},
+		Text: "https://yandex.ru/maps/org/shawarma/1/reviews/",
+	}})
+
+	if users.dialog.Step != domain.StepNone {
+		t.Fatalf("шаг не сброшен после ошибки: %+v", users.dialog)
+	}
+	msg := tr(domain.LangRU)
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	if last.body["text"] != msg.internalErrorText {
+		t.Fatalf("ожидалась ошибка: %+v", last)
+	}
+	if markup, _ := last.body["reply_markup"].(string); !strings.Contains(markup, msg.btnAdd) {
+		t.Fatalf("нижняя панель не восстановлена после ошибки: %s", markup)
+	}
+}
+
+func TestExpiredPlaceDraftRestoresMenu(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU, dialog: domain.Dialog{
+		Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"},
+		PlaceName: "Шаурма у Гиви", DraftID: "draft1",
+	}}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "q", From: models.User{ID: 10}, Data: "apf:draft2"},
+	})
+
+	if users.dialog.Step != domain.StepNone {
+		t.Fatalf("просроченный черновик оставил шаг: %+v", users.dialog)
+	}
+	msg := tr(domain.LangRU)
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	if last.body["text"] != msg.placeDraftExpiredText {
+		t.Fatalf("ожидалось сообщение о черновике: %+v", last)
+	}
+	if markup, _ := last.body["reply_markup"].(string); !strings.Contains(markup, msg.btnAdd) {
+		t.Fatalf("нижняя панель не восстановлена после просрочки: %s", markup)
+	}
+}
+
+func TestChooseCityAfterResetRestoresMenu(t *testing.T) {
+	fb := newFakeBotServer(t)
+	h := New(&stubUsers{lang: domain.LangRU}, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+		Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &models.User{ID: 10},
+		Text: tr(domain.LangRU).btnChooseCity,
+	}})
+
+	msg := tr(domain.LangRU)
+	for _, call := range fb.listCalls() {
+		if call.body["text"] != msg.chooseCityText {
+			continue
+		}
+		if markup, _ := call.body["reply_markup"].(string); strings.Contains(markup, msg.btnAdd) {
+			return
+		}
+		t.Fatalf("нижняя панель не восстановлена: %s", call.body["reply_markup"])
+	}
+	t.Fatalf("нет сообщения о выборе города: %+v", fb.listCalls())
 }
 
 func TestHandlerPrivacyAndDeleteMe(t *testing.T) {
@@ -2505,7 +2585,7 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 	if users.dialog.Step != domain.StepPlaceWhere || users.dialog.City.ID != 1 {
 		t.Fatalf("бот не подставил сохранённый город: %+v", users.dialog)
 	}
-	if calls := fb.listCalls(); !strings.Contains(fmt.Sprint(calls[len(calls)-1].body["text"]), "Добавляем новое место") {
+	if calls := fb.listCalls(); !strings.Contains(fmt.Sprint(calls[len(calls)-1].body["text"]), "Напишите адрес для добавления") {
 		t.Fatalf("подсказка добавления места должна явно называть добавление: %+v", calls[len(calls)-1])
 	}
 	tap("usec:2")

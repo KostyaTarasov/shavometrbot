@@ -400,9 +400,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.send(ctx, b, userID, v)
 		return
 	case isCitiesButton(text):
-		if d.Step == domain.StepNearby {
-			h.send(ctx, b, userID, view{text: t.chooseCityText, markup: h.userMainMenu(ctx, userID, lang)})
-		}
+		h.send(ctx, b, userID, view{text: t.chooseCityText, markup: h.userMainMenu(ctx, userID, lang)})
 		h.reset(ctx, userID)
 		h.cities(ctx, b, userID, lang)
 		return
@@ -632,7 +630,8 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 	case "apf":
 		d := h.dialog(ctx, userID)
 		if d.Step != domain.StepConfirmPlace || d.PlaceName == "" || d.DraftID == "" || d.DraftID != arg {
-			h.send(ctx, b, userID, view{text: t.placeDraftExpiredText})
+			h.reset(ctx, userID)
+			h.send(ctx, b, userID, view{text: t.placeDraftExpiredText, markup: h.userMainMenu(ctx, userID, lang)})
 			return
 		}
 		h.createPlace(ctx, b, userID, lang, d, d.PlaceName)
@@ -1410,6 +1409,7 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.reset(ctx, userID)
 	if h.inlineCardStars(ctx, userID) {
 		h.send(ctx, b, userID, placeAddedView(lang, d.City.Name, name, id, h.panelPlaceURL(lang, id, 0)))
+		h.send(ctx, b, userID, view{text: tr(lang).deepLinkMenuHint, markup: h.userMainMenu(ctx, userID, lang)})
 	} else {
 		h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: h.userMainMenu(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, id)
@@ -2266,7 +2266,11 @@ func (h *Handler) fail(ctx context.Context, b *bot.Bot, userID int64, lang domai
 	default:
 		h.logger.ErrorContext(ctx, "ошибка обработки", "event", "catalog_failed", "user_id", userID, "error_kind", ErrorKind(err))
 	}
-	h.send(ctx, b, userID, view{text: text})
+	v := view{text: text}
+	if h.dialog(ctx, userID).Step == domain.StepNone {
+		v.markup = h.userMainMenu(ctx, userID, lang)
+	}
+	h.send(ctx, b, userID, v)
 }
 
 func (h *Handler) send(ctx context.Context, b *bot.Bot, chatID int64, v view) {
