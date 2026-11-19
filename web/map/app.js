@@ -65,7 +65,7 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterWant: 'Хочу посетить', filterRated: 'Оценённое', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterWant: 'Хочу посетить', filterRated: 'Оценённое', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено', discoverHint: 'Свайп вправо — нравится, влево — нет. Оценки не меняются.', discoverEmpty: 'Больше нет случайных мест.', discoverRestart: 'Ещё раз', discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '🎲 Случайные места',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -116,7 +116,7 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterWant: 'Want to go', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterWant: 'Want to go', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted', discoverHint: 'Swipe right — like, left — nope. Ratings are not changed.', discoverEmpty: 'No more random places.', discoverRestart: 'Again', discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '🎲 Random places',
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
@@ -167,7 +167,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterWant: 'წასვლა მინდა', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterWant: 'წასვლა მინდა', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა', discoverHint: 'სვაიპი მარჯვნივ — მოსწონს, მარცხნივ — არა. შეფასებები არ იცვლება.', discoverEmpty: 'შემთხვევითი ობიექტები აღარ არის.', discoverRestart: 'ისევ', discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '🎲 შემთხვევითი ობიექტები',
     },
   }[lang]
 
@@ -322,6 +322,11 @@
   let hideUncertain = false
   const viewParam = query.get('view')
   let filterMode = viewParam === 'saved' ? 'saved' : 'all'
+  let discoverPlaces = []
+  let discoverShown = []
+  let discoverIndex = 0
+  let discoverLikes = 0
+  let discoverDislikes = 0
   let searchQuery = ''
   let searchTokens = []
   let searchTimer = 0
@@ -2472,6 +2477,16 @@
     applyFilter()
     searchWrap.hidden = Boolean(singlePlaceID)
     syncControlsRow()
+    const discoverEntry = $('discover-entry')
+    if (discoverEntry && !singlePlaceID) {
+      discoverEntry.textContent = text.discoverEntry
+      discoverEntry.hidden = false
+      discoverEntry.onclick = () => {
+        $('places').hidden = true
+        $('discover-view').hidden = false
+        loadDiscover()
+      }
+    }
     viewMode = 'overview'
     chosen = null
     chosenDetail = null
@@ -2486,6 +2501,220 @@
     }
     setStatus(text.mapLoading)
     loadMap(pinned)
+  }
+
+  async function fetchDiscoverBatch() {
+    const exclude = discoverShown.map(p => p.id).join(',')
+    const search = { limit: '20' }
+    if (exclude) search.exclude = exclude
+    try {
+      const data = await apiRequest('./api/discover', { search })
+      const places = Array.isArray(data?.places) ? data.places : []
+      discoverPlaces = discoverPlaces.concat(places)
+    } catch {}
+  }
+
+  function updateDiscoverCounts() {
+    const node = $('discover-counts')
+    if (!node) return
+    node.textContent = text.discoverCounts.replace('{likes}', String(discoverLikes)).replace('{dislikes}', String(discoverDislikes))
+  }
+
+  function renderDiscoverCard(place, level) {
+    const card = document.createElement('div')
+    card.className = 'discover-card'
+    card.style.zIndex = String(10 - level)
+    const scale = 1 - level * 0.05
+    card.style.transform = 'scale(' + scale + ') translateY(' + (level * 8) + 'px)'
+    const title = document.createElement('h3')
+    title.textContent = placeName(place)
+    const stats = document.createElement('p')
+    stats.className = 'discover-stats'
+    stats.textContent = rating(place) ? '★ ' + scoreFmt.format(rating(place) / 10) : text.unrated
+    const addr = document.createElement('p')
+    addr.className = 'discover-addr'
+    addr.textContent = place.address || ''
+    const likeStamp = document.createElement('span')
+    likeStamp.className = 'discover-stamp discover-stamp-like'
+    likeStamp.textContent = '❤️'
+    const nopeStamp = document.createElement('span')
+    nopeStamp.className = 'discover-stamp discover-stamp-nope'
+    nopeStamp.textContent = '✖️'
+    card.append(title, stats, addr, likeStamp, nopeStamp)
+    return card
+  }
+
+  function renderDiscoverDeck() {
+    const deck = $('discover-deck')
+    if (!deck) return
+    deck.textContent = ''
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (discoverIndex >= discoverPlaces.length) {
+      const empty = document.createElement('p')
+      empty.className = 'muted-note'
+      empty.textContent = text.discoverEmpty
+      deck.append(empty)
+      $('discover-restart').hidden = false
+      return
+    }
+    $('discover-restart').hidden = true
+    const levels = [0, 1, 2]
+    const cards = []
+    for (const level of levels) {
+      const idx = discoverIndex + level
+      if (idx >= discoverPlaces.length) break
+      const card = renderDiscoverCard(discoverPlaces[idx], level)
+      cards.push(card)
+      deck.append(card)
+    }
+    const top = cards[0]
+    if (!top) return
+    attachDiscoverSwipe(top, cards)
+  }
+
+  function attachDiscoverSwipe(card, cards) {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const nextCard = cards[1]
+    let startX = 0
+    let startY = 0
+    let dragging = false
+    let startTime = 0
+    const threshold = () => card.offsetWidth * 0.35
+    const likeStamp = card.querySelector('.discover-stamp-like')
+    const nopeStamp = card.querySelector('.discover-stamp-nope')
+
+    function advance(like) {
+      if (like) discoverLikes++
+      else discoverDislikes++
+      discoverShown.push(discoverPlaces[discoverIndex])
+      discoverIndex++
+      updateDiscoverCounts()
+      haptic('selection')
+      if (telegram()?.HapticFeedback) {
+        try { telegram().HapticFeedback.impactOccurred?.(like ? 'medium' : 'light') } catch {}
+      }
+      const finish = () => {
+        if (discoverIndex >= discoverPlaces.length) {
+          fetchDiscoverBatch().then(renderDiscoverDeck)
+        } else {
+          renderDiscoverDeck()
+        }
+      }
+      if (reduced) {
+        card.style.transition = 'opacity 200ms ease'
+        card.style.opacity = '0'
+        setTimeout(finish, 200)
+        return
+      }
+      const dir = like ? 1 : -1
+      card.style.transition = 'transform 300ms ease, opacity 300ms ease'
+      card.style.transform = 'translateX(' + (dir * 120) + '%) rotate(' + (dir * 30) + 'deg)'
+      card.style.opacity = '0'
+      setTimeout(finish, 300)
+    }
+
+    card.addEventListener('pointerdown', event => {
+      dragging = true
+      startX = event.clientX
+      startY = event.clientY
+      startTime = Date.now()
+      card.setPointerCapture(event.pointerId)
+      card.style.transition = 'none'
+    })
+    card.addEventListener('pointermove', event => {
+      if (!dragging) return
+      const dx = event.clientX - startX
+      const dy = event.clientY - startY
+      const rot = Math.max(-18, Math.min(18, dx / 12))
+      card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg)'
+      const progress = Math.min(1, Math.abs(dx) / threshold())
+      if (likeStamp) likeStamp.style.opacity = dx > 0 ? String(progress) : '0'
+      if (nopeStamp) nopeStamp.style.opacity = dx < 0 ? String(progress) : '0'
+      if (nextCard) {
+        const s = 0.95 + progress * 0.05
+        nextCard.style.transform = 'scale(' + s + ') translateY(' + (8 - progress * 8) + 'px)'
+      }
+    })
+    card.addEventListener('pointerup', event => {
+      if (!dragging) return
+      dragging = false
+      const dx = event.clientX - startX
+      const elapsed = Math.max(1, Date.now() - startTime)
+      const velocity = Math.abs(dx) / elapsed
+      const shouldAdvance = Math.abs(dx) >= threshold() || velocity > 0.5
+      if (shouldAdvance) {
+        discoverAdvance(dx > 0)
+      } else {
+        card.style.transition = 'transform 300ms ease'
+        card.style.transform = 'scale(1) translateY(0)'
+        if (likeStamp) likeStamp.style.opacity = '0'
+        if (nopeStamp) nopeStamp.style.opacity = '0'
+        if (nextCard) nextCard.style.transform = 'scale(0.95) translateY(8px)'
+      }
+    })
+    card.addEventListener('pointercancel', () => {
+      dragging = false
+      card.style.transition = 'transform 300ms ease'
+      card.style.transform = 'scale(1) translateY(0)'
+    })
+  }
+
+  function discoverAdvance(like) {
+    const deck = $('discover-deck')
+    const card = deck?.querySelector('.discover-card')
+    if (!card) return
+    if (like) discoverLikes++
+    else discoverDislikes++
+    if (discoverPlaces[discoverIndex]) discoverShown.push(discoverPlaces[discoverIndex])
+    discoverIndex++
+    updateDiscoverCounts()
+    haptic('selection')
+    if (telegram()?.HapticFeedback) {
+      try { telegram().HapticFeedback.impactOccurred?.(like ? 'medium' : 'light') } catch {}
+    }
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const finish = () => {
+      if (discoverIndex >= discoverPlaces.length) {
+        fetchDiscoverBatch().then(renderDiscoverDeck)
+      } else {
+        renderDiscoverDeck()
+      }
+    }
+    if (reduced) {
+      card.style.transition = 'opacity 200ms ease'
+      card.style.opacity = '0'
+      setTimeout(finish, 200)
+      return
+    }
+    const dir = like ? 1 : -1
+    card.style.transition = 'transform 300ms ease, opacity 300ms ease'
+    card.style.transform = 'translateX(' + (dir * 120) + '%) rotate(' + (dir * 30) + 'deg)'
+    card.style.opacity = '0'
+    setTimeout(finish, 300)
+  }
+
+  async function loadDiscover() {
+    $('discover-hint').textContent = text.discoverHint
+    $('discover-restart').textContent = text.discoverRestart
+    discoverPlaces = []
+    discoverShown = []
+    discoverIndex = 0
+    discoverLikes = 0
+    discoverDislikes = 0
+    updateDiscoverCounts()
+    await fetchDiscoverBatch()
+    renderDiscoverDeck()
+    $('discover-nope').onclick = () => discoverAdvance(false)
+    $('discover-like').onclick = () => discoverAdvance(true)
+    $('discover-restart').onclick = () => {
+      discoverPlaces = []
+      discoverShown = []
+      discoverIndex = 0
+      discoverLikes = 0
+      discoverDislikes = 0
+      updateDiscoverCounts()
+      fetchDiscoverBatch().then(renderDiscoverDeck)
+    }
   }
 
   async function loadPlaces() {
@@ -2602,5 +2831,11 @@
 
   setupKeyboardViewport()
   reportClientVersion()
-  loadPlaces()
+  if (viewParam === 'discover') {
+    $('places').hidden = true
+    $('discover-view').hidden = false
+    loadDiscover()
+  } else {
+    loadPlaces()
+  }
 })()

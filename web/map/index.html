@@ -17,8 +17,19 @@
     </header>
     <p id="status" class="status" role="status"></p>
     <button id="retry-location" class="chip-action status-action" type="button" hidden></button>
+    <section id="discover-view" hidden>
+      <p id="discover-hint" class="muted-note"></p>
+      <div id="discover-deck" class="discover-deck"></div>
+      <div id="discover-actions" class="discover-actions">
+        <button id="discover-nope" class="discover-btn discover-nope" type="button">✖️</button>
+        <button id="discover-like" class="discover-btn discover-like" type="button">❤️</button>
+      </div>
+      <p id="discover-counts" class="muted-note"></p>
+      <button id="discover-restart" class="chip-action" type="button" hidden></button>
+    </section>
     <section id="places" hidden>
       <div id="overview">
+        <button id="discover-entry" class="chip-action discover-entry" type="button" hidden></button>
         <div id="controls-row" class="controls-row" hidden>
           <div id="search-wrap" class="search-wrap">
             <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

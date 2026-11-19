@@ -938,3 +938,15 @@ ul { margin: 0; padding: 0; list-style: none; }
 .filter-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0; }
 .filter-chip-btn { padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer; }
 .filter-chip-btn.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
+
+.discover-deck { position: relative; min-height: 16rem; margin: 1rem 0; }
+.discover-card { position: absolute; inset: 0; margin: auto; width: 100%; max-width: 22rem; padding: 1.2rem; border-radius: 1rem; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 8px 24px #251c2033; touch-action: none; user-select: none; }
+.discover-card h3 { margin: 0 0 0.4rem; }
+.discover-stats { font-weight: 700; }
+.discover-addr { color: var(--muted); font-size: 0.9rem; }
+.discover-stamp { position: absolute; top: 1rem; font-size: 2rem; opacity: 0; pointer-events: none; }
+.discover-stamp-like { right: 1rem; color: #2e7d32; }
+.discover-stamp-nope { left: 1rem; color: #b42318; }
+.discover-actions { display: flex; justify-content: center; gap: 1.5rem; }
+.discover-btn { width: 3.5rem; height: 3.5rem; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); font-size: 1.4rem; cursor: pointer; }
+.discover-entry { margin-bottom: 0.5rem; }
