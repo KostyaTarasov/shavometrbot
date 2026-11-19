@@ -439,6 +439,21 @@ func TestCatalogQueries(t *testing.T) {
 	if newDish, err := s.Dish(ctx, newDishID); err != nil || newDish.PlaceID != near || newDish.Price == nil || *newDish.Price != price {
 		t.Fatalf("блюдо должно появиться в основном заведении с введённой ценой: %+v, %v", newDish, err)
 	}
+	if err := s.DeleteDish(ctx, newDishID, 2); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("удаление чужого блюда: %v", err)
+	}
+	if _, err := s.Dish(ctx, newDishID); err != nil {
+		t.Fatalf("чужое блюдо не должно скрываться: %v", err)
+	}
+	if err := s.DeleteDish(ctx, newDishID, 1); err != nil {
+		t.Fatalf("удаление своего блюда: %v", err)
+	}
+	if _, err := s.Dish(ctx, newDishID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("удалённое блюдо доступно: %v", err)
+	}
+	if left, err := s.Dishes(ctx, near, prior); err != nil || slices.ContainsFunc(left, func(d domain.Dish) bool { return d.ID == newDishID }) {
+		t.Fatalf("удалённое блюдо осталось в списке: %+v, %v", left, err)
+	}
 	if err := s.HideDish(ctx, dupDishNew, now); err != nil {
 		t.Fatal(err)
 	}

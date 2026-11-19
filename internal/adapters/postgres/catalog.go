@@ -795,7 +795,7 @@ func (s *Store) DeleteDishRating(ctx context.Context, dishID, userID int64) erro
 	return s.deleteRating(ctx, dishRatings, dishID, userID)
 }
 
-func (s *Store) DeleteDish(ctx context.Context, userID, dishID int64) error {
+func (s *Store) DeleteDish(ctx context.Context, dishID, userID int64) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE dishes SET hidden_at = $2 WHERE id = $1 AND created_by = $3 AND hidden_at IS NULL`, dishID, time.Now(), userID)
 	return affected(tag, err)
 }

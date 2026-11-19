@@ -650,6 +650,22 @@ func TestPlaceDetailAndPanelActions(t *testing.T) {
 	if delRec.Code != http.StatusOK || cat.deletedDish != 5 {
 		t.Fatalf("удаление оценки блюда: code=%d dish=%d body=%s", delRec.Code, cat.deletedDish, delRec.Body)
 	}
+	for _, path := range []string{"/api/dish", "/api/dish?dish_id=0", "/api/dish?dish_id=abc"} {
+		badReq := httptest.NewRequest("DELETE", path, nil)
+		badReq.Header.Set("X-Telegram-Init-Data", valid)
+		badRec := httptest.NewRecorder()
+		handler.ServeHTTP(badRec, badReq)
+		if badRec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: ожидался 400, получено %d", path, badRec.Code)
+		}
+	}
+	dishDelReq := httptest.NewRequest("DELETE", "/api/dish?dish_id=6", nil)
+	dishDelReq.Header.Set("X-Telegram-Init-Data", valid)
+	dishDelRec := httptest.NewRecorder()
+	handler.ServeHTTP(dishDelRec, dishDelReq)
+	if dishDelRec.Code != http.StatusOK || cat.deletedDish != 6 || cat.deletedUserID != 42 {
+		t.Fatalf("удаление блюда: code=%d dish=%d user=%d body=%s", dishDelRec.Code, cat.deletedDish, cat.deletedUserID, dishDelRec.Body)
+	}
 	if rec := post("/api/place/save", `{"place_id":10}`); rec.Code != http.StatusOK || cat.saved {
 		t.Fatalf("переключение закладки: code=%d saved=%v body=%s", rec.Code, cat.saved, rec.Body)
 	}
