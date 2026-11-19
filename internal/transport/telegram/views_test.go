@@ -211,8 +211,14 @@ func TestLangViewAndMenu(t *testing.T) {
 		t.Fatalf("ожидалась пометка профиля в выборе языка: %+v", pRows)
 	}
 	menu := mainMenu(domain.LangEN)
+	msg := tr(domain.LangEN)
 	pmenu := profileView(domain.LangEN, domain.AuthorProfile{}, false).markup.(*models.ReplyKeyboardMarkup)
-	if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 1 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation || !isProfileButton(menu.Keyboard[1][1].Text) || len(pmenu.Keyboard) != 2 || !isLangButton(pmenu.Keyboard[0][1].Text) || menu.InputFieldPlaceholder == "" {
+	// New layout: 3 rows with nearby (Nearby|), 2 rows without nearby
+	// Row 1: Nearby, Row 2: Add+Profile, Row 3: RandomPlace+Saved
+	if len(menu.Keyboard) != 3 || len(menu.Keyboard[0]) != 1 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation ||
+		len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAdd || menu.Keyboard[1][1].Text != msg.btnProfile ||
+		len(menu.Keyboard[2]) != 2 || menu.Keyboard[2][0].Text != msg.btnRandomPlace || menu.Keyboard[2][1].Text != msg.btnSaved ||
+		!menu.ResizeKeyboard || !menu.IsPersistent || menu.InputFieldPlaceholder == "" {
 		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v / %+v", menu, pmenu)
 	}
 }
@@ -221,16 +227,18 @@ func TestMainMenuFor(t *testing.T) {
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
 		msg := tr(lang)
 		withNearby := mainMenuFor(lang, true)
-		if len(withNearby.Keyboard) != 2 || len(withNearby.Keyboard[0]) != 1 ||
+		if len(withNearby.Keyboard) != 3 || len(withNearby.Keyboard[0]) != 1 ||
 			withNearby.Keyboard[0][0].Text != msg.btnNearby || !withNearby.Keyboard[0][0].RequestLocation ||
-			len(withNearby.Keyboard[1]) != 3 || withNearby.Keyboard[1][0].Text != msg.btnAdd || withNearby.Keyboard[1][1].Text != msg.btnProfile || withNearby.Keyboard[1][2].Text != msg.btnRandomPlace ||
+			len(withNearby.Keyboard[1]) != 2 || withNearby.Keyboard[1][0].Text != msg.btnAdd || withNearby.Keyboard[1][1].Text != msg.btnProfile ||
+			len(withNearby.Keyboard[2]) != 2 || withNearby.Keyboard[2][0].Text != msg.btnRandomPlace || withNearby.Keyboard[2][1].Text != msg.btnSaved ||
 			!withNearby.ResizeKeyboard || !withNearby.IsPersistent || withNearby.InputFieldPlaceholder == "" {
 			t.Fatalf("%s: неожиданное меню с кнопкой рядом: %+v", lang, withNearby)
 		}
 
 		withoutNearby := mainMenuFor(lang, false)
-		if len(withoutNearby.Keyboard) != 1 || len(withoutNearby.Keyboard[0]) != 3 ||
-			withoutNearby.Keyboard[0][0].Text != msg.btnAdd || withoutNearby.Keyboard[0][1].Text != msg.btnProfile || withoutNearby.Keyboard[0][2].Text != msg.btnRandomPlace ||
+		if len(withoutNearby.Keyboard) != 2 || len(withoutNearby.Keyboard[0]) != 2 ||
+			withoutNearby.Keyboard[0][0].Text != msg.btnAdd || withoutNearby.Keyboard[0][1].Text != msg.btnProfile ||
+			len(withoutNearby.Keyboard[1]) != 2 || withoutNearby.Keyboard[1][0].Text != msg.btnRandomPlace || withoutNearby.Keyboard[1][1].Text != msg.btnSaved ||
 			!withoutNearby.ResizeKeyboard || !withoutNearby.IsPersistent || withoutNearby.InputFieldPlaceholder == "" {
 			t.Fatalf("%s: неожиданное меню без кнопки рядом: %+v", lang, withoutNearby)
 		}
@@ -585,7 +593,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		}
 	}
 
-	if got := tr(domain.LangRU).btnSaved; got != "💾 Сохранённое" {
+	if got := tr(domain.LangRU).btnSaved; got != "✅ СохранIGNED" {
 		t.Fatalf("ожидалась подпись объединённой кнопки, получено %q", got)
 	}
 	full := profileView(domain.LangRU, domain.AuthorProfile{
