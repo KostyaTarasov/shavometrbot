@@ -51,6 +51,8 @@ type catalogSource interface {
 	DeletePlace(ctx context.Context, userID, placeID int64) error
 	HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error)
 	PhotoExists(ctx context.Context, fileID string) (bool, error)
+	SetPlaceLike(ctx context.Context, userID, placeID int64, value int8) error
+	RemovePlaceLike(ctx context.Context, userID, placeID int64) error
 }
 
 type photoService interface {
@@ -208,6 +210,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.HandleFunc("POST /api/place/edit", handlePlaceEdit(catalog, users, botUsername, key))
 	mux.HandleFunc("DELETE /api/place", handlePlaceDelete(catalog, users, key))
 	mux.HandleFunc("GET /api/discover", handleDiscover(catalog, botUsername, key))
+	mux.HandleFunc("POST /api/place-like", handlePlaceLike(catalog, users, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/dish", handleDeleteDish(catalog, users, key))
@@ -468,6 +471,41 @@ func handleDiscover(catalog catalogSource, botUsername string, key []byte) http.
 			return
 		}
 		writeJSON(w, placesResponse{BotUsername: botUsername, Places: buildMapPlaces(ctx, catalog, tgUser.ID, places, nil)}, "Discover temporarily unavailable")
+	}
+}
+
+func handlePlaceLike(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		tgUser, ok := authTelegramUser(w, r, key)
+		if !ok {
+			return
+		}
+		q := r.URL.Query()
+		placeRaw := q.Get("place_id")
+		valueRaw := q.Get("value")
+		placeID, err := strconv.ParseInt(placeRaw, 10, 64)
+		if err != nil || placeID <= 0 {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		value, err := strconv.Atoi(valueRaw)
+		if err != nil || (value != 1 && value != -1) {
+			http.Error(w, "Invalid request", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		if !registerMapUser(ctx, w, users, tgUser, "Action temporarily unavailable") {
+			return
+		}
+		if value == 1 || value == -1 {
+			if err := catalog.SetPlaceLike(ctx, tgUser.ID, placeID, int8(value)); err != nil {
+				writeCatalogErr(w, err, "Place not found", "Invalid request", "Action temporarily unavailable")
+				return
+			}
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

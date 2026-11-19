@@ -274,6 +274,9 @@ func (c *catalogFixture) HasForeignPlaceContent(_ context.Context, _, _ int64) (
 	return c.foreign, c.foreignErr
 }
 
+func (c *catalogFixture) SetPlaceLike(_ context.Context, _, _ int64, _ int8) error { return nil }
+func (c *catalogFixture) RemovePlaceLike(_ context.Context, _, _ int64) error      { return nil }
+
 func (c *catalogFixture) PhotoExists(_ context.Context, fileID string) (bool, error) {
 	return strings.HasPrefix(fileID, "file_"), nil
 }

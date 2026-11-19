@@ -2632,9 +2632,13 @@
     const deck = $('discover-deck')
     const card = deck?.querySelector('.discover-card')
     if (!card) return
+    const place = discoverPlaces[discoverIndex]
+    if (place) {
+      apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: like ? 1 : -1 } }).catch(() => {})
+    }
     if (like) discoverLikes++
     else discoverDislikes++
-    if (discoverPlaces[discoverIndex]) discoverShown.push(discoverPlaces[discoverIndex])
+    if (place) discoverShown.push(place)
     discoverIndex++
     updateDiscoverCounts()
     haptic('selection')
