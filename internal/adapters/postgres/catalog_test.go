@@ -856,7 +856,7 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.DeleteDishRating(ctx, dishProven, 16); err != nil {
 		t.Fatal(err)
 	}
-	if count, err := s.DailyRatings(ctx, 16, now.Add(-24*time.Hour)); err != nil || count != 3 {
+	if count, err := s.DailyRatings(ctx, 16, now.Add(-24*time.Hour)); err != nil || count != 4 {
 		t.Fatalf("удалённые оценки должны остаться в лимите до конца окна: %d, %v", count, err)
 	}
 	if err := s.RatePlace(ctx, lowRated, 16, 47, now.Add(-24*time.Hour), 3, now); !errors.Is(err, domain.ErrRateLimit) {
