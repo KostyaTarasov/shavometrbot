@@ -2172,8 +2172,6 @@
       filter.hidden = true
       syncControlsRow()
       if (typeof data.city === 'string' && data.city) {
-        $('summary').textContent = data.city
-        $('summary').hidden = false
         syncMapCity(data.city)
       }
       viewMode = 'place'
@@ -2215,11 +2213,9 @@
       return
     }
     catalogCity = typeof data.city === 'string' ? data.city : ''
-    if (catalogCity) {
-      $('summary').textContent = catalogCity
-      $('summary').hidden = false
-    }
     syncMapCity(catalogCity)
+    $('summary').textContent = countFmt.format(pinned.length + unpinned.length)
+    $('summary').hidden = false
     pinnedPlaces = pinned
     unpinnedPlaces = unpinned
     placeRefs.clear()
