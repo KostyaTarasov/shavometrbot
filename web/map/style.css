@@ -243,6 +243,9 @@ button { cursor: pointer; }
   box-shadow: 0 1px 4px #251c2033;
 }
 .pin[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: #76440f; z-index: 1; }
+.pin.pin-saved { background: var(--star-gold); color: #2b1b17; border-color: #b87a0f; }
+.pin.pin-want { background: var(--location); color: #fff; border-color: #1b46a6; }
+.pin.pin-rated { color: #fff; border-color: transparent; }
 .position {
   width: 1.125rem;
   height: 1.125rem;
@@ -730,6 +733,10 @@ button { cursor: pointer; }
 .btn-delete-inline:hover { color: var(--danger); }
 .btn-delete-inline:disabled { opacity: 0.5; }
 .review-write-btn { margin-top: 0.55rem; }
+.list-main .list-name { }
+button.row-saved { border-left: 3px solid var(--star-gold); }
+button.row-want { border-left: 3px solid var(--location); }
+button.row-rated { border-left: 3px solid var(--danger); }
 
 .dish-card {
   border: 1px solid var(--border);
@@ -927,3 +934,7 @@ ul { margin: 0; padding: 0; list-style: none; }
     transform: translateY(-50%);
   }
 }
+
+.filter-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.filter-chip-btn { padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.filter-chip-btn.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }

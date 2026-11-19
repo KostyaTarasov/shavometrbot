@@ -65,7 +65,7 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterWant: 'Хочу посетить', filterRated: 'Оценённое',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -116,7 +116,7 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterWant: 'Want to go', filterRated: 'Rated',
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
@@ -167,7 +167,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterWant: 'წასვლა მინდა', filterRated: 'შეფასებული',
     },
   }[lang]
 
@@ -320,6 +320,8 @@
   let pinnedPlaces = []
   let unpinnedPlaces = []
   let hideUncertain = false
+  const viewParam = query.get('view')
+  let filterMode = viewParam === 'saved' ? 'saved' : 'all'
   let searchQuery = ''
   let searchTokens = []
   let searchTimer = 0
@@ -560,6 +562,19 @@
   function updatePin(pin, place) {
     pin.textContent = rating(place) || (place.uncertain ? '?' : '●')
     pin.setAttribute('aria-label', [placeName(place), rating(place), place.uncertain ? text.uncertain : ''].filter(Boolean).join(', '))
+    pin.classList.remove('pin-saved', 'pin-want', 'pin-rated')
+    pin.style.background = ''
+    const saved = Boolean(place.saved)
+    const rated = (place.my_score || 0) > 0
+    if (rated && !saved) {
+      pin.classList.add('pin-rated')
+      pin.style.background = scoreColor(place.my_score)
+      pin.style.color = '#fff'
+    } else if (saved && rated) {
+      pin.classList.add('pin-saved')
+    } else if (saved && !rated) {
+      pin.classList.add('pin-want')
+    }
   }
 
   function svgEl(tag, attrs = {}) {
@@ -1846,6 +1861,11 @@
     const main = document.createElement('span')
     const name = document.createElement('span')
     const range = document.createElement('span')
+    const saved = Boolean(place.saved)
+    const rated = (place.my_score || 0) > 0
+    if (rated && !saved) button.classList.add('row-rated')
+    else if (saved && rated) button.classList.add('row-saved')
+    else if (saved && !rated) button.classList.add('row-want')
     button.type = 'button'
     main.className = 'list-main'
     name.className = 'list-name'
@@ -1880,8 +1900,16 @@
     return searchTokens.every(alts => alts.some(tok => entry.joined.includes(tok)))
   }
 
+  function placePassesViewFilter(place) {
+    const saved = Boolean(place.saved)
+    const rated = (place.my_score || 0) > 0
+    if (filterMode === 'saved') return saved
+    if (filterMode === 'want') return saved && !rated
+    if (filterMode === 'rated') return rated
+    return true
+  }
   function applyFilter() {
-    const shown = place => !(hideUncertain && place.uncertain) && matchesSearch(place)
+    const shown = place => !(hideUncertain && place.uncertain) && matchesSearch(place) && placePassesViewFilter(place)
     for (const place of pinnedPlaces.concat(unpinnedPlaces)) {
       const ref = placeRefs.get(place.id)
       if (!ref) continue
@@ -1901,6 +1929,32 @@
     if (chosen && !shown(chosen)) {
       chosen = null
     }
+  }
+
+  function renderFilterChips() {
+    const node = $('filter-chips')
+    if (!node) return
+    node.textContent = ''
+    const modes = [
+      ['all', text.filterAll],
+      ['saved', text.filterSaved],
+      ['want', text.filterWant],
+      ['rated', text.filterRated],
+    ]
+    for (const [mode, label] of modes) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'filter-chip-btn' + (filterMode === mode ? ' is-active' : '')
+      btn.textContent = label
+      btn.addEventListener('click', () => {
+        filterMode = mode
+        haptic('selection')
+        renderFilterChips()
+        applyFilter()
+      })
+      node.append(btn)
+    }
+    node.hidden = false
   }
 
   function nextFrame(fn) {
@@ -2254,6 +2308,7 @@
       searchWrap.hidden = true
       $('list').hidden = true
       filter.hidden = true
+       $('filter-chips').hidden = true
       syncControlsRow()
       if (typeof data.city === 'string' && data.city) {
         syncMapCity(data.city)
@@ -2312,6 +2367,7 @@
     if (userCoords) applyUserLocation(userCoords)
     visibleList(pinned, unpinned)
     sortList()
+    renderFilterChips()
     applyFilter()
     searchWrap.hidden = Boolean(singlePlaceID)
     syncControlsRow()
