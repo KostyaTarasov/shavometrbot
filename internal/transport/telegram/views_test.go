@@ -601,7 +601,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		CitiesRatedCount:  2,
 		PlacesAdded:       3,
 	}, false)
-	wantProfile := "🎁 <b>Бейджи</b>\n🧭 Первооткрыватель · 📸 Фотоохотник · ✍️ Автор отзывов · 🍽 Знаток меню · 🗺 Путешественник · 📍 Картограф\n\nОценок: <b>7</b>\n"
+	wantProfile := "🎁 <b>Бейджи:</b>\n🧭 Первооткрыватель\n📸 Фотоохотник\n✍️ Автор отзывов\n🍽 Знаток меню\n🗺 Путешественник\n📍 Картограф\n\nОценок: <b>7</b>\n"
 	if !strings.Contains(full.text, wantProfile) || strings.Contains(full.text, "Первым") {
 		t.Fatalf("неожиданная строка бейджей профиля: %s", full.text)
 	}

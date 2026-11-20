@@ -518,7 +518,7 @@ var locales = map[domain.Lang]texts{
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
 		profileText: "👤 <b>Твой профиль</b>\n\n" +
 			"🏅 <b>%s</b>%s\n\n" +
-			"🎁 <b>Бейджи</b>\n%s\n\n" +
+			"🎁 <b>Бейджи:</b>\n%s\n\n" +
 			"Оценок: <b>%d</b>\n" +
 			"👁 Имя видно другим в оценках и отзывах: <b>%s</b>",
 		rankNames:            [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
@@ -792,7 +792,7 @@ var locales = map[domain.Lang]texts{
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
 		profileText: "👤 <b>Your profile</b>\n\n" +
 			"🏅 <b>%s</b>%s\n\n" +
-			"🎁 <b>Badges</b>\n%s\n\n" +
+			"🎁 <b>Badges:</b>\n%s\n\n" +
 			"Ratings: <b>%d</b>\n" +
 			"👁 Your name is visible to others in ratings and reviews: <b>%s</b>",
 		rankNames:            [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
@@ -1066,7 +1066,7 @@ var locales = map[domain.Lang]texts{
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",
 		profileText: "👤 <b>შენი პროფილი</b>\n\n" +
 			"🏅 <b>%s</b>%s\n\n" +
-			"🎁 <b>ნიშნები</b>\n%s\n\n" +
+			"🎁 <b>ნიშნები:</b>\n%s\n\n" +
 			"შეფასება: <b>%d</b>\n" +
 			"👁 შენი სახელი სხვებისთვის ხილვადია შეფასებებსა და მიმოხილვებში: <b>%s</b>",
 		rankNames:            [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},

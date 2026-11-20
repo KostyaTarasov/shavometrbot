@@ -574,14 +574,14 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile, admin bool) view {
 	if nextMin > 0 {
 		nextRank = fmt.Sprintf(t.nextRankFmt, t.rankNames[level+1], nextMin)
 	}
-	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatProfileBadges(lang, prof.Badges()), prof.RatingsCount, pubState)
+	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatBadges(lang, prof.Badges(), "\n"), prof.RatingsCount, pubState)
 	return view{
 		text:   text,
 		markup: profileMenu(lang, prof.PublicName, admin),
 	}
 }
 
-func formatProfileBadges(lang domain.Lang, badges []domain.Badge) string {
+func formatBadges(lang domain.Lang, badges []domain.Badge, sep string) string {
 	t := tr(lang)
 	var parts []string
 	for _, b := range badges {
@@ -592,7 +592,7 @@ func formatProfileBadges(lang domain.Lang, badges []domain.Badge) string {
 	if len(parts) == 0 {
 		return t.profileBadgesEmpty
 	}
-	return strings.Join(parts, listSubSep)
+	return strings.Join(parts, sep)
 }
 
 func formatBadgeIconsSuffix(badges []domain.Badge) string {
@@ -614,7 +614,7 @@ func badgeUnlockedView(lang domain.Lang, badges []domain.Badge) view {
 	if len(badges) > 1 {
 		format = t.badgeUnlockedManyFmt
 	}
-	return view{text: fmt.Sprintf(format, formatProfileBadges(lang, badges))}
+	return view{text: fmt.Sprintf(format, formatBadges(lang, badges, listSubSep))}
 }
 
 func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
