@@ -351,6 +351,13 @@ type userFixture struct {
 	}
 }
 
+func (u *userFixture) User(_ context.Context, userID int64) (domain.User, bool, error) {
+	if userID <= 0 {
+		return domain.User{}, false, nil
+	}
+	return domain.User{ID: userID, FirstName: "Test", LanguageCode: "ru"}, true, nil
+}
+
 func (u *userFixture) NearbyPoint(userID int64, ref string) (domain.Point, bool) {
 	if u.point == nil {
 		return domain.Point{}, false
@@ -1369,6 +1376,43 @@ func TestDiscover(t *testing.T) {
 	handler.ServeHTTP(res, httptest.NewRequest("GET", "/api/discover", nil))
 	if res.Code != http.StatusUnauthorized {
 		t.Fatalf("без initData discover должен отдать 401, получено %d", res.Code)
+	}
+}
+
+func TestDiscoverWithPanelToken(t *testing.T) {
+	const token = "123:fixture"
+	key := NewSigningKey(token)
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	valid := PanelToken(key, 42, time.Now())
+	parts := strings.Split(valid, ".")
+	tampered := "43." + parts[1] + "." + parts[2]
+	for _, tc := range []struct {
+		name   string
+		header string
+		status int
+	}{
+		{"valid", valid, http.StatusOK},
+		{"missing", "", http.StatusUnauthorized},
+		{"expired", panelToken(key, 42, time.Now().Add(-time.Hour).Unix()), http.StatusUnauthorized},
+		{"foreign signature", tampered, http.StatusUnauthorized},
+		{"wrong key", PanelToken(NewSigningKey("999:other"), 42, time.Now()), http.StatusUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cat := &catalogFixture{randomPlaces: []domain.Place{{ID: 901, Name: "ფუდმენი"}}}
+			handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
+			req := httptest.NewRequest("GET", "/api/discover", nil)
+			if tc.header != "" {
+				req.Header.Set(panelTokenHeader, tc.header)
+			}
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tc.status {
+				t.Fatalf("status=%d want %d body=%s", res.Code, tc.status, res.Body)
+			}
+			if tc.status == http.StatusOK && cat.ratedUserID != 42 {
+				t.Fatalf("panel token user=%d, want 42", cat.ratedUserID)
+			}
+		})
 	}
 }
 

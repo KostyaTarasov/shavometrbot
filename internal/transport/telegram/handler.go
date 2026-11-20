@@ -119,6 +119,7 @@ type Handler struct {
 	random             RandomCatalog
 	username           string
 	mapURL             string
+	mapToken           func(int64) string
 	privacyURL         string
 	profilePhoto       []byte
 	profilePhotoMu     sync.RWMutex
@@ -164,6 +165,11 @@ func (h *Handler) WithPrivacyURL(privacyURL string) *Handler {
 
 func (h *Handler) WithMapURL(mapURL string) *Handler {
 	h.mapURL = mapURL
+	return h
+}
+
+func (h *Handler) WithMapToken(token func(int64) string) *Handler {
+	h.mapToken = token
 	return h
 }
 
@@ -987,19 +993,23 @@ func (h *Handler) loadNearbyView(ctx context.Context, userID int64, lang domain.
 		v.markup = inline()
 	}
 	if len(places) > 0 {
-		h.addMapButton(&v, lang, "nearby", ref, panelOnly)
+		h.addMapButton(&v, userID, lang, "nearby", ref, panelOnly)
 	}
 	return v, nil
 }
 
-func (h *Handler) addMapButton(v *view, lang domain.Lang, key, value string, primary bool) {
-	if h.mapURL == "" || value == "" {
+func (h *Handler) addMapButton(v *view, userID int64, lang domain.Lang, key, value string, primary bool) {
+	if value == "" {
 		return
 	}
 	query := url.Values{key: {value}, "lang": {string(lang)}}
+	panelURL := h.mapLink(userID, query)
+	if panelURL == "" {
+		return
+	}
 	btn := models.InlineKeyboardButton{
 		Text:   tr(lang).btnPlacesMap,
-		WebApp: &models.WebAppInfo{URL: h.mapURL + "?" + query.Encode()},
+		WebApp: &models.WebAppInfo{URL: panelURL},
 	}
 	if primary {
 		btn.Style = btnStylePrimary
@@ -1322,7 +1332,7 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.City.ID)
 	h.reset(ctx, userID)
 	if h.inlineCardStars(ctx, userID) {
-		h.send(ctx, b, userID, placeAddedView(lang, d.City.Name, name, h.panelPlaceURL(lang, id, 0)))
+		h.send(ctx, b, userID, placeAddedView(lang, d.City.Name, name, h.panelPlaceURL(userID, lang, id, 0)))
 	} else {
 		h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: h.userMainMenu(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, id)
@@ -1644,7 +1654,7 @@ func (h *Handler) loadCityView(ctx context.Context, userID int64, lang domain.La
 		v.markup = inline()
 	}
 	if c.HasMapPlaces || panelOnly {
-		h.addMapButton(&v, lang, "city", strconv.FormatInt(c.ID, 10), panelOnly)
+		h.addMapButton(&v, userID, lang, "city", strconv.FormatInt(c.ID, 10), panelOnly)
 	}
 	if textOnly {
 		v.widget = nil
@@ -1734,12 +1744,12 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
 	}
 	if inlineStars {
-		actions[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(lang, city.ID)}
+		actions[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city.ID)}
 	}
 	if err != nil || city.ID == 0 {
 		return menu
 	}
-	actions[1].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(lang, city.ID)}
+	actions[1].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(userID, lang, city.ID)}
 	return menu
 }
 
@@ -1843,7 +1853,7 @@ func (h *Handler) inlineCardView(ctx context.Context, userID int64, lang domain.
 		saved, _ := h.catalog.IsPlaceSaved(ctx, userID, place.ID)
 		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
 		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), true)
-		usePanelCard(&v, lang, h.panelPlaceURL(lang, place.ID, 0))
+		usePanelCard(&v, lang, h.panelPlaceURL(userID, lang, place.ID, 0))
 		return v, true
 	}
 	dish, err := h.catalog.Dish(ctx, id)
@@ -1852,39 +1862,45 @@ func (h *Handler) inlineCardView(ctx context.Context, userID int64, lang domain.
 	}
 	myScore, _ := h.catalog.UserDishScore(ctx, userID, id)
 	v := dishView(lang, h.username, dish, myScore, h.users.IsAdmin(userID), true)
-	usePanelCard(&v, lang, h.panelPlaceURL(lang, dish.PlaceID, dish.ID))
+	usePanelCard(&v, lang, h.panelPlaceURL(userID, lang, dish.PlaceID, dish.ID))
 	return v, true
 }
 
-func (h *Handler) panelPlaceURL(lang domain.Lang, placeID, dishID int64) string {
-	if h.mapURL == "" || placeID <= 0 {
+func (h *Handler) panelPlaceURL(userID int64, lang domain.Lang, placeID, dishID int64) string {
+	if placeID <= 0 {
 		return ""
 	}
 	query := url.Values{"place": {strconv.FormatInt(placeID, 10)}, "lang": {string(lang)}}
 	if dishID > 0 {
 		query.Set("dish", strconv.FormatInt(dishID, 10))
 	}
-	return h.mapURL + "?" + query.Encode()
+	return h.mapLink(userID, query)
 }
 
-func (h *Handler) panelSavedCityURL(lang domain.Lang, cityID int64) string {
-	if h.mapURL == "" {
-		return ""
-	}
+func (h *Handler) panelSavedCityURL(userID int64, lang domain.Lang, cityID int64) string {
 	query := url.Values{"view": {"saved"}, "lang": {string(lang)}}
 	if cityID > 0 {
 		query.Set("city", strconv.FormatInt(cityID, 10))
 	}
-	return h.mapURL + "?" + query.Encode()
+	return h.mapLink(userID, query)
 }
 
-func (h *Handler) panelDiscoverURL(lang domain.Lang, cityID int64) string {
-	if h.mapURL == "" {
-		return ""
-	}
+func (h *Handler) panelDiscoverURL(userID int64, lang domain.Lang, cityID int64) string {
 	query := url.Values{"view": {"discover"}, "lang": {string(lang)}}
 	if cityID > 0 {
 		query.Set("city", strconv.FormatInt(cityID, 10))
+	}
+	return h.mapLink(userID, query)
+}
+
+func (h *Handler) mapLink(userID int64, query url.Values) string {
+	if h.mapURL == "" {
+		return ""
+	}
+	if h.mapToken != nil && userID > 0 {
+		if token := h.mapToken(userID); token != "" {
+			query.Set("t", token)
+		}
 	}
 	return h.mapURL + "?" + query.Encode()
 }
@@ -1952,7 +1968,7 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 	inlineStars := h.inlineCardStars(ctx, userID)
 	v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), inlineStars)
 	if inlineStars {
-		usePanelCard(&v, lang, h.panelPlaceURL(lang, place.ID, 0))
+		usePanelCard(&v, lang, h.panelPlaceURL(userID, lang, place.ID, 0))
 	}
 	h.send(ctx, b, userID, v)
 	return nil
@@ -1974,7 +1990,7 @@ func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lan
 			h.send(ctx, b, userID, v)
 			return
 		}
-		h.send(ctx, b, userID, savedPanelView(lang, h.panelSavedCityURL(lang, city.ID)))
+		h.send(ctx, b, userID, savedPanelView(lang, h.panelSavedCityURL(userID, lang, city.ID)))
 		return
 	}
 	places, err := h.catalog.SavedPlaces(ctx, userID)
@@ -1998,7 +2014,7 @@ func (h *Handler) openRandomPlace(ctx context.Context, b *bot.Bot, userID int64,
 		if err != nil {
 			h.logger.WarnContext(ctx, "не удалось прочитать город для мэтча", ErrorAttrs(err, "event", "match_city_read_failed", "user_id", userID)...)
 		}
-		if panelURL := h.panelDiscoverURL(lang, city.ID); panelURL != "" {
+		if panelURL := h.panelDiscoverURL(userID, lang, city.ID); panelURL != "" {
 			h.send(ctx, b, userID, view{
 				text:   t.wRandomHdr,
 				markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
@@ -2042,7 +2058,7 @@ func (h *Handler) syncChatMenuButton(ctx context.Context, b *bot.Bot, userID int
 	}
 	wantURL := ""
 	if h.inlineCardStars(ctx, userID) {
-		wantURL = h.mapURL + "?" + url.Values{"mode": {"nearby"}, "lang": {string(lang)}}.Encode()
+		wantURL = h.mapLink(userID, url.Values{"mode": {"nearby"}, "lang": {string(lang)}})
 	}
 	h.menuButtonsMu.Lock()
 	prev, seen := h.menuButtons[userID]
@@ -2207,7 +2223,7 @@ func (h *Handler) showDishErr(ctx context.Context, b *bot.Bot, userID int64, lan
 	inlineStars := h.inlineCardStars(ctx, userID)
 	v := dishView(lang, h.username, dish, myScore, h.users.IsAdmin(userID), inlineStars)
 	if inlineStars {
-		usePanelCard(&v, lang, h.panelPlaceURL(lang, dish.PlaceID, dish.ID))
+		usePanelCard(&v, lang, h.panelPlaceURL(userID, lang, dish.PlaceID, dish.ID))
 	}
 	h.send(ctx, b, userID, v)
 	return nil
