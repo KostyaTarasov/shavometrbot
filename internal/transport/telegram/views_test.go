@@ -584,7 +584,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		kbd := empty.markup.(*models.ReplyKeyboardMarkup)
 		if len(kbd.Keyboard) != 2 ||
 			len(kbd.Keyboard[0]) != 3 || kbd.Keyboard[0][0].Text != tr(lang).btnPublicNameOff || kbd.Keyboard[0][1].Text != tr(lang).btnLang || kbd.Keyboard[0][2].Text != tr(lang).btnMyCity ||
-			len(kbd.Keyboard[1]) != 2 || kbd.Keyboard[1][0].Text != tr(lang).btnBackMain || kbd.Keyboard[1][1].Text != tr(lang).btnSaved {
+			len(kbd.Keyboard[1]) != 2 || kbd.Keyboard[1][0].Text != tr(lang).btnBackMain || kbd.Keyboard[1][1].Text != tr(lang).btnMap {
 			t.Fatalf("%s: неожиданная нижняя клавиатура профиля: %+v", lang, kbd.Keyboard)
 		}
 		onKbd := profileView(lang, domain.AuthorProfile{PublicName: true}, false).markup.(*models.ReplyKeyboardMarkup)
@@ -593,8 +593,8 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		}
 	}
 
-	if got := tr(domain.LangRU).btnMap; got != "🗺 Карта мест" {
-		t.Fatalf("ожидалась подпись карты мест, получено %q", got)
+	if got := tr(domain.LangRU).btnMap; got != "🗺 На карте" {
+		t.Fatalf("ожидалась подпись кнопки карты, получено %q", got)
 	}
 	full := profileView(domain.LangRU, domain.AuthorProfile{
 		RatingsCount:      7,

@@ -2588,7 +2588,7 @@ func TestHandlerProfileMenuButton(t *testing.T) {
 		}
 		trL := tr(lang)
 		profCall := press(trL.btnProfile)
-		if markup := fmt.Sprint(profCall.body["reply_markup"]); !strings.Contains(markup, trL.btnSaved) || !strings.Contains(markup, trL.btnBackMain) {
+		if markup := fmt.Sprint(profCall.body["reply_markup"]); !strings.Contains(markup, trL.btnMap) || !strings.Contains(markup, trL.btnBackMain) {
 			t.Fatalf("%s: кнопка меню не открыла нижнюю панель профиля: %+v", lang, profCall)
 		}
 		if call := press(trL.btnSaved); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") {
@@ -3220,7 +3220,7 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	first := openProfile()
 	if len(first) != 1 || first[0].method != "sendPhoto" || first[0].body["photo_filename"] != "logo.jpg" ||
 		!strings.Contains(fmt.Sprint(first[0].body["caption"]), "Твой профиль") ||
-		!strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), tr(domain.LangRU).btnSaved) {
+		!strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), tr(domain.LangRU).btnMap) {
 		t.Fatalf("первый показ профиля должен загрузить logo.jpg с подписью и нижней клавиатурой: %+v", first)
 	}
 
