@@ -114,6 +114,13 @@ func (f *fakeRepo) UpsertUser(_ context.Context, u domain.User, lang domain.Lang
 	return lang, created, nil
 }
 
+func (f *fakeRepo) User(context.Context, int64) (domain.User, bool, error) {
+	if len(f.saved) == 0 {
+		return domain.User{}, false, nil
+	}
+	return f.saved[len(f.saved)-1], true, nil
+}
+
 func (f *fakeRepo) UserLang(context.Context, int64) (domain.Lang, bool, error) {
 	if f.lang == "" {
 		return "", false, nil

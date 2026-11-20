@@ -67,6 +67,21 @@ func (s *Store) UpsertUser(ctx context.Context, u domain.User, lang domain.Lang,
 	return saved, created, err
 }
 
+func (s *Store) User(ctx context.Context, userID int64) (domain.User, bool, error) {
+	var u domain.User
+	var lang string
+	err := s.pool.QueryRow(ctx, `SELECT telegram_id, username, first_name, lang FROM users WHERE telegram_id = $1`, userID).
+		Scan(&u.ID, &u.Username, &u.FirstName, &lang)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.User{}, false, nil
+	}
+	if err != nil {
+		return domain.User{}, false, err
+	}
+	u.LanguageCode = lang
+	return u, true, nil
+}
+
 func (s *Store) UserLang(ctx context.Context, userID int64) (domain.Lang, bool, error) {
 	var lang string
 	err := s.pool.QueryRow(ctx, `SELECT lang FROM users WHERE telegram_id = $1`, userID).Scan(&lang)

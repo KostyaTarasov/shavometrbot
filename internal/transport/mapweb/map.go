@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"math"
@@ -61,6 +62,7 @@ type photoService interface {
 }
 
 type userSource interface {
+	User(ctx context.Context, userID int64) (domain.User, bool, error)
 	NearbyPoint(userID int64, ref string) (domain.Point, bool)
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error)
 	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool) error
@@ -191,10 +193,56 @@ type editPlaceRequest struct {
 	Lon     *float64 `json:"lon,omitempty"`
 }
 
-func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string, photos photoService) http.Handler {
+const panelTokenHeader = "X-Map-Panel-Token"
+
+const panelTokenWindow = 30 * 24 * time.Hour
+
+func NewSigningKey(token string) []byte {
 	secret := hmac.New(sha256.New, []byte("WebAppData"))
 	_, _ = secret.Write([]byte(token))
-	key := secret.Sum(nil)
+	return secret.Sum(nil)
+}
+
+func PanelToken(key []byte, userID int64, now time.Time) string {
+	return panelToken(key, userID, now.Truncate(panelTokenWindow).Add(2*panelTokenWindow).Unix())
+}
+
+func panelToken(key []byte, userID, expires int64) string {
+	mac := hmac.New(sha256.New, key)
+	_, _ = fmt.Fprintf(mac, "map-panel:%d:%d", userID, expires)
+	return strconv.FormatInt(userID, 10) + "." + strconv.FormatInt(expires, 10) + "." + hex.EncodeToString(mac.Sum(nil))
+}
+
+func panelTokenUser(raw string, key []byte, now time.Time) (int64, bool) {
+	if raw == "" || len(raw) > 256 || len(key) == 0 {
+		return 0, false
+	}
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return 0, false
+	}
+	userID, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || userID <= 0 {
+		return 0, false
+	}
+	expires, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil || expires < now.Unix() {
+		return 0, false
+	}
+	signature, err := hex.DecodeString(parts[2])
+	if err != nil || len(signature) != sha256.Size {
+		return 0, false
+	}
+	mac := hmac.New(sha256.New, key)
+	_, _ = fmt.Fprintf(mac, "map-panel:%d:%d", userID, expires)
+	if !hmac.Equal(mac.Sum(nil), signature) {
+		return 0, false
+	}
+	return userID, true
+}
+
+func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, token string, photos photoService) http.Handler {
+	key := NewSigningKey(token)
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", http.FileServerFS(assets))
 	mux.Handle("GET /app.js", http.FileServerFS(assets))
@@ -209,7 +257,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, users, botUsername, key))
 	mux.HandleFunc("POST /api/place/edit", handlePlaceEdit(catalog, users, botUsername, key))
 	mux.HandleFunc("DELETE /api/place", handlePlaceDelete(catalog, users, key))
-	mux.HandleFunc("GET /api/discover", handleDiscover(catalog, botUsername, key))
+	mux.HandleFunc("GET /api/discover", handleDiscover(catalog, users, botUsername, key))
 	mux.HandleFunc("POST /api/place-like", handlePlaceLike(catalog, users, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
@@ -278,7 +326,7 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 func handleNearbyPlaces(catalog catalogSource, users userSource, botUsername string, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -302,7 +350,7 @@ func handleNearbyPlaces(catalog catalogSource, users userSource, botUsername str
 func handleClientInfo(users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -426,10 +474,10 @@ func writePlaceDetailBody(ctx context.Context, w http.ResponseWriter, catalog ca
 	}, "Place temporarily unavailable")
 }
 
-func handleDiscover(catalog catalogSource, botUsername string, key []byte) http.HandlerFunc {
+func handleDiscover(catalog catalogSource, users userSource, botUsername string, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -477,7 +525,7 @@ func handleDiscover(catalog catalogSource, botUsername string, key []byte) http.
 func handlePlaceLike(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -517,7 +565,7 @@ func handlePlaceLike(catalog catalogSource, users userSource, key []byte) http.H
 func handlePlaceEdit(catalog catalogSource, users userSource, botUsername string, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -557,7 +605,7 @@ func handlePlaceEdit(catalog catalogSource, users userSource, botUsername string
 func handlePlaceDelete(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -637,7 +685,7 @@ func photoExtensionAllowed(contentType, filename string) bool {
 func handlePhotoUpload(photos photoService, catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -816,7 +864,7 @@ func buildMapPlaces(ctx context.Context, catalog catalogSource, viewerID int64, 
 func handleRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -854,7 +902,7 @@ func handleRate(catalog catalogSource, users userSource, key []byte) http.Handle
 func handleDeleteRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -901,7 +949,7 @@ func handleDeleteRate(catalog catalogSource, users userSource, key []byte) http.
 func handleDeleteDish(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -932,7 +980,7 @@ func handleDeleteDish(catalog catalogSource, users userSource, key []byte) http.
 func handleSavePlace(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -961,7 +1009,7 @@ func handleSavePlace(catalog catalogSource, users userSource, key []byte) http.H
 func handleAddDish(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -996,7 +1044,7 @@ func handleAddDish(catalog catalogSource, users userSource, key []byte) http.Han
 func handleUpdateDishPrice(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -1030,7 +1078,7 @@ func handleUpdateDishPrice(catalog catalogSource, users userSource, key []byte) 
 func handleReview(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -1076,7 +1124,7 @@ func handleReview(catalog catalogSource, users userSource, key []byte) http.Hand
 func handleDeleteReview(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		tgUser, ok := authTelegramUser(w, r, key)
+		tgUser, ok := authTelegramUser(w, r, users, key)
 		if !ok {
 			return
 		}
@@ -1134,6 +1182,9 @@ func optionalViewerID(ctx context.Context, r *http.Request, users userSource, ke
 			return tgUser.ID
 		}
 	}
+	if userID, ok := panelTokenUser(r.Header.Get(panelTokenHeader), key, time.Now()); ok {
+		return userID
+	}
 	return 0
 }
 
@@ -1146,13 +1197,17 @@ func syncMiniAppHeader(ctx context.Context, r *http.Request, users userSource, u
 	}
 }
 
-func authTelegramUser(w http.ResponseWriter, r *http.Request, key []byte) (domain.User, bool) {
-	tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now())
-	if !ok {
-		http.Error(w, "Open the map from Telegram", http.StatusUnauthorized)
-		return domain.User{}, false
+func authTelegramUser(w http.ResponseWriter, r *http.Request, users userSource, key []byte) (domain.User, bool) {
+	if tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now()); ok {
+		return tgUser, true
 	}
-	return tgUser, true
+	if userID, ok := panelTokenUser(r.Header.Get(panelTokenHeader), key, time.Now()); ok && users != nil {
+		if u, found, err := users.User(r.Context(), userID); err == nil && found {
+			return u, true
+		}
+	}
+	http.Error(w, "Open the map from Telegram", http.StatusUnauthorized)
+	return domain.User{}, false
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) bool {

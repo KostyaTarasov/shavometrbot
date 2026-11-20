@@ -252,6 +252,23 @@
   const searchIndex = new Map()
   const launchInitData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''
   const getInitData = () => telegram()?.initData || launchInitData || ''
+  const panelToken = query.get('t') || ''
+  if (panelToken) {
+    const cleanURL = new URL(location.href)
+    cleanURL.searchParams.delete('t')
+    history.replaceState(null, '', cleanURL)
+  }
+  function requestHeaders() {
+    const headers = {}
+    const initData = getInitData()
+    if (initData) {
+      headers['X-Telegram-Init-Data'] = initData
+      const ver = String(telegram()?.version || '').trim()
+      if (ver) headers['X-Telegram-WebApp-Version'] = ver
+    }
+    if (panelToken) headers['X-Map-Panel-Token'] = panelToken
+    return headers
+  }
 
   const geoLatinMap = {
     'ა': 'a', 'ბ': 'b', 'გ': 'g', 'დ': 'd', 'ე': 'e', 'ვ': 'v', 'ზ': 'z', 'თ': 't', 'ი': 'i', 'კ': 'k',
@@ -655,13 +672,7 @@
   async function apiRequest(path, { method = 'GET', search = null, body = null } = {}) {
     const endpoint = new URL(path, location.href)
     if (search) endpoint.search = new URLSearchParams(search)
-    const initData = getInitData()
-    const headers = {}
-    if (initData) {
-      headers['X-Telegram-Init-Data'] = initData
-      const ver = String(telegram()?.version || '').trim()
-      if (ver) headers['X-Telegram-WebApp-Version'] = ver
-    }
+    const headers = requestHeaders()
     if (body !== null) headers['Content-Type'] = 'application/json'
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
@@ -692,13 +703,7 @@
     if (target.dishId) form.append('dish_id', String(target.dishId))
     form.append('photo', file)
     const endpoint = new URL('./api/photo', location.href)
-    const initData = getInitData()
-    const headers = {}
-    if (initData) {
-      headers['X-Telegram-Init-Data'] = initData
-      const ver = String(telegram()?.version || '').trim()
-      if (ver) headers['X-Telegram-WebApp-Version'] = ver
-    }
+    const headers = requestHeaders()
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 30000)
     try {
@@ -1948,7 +1953,17 @@
         body: { place_id: chosen.id },
       })
       if (!chosenDetail) chosenDetail = {}
-      chosenDetail.saved = Boolean(resp?.saved)
+      const saved = Boolean(resp?.saved)
+      chosenDetail.saved = saved
+      chosen.saved = saved
+      for (const list of [pinnedPlaces, unpinnedPlaces]) {
+        const cached = list.find(p => p.id === chosen.id)
+        if (cached) cached.saved = saved
+      }
+      if (!singlePlaceID) {
+        applyFilter()
+        sortList()
+      }
       haptic()
       updateBookmarkButton(chosen)
     } catch {} finally {
@@ -2634,6 +2649,7 @@
       startY = event.clientY
       startTime = Date.now()
       card.setPointerCapture(event.pointerId)
+      card.style.touchAction = 'none'
       card.style.transition = 'none'
     })
     card.addEventListener('pointermove', event => {

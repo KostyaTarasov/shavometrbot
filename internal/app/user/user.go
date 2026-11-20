@@ -56,6 +56,7 @@ func ParseDeepLink(payload string) (domain.DeepLink, bool) {
 
 type Repository interface {
 	UpsertUser(ctx context.Context, u domain.User, lang domain.Lang, source string, now time.Time) (domain.Lang, bool, error)
+	User(ctx context.Context, userID int64) (domain.User, bool, error)
 	UserLang(ctx context.Context, userID int64) (domain.Lang, bool, error)
 	SetUserLang(ctx context.Context, userID int64, lang domain.Lang) error
 	WidgetState(ctx context.Context, userID int64) (domain.WidgetStatus, *time.Time, bool, string, error)
@@ -116,6 +117,13 @@ func (s *Service) Register(ctx context.Context, u domain.User, payload string) (
 		return "", false, fmt.Errorf("сохранение пользователя и активности: %w", err)
 	}
 	return lang, created, nil
+}
+
+func (s *Service) User(ctx context.Context, userID int64) (domain.User, bool, error) {
+	if userID <= 0 {
+		return domain.User{}, false, fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	return s.repo.User(ctx, userID)
 }
 
 func (s *Service) ResolveLang(ctx context.Context, userID int64, languageCode string) domain.Lang {
