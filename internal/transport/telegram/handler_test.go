@@ -3705,7 +3705,7 @@ func TestPublicNameTextsExplicit(t *testing.T) {
 		t.Fatalf("неожиданные подсказки показ имени: %q / %q", texts.toastPubNameOn, texts.toastPubNameOff)
 	}
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
-		if !strings.Contains(tr(lang).profileText, "%s") || !strings.Contains(tr(lang).profileText, "👁") {
+		if !strings.Contains(tr(lang).profileText, "%s") || !strings.HasSuffix(tr(lang).profileText, "<b>%s</b>") {
 			t.Fatalf("%s: в профиле должна быть строка про имя", lang)
 		}
 	}

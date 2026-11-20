@@ -469,9 +469,9 @@ func TestProfileViewRank(t *testing.T) {
 		ratings int
 		want    string
 	}{
-		{ratings: 3, want: "<b>Новичок</b> · «Дегустатор» с 5\n"},
-		{ratings: 20, want: "<b>Знаток</b> · «Гуру шаурмы» с 50\n"},
-		{ratings: 70, want: "<b>Гуру шаурмы</b>\n"},
+		{ratings: 3, want: "🏅 <b>Новичок</b> · <i>«Дегустатор» с 5</i>\n"},
+		{ratings: 20, want: "🏅 <b>Знаток</b> · <i>«Гуру шаурмы» с 50</i>\n"},
+		{ratings: 70, want: "🏅 <b>Гуру шаурмы</b>\n"},
 	}
 	for _, tt := range tests {
 		if v := profileView(domain.LangRU, domain.AuthorProfile{RatingsCount: tt.ratings}, false); !strings.Contains(v.text, tt.want) {
@@ -601,7 +601,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		CitiesRatedCount:  2,
 		PlacesAdded:       3,
 	}, false)
-	wantProfile := "Бейджи: 🧭 Первооткрыватель · 📸 Фотоохотник · ✍️ Автор отзывов · 🍽 Знаток меню · 🗺 Путешественник · 📍 Картограф\nОценок: <b>7</b>\n"
+	wantProfile := "🎁 <b>Бейджи</b>\n🧭 Первооткрыватель · 📸 Фотоохотник · ✍️ Автор отзывов · 🍽 Знаток меню · 🗺 Путешественник · 📍 Картограф\n\nОценок: <b>7</b>\n"
 	if !strings.Contains(full.text, wantProfile) || strings.Contains(full.text, "Первым") {
 		t.Fatalf("неожиданная строка бейджей профиля: %s", full.text)
 	}

@@ -517,12 +517,12 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 Сохранённых мест пока нет.\nОткрой карточку заведения и нажми «Хочу сходить» или «В избранное».",
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
 		profileText: "👤 <b>Твой профиль</b>\n\n" +
-			"<b>%s</b>%s\n" +
-			"Бейджи: %s\n" +
+			"🏅 <b>%s</b>%s\n\n" +
+			"🎁 <b>Бейджи</b>\n%s\n\n" +
 			"Оценок: <b>%d</b>\n" +
-			"👁 Имя видно другим в оценках и отзывах: <b>%s</b>",
+			"Имя в оценках и отзывах: <b>%s</b>",
 		rankNames:            [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
-		nextRankFmt:          " · «%s» с %d",
+		nextRankFmt:          " · <i>«%s» с %d</i>",
 		badgeNames:           [domain.BadgeCount]string{"Первооткрыватель", "Фотоохотник", "Автор отзывов", "Знаток меню", "Путешественник", "Картограф"},
 		profileBadgesEmpty:   "пока нет",
 		badgeUnlockedOneFmt:  "🎉 <b>Новый бейдж:</b> %s",
@@ -791,12 +791,12 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 Your saved places list is empty.\nOpen any place card and tap \"Want to try\" or \"Favorite\".",
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
 		profileText: "👤 <b>Your profile</b>\n\n" +
-			"<b>%s</b>%s\n" +
-			"Badges: %s\n" +
+			"🏅 <b>%s</b>%s\n\n" +
+			"🎁 <b>Badges</b>\n%s\n\n" +
 			"Ratings: <b>%d</b>\n" +
-			"👁 Your name is visible to others in ratings and reviews: <b>%s</b>",
+			"Name in ratings and reviews: <b>%s</b>",
 		rankNames:            [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
-		nextRankFmt:          " · %s at %d",
+		nextRankFmt:          " · <i>%s at %d</i>",
 		badgeNames:           [domain.BadgeCount]string{"Pioneer", "Photo hunter", "Reviewer", "Menu critic", "Traveler", "Mapper"},
 		profileBadgesEmpty:   "none yet",
 		badgeUnlockedOneFmt:  "🎉 <b>New badge:</b> %s",
@@ -1065,12 +1065,12 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «მინდა ვცადო» ან «რჩეულში».",
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",
 		profileText: "👤 <b>შენი პროფილი</b>\n\n" +
-			"<b>%s</b>%s\n" +
-			"ნიშნები: %s\n" +
+			"🏅 <b>%s</b>%s\n\n" +
+			"🎁 <b>ნიშნები</b>\n%s\n\n" +
 			"შეფასება: <b>%d</b>\n" +
-			"👁 შენი სახელი სხვებისთვის ხილვადია შეფასებებსა და მიმოხილვებში: <b>%s</b>",
+			"შენი სახელი სხვებისთვის ხილვადია შეფასებებსა და მიმოხილვებში: <b>%s</b>",
 		rankNames:            [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
-		nextRankFmt:          " · «%s» %d-დან",
+		nextRankFmt:          " · <i>«%s» %d-დან</i>",
 		badgeNames:           [domain.BadgeCount]string{"პირველაღმომჩენი", "ფოტომონადირე", "მიმომხილველი", "მენიუს მცოდნე", "მოგზაური", "კარტოგრაფი"},
 		profileBadgesEmpty:   "ჯერ არა",
 		badgeUnlockedOneFmt:  "🎉 <b>ახალი ნიშანი:</b> %s",
