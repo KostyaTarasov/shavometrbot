@@ -413,7 +413,7 @@ var locales = map[domain.Lang]texts{
 		btnChooseCity:          "🏙 Выбрать город",
 		chooseCityText:         "Выбери город из списка ниже.",
 		nearbyLoadingText:      "Ищу заведения рядом…",
-		btnAdd:                 "🌯 Добавить",
+		btnAdd:                 "🌯 Добавь",
 		btnLang:                "🌐 Язык",
 		btnMyCity:              "🏙 Город",
 		pickMyCityText:         "🏙 <b>Мой город</b>\n\nБот ищет и добавляет заведения в этом городе. Выбери его из списка.",
