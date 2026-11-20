@@ -761,11 +761,12 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 			{Text: t.btnGoogleReviews, URL: googleMapsURLForPlace(p)},
 			{Text: t.btnYandexReviews, URL: yandexMapsURLForPlace(p)},
 		},
-		[]models.InlineKeyboardButton{
-			shareButton(lang, botUsername, string(domain.DeepLinkPlace), p.ID, placeShareText(lang, p)),
-			{Text: t.btnReport, CallbackData: "fgp:" + id},
-		},
 	)
+	shareRow := []models.InlineKeyboardButton{shareButton(lang, botUsername, string(domain.DeepLinkPlace), p.ID, placeShareText(lang, p))}
+	if admin {
+		shareRow = append(shareRow, models.InlineKeyboardButton{Text: t.btnReport, CallbackData: "fgp:" + id})
+	}
+	rows = append(rows, shareRow)
 	footer := ""
 	if p.OSMID > 0 {
 		footer = osmAttribution

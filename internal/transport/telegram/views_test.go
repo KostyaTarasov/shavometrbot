@@ -91,9 +91,11 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 	}
 	rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 	if len(rows) != 4 || len(rows[0]) != 1 || rows[0][0].Style != "primary" || rows[1][0].CallbackData != "sv:1" ||
-		rows[1][1].CallbackData != "ad:1" || rows[2][0].Text != tr(domain.LangRU).btnGoogleReviews ||
-		rows[3][1].CallbackData != "fgp:1" {
+		rows[1][1].CallbackData != "ad:1" || rows[2][0].Text != tr(domain.LangRU).btnGoogleReviews {
 		t.Fatalf("неожиданные кнопки для обычного пользователя: %+v", rows)
+	}
+	if hasCallbackButton(v.markup, "fgp:1") {
+		t.Fatalf("для обычного пользователя не должно быть кнопки жалобы: %+v", v.markup)
 	}
 	adminView := placeView(domain.LangRU, "shavometrbot", domain.Place{
 		ID:       1,
@@ -502,9 +504,11 @@ func TestPlaceReminderViews(t *testing.T) {
 		t.Fatalf("в карточке без своей оценки нет напоминания и удаления: %+v", unrated.markup)
 	}
 	rows := unrated.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if rows[2][0].URL != googleMapsURLForPlace(place) ||
-		!strings.Contains(rows[3][0].URL, "start%3Dp_14") || rows[3][1].CallbackData != "fgp:14" {
+	if rows[2][0].URL != googleMapsURLForPlace(place) || !strings.Contains(rows[3][0].URL, "start%3Dp_14") {
 		t.Fatalf("карточка потеряла внешние отзывы, ссылку или жалобу: %+v", rows)
+	}
+	if hasCallbackButton(unrated.markup, "fgp:14") {
+		t.Fatalf("для обычного пользователя не должно быть кнопки жалобы: %+v", unrated.markup)
 	}
 	rated := placeView(domain.LangRU, "shavometrbot", place, nil, 45, false, false, false)
 	if !hasCallbackButton(rated.markup, "xpask:14") || !hasCallbackButton(rated.markup, "rvp:14") {
@@ -883,9 +887,6 @@ func TestPlaceAndDishViewInlineStars(t *testing.T) {
 			}
 			if len(rows[linksRow]) != 2 || rows[linksRow][0].Text != tRU.btnGoogleReviews || rows[linksRow][1].Text != tRU.btnYandexReviews {
 				t.Fatalf("ожидались ссылки на внешние отзывы: %+v", rows[linksRow])
-			}
-			if len(rows[linksRow+1]) != 2 || rows[linksRow+1][0].URL == "" || rows[linksRow+1][1].CallbackData != "fgp:5" {
-				t.Fatalf("ожидались поделиться и жалоба: %+v", rows[linksRow+1])
 			}
 			if len(rows) != linksRow+2 {
 				t.Fatalf("лишние ряды кнопок: %+v", rows)
