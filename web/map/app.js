@@ -383,41 +383,19 @@
   const sortLabels = { distance: text.sortDistance, matches: text.sortMatches, reviews: text.sortReviews }
   const countOf = place => place.count || 0
   const scoreOf = place => countOf(place) ? place.score : 0
-  const matchRanks = new Map()
-  let matchRanksRequest = null
+  const matchOf = place => ({ likes: Number(place.likes) || 0, dislikes: Number(place.dislikes) || 0 })
   const comparators = {
     distance: (a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity),
     matches: (a, b) => {
-      const ma = matchRanks.get(a.id)
-      const mb = matchRanks.get(b.id)
-      if (!ma && !mb) return countOf(b) - countOf(a)
-      if (!ma) return 1
-      if (!mb) return -1
+      const ma = matchOf(a)
+      const mb = matchOf(b)
+      const activeA = ma.likes || ma.dislikes
+      const activeB = mb.likes || mb.dislikes
+      if (activeA !== activeB) return activeB ? 1 : -1
+      if (!activeA) return countOf(b) - countOf(a) || scoreOf(b) - scoreOf(a)
       return (mb.likes - mb.dislikes) - (ma.likes - ma.dislikes) || mb.likes - ma.likes || countOf(b) - countOf(a)
     },
     reviews: (a, b) => countOf(b) - countOf(a) || scoreOf(b) - scoreOf(a),
-  }
-
-  async function loadMatchRanks() {
-    if (matchRanks.size || matchRanksRequest) return matchRanksRequest
-    const search = { limit: '50' }
-    if (Number.isSafeInteger(Number(city)) && Number(city) > 0) search.city = String(city)
-    matchRanksRequest = apiRequest('./api/discover/likes/top', { search })
-      .then(data => {
-        for (const item of Array.isArray(data) ? data : []) {
-          matchRanks.set(Number(item.place_id), { likes: Number(item.likes) || 0, dislikes: Number(item.dislikes) || 0 })
-        }
-      })
-      .catch(err => setStatus(errorMessage(err, text.discoverUnavailable)))
-      .finally(() => { matchRanksRequest = null })
-    return matchRanksRequest
-  }
-
-  function refreshListRanges() {
-    for (const place of pinnedPlaces.concat(unpinnedPlaces)) {
-      const ref = placeRefs.get(place.id)
-      if (ref) renderRange(ref.listRange, place, pinnedPlaces.includes(place))
-    }
   }
 
   document.documentElement.lang = lang
@@ -653,8 +631,8 @@
       distEl.textContent = formatDistance(place.distance_m)
       rangeNode.append(distEl)
     }
-    const match = matchRanks.get(place.id)
-    if (match && (match.likes || match.dislikes)) {
+    const match = matchOf(place)
+    if (match.likes || match.dislikes) {
       const matchEl = document.createElement('span')
       matchEl.className = 'list-dist'
       matchEl.textContent = '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
@@ -2245,15 +2223,9 @@
     sortContainer($('unpinned-list'), unpinnedPlaces)
   }
 
-  sortButton.addEventListener('click', async () => {
+  sortButton.addEventListener('click', () => {
     sortIndex = (sortIndex + 1) % sortModes.length
     haptic('selection')
-    if (sortModes[sortIndex] === 'matches') {
-      setStatus(text.loading)
-      await loadMatchRanks()
-      setStatus('')
-      refreshListRanges()
-    }
     sortList()
   })
 
@@ -2591,9 +2563,6 @@
     if (userCoords) applyUserLocation(userCoords)
     visibleList(pinned, unpinned)
     sortList()
-    if (sortModes[sortIndex] === 'matches' && !matchRanks.size) {
-      loadMatchRanks().then(() => { refreshListRanges(); sortList() })
-    }
     renderFilterChips()
     applyFilter()
     searchWrap.hidden = Boolean(singlePlaceID)

@@ -426,6 +426,23 @@ func (f *fakeRepo) PlaceLikeCounts(_ context.Context, placeID int64) (int, int, 
 	return likes, dislikes, nil
 }
 
+func (f *fakeRepo) PlaceLikeCountsBulk(_ context.Context, placeIDs []int64) (map[int64]domain.PlaceLikeCounts, error) {
+	out := make(map[int64]domain.PlaceLikeCounts, len(placeIDs))
+	for _, id := range placeIDs {
+		for pid, v := range f.likes {
+			if pid == id {
+				switch v {
+				case 1:
+					out[id] = domain.PlaceLikeCounts{Likes: out[id].Likes + 1, Dislikes: out[id].Dislikes}
+				case -1:
+					out[id] = domain.PlaceLikeCounts{Likes: out[id].Likes, Dislikes: out[id].Dislikes + 1}
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeRepo) PlaceLikeRanking(_ context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error) {
 	if f.likes == nil {
 		return nil, nil

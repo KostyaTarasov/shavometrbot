@@ -71,6 +71,7 @@ type catalogFixture struct {
 	updatedPoint   *domain.Point
 	updateErr      error
 	placeDeleteErr error
+	likeCounts     map[int64]domain.PlaceLikeCounts
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -310,6 +311,19 @@ func (c *catalogFixture) UserMatchStats(_ context.Context, _ int64) (domain.Matc
 
 func (c *catalogFixture) GlobalMatchStats(_ context.Context) (domain.MatchStats, error) {
 	return domain.MatchStats{Likes: 10, Dislikes: 20, Ratings: 30}, nil
+}
+
+func (c *catalogFixture) PlaceLikeCountsBulk(_ context.Context, placeIDs []int64) (map[int64]domain.PlaceLikeCounts, error) {
+	if c.likeCounts == nil {
+		return nil, nil
+	}
+	out := make(map[int64]domain.PlaceLikeCounts, len(placeIDs))
+	for _, id := range placeIDs {
+		if counts, ok := c.likeCounts[id]; ok {
+			out[id] = counts
+		}
+	}
+	return out, nil
 }
 
 func (c *catalogFixture) PlaceLikeRanking(_ context.Context, _ int64, global bool, _ int64, _ int) ([]domain.PlaceLikeRank, error) {
@@ -1331,6 +1345,57 @@ func TestPlacesSavedFlag(t *testing.T) {
 	}
 	if len(nearby.Places) == 0 || nearby.Places[0].Saved {
 		t.Fatalf("в nearby saved должен быть false для несохранённого места: %+v", nearby.Places)
+	}
+}
+
+func TestPlacesLikeCounts(t *testing.T) {
+	const token = "123:fixture"
+	cat := &catalogFixture{likeCounts: map[int64]domain.PlaceLikeCounts{
+		105: {Likes: 3, Dislikes: 1},
+		901: {Likes: 2},
+	}}
+	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
+	handler := New(assets, cat, &userFixture{}, "shavometrbot", token, nil)
+	signed := signInitData(t, token, `{"id":42,"first_name":"A"}`, time.Now())
+
+	listReq := httptest.NewRequest("GET", "/api/places?city=2", nil)
+	listReq.Header.Set("X-Telegram-Init-Data", signed)
+	listRes := httptest.NewRecorder()
+	handler.ServeHTTP(listRes, listReq)
+	if listRes.Code != http.StatusOK {
+		t.Fatalf("places status=%d body=%s", listRes.Code, listRes.Body)
+	}
+	var list placesResponse
+	if err := json.Unmarshal(listRes.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	byID := make(map[int64]mapPlace, len(list.Places))
+	for _, place := range list.Places {
+		byID[place.ID] = place
+	}
+	if got := byID[105]; got.Likes != 3 || got.Dislikes != 1 {
+		t.Fatalf("лайки места в списке: %+v", got)
+	}
+	if got := byID[901]; got.Likes != 2 || got.Dislikes != 0 {
+		t.Fatalf("лайки места без дизлайков: %+v", got)
+	}
+	if got := byID[1]; got.Likes != 0 || got.Dislikes != 0 {
+		t.Fatalf("место без лайков: %+v", got)
+	}
+
+	detailReq := httptest.NewRequest("GET", "/api/place?id=105", nil)
+	detailReq.Header.Set("X-Telegram-Init-Data", signed)
+	detailRes := httptest.NewRecorder()
+	handler.ServeHTTP(detailRes, detailReq)
+	if detailRes.Code != http.StatusOK {
+		t.Fatalf("place status=%d body=%s", detailRes.Code, detailRes.Body)
+	}
+	var detail placeDetailResponse
+	if err := json.Unmarshal(detailRes.Body.Bytes(), &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Place.Likes != 3 || detail.Place.Dislikes != 1 {
+		t.Fatalf("лайки в карточке: %+v", detail.Place)
 	}
 }
 

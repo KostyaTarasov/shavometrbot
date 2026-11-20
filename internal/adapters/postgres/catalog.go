@@ -874,6 +874,27 @@ func (s *Store) PlaceLikeCounts(ctx context.Context, placeID int64) (int, int, e
 	return likes, dislikes, err
 }
 
+func (s *Store) PlaceLikeCountsBulk(ctx context.Context, placeIDs []int64) (map[int64]domain.PlaceLikeCounts, error) {
+	rows, err := s.pool.Query(ctx, `SELECT place_id,
+		COUNT(*) FILTER (WHERE value = 1),
+		COUNT(*) FILTER (WHERE value = -1)
+		FROM place_likes WHERE place_id = ANY($1) GROUP BY place_id`, placeIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[int64]domain.PlaceLikeCounts, len(placeIDs))
+	for rows.Next() {
+		var id int64
+		var counts domain.PlaceLikeCounts
+		if err := rows.Scan(&id, &counts.Likes, &counts.Dislikes); err != nil {
+			return nil, err
+		}
+		out[id] = counts
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error) {
 	if global {
 		rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, COALESCE(c.name, ''), lc.likes, lc.dislikes

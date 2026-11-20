@@ -808,6 +808,16 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.SetPlaceLike(ctx, 16, lowRated, 1, now); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SetPlaceLike(ctx, 14, lowRated, -1, now); err != nil {
+		t.Fatal(err)
+	}
+	counts, err := s.PlaceLikeCountsBulk(ctx, []int64{lowRated, oneFive})
+	if err != nil || counts[lowRated] != (domain.PlaceLikeCounts{Likes: 1, Dislikes: 1}) || counts[oneFive] != (domain.PlaceLikeCounts{}) {
+		t.Fatalf("счётчики лайков: %+v, err=%v", counts, err)
+	}
+	if err := s.RemovePlaceLike(ctx, 14, lowRated); err != nil {
+		t.Fatal(err)
+	}
 	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, []int64{lowRated}, 50)
 	if err != nil || len(randomPlaces) != 2 {
 		t.Fatalf("лайк не должен убирать заведение из колоды: %+v, err=%v", randomPlaces, err)

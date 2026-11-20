@@ -92,6 +92,7 @@ type Repository interface {
 	RemovePlaceLike(ctx context.Context, userID, placeID int64) error
 	PlaceLikeValue(ctx context.Context, userID, placeID int64) (int8, bool, error)
 	PlaceLikeCounts(ctx context.Context, placeID int64) (int, int, error)
+	PlaceLikeCountsBulk(ctx context.Context, placeIDs []int64) (map[int64]domain.PlaceLikeCounts, error)
 	PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error)
@@ -773,6 +774,13 @@ func (s *Service) PlaceLikeCounts(ctx context.Context, placeID int64) (int, int,
 		return 0, 0, fmt.Errorf("%w: некорректное заведение", domain.ErrValidation)
 	}
 	return s.repo.PlaceLikeCounts(ctx, placeID)
+}
+
+func (s *Service) PlaceLikeCountsBulk(ctx context.Context, placeIDs []int64) (map[int64]domain.PlaceLikeCounts, error) {
+	if len(placeIDs) == 0 {
+		return nil, nil
+	}
+	return s.repo.PlaceLikeCountsBulk(ctx, placeIDs)
 }
 
 func (s *Service) PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error) {

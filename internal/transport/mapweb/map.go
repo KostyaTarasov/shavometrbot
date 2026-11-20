@@ -56,6 +56,7 @@ type catalogSource interface {
 	RemovePlaceLike(ctx context.Context, userID, placeID int64) error
 	UserMatchStats(ctx context.Context, userID int64) (domain.MatchStats, error)
 	GlobalMatchStats(ctx context.Context) (domain.MatchStats, error)
+	PlaceLikeCountsBulk(ctx context.Context, placeIDs []int64) (map[int64]domain.PlaceLikeCounts, error)
 	PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error)
 }
 
@@ -86,6 +87,8 @@ type mapPlace struct {
 	Distance  *int         `json:"distance_m,omitempty"`
 	Uncertain bool         `json:"uncertain,omitempty"`
 	Saved     bool         `json:"saved"`
+	Likes     int          `json:"likes,omitempty"`
+	Dislikes  int          `json:"dislikes,omitempty"`
 }
 
 type mapReview struct {
@@ -466,7 +469,11 @@ func writePlaceDetailBody(ctx context.Context, w http.ResponseWriter, catalog ca
 			canDelete = !foreign
 		}
 	}
-	item := toMapPlace(place, myScore, nil, saved)
+	var counts domain.PlaceLikeCounts
+	if bulk, bulkErr := catalog.PlaceLikeCountsBulk(ctx, []int64{place.ID}); bulkErr == nil {
+		counts = bulk[place.ID]
+	}
+	item := toMapPlace(place, myScore, nil, saved, counts)
 	writeJSON(w, placeDetailResponse{
 		BotUsername:      botUsername,
 		Place:            item,
@@ -953,21 +960,27 @@ func handlePhotoProxy(photos photoService, catalog catalogSource) http.HandlerFu
 }
 
 func buildMapPlaces(ctx context.Context, catalog catalogSource, viewerID int64, places []domain.Place, distances map[int64]int) []mapPlace {
+	ids := make([]int64, 0, len(places))
+	for _, place := range places {
+		ids = append(ids, place.ID)
+	}
 	var myScores map[int64]domain.Score
 	var saved map[int64]bool
-	if viewerID > 0 && len(places) > 0 {
+	if viewerID > 0 && len(ids) > 0 {
 		if scores, scoresErr := catalog.UserPlaceScores(ctx, viewerID); scoresErr == nil {
 			myScores = scores
-		}
-		ids := make([]int64, 0, len(places))
-		for _, place := range places {
-			ids = append(ids, place.ID)
 		}
 		if set, savedErr := catalog.SavedPlaceIDs(ctx, viewerID, ids); savedErr == nil {
 			saved = set
 		}
 	}
-	return cityMarkers(places, distances, myScores, saved)
+	var likes map[int64]domain.PlaceLikeCounts
+	if len(ids) > 0 {
+		if counts, countsErr := catalog.PlaceLikeCountsBulk(ctx, ids); countsErr == nil {
+			likes = counts
+		}
+	}
+	return cityMarkers(places, distances, myScores, saved, likes)
 }
 
 func handleRate(catalog catalogSource, users userSource, key []byte) http.HandlerFunc {
@@ -1448,7 +1461,7 @@ func toMapDish(d domain.Dish, myScore domain.Score, viewerID int64) mapDish {
 	}
 }
 
-func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]int, saved bool) mapPlace {
+func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]int, saved bool, likes domain.PlaceLikeCounts) mapPlace {
 	latinName := place.LatinName()
 	item := mapPlace{
 		ID:        place.ID,
@@ -1461,6 +1474,8 @@ func toMapPlace(place domain.Place, myScore domain.Score, distances map[int64]in
 		Count:     place.Rating.Count,
 		Uncertain: place.NeedsShawarmaConfirmation(),
 		Saved:     saved,
+		Likes:     likes.Likes,
+		Dislikes:  likes.Dislikes,
 	}
 	if place.Point != nil {
 		lat, lon := place.Point.Lat, place.Point.Lon
@@ -1503,14 +1518,14 @@ func placeSearchAliases(place domain.Place, latinName string) []string {
 	return out
 }
 
-func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[int64]domain.Score, saved map[int64]bool) []mapPlace {
+func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[int64]domain.Score, saved map[int64]bool, likes map[int64]domain.PlaceLikeCounts) []mapPlace {
 	pinned := make([]mapPlace, 0, len(places))
 	var unpinned []mapPlace
 	for _, place := range places {
 		if strings.TrimSpace(place.Name) == "" {
 			continue
 		}
-		item := toMapPlace(place, myScores[place.ID], distances, saved[place.ID])
+		item := toMapPlace(place, myScores[place.ID], distances, saved[place.ID], likes[place.ID])
 		if place.Point == nil {
 			unpinned = append(unpinned, item)
 			continue
