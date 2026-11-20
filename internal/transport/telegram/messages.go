@@ -189,7 +189,6 @@ type texts struct {
 	backToMainText         string
 	btnMap                 string
 	btnPlacesMap           string
-	btnMenuMap             string
 	btnWidgets             string
 	btnOpenPanel           string
 	btnGoogleReviews       string
@@ -446,7 +445,6 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "Главное меню",
 		btnMap:                 "🗺 На карте",
 		btnPlacesMap:           "🗺 Карта мест",
-		btnMenuMap:             "🔍 Найти шаурму",
 		btnWidgets:             "🧩 Живые карточки",
 		btnOpenPanel:           "🗺 Открыть в панели",
 		btnGoogleReviews:       "⭐ Google Maps",
@@ -720,7 +718,6 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "Main menu",
 		btnMap:                 "🗺 On map",
 		btnPlacesMap:           "🗺 Map of places",
-		btnMenuMap:             "🔍 Find shawarma",
 		btnWidgets:             "🧩 Live cards",
 		btnOpenPanel:           "🗺 Open panel",
 		btnGoogleReviews:       "⭐ Google Maps",
@@ -994,7 +991,6 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "მთავარი მენიუ",
 		btnMap:                 "🗺 რუკაზე",
 		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
-		btnMenuMap:             "🔍 შაურმის ძებნა",
 		btnWidgets:             "🧩 ცოცხალი ბარათები",
 		btnOpenPanel:           "🗺 პანელში გახსნა",
 		btnGoogleReviews:       "⭐ Google Maps",

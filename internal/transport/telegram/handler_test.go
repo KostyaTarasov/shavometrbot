@@ -1946,7 +1946,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 		CallbackQuery: &models.CallbackQuery{ID: "cb_city_sup", From: models.User{ID: 10}, Data: "c:1"},
 	})
 	calls := fb.listCalls()
-	supMarkup, _ := calls[1].body["reply_markup"].(string)
+	supMarkup, _ := calls[len(calls)-1].body["reply_markup"].(string)
 	if strings.Contains(supMarkup, "p:5") || strings.Contains(supMarkup, "cities") || !strings.Contains(supMarkup, "ct:1") || !strings.Contains(supMarkup, "city=1") || !strings.Contains(supMarkup, "lang=ru") {
 		t.Fatalf("под компактным виджетом нужна кнопка открытия текстового списка: %s", supMarkup)
 	}
@@ -1956,7 +1956,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 		CallbackQuery: &models.CallbackQuery{ID: "cb_city_probe", From: models.User{ID: 10}, Data: "c:1"},
 	})
 	calls = fb.listCalls()
-	probeMarkup, _ := calls[3].body["reply_markup"].(string)
+	probeMarkup, _ := calls[len(calls)-1].body["reply_markup"].(string)
 	if strings.Contains(probeMarkup, "p:5") || !strings.Contains(probeMarkup, "ct:1") || !strings.Contains(probeMarkup, "city=1") {
 		t.Fatalf("при доступной карте проба виджета должна показывать карту и кнопку списка без простыни мест: %s", probeMarkup)
 	}
@@ -3354,26 +3354,26 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	}
 
 	widgetCalls := sendBack()
-	widgetMarkup := fmt.Sprint(widgetCalls[0].body["reply_markup"])
-	if len(widgetCalls) != 1 || widgetCalls[0].method != "sendMessage" ||
+	widgetMarkup := fmt.Sprint(widgetCalls[len(widgetCalls)-1].body["reply_markup"])
+	if len(widgetCalls) != 2 || widgetCalls[0].method != "setChatMenuButton" ||
+		!strings.Contains(fmt.Sprint(widgetCalls[0].body["menu_button"]), `"type":"default"`) ||
+		widgetCalls[1].method != "sendMessage" ||
 		!strings.Contains(widgetMarkup, "mode=nearby") || strings.Contains(widgetMarkup, `"request_location":true`) {
-		t.Fatalf("кнопка рядом должна сразу открывать панель с картой: %+v", widgetCalls)
+		t.Fatalf("синяя кнопка меню должна сбрасываться, а кнопка рядом — открывать панель: %+v", widgetCalls)
 	}
 
 	users.useWidget = false
 	oldCalls := sendBack()
 	ruMsg := tr(domain.LangRU)
-	oldMarkup := fmt.Sprint(oldCalls[1].body["reply_markup"])
-	if len(oldCalls) != 2 || oldCalls[0].method != "setChatMenuButton" || oldCalls[1].method != "sendMessage" ||
-		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "mode=nearby") ||
-		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "lang=ru") ||
-		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), fmt.Sprintf(`"text":%q`, ruMsg.btnMenuMap)) ||
+	oldMarkup := fmt.Sprint(oldCalls[0].body["reply_markup"])
+	if len(oldCalls) != 1 || oldCalls[0].method != "sendMessage" ||
 		!strings.Contains(oldMarkup, ruMsg.btnNearby) ||
 		!strings.Contains(oldMarkup, "mode=nearby") ||
 		strings.Contains(oldMarkup, `"request_location":true`) ||
 		!strings.Contains(oldMarkup, ruMsg.btnAdd) ||
+		!strings.Contains(oldMarkup, ruMsg.btnSaved) ||
 		!strings.Contains(oldMarkup, ruMsg.btnProfile) {
-		t.Fatalf("клиент без виджетов должен получить MenuButtonWebApp и кнопку рядом в меню: %+v", oldCalls)
+		t.Fatalf("клиент без виджетов должен получить кнопку рядом в меню: %+v", oldCalls)
 	}
 
 	repeatCalls := sendBack()
@@ -3404,13 +3404,11 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	})
 	langCalls := fb.listCalls()[beforeLang:]
 	enMsg := tr(domain.LangEN)
-	hasEnMenu := false
+	hasMenuCall := false
 	hasEnReplyWithNearby := false
 	for _, c := range langCalls {
-		if c.method == "setChatMenuButton" &&
-			strings.Contains(fmt.Sprint(c.body["menu_button"]), "lang=en") &&
-			strings.Contains(fmt.Sprint(c.body["menu_button"]), fmt.Sprintf(`"text":%q`, enMsg.btnMenuMap)) {
-			hasEnMenu = true
+		if c.method == "setChatMenuButton" {
+			hasMenuCall = true
 		}
 		if c.method == "sendMessage" {
 			markup := fmt.Sprint(c.body["reply_markup"])
@@ -3419,8 +3417,8 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 			}
 		}
 	}
-	if !hasEnMenu || !hasEnReplyWithNearby {
-		t.Fatalf("смена языка должна обновить MenuButtonWebApp и кнопку рядом на lang=en: %+v", langCalls)
+	if hasMenuCall || !hasEnReplyWithNearby {
+		t.Fatalf("смена языка должна обновить кнопку рядом на lang=en и не трогать MenuButton: %+v", langCalls)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -3450,14 +3448,14 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		CallbackQuery: &models.CallbackQuery{ID: "cb_wmode", From: models.User{ID: 10}, Data: "wmode:2"},
 	})
 	modeCalls := fb.listCalls()[beforeMode:]
-	hasResetMenu := false
+	hasMenuCall = false
 	for _, c := range modeCalls {
-		if c.method == "setChatMenuButton" && strings.Contains(fmt.Sprint(c.body["menu_button"]), `"type":"default"`) {
-			hasResetMenu = true
+		if c.method == "setChatMenuButton" {
+			hasMenuCall = true
 		}
 	}
-	if !hasResetMenu {
-		t.Fatalf("переключение на режим с виджетами должно сбрасывать MenuButton на default: %+v", modeCalls)
+	if hasMenuCall {
+		t.Fatalf("переключение режима не должно снова трогать MenuButton: %+v", modeCalls)
 	}
 
 	fbNoMap := newFakeBotServer(t)

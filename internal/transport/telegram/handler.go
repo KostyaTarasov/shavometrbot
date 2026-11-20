@@ -2090,40 +2090,23 @@ func (h *Handler) showProfile(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.send(ctx, b, userID, v)
 }
 
-func (h *Handler) syncChatMenuButton(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
+func (h *Handler) syncChatMenuButton(ctx context.Context, b *bot.Bot, userID int64, _ domain.Lang) {
 	if h.mapURL == "" || userID <= 0 || b == nil {
 		return
 	}
-	wantURL := ""
-	if h.inlineCardStars(ctx, userID) {
-		wantURL = h.mapLink(userID, url.Values{"mode": {"nearby"}, "lang": {string(lang)}})
-	}
 	h.menuButtonsMu.Lock()
-	prev, seen := h.menuButtons[userID]
+	_, seen := h.menuButtons[userID]
 	h.menuButtonsMu.Unlock()
-	if seen && prev == wantURL {
+	if seen {
 		return
 	}
-	if !seen && wantURL == "" {
-		h.menuButtonsMu.Lock()
-		h.menuButtons[userID] = ""
-		h.menuButtonsMu.Unlock()
-		return
-	}
-	var menuBtn models.InputMenuButton = &models.MenuButtonDefault{Type: models.MenuButtonTypeDefault}
-	if wantURL != "" {
-		menuBtn = &models.MenuButtonWebApp{
-			Type:   models.MenuButtonTypeWebApp,
-			Text:   tr(lang).btnMenuMap,
-			WebApp: models.WebAppInfo{URL: wantURL},
-		}
-	}
+	menuBtn := models.InputMenuButton(&models.MenuButtonDefault{Type: models.MenuButtonTypeDefault})
 	if _, err := b.SetChatMenuButton(ctx, &bot.SetChatMenuButtonParams{ChatID: userID, MenuButton: menuBtn}); err != nil {
 		h.logger.WarnContext(ctx, "не удалось обновить кнопку меню", ErrorAttrs(err, "event", "menu_button_failed", "user_id", userID)...)
 		return
 	}
 	h.menuButtonsMu.Lock()
-	h.menuButtons[userID] = wantURL
+	h.menuButtons[userID] = ""
 	h.menuButtonsMu.Unlock()
 }
 
