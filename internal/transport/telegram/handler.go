@@ -1729,15 +1729,14 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 		return menu
 	}
 	actions := menu.Keyboard[len(menu.Keyboard)-2]
-	if inlineStars {
-		actions[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(lang)}
-	}
 	city, err := h.catalog.PreferredCity(ctx, userID)
 	if err != nil {
 		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
-		return menu
 	}
-	if city.ID == 0 {
+	if inlineStars {
+		actions[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(lang, city.ID)}
+	}
+	if err != nil || city.ID == 0 {
 		return menu
 	}
 	actions[1].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(lang, city.ID)}
@@ -1879,11 +1878,15 @@ func (h *Handler) panelSavedCityURL(lang domain.Lang, cityID int64) string {
 	return h.mapURL + "?" + query.Encode()
 }
 
-func (h *Handler) panelDiscoverURL(lang domain.Lang) string {
+func (h *Handler) panelDiscoverURL(lang domain.Lang, cityID int64) string {
 	if h.mapURL == "" {
 		return ""
 	}
-	return h.mapURL + "?" + url.Values{"view": {"discover"}, "lang": {string(lang)}}.Encode()
+	query := url.Values{"view": {"discover"}, "lang": {string(lang)}}
+	if cityID > 0 {
+		query.Set("city", strconv.FormatInt(cityID, 10))
+	}
+	return h.mapURL + "?" + query.Encode()
 }
 
 func (h *Handler) updateCardMessage(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, v view) bool {
@@ -1991,7 +1994,11 @@ func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lan
 func (h *Handler) openRandomPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
 	t := tr(lang)
 	if h.inlineCardStars(ctx, userID) {
-		if panelURL := h.panelDiscoverURL(lang); panelURL != "" {
+		city, err := h.catalog.PreferredCity(ctx, userID)
+		if err != nil {
+			h.logger.WarnContext(ctx, "не удалось прочитать город для мэтча", ErrorAttrs(err, "event", "match_city_read_failed", "user_id", userID)...)
+		}
+		if panelURL := h.panelDiscoverURL(lang, city.ID); panelURL != "" {
 			h.send(ctx, b, userID, view{
 				text:   t.wRandomHdr,
 				markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),

@@ -65,8 +65,8 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterWant: 'Хочу посетить', filterRated: 'Оценённое', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
-      discoverTitle: '💌 Мэтч', discoverClose: 'Закрыть',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterRated: 'Оценённое', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
+      discoverTitle: '💌 Мэтч',
       discoverHint: 'Подборка посещённых мест',
       discoverEmpty: 'Пока нет новых оценённых тобой мест. Оцени заведения — и они появятся здесь.',
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй ещё раз.',
@@ -124,8 +124,8 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterWant: 'Want to go', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
-      discoverTitle: '💌 Match', discoverClose: 'Close',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
+      discoverTitle: '💌 Match',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
       discoverUnavailable: 'Could not load the deck. Try again.',
@@ -183,8 +183,8 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterWant: 'წასვლა მინდა', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
-      discoverTitle: '💌 სვაიპი', discoverClose: 'დახურვა',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
+      discoverTitle: '💌 სვაიპი',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
@@ -416,7 +416,7 @@
   function syncTelegramBackButton() {
     const app = telegram()
     if (!app?.BackButton) return
-    const needBack = (viewMode === 'place' && !singlePlaceID) || (viewMode === 'place' && activeTab === 'dishes' && activeDishID > 0)
+    const needBack = !$('discover-view').hidden || (viewMode === 'place' && !singlePlaceID) || (viewMode === 'place' && activeTab === 'dishes' && activeDishID > 0)
     try {
       if (needBack) app.BackButton.show?.()
       else app.BackButton.hide?.()
@@ -473,13 +473,32 @@
   }
 
   function handleTelegramBack() {
-    if (viewMode === 'place' && activeTab === 'dishes' && activeDishID > 0) {
+    if (!$('discover-view').hidden) {
+      backFromDiscover()
+    } else if (viewMode === 'place' && activeTab === 'dishes' && activeDishID > 0) {
       dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
       activeDishID = 0
       renderDishes()
     } else if (viewMode === 'place' && !singlePlaceID) {
       openOverview()
     }
+  }
+
+  function openDiscover() {
+    $('places').hidden = true
+    $('discover-view').hidden = false
+    document.title = text.discoverTitle
+    syncTelegramBackButton()
+    loadDiscover()
+  }
+
+  function backFromDiscover() {
+    document.removeEventListener('keydown', discoverKeyHandler)
+    $('discover-view').hidden = true
+    $('places').hidden = false
+    document.title = text.title
+    syncTelegramBackButton()
+    loadPlaces()
   }
 
   $('back-to-overview').addEventListener('click', openOverview)
@@ -2037,7 +2056,6 @@
     const saved = Boolean(place.saved)
     const rated = (place.my_score || 0) > 0
     if (filterMode === 'saved') return saved
-    if (filterMode === 'want') return saved && !rated
     if (filterMode === 'rated') return rated
     return true
   }
@@ -2070,9 +2088,8 @@
     node.textContent = ''
     const modes = [
       ['all', text.filterAll],
-      ['saved', text.filterSaved],
-      ['want', text.filterWant],
       ['rated', text.filterRated],
+      ['saved', text.filterSaved],
     ]
     for (const [mode, label] of modes) {
       const btn = document.createElement('button')
@@ -2506,11 +2523,7 @@
     if (discoverEntry && !singlePlaceID) {
       discoverEntry.textContent = text.discoverEntry
       discoverEntry.hidden = false
-      discoverEntry.onclick = () => {
-        $('places').hidden = true
-        $('discover-view').hidden = false
-        loadDiscover()
-      }
+      discoverEntry.onclick = openDiscover
     }
     viewMode = 'overview'
     chosen = null
@@ -2728,11 +2741,6 @@
 
   async function loadDiscover() {
     $('discover-title').textContent = text.discoverTitle
-    $('discover-close').textContent = text.discoverClose
-    $('discover-close').onclick = () => {
-      if (typeof telegram()?.close === 'function') telegram().close()
-      else if (window.history.length > 1) window.history.back()
-    }
     $('discover-hint').textContent = text.discoverHint
     $('discover-nope').setAttribute('aria-label', text.discoverPass)
     $('discover-like').setAttribute('aria-label', text.discoverLike)
@@ -2907,11 +2915,6 @@
 
   setupKeyboardViewport()
   reportClientVersion()
-  if (viewParam === 'discover') {
-    $('places').hidden = true
-    $('discover-view').hidden = false
-    loadDiscover()
-  } else {
-    loadPlaces()
-  }
+  if (viewParam === 'discover') openDiscover()
+  else loadPlaces()
 })()
