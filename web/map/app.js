@@ -451,6 +451,7 @@
     const needBack = !$('discover-view').hidden
       || (!$('selected').hidden && (!singlePlaceID || !$('dish-subview').hidden))
       || ($('places').hidden && !$('status').hidden && $('discover-view').hidden)
+      || isSavedView || Boolean(singlePlaceID)
       || Boolean(document.querySelector('.inline-form:not([hidden]), .review-form:not([hidden])'))
     if (needBack === backButtonShown) return
     backButtonShown = needBack
@@ -539,6 +540,11 @@
       openOverview()
     } else if ($('places').hidden && !$('status').hidden) {
       try { telegram()?.close?.() } catch {}
+    } else if (isSavedView || singlePlaceID) {
+      const url = new URL(location.href)
+      for (const key of ['place', 'dish', 'view', 'city', 'nearby', 'mode']) url.searchParams.delete(key)
+      if (panelToken) url.searchParams.set('t', panelToken)
+      location.assign(url.toString())
     }
   }
 
