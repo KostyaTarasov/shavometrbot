@@ -1404,7 +1404,7 @@ func TestHandlerProfileAndUserRatings(t *testing.T) {
 		},
 	})
 	calls := fb.listCalls()
-	if len(calls) != 1 || !strings.Contains(calls[0].body["text"].(string), "выключено") {
+	if len(calls) != 1 || !strings.Contains(calls[0].body["text"].(string), "Имя не видно") {
 		t.Fatalf("ожидался профиль с выключенным именем первооткрывателя: %+v", calls)
 	}
 
@@ -1420,7 +1420,7 @@ func TestHandlerProfileAndUserRatings(t *testing.T) {
 		},
 	})
 	calls = fb.listCalls()
-	if len(calls) != 3 || calls[2].method != "editMessageText" || !strings.Contains(calls[2].body["text"].(string), "включено") {
+	if len(calls) != 3 || calls[2].method != "editMessageText" || !strings.Contains(calls[2].body["text"].(string), "Имя видно") {
 		t.Fatalf("ожидалось обновление профиля с включённым именем: %+v", calls)
 	}
 
@@ -3317,7 +3317,7 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	toggleCalls := fb.listCalls()[beforeToggle:]
 	if len(toggleCalls) != 2 || toggleCalls[0].method != "answerCallbackQuery" ||
 		toggleCalls[1].method != "editMessageCaption" ||
-		!strings.Contains(fmt.Sprint(toggleCalls[1].body["caption"]), "включено") ||
+		!strings.Contains(fmt.Sprint(toggleCalls[1].body["caption"]), "Имя видно") ||
 		toggleCalls[1].body["reply_markup"] != nil {
 		t.Fatalf("переключение имени на старом фото-профиле должно обновлять editMessageCaption без inline-кнопок: %+v", toggleCalls)
 	}

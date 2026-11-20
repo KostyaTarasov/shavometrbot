@@ -587,6 +587,20 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		if onKbd.Keyboard[0][0].Text != tr(lang).btnPublicNameOn {
 			t.Fatalf("%s: при включённом имени ожидалась подпись %q, получено %q", lang, tr(lang).btnPublicNameOn, onKbd.Keyboard[0][0].Text)
 		}
+		wantNames := map[domain.Lang][2]string{
+			domain.LangRU: {"Имя видно", "Имя не видно"},
+			domain.LangEN: {"Name visible", "Name hidden"},
+			domain.LangKA: {"სახელი ჩანს", "სახელი არ ჩანს"},
+		}[lang]
+		for _, tc := range []struct {
+			public bool
+			want   string
+		}{{false, wantNames[1]}, {true, wantNames[0]}} {
+			text := profileView(lang, domain.AuthorProfile{PublicName: tc.public}, false).text
+			if !strings.Contains(text, "👁 <b>"+tc.want+"</b>") {
+				t.Fatalf("%s: ожидалась короткая подпись %q в профиле: %s", lang, tc.want, text)
+			}
+		}
 	}
 
 	if got := tr(domain.LangRU).btnMap; got != "🗺 На карте" {
