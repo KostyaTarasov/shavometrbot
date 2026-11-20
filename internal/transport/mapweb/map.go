@@ -121,6 +121,7 @@ type placeDetailResponse struct {
 	BotUsername      string      `json:"bot_username,omitempty"`
 	Place            mapPlace    `json:"place"`
 	City             string      `json:"city,omitempty"`
+	CityID           int64       `json:"city_id,omitempty"`
 	Saved            bool        `json:"saved"`
 	CanEdit          bool        `json:"can_edit"`
 	CanDelete        bool        `json:"can_delete"`
@@ -478,6 +479,7 @@ func writePlaceDetailBody(ctx context.Context, w http.ResponseWriter, catalog ca
 		BotUsername:      botUsername,
 		Place:            item,
 		City:             place.CityName,
+		CityID:           place.CityID,
 		Saved:            saved,
 		CanEdit:          canEdit,
 		CanDelete:        canDelete,

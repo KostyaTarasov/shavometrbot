@@ -743,6 +743,7 @@ func TestPlaceDetailAndPanelActions(t *testing.T) {
 		saved:      true,
 		place: domain.Place{
 			ID:               10,
+			CityID:           2,
 			CityName:         "Тбилиси",
 			Name:             "Шаурма №1",
 			Address:          "Руставели 1",
@@ -774,7 +775,7 @@ func TestPlaceDetailAndPanelActions(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &detail); err != nil {
 		t.Fatal(err)
 	}
-	if detail.Place.MyScore != 43 || !detail.Saved || len(detail.Dishes) != 1 || detail.Dishes[0].MyScore != 47 || detail.Dishes[0].Price != "14 ₾" {
+	if detail.CityID != 2 || detail.Place.MyScore != 43 || !detail.Saved || len(detail.Dishes) != 1 || detail.Dishes[0].MyScore != 47 || detail.Dishes[0].Price != "14 ₾" {
 		t.Fatalf("неожиданный ответ /api/place: %+v", detail)
 	}
 

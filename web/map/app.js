@@ -349,6 +349,7 @@
   let nearbyBoundsFitted = false
   let savedBoundsFitted = false
   let catalogCity = ''
+  let singlePlaceCityID = 0
   let chosen = null
   let chosenDetail = null
   let viewMode = singlePlaceID ? 'place' : 'overview'
@@ -542,7 +543,8 @@
       try { telegram()?.close?.() } catch {}
     } else if (isSavedView || singlePlaceID) {
       const url = new URL(location.href)
-      for (const key of ['place', 'dish', 'view', 'city', 'nearby', 'mode']) url.searchParams.delete(key)
+      for (const key of ['place', 'dish', 'view']) url.searchParams.delete(key)
+      if (singlePlaceCityID > 0) url.searchParams.set('city', String(singlePlaceCityID))
       if (panelToken) url.searchParams.set('t', panelToken)
       location.assign(url.toString())
     }
@@ -2536,6 +2538,7 @@
         setStatus(text.rateMissing)
         return
       }
+      if (Number.isSafeInteger(data.city_id) && data.city_id > 0) singlePlaceCityID = data.city_id
       $('overview').hidden = false
       searchWrap.hidden = true
       $('list').hidden = true
