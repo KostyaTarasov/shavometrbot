@@ -939,6 +939,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .filter-chips { display: flex; gap: 0.25rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.bottom-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; margin: 0.75rem 0 0.25rem; }
+.bottom-nav .filter-chip-btn { width: 100%; min-width: 0; }
 .filter-chip-btn, .sort-btn, .discover-entry, #retry-location, #search-reset, #discover-restart, .discover-rank-actions .chip-action {
   width: 7.25rem;
   min-height: 2.5rem;
