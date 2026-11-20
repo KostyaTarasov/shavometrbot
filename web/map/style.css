@@ -110,6 +110,7 @@ button { cursor: pointer; }
     z-index: 1;
   }
   .map-city[hidden] { display: none; }
+.top-actions { display: flex; justify-content: flex-end; margin-bottom: 0.6rem; }
 .controls-row {
   display: flex;
   align-items: stretch;

@@ -66,7 +66,7 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохраненные', filterRated: 'Оцененные', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterRated: 'Оцененные', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
       discoverTitle: '💌 Мэтч',
       discoverHint: 'Подборка посещенных мест',
       discoverEmpty: 'Пока нет новых оцененных тобой мест. Оцени заведения — и они появятся здесь.',
@@ -125,7 +125,7 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
       discoverTitle: '💌 Match',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
@@ -184,7 +184,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
       discoverTitle: '💌 სვაიპი',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
@@ -2168,12 +2168,12 @@
     const modes = [
       ['all', text.filterAll],
       ['rated', text.filterRated],
-      ['saved', text.filterSaved],
     ]
     for (const [mode, label] of modes) {
       const btn = document.createElement('button')
       btn.type = 'button'
-      btn.className = 'filter-chip-btn' + (filterMode === mode ? ' is-active' : '')
+      const active = filterMode === mode && !(filterMode === 'saved' && mode === 'all')
+      btn.className = 'filter-chip-btn' + (active ? ' is-active' : '')
       btn.textContent = label
       btn.addEventListener('click', () => {
         filterMode = mode
@@ -2613,6 +2613,8 @@
       discoverEntry.hidden = false
       discoverEntry.onclick = openDiscover
     }
+    const topActions = $('top-actions')
+    if (topActions) topActions.hidden = Boolean(singlePlaceID)
     viewMode = 'overview'
     chosen = null
     chosenDetail = null
