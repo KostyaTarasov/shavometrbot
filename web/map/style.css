@@ -218,13 +218,14 @@ button { cursor: pointer; }
   gap: 0.38rem;
   flex: 0 0 auto;
   margin-top: 0;
-  min-height: 2.75rem;
-  padding: 0.4rem 0.72rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.6rem;
   border-radius: 0.75rem;
-  font-size: 0.86rem;
+  font-size: 0.8rem;
+  font-weight: 650;
   white-space: nowrap;
 }
-.filter-icon { flex-shrink: 0; }
+.filter-icon { flex-shrink: 0; width: 0.85rem; height: 0.85rem; }
 .filter-chip .filter-ring { transition: opacity 140ms ease; }
 .filter-chip .filter-check { opacity: 0; transition: opacity 140ms ease; }
 .filter-chip[aria-pressed="true"] .filter-check { opacity: 1; }
@@ -937,8 +938,25 @@ ul { margin: 0; padding: 0; list-style: none; }
   }
 }
 
-.filter-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0; }
-.filter-chip-btn { padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.filter-chips { display: flex; gap: 0.25rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.filter-chip-btn, .sort-btn, .discover-entry, #retry-location, #search-reset, #discover-restart, .discover-rank-actions .chip-action {
+  width: 7.25rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.filter-chip-btn, .sort-btn, .discover-entry, #retry-location, #search-reset, #discover-restart { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
+.sort-icon { width: 0.8rem; height: 0.8rem; }
 .filter-chip-btn.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 
 .discover-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
@@ -957,8 +975,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-btn:active { transform: scale(0.94); }
 .discover-like { color: #b42318; }
 .discover-nope { color: var(--muted); }
-.discover-entry { flex-shrink: 0; min-height: 2.75rem; padding-inline: 0.8rem; color: var(--accent-text); background: var(--accent); border-color: transparent; border-radius: 0.75rem; white-space: nowrap; }
+.discover-entry { flex-shrink: 0; color: var(--accent-text); background: var(--accent); border-color: transparent; }
 .discover-counts { margin-top: 0.65rem; text-align: center; }
 .discover-rank-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-.discover-rank-actions .chip-action { flex: 1 1 0; min-width: 0; }
+.discover-rank-actions .chip-action { flex: 0 0 7.25rem; min-width: 0; text-align: center; }
 .discover-rank-actions .chip-action.is-active { background: var(--accent); color: var(--accent-text); border-color: transparent; }
