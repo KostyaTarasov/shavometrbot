@@ -39,6 +39,7 @@ assert.match(backBody, /url\.searchParams\.set\('city', String\(singlePlaceCityI
 assert.match(body('bootSinglePlace'), /singlePlaceCityID = data\.city_id/)
 assert.match(source, /showRank\('personal'\)/)
 assert.match(body('loadDiscover'), /rankSelect\.onchange = \(\) => showRank\(rankSelect\.value\)/)
+assert.match(body('renderDiscoverCard'), /stats\.textContent = rating\(place\) \|\| text\.unrated/)
 assert.doesNotMatch(source, /\$\('discover-personal'\)|\$\('discover-global'\)/)
 const markup = readFileSync(join(dir, 'index.html'), 'utf8')
 const rankRow = markup.match(/<div class="discover-rank-actions">([\s\S]*?)<\/div>/)?.[1]

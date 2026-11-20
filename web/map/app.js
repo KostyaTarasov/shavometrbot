@@ -2745,7 +2745,7 @@
     title.textContent = placeName(place)
     const stats = document.createElement('p')
     stats.className = 'discover-stats'
-    stats.textContent = rating(place) ? '★ ' + scoreFmt.format(rating(place) / 10) : text.unrated
+    stats.textContent = rating(place) || text.unrated
     const addr = document.createElement('p')
     addr.className = 'discover-addr'
     addr.textContent = place.address || ''
