@@ -413,7 +413,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — пока без оценок",
 
 		btnNearby:              "🔍 Найти шаурму",
-		btnRandomPlace:         "🎲 Случайное место",
+		btnRandomPlace:         "🎲 Наугад",
 		btnTop:                 "🏆 Лучшие",
 		btnChooseCity:          "🏙 Выбрать город",
 		chooseCityText:         "Выбери город из списка ниже.",
@@ -689,7 +689,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — no ratings yet",
 
 		btnNearby:              "🔍 Find shawarma",
-		btnRandomPlace:         "🎲 Random place",
+		btnRandomPlace:         "🎲 Random",
 		btnTop:                 "🏆 Best",
 		btnChooseCity:          "🏙 Choose city",
 		chooseCityText:         "Choose a city from the list below.",
@@ -965,7 +965,7 @@ var locales = map[domain.Lang]texts{
 		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
 
 		btnNearby:              "🔍 შაურმის ძებნა",
-		btnRandomPlace:         "🎲 შემთხვევითი ობიექტი",
+		btnRandomPlace:         "🎲 შემთხვევითი",
 		btnTop:                 "🏆 საუკეთესო",
 		btnChooseCity:          "🏙 ქალაქის არჩევა",
 		chooseCityText:         "აირჩიე ქალაქი ქვემოთ მოცემული სიიდან.",

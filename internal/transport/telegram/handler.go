@@ -1723,7 +1723,22 @@ func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {
 }
 
 func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
-	return mainMenuFor(lang, h.mapURL == "" || !h.inlineCardStars(ctx, userID))
+	inlineStars := h.inlineCardStars(ctx, userID)
+	menu := mainMenuFor(lang, h.mapURL == "" || !inlineStars)
+	if h.mapURL == "" || !inlineStars {
+		return menu
+	}
+	city, err := h.catalog.PreferredCity(ctx, userID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
+		return menu
+	}
+	if city.ID == 0 {
+		return menu
+	}
+	savedButton := &menu.Keyboard[len(menu.Keyboard)-1][1]
+	savedButton.WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(lang, city.ID)}
+	return menu
 }
 
 func (h *Handler) onRateCard(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang) {
@@ -1850,11 +1865,15 @@ func (h *Handler) panelPlaceURL(lang domain.Lang, placeID, dishID int64) string 
 	return h.mapURL + "?" + query.Encode()
 }
 
-func (h *Handler) panelSavedURL(lang domain.Lang) string {
+func (h *Handler) panelSavedCityURL(lang domain.Lang, cityID int64) string {
 	if h.mapURL == "" {
 		return ""
 	}
-	return h.mapURL + "?" + url.Values{"view": {"saved"}, "lang": {string(lang)}}.Encode()
+	query := url.Values{"view": {"saved"}, "lang": {string(lang)}}
+	if cityID > 0 {
+		query.Set("city", strconv.FormatInt(cityID, 10))
+	}
+	return h.mapURL + "?" + query.Encode()
 }
 
 func (h *Handler) panelDiscoverURL(lang domain.Lang) string {
@@ -1935,7 +1954,21 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 
 func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
 	if h.inlineCardStars(ctx, userID) && h.mapURL != "" {
-		h.send(ctx, b, userID, savedPanelView(lang, h.panelSavedURL(lang)))
+		city, err := h.catalog.PreferredCity(ctx, userID)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		if city.ID == 0 {
+			v, err := h.citiesPage(ctx, lang, 0, true)
+			if err != nil {
+				h.fail(ctx, b, userID, lang, err)
+				return
+			}
+			h.send(ctx, b, userID, v)
+			return
+		}
+		h.send(ctx, b, userID, savedPanelView(lang, h.panelSavedCityURL(lang, city.ID)))
 		return
 	}
 	places, err := h.catalog.SavedPlaces(ctx, userID)

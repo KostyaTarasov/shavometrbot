@@ -2588,7 +2588,7 @@ func TestHandlerProfileMenuButton(t *testing.T) {
 		}
 		trL := tr(lang)
 		profCall := press(trL.btnProfile)
-		if markup := fmt.Sprint(profCall.body["reply_markup"]); !strings.Contains(markup, trL.btnMap) || !strings.Contains(markup, trL.btnBackMain) {
+		if markup := fmt.Sprint(profCall.body["reply_markup"]); strings.Contains(markup, trL.btnMap) || !strings.Contains(markup, trL.btnBackMain) {
 			t.Fatalf("%s: кнопка меню не открыла нижнюю панель профиля: %+v", lang, profCall)
 		}
 		if call := press(trL.btnSaved); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") {
@@ -3220,7 +3220,7 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	first := openProfile()
 	if len(first) != 1 || first[0].method != "sendPhoto" || first[0].body["photo_filename"] != "logo.jpg" ||
 		!strings.Contains(fmt.Sprint(first[0].body["caption"]), "Твой профиль") ||
-		!strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), tr(domain.LangRU).btnMap) {
+		strings.Contains(fmt.Sprint(first[0].body["reply_markup"]), tr(domain.LangRU).btnMap) {
 		t.Fatalf("первый показ профиля должен загрузить logo.jpg с подписью и нижней клавиатурой: %+v", first)
 	}
 
@@ -3697,11 +3697,30 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 	}
 
 	fb = newFakeBotServer(t)
+	cat.preferred = 1
 	plain := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 	call = press(t, plain, fb)
 	markup := fmt.Sprint(call.body["reply_markup"])
-	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") || !strings.Contains(markup, "web_app") {
+	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") ||
+		!strings.Contains(markup, "city=1") || !strings.Contains(markup, "web_app") {
 		t.Fatalf("без виджета кнопка должна открывать панель сохранённого: %+v", call)
+	}
+
+	fb = newFakeBotServer(t)
+	cat.preferred = 0
+	plain = New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+	call = press(t, plain, fb)
+	if !strings.Contains(fmt.Sprint(call.body["reply_markup"]), "usec:1") ||
+		strings.Contains(fmt.Sprint(call.body["reply_markup"]), "web_app") {
+		t.Fatalf("без выбранного города нужно предложить выбрать его: %+v", call)
+	}
+
+	cat.preferred = 1
+	menu := plain.userMainMenu(t.Context(), 10, domain.LangRU)
+	savedButton := menu.Keyboard[len(menu.Keyboard)-1][1]
+	if savedButton.WebApp == nil || !strings.Contains(savedButton.WebApp.URL, "city=1") ||
+		!strings.Contains(savedButton.WebApp.URL, "view=saved") {
+		t.Fatalf("кнопка главного меню должна сразу открывать панель в выбранном городе: %+v", savedButton)
 	}
 }
 
