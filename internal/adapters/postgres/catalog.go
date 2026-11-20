@@ -922,6 +922,54 @@ func (s *Store) UserMatchStats(ctx context.Context, userID int64) (domain.MatchS
 	return stats, rows.Err()
 }
 
+func (s *Store) GlobalMatchStats(ctx context.Context) (domain.MatchStats, error) {
+	var stats domain.MatchStats
+	err := s.pool.QueryRow(ctx, `SELECT
+		COUNT(*) FILTER (WHERE value = 1),
+		COUNT(*) FILTER (WHERE value = -1)
+		FROM place_likes`).Scan(&stats.Likes, &stats.Dislikes)
+	if err != nil {
+		return stats, err
+	}
+	err = s.pool.QueryRow(ctx, `SELECT
+		(SELECT COUNT(*) FROM place_ratings) +
+		(SELECT COUNT(*) FROM dish_ratings)`).Scan(&stats.Ratings)
+	if err != nil {
+		return stats, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT day::text, likes, dislikes, ratings FROM (
+		SELECT d.day,
+			COALESCE(l.likes, 0) AS likes,
+			COALESCE(l.dislikes, 0) AS dislikes,
+			COALESCE(r.ratings, 0) AS ratings
+		FROM generate_series(
+			COALESCE((SELECT MIN(created_at)::date FROM place_likes), CURRENT_DATE),
+			CURRENT_DATE, INTERVAL '1 day') AS d(day)
+		LEFT JOIN (
+			SELECT created_at::date AS day,
+				COUNT(*) FILTER (WHERE value = 1) AS likes,
+				COUNT(*) FILTER (WHERE value = -1) AS dislikes
+			FROM place_likes GROUP BY created_at::date
+		) l ON l.day = d.day
+		LEFT JOIN (
+			SELECT updated_at::date AS day, COUNT(*) AS ratings
+			FROM place_ratings GROUP BY updated_at::date
+		) r ON r.day = d.day
+	) x ORDER BY day`)
+	if err != nil {
+		return stats, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var d domain.MatchDayStats
+		if err := rows.Scan(&d.Day, &d.Likes, &d.Dislikes, &d.Ratings); err != nil {
+			return stats, err
+		}
+		stats.ByDay = append(stats.ByDay, d)
+	}
+	return stats, rows.Err()
+}
+
 func (s *Store) SetRatingReminder(ctx context.Context, userID, placeID int64, dueAt time.Time) error {
 	tag, err := s.pool.Exec(ctx, `INSERT INTO rating_reminders (user_id, place_id, due_at)
 		SELECT $1, id, $3 FROM places WHERE id = $2 AND hidden_at IS NULL

@@ -2779,13 +2779,15 @@
       statsBtn.hidden = false
       statsBtn.onclick = async () => {
         try {
-          const data = await apiRequest('./api/discover/stats')
+          const [personal, global] = await Promise.all([
+            apiRequest('./api/discover/stats'),
+            apiRequest('./api/discover/stats/global'),
+          ])
           const panel = $('discover-stats-panel')
           if (panel) {
             const parts = []
-            parts.push('Лайков: ' + (data?.likes ?? 0))
-            parts.push('Дизлайков: ' + (data?.dislikes ?? 0))
-            parts.push('Оценок: ' + (data?.ratings ?? 0))
+            parts.push('Вы: лайки ' + (personal?.likes ?? 0) + ', дизлайки ' + (personal?.dislikes ?? 0) + ', оценки ' + (personal?.ratings ?? 0))
+            parts.push('Все: лайки ' + (global?.likes ?? 0) + ', дизлайки ' + (global?.dislikes ?? 0) + ', оценки ' + (global?.ratings ?? 0))
             panel.textContent = parts.join(' · ')
             panel.hidden = false
           }

@@ -308,6 +308,10 @@ func (c *catalogFixture) UserMatchStats(_ context.Context, _ int64) (domain.Matc
 	return domain.MatchStats{Likes: 1, Dislikes: 2, Ratings: 3}, nil
 }
 
+func (c *catalogFixture) GlobalMatchStats(_ context.Context) (domain.MatchStats, error) {
+	return domain.MatchStats{Likes: 10, Dislikes: 20, Ratings: 30}, nil
+}
+
 type photoFixture struct {
 	uploadErr    error
 	bytesErr     error

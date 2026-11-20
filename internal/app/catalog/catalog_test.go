@@ -187,6 +187,10 @@ func (f *fakeRepo) UserMatchStats(_ context.Context, userID int64) (domain.Match
 	return domain.MatchStats{}, nil
 }
 
+func (f *fakeRepo) GlobalMatchStats(_ context.Context) (domain.MatchStats, error) {
+	return domain.MatchStats{Likes: 2, Dislikes: 3, Ratings: 4}, nil
+}
+
 func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
 	return domain.Dish{ID: id, PlaceID: 1, CityID: 7, Name: "Классика"}, nil
 }

@@ -106,6 +106,7 @@ type Repository interface {
 	SavedPlaceIDs(ctx context.Context, userID int64, ids []int64) (map[int64]bool, error)
 	RandomRatedPlaces(ctx context.Context, userID int64, exclude []int64, limit int) ([]domain.Place, error)
 	UserMatchStats(ctx context.Context, userID int64) (domain.MatchStats, error)
+	GlobalMatchStats(ctx context.Context) (domain.MatchStats, error)
 	UpdatePlace(ctx context.Context, placeID, userID int64, name, address *string, cityID *int64, point *domain.Point) error
 	DeletePlace(ctx context.Context, placeID, userID int64) error
 	HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error)
@@ -902,6 +903,10 @@ func (s *Service) UserMatchStats(ctx context.Context, userID int64) (domain.Matc
 		return domain.MatchStats{}, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
 	}
 	return s.repo.UserMatchStats(ctx, userID)
+}
+
+func (s *Service) GlobalMatchStats(ctx context.Context) (domain.MatchStats, error) {
+	return s.repo.GlobalMatchStats(ctx)
 }
 
 type PlaceEdit struct {
