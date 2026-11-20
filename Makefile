@@ -12,6 +12,7 @@ lint:
 test:
 	go test -race ./...
 	node --test web/map/app.test.js
+	node web/map/app.selfcheck.mjs
 
 run:
 	docker compose up -d --build

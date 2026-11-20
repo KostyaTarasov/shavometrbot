@@ -253,6 +253,7 @@
   const launchInitData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''
   const getInitData = () => telegram()?.initData || launchInitData || ''
   const panelToken = query.get('t') || ''
+  const canInteract = Boolean(getInitData() || panelToken)
   if (panelToken) {
     const cleanURL = new URL(location.href)
     cleanURL.searchParams.delete('t')
@@ -1449,7 +1450,7 @@
 
   function updateBookmarkButton(place) {
     const btn = $('save-place')
-    const canSave = Boolean(getInitData())
+    const canSave = canInteract
     btn.hidden = !canSave
     if (!canSave) return
     const saved = Boolean(chosenDetail?.saved)
@@ -1695,7 +1696,7 @@
     const feedback = $('dishes-feedback')
     feedback.hidden = !dishFeedbackFlash.msg || dishFeedbackFlash.dishID > 0
     if (!feedback.hidden) setFeedback(feedback, dishFeedbackFlash.msg, dishFeedbackFlash.state)
-    const canRate = Boolean(getInitData())
+    const canRate = canInteract
     $('toggle-add-dish').hidden = !canRate
 
     const activeDish = activeDishID ? dishes.find(d => d.id === activeDishID) : null
@@ -1781,7 +1782,7 @@
     $('place-status').hidden = !notes.length
     $('place-status').textContent = notes.join(' · ')
 
-    const canRate = Boolean(getInitData())
+    const canRate = canInteract
     const rateSlot = $('place-rate-slot')
     rateSlot.hidden = !canRate
     if (canRate) {
@@ -1996,7 +1997,7 @@
   }
 
   $('save-place').addEventListener('click', async () => {
-    if (!chosen || !getInitData()) return
+    if (!chosen || !canInteract) return
     const btn = $('save-place')
     btn.disabled = true
     try {
@@ -3119,7 +3120,7 @@
   }
 
   function reportClientVersion() {
-    if (!getInitData()) return
+    if (!canInteract) return
     const version = String(telegram()?.version || '').trim()
     apiRequest('./api/client', { method: 'POST', body: { version } }).catch(() => {})
   }
