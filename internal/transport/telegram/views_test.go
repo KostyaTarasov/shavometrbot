@@ -214,8 +214,8 @@ func TestLangViewAndMenu(t *testing.T) {
 	msg := tr(domain.LangEN)
 	pmenu := profileView(domain.LangEN, domain.AuthorProfile{}, false).markup.(*models.ReplyKeyboardMarkup)
 	if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 3 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation ||
-		menu.Keyboard[0][1].Text != msg.btnRandomPlace || menu.Keyboard[0][2].Text != msg.btnSaved ||
-		len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAdd || menu.Keyboard[1][1].Text != msg.btnProfile ||
+		menu.Keyboard[0][1].Text != msg.btnAdd || menu.Keyboard[0][2].Text != msg.btnRandomPlace ||
+		len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnSaved || menu.Keyboard[1][1].Text != msg.btnProfile ||
 		!menu.ResizeKeyboard || !menu.IsPersistent || menu.InputFieldPlaceholder == "" {
 		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v / %+v", menu, pmenu)
 	}
@@ -227,8 +227,8 @@ func TestMainMenuFor(t *testing.T) {
 		menu := mainMenuFor(lang)
 		if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 3 ||
 			menu.Keyboard[0][0].Text != msg.btnNearby || !menu.Keyboard[0][0].RequestLocation ||
-			menu.Keyboard[0][1].Text != msg.btnRandomPlace || menu.Keyboard[0][2].Text != msg.btnSaved ||
-			len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAdd || menu.Keyboard[1][1].Text != msg.btnProfile ||
+			menu.Keyboard[0][1].Text != msg.btnAdd || menu.Keyboard[0][2].Text != msg.btnRandomPlace ||
+			len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnSaved || menu.Keyboard[1][1].Text != msg.btnProfile ||
 			!menu.ResizeKeyboard || !menu.IsPersistent || menu.InputFieldPlaceholder == "" {
 			t.Fatalf("%s: неожиданное меню с кнопкой рядом: %+v", lang, menu)
 		}

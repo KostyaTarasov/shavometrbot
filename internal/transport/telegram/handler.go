@@ -1781,12 +1781,12 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
 	}
 	if h.inlineCardStars(ctx, userID) {
-		actions[1].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
+		actions[2].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
 	}
 	if err != nil || city.ID == 0 {
 		return menu
 	}
-	actions[2].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(userID, lang, city.ID)}
+	menu.Keyboard[1][0].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(userID, lang, city.ID)}
 	return menu
 }
 

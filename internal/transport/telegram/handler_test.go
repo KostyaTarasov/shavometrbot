@@ -1841,7 +1841,7 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 		Message: &models.Message{
 			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
 			From: &models.User{ID: 10},
-			Text: "Новое место",
+			Text: tr(domain.LangRU).btnAdd,
 		},
 	})
 	h.onCallback(t.Context(), fb.bot, &models.CallbackQuery{From: models.User{ID: 10}, Data: "apf:" + users.dialog.DraftID}, domain.LangRU)
@@ -3768,8 +3768,7 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		actions := menu.Keyboard[0]
-		savedButton := actions[len(actions)-1]
+		savedButton := menu.Keyboard[1][0]
 		if savedButton.WebApp == nil || !strings.Contains(savedButton.WebApp.URL, "city=1") ||
 			!strings.Contains(savedButton.WebApp.URL, "filter=rated") {
 			t.Fatalf("кнопка сохранённого должна сразу открывать панель у клиента useWidget=%v: %+v", useWidget, savedButton)
@@ -3877,8 +3876,7 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		actions := menu.Keyboard[0]
-		match := actions[len(actions)-2]
+		match := menu.Keyboard[0][2]
 		if match.Text != "💌 Мэтч" {
 			t.Fatalf("кнопка должна называться «Мэтч» у клиента useWidget=%v: %+v", useWidget, match)
 		}
@@ -3891,7 +3889,7 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 			!strings.Contains(match.WebApp.URL, "cityName=") {
 			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
 		}
-		saved := actions[len(actions)-1]
+		saved := menu.Keyboard[1][0]
 		if saved.WebApp == nil || !strings.Contains(saved.WebApp.URL, "filter=rated") ||
 			!strings.Contains(saved.WebApp.URL, "city=1") {
 			t.Fatalf("Сохранённые должны открывать панель у клиента useWidget=%v: %+v", useWidget, saved)
