@@ -22,7 +22,7 @@
       allDishes: '← Все блюда',
       searchPh: 'Поиск', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
-      sortDistance: 'По расстоянию', sortRating: 'По рейтингу', sortReviews: 'По оценкам',
+      sortDistance: 'По расстоянию', sortMatches: 'По матчам', sortReviews: 'По оценкам',
       onlyConfirmed: 'Только с шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
       unpinnedHeading: 'Без точки на карте',
       noPinNote: 'Точка на карте не указана.',
@@ -81,7 +81,7 @@
       allDishes: '← All dishes',
       searchPh: 'Search places', searchClear: 'Clear search',
       searchEmpty: 'Nothing found', searchReset: 'Reset search',
-      sortDistance: 'By distance', sortRating: 'By rating', sortReviews: 'By ratings',
+      sortDistance: 'By distance', sortMatches: 'By matches', sortReviews: 'By ratings',
       onlyConfirmed: 'Only shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
       unpinnedHeading: 'Not on the map',
       noPinNote: 'No map pin set yet.',
@@ -140,7 +140,7 @@
       allDishes: '← ყველა კერძი',
       searchPh: 'შაურმის ძებნა', searchClear: 'ძებნის გასუფთავება',
       searchEmpty: 'ვერაფერი მოიძებნა', searchReset: 'ძებნის განულება',
-      sortDistance: 'მანძილით', sortRating: 'რეიტინგით', sortReviews: 'შეფასებებით',
+      sortDistance: 'მანძილით', sortMatches: 'მატჩებით', sortReviews: 'შეფასებებით',
       onlyConfirmed: 'მხოლოდ შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       unpinnedHeading: 'რუკაზე წერტილის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
@@ -379,14 +379,45 @@
   let searchTimer = 0
   let searchRaf = 0
   let sortIndex = 0
-  let sortModes = isNearbyView ? ['distance', 'rating', 'reviews'] : ['rating', 'reviews']
-  const sortLabels = { distance: text.sortDistance, rating: text.sortRating, reviews: text.sortReviews }
+  let sortModes = isNearbyView ? ['distance', 'matches', 'reviews'] : ['matches', 'reviews']
+  const sortLabels = { distance: text.sortDistance, matches: text.sortMatches, reviews: text.sortReviews }
   const countOf = place => place.count || 0
   const scoreOf = place => countOf(place) ? place.score : 0
+  const matchRanks = new Map()
+  let matchRanksRequest = null
   const comparators = {
     distance: (a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity),
-    rating: (a, b) => scoreOf(b) - scoreOf(a) || countOf(b) - countOf(a),
+    matches: (a, b) => {
+      const ma = matchRanks.get(a.id)
+      const mb = matchRanks.get(b.id)
+      if (!ma && !mb) return countOf(b) - countOf(a)
+      if (!ma) return 1
+      if (!mb) return -1
+      return (mb.likes - mb.dislikes) - (ma.likes - ma.dislikes) || mb.likes - ma.likes || countOf(b) - countOf(a)
+    },
     reviews: (a, b) => countOf(b) - countOf(a) || scoreOf(b) - scoreOf(a),
+  }
+
+  async function loadMatchRanks() {
+    if (matchRanks.size || matchRanksRequest) return matchRanksRequest
+    const search = { limit: '50' }
+    if (Number.isSafeInteger(Number(city)) && Number(city) > 0) search.city = String(city)
+    matchRanksRequest = apiRequest('./api/discover/likes/top', { search })
+      .then(data => {
+        for (const item of Array.isArray(data) ? data : []) {
+          matchRanks.set(Number(item.place_id), { likes: Number(item.likes) || 0, dislikes: Number(item.dislikes) || 0 })
+        }
+      })
+      .catch(err => setStatus(errorMessage(err, text.discoverUnavailable)))
+      .finally(() => { matchRanksRequest = null })
+    return matchRanksRequest
+  }
+
+  function refreshListRanges() {
+    for (const place of pinnedPlaces.concat(unpinnedPlaces)) {
+      const ref = placeRefs.get(place.id)
+      if (ref) renderRange(ref.listRange, place, pinnedPlaces.includes(place))
+    }
   }
 
   document.documentElement.lang = lang
@@ -621,6 +652,13 @@
       distEl.className = 'list-dist'
       distEl.textContent = formatDistance(place.distance_m)
       rangeNode.append(distEl)
+    }
+    const match = matchRanks.get(place.id)
+    if (match && (match.likes || match.dislikes)) {
+      const matchEl = document.createElement('span')
+      matchEl.className = 'list-dist'
+      matchEl.textContent = '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
+      rangeNode.append(matchEl)
     }
     const chevron = document.createElement('span')
     chevron.className = 'list-chevron'
@@ -2207,9 +2245,15 @@
     sortContainer($('unpinned-list'), unpinnedPlaces)
   }
 
-  sortButton.addEventListener('click', () => {
+  sortButton.addEventListener('click', async () => {
     sortIndex = (sortIndex + 1) % sortModes.length
     haptic('selection')
+    if (sortModes[sortIndex] === 'matches') {
+      setStatus(text.loading)
+      await loadMatchRanks()
+      setStatus('')
+      refreshListRanges()
+    }
     sortList()
   })
 
@@ -2346,7 +2390,7 @@
     }
     if (!sortModes.includes('distance')) {
       const currentMode = sortModes[sortIndex]
-      sortModes = ['rating', 'distance', 'reviews']
+      sortModes = ['matches', 'distance', 'reviews']
       sortIndex = Math.max(0, sortModes.indexOf(currentMode))
     }
     if (updatedDistance && chosen && viewMode === 'place' && hasCoordinates(chosen)) renderSelectedCard()
@@ -2547,6 +2591,9 @@
     if (userCoords) applyUserLocation(userCoords)
     visibleList(pinned, unpinned)
     sortList()
+    if (sortModes[sortIndex] === 'matches' && !matchRanks.size) {
+      loadMatchRanks().then(() => { refreshListRanges(); sortList() })
+    }
     renderFilterChips()
     applyFilter()
     searchWrap.hidden = Boolean(singlePlaceID)
