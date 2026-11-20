@@ -1770,11 +1770,15 @@ func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {
 
 func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
 	inlineStars := h.inlineCardStars(ctx, userID)
-	menu := mainMenuFor(lang, h.mapURL == "" || !inlineStars)
+	showNearby := h.mapURL == "" || !inlineStars
+	menu := mainMenuFor(lang, showNearby)
 	if h.mapURL == "" {
 		return menu
 	}
-	actions := menu.Keyboard[len(menu.Keyboard)-2]
+	actions := menu.Keyboard[0]
+	if showNearby {
+		actions = actions[1:]
+	}
 	city, err := h.catalog.PreferredCity(ctx, userID)
 	if err != nil {
 		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)

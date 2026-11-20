@@ -213,9 +213,9 @@ func TestLangViewAndMenu(t *testing.T) {
 	menu := mainMenu(domain.LangEN)
 	msg := tr(domain.LangEN)
 	pmenu := profileView(domain.LangEN, domain.AuthorProfile{}, false).markup.(*models.ReplyKeyboardMarkup)
-	if len(menu.Keyboard) != 3 || len(menu.Keyboard[0]) != 1 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation ||
-		len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnRandomPlace || menu.Keyboard[1][1].Text != msg.btnSaved ||
-		len(menu.Keyboard[2]) != 2 || menu.Keyboard[2][0].Text != msg.btnAdd || menu.Keyboard[2][1].Text != msg.btnProfile ||
+	if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 3 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation ||
+		menu.Keyboard[0][1].Text != msg.btnRandomPlace || menu.Keyboard[0][2].Text != msg.btnSaved ||
+		len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAdd || menu.Keyboard[1][1].Text != msg.btnProfile ||
 		!menu.ResizeKeyboard || !menu.IsPersistent || menu.InputFieldPlaceholder == "" {
 		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v / %+v", menu, pmenu)
 	}
@@ -225,10 +225,10 @@ func TestMainMenuFor(t *testing.T) {
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
 		msg := tr(lang)
 		withNearby := mainMenuFor(lang, true)
-		if len(withNearby.Keyboard) != 3 || len(withNearby.Keyboard[0]) != 1 ||
+		if len(withNearby.Keyboard) != 2 || len(withNearby.Keyboard[0]) != 3 ||
 			withNearby.Keyboard[0][0].Text != msg.btnNearby || !withNearby.Keyboard[0][0].RequestLocation ||
-			len(withNearby.Keyboard[1]) != 2 || withNearby.Keyboard[1][0].Text != msg.btnRandomPlace || withNearby.Keyboard[1][1].Text != msg.btnSaved ||
-			len(withNearby.Keyboard[2]) != 2 || withNearby.Keyboard[2][0].Text != msg.btnAdd || withNearby.Keyboard[2][1].Text != msg.btnProfile ||
+			withNearby.Keyboard[0][1].Text != msg.btnRandomPlace || withNearby.Keyboard[0][2].Text != msg.btnSaved ||
+			len(withNearby.Keyboard[1]) != 2 || withNearby.Keyboard[1][0].Text != msg.btnAdd || withNearby.Keyboard[1][1].Text != msg.btnProfile ||
 			!withNearby.ResizeKeyboard || !withNearby.IsPersistent || withNearby.InputFieldPlaceholder == "" {
 			t.Fatalf("%s: неожиданное меню с кнопкой рядом: %+v", lang, withNearby)
 		}

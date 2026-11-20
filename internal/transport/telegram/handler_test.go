@@ -3768,8 +3768,8 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		actions := menu.Keyboard[len(menu.Keyboard)-2]
-		savedButton := actions[1]
+		actions := menu.Keyboard[0]
+		savedButton := actions[len(actions)-1]
 		if savedButton.WebApp == nil || !strings.Contains(savedButton.WebApp.URL, "city=1") ||
 			!strings.Contains(savedButton.WebApp.URL, "view=saved") {
 			t.Fatalf("кнопка сохранённого должна сразу открывать панель у клиента useWidget=%v: %+v", useWidget, savedButton)
@@ -3877,8 +3877,8 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		actions := menu.Keyboard[len(menu.Keyboard)-2]
-		match := actions[0]
+		actions := menu.Keyboard[0]
+		match := actions[len(actions)-2]
 		if match.Text != "💌 Мэтч" {
 			t.Fatalf("кнопка должна называться «Мэтч» у клиента useWidget=%v: %+v", useWidget, match)
 		}
@@ -3890,7 +3890,7 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 			!strings.Contains(match.WebApp.URL, "lang=ru") || !strings.Contains(match.WebApp.URL, "city=1") {
 			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
 		}
-		saved := actions[1]
+		saved := actions[len(actions)-1]
 		if saved.WebApp == nil || !strings.Contains(saved.WebApp.URL, "view=saved") ||
 			!strings.Contains(saved.WebApp.URL, "city=1") {
 			t.Fatalf("Сохранённые должны открывать панель у клиента useWidget=%v: %+v", useWidget, saved)

@@ -143,12 +143,12 @@ func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
 
 func mainMenuFor(lang domain.Lang, showNearby bool) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
-	rows := make([][]models.KeyboardButton, 0, 3)
+	actions := []models.KeyboardButton{{Text: t.btnRandomPlace}, {Text: t.btnSaved}}
 	if showNearby {
-		rows = append(rows, []models.KeyboardButton{{Text: t.btnNearby, RequestLocation: true}})
+		actions = append([]models.KeyboardButton{{Text: t.btnNearby, RequestLocation: true}}, actions...)
 	}
-	rows = append(rows, []models.KeyboardButton{{Text: t.btnRandomPlace}, {Text: t.btnSaved}})
-	rows = append(rows, []models.KeyboardButton{{Text: t.btnAdd}, {Text: t.btnProfile}})
+	rows := make([][]models.KeyboardButton, 0, 2)
+	rows = append(rows, actions, []models.KeyboardButton{{Text: t.btnAdd}, {Text: t.btnProfile}})
 	return &models.ReplyKeyboardMarkup{
 		Keyboard:              rows,
 		ResizeKeyboard:        true,
