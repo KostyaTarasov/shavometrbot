@@ -355,6 +355,7 @@
   let savedScrollY = 0
   let activeDishID = initialDishID
   let backButtonBound = false
+  let backButtonShown = null
   let detailSeq = 0
   let placeRaterPlaceID = 0
   let placeRaterCtrl = null
@@ -446,12 +447,26 @@
   function syncTelegramBackButton() {
     const app = telegram()
     if (!app?.BackButton) return
-    const needBack = !$('discover-view').hidden || (viewMode === 'place' && !singlePlaceID) || (viewMode === 'place' && activeTab === 'dishes' && activeDishID > 0)
+    const needBack = !$('discover-view').hidden
+      || (!$('selected').hidden && (!singlePlaceID || !$('dish-subview').hidden))
+      || ($('places').hidden && !$('status').hidden && $('discover-view').hidden)
+      || Boolean(document.querySelector('.inline-form:not([hidden]), .review-form:not([hidden])'))
+    if (needBack === backButtonShown) return
+    backButtonShown = needBack
     try {
       if (needBack) app.BackButton.show?.()
       else app.BackButton.hide?.()
-    } catch {}
+    } catch {
+      backButtonShown = null
+    }
   }
+
+  new MutationObserver(syncTelegramBackButton).observe(document.body, {
+    attributes: true,
+    attributeFilter: ['hidden'],
+    childList: true,
+    subtree: true,
+  })
 
   function setActiveTab(tab) {
     activeTab = tab === 'dishes' ? 'dishes' : 'overview'
@@ -503,14 +518,26 @@
   }
 
   function handleTelegramBack() {
+    const form = document.querySelector('.inline-form:not([hidden]), .review-form:not([hidden])')
+    if (form) {
+      form.querySelector('.btn-ghost')?.click()
+      return
+    }
+    const rankPanel = document.querySelector('#discover-personal-panel:not([hidden]), #discover-global-panel:not([hidden])')
+    if (rankPanel) {
+      rankPanel.hidden = true
+      return
+    }
     if (!$('discover-view').hidden) {
       backFromDiscover()
-    } else if (viewMode === 'place' && activeTab === 'dishes' && activeDishID > 0) {
+    } else if (!$('dish-subview').hidden) {
       dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
       activeDishID = 0
       renderDishes()
-    } else if (viewMode === 'place' && !singlePlaceID) {
+    } else if (!$('selected').hidden && !singlePlaceID) {
       openOverview()
+    } else if ($('places').hidden && !$('status').hidden) {
+      try { telegram()?.close?.() } catch {}
     }
   }
 
