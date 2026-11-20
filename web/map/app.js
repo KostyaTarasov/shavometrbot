@@ -391,7 +391,7 @@
 
   document.documentElement.lang = lang
   document.title = viewParam === 'discover' ? text.discoverTitle : singlePlaceID ? text.placeTitle : text.title
-  $('back-to-overview').textContent = text.backToMap
+
   $('tab-overview').textContent = text.tabOverview
   $('tab-dishes').textContent = text.tabDishes
   $('google-label').textContent = text.google
@@ -522,7 +522,6 @@
     loadPlaces()
   }
 
-  $('back-to-overview').addEventListener('click', openOverview)
 
   function connectTelegram() {
     const app = telegram()
@@ -1719,7 +1718,6 @@
       if (ref.pin) ref.pin.setAttribute('aria-pressed', active)
     }
     $('selected').hidden = false
-    $('back-to-overview').hidden = Boolean(singlePlaceID)
     $('place-name').textContent = placeName(place)
     $('place-address').textContent = place.address || ''
     $('place-address').hidden = !place.address
@@ -1851,10 +1849,37 @@
       cancelBtn.type = 'button'
       cancelBtn.className = 'btn-ghost'
       cancelBtn.textContent = text.cancel
+      const actions = document.createElement('div')
+      actions.className = 'inline-form-actions'
+      actions.append(submitBtn, cancelBtn)
+      if (canDelete) {
+        const delBtn = document.createElement('button')
+        delBtn.type = 'button'
+        delBtn.className = 'btn-rate-delete'
+        delBtn.textContent = text.deletePlace
+        delBtn.addEventListener('click', async () => {
+          const app = telegram()
+          const ok = app?.showConfirm ? await new Promise(resolve => app.showConfirm(text.deletePlace + '?', resolve)) : confirm(text.deletePlace + '?')
+          if (!ok) return
+          delBtn.disabled = true
+          try {
+            await apiRequest('./api/place', { method: 'DELETE', search: { place_id: String(place.id) } })
+            if (singlePlaceID) {
+              setStatus(text.placeDeleted)
+            } else {
+              openOverview()
+              await loadPlaces()
+            }
+          } catch (err) {
+            delBtn.disabled = false
+          }
+        })
+        actions.append(delBtn)
+      }
       const feedback = document.createElement('p')
       feedback.className = 'form-feedback'
       feedback.setAttribute('role', 'status')
-      form.append(nameInput, addrInput, latInput, lonInput, submitBtn, cancelBtn, feedback)
+      form.append(nameInput, addrInput, latInput, lonInput, actions, feedback)
       editBtn.addEventListener('click', () => { form.hidden = !form.hidden })
       cancelBtn.addEventListener('click', () => { form.hidden = true })
       form.addEventListener('submit', async event => {
@@ -1885,30 +1910,6 @@
         }
       })
       editActions.append(editBtn, form)
-    }
-    if (canDelete) {
-      const delBtn = document.createElement('button')
-      delBtn.type = 'button'
-      delBtn.className = 'btn-rate-delete'
-      delBtn.textContent = text.deletePlace
-      delBtn.addEventListener('click', async () => {
-        const app = telegram()
-        const ok = app?.showConfirm ? await new Promise(resolve => app.showConfirm(text.deletePlace + '?', resolve)) : confirm(text.deletePlace + '?')
-        if (!ok) return
-        delBtn.disabled = true
-        try {
-          await apiRequest('./api/place', { method: 'DELETE', search: { place_id: String(place.id) } })
-          if (singlePlaceID) {
-            setStatus(text.placeDeleted)
-          } else {
-            openOverview()
-            await loadPlaces()
-          }
-        } catch (err) {
-          delBtn.disabled = false
-        }
-      })
-      editActions.append(delBtn)
     }
 
     renderDishes()
