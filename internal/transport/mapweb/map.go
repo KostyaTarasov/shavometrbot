@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"math"
 	"mime"
 	"net/http"
@@ -27,6 +28,7 @@ import (
 type catalogSource interface {
 	CityMap(context.Context, int64) (domain.City, []domain.Place, error)
 	Nearby(context.Context, domain.Point) ([]domain.Place, bool, error)
+	SetPreferredCity(ctx context.Context, userID, cityID int64) error
 	Place(context.Context, int64) (domain.Place, []domain.Dish, error)
 	Dish(context.Context, int64) (domain.Dish, error)
 	AddDish(ctx context.Context, userID, placeID int64, name, price string) (int64, error)
@@ -401,6 +403,9 @@ func writeNearbyPlaces(ctx context.Context, w http.ResponseWriter, catalog catal
 		return
 	}
 	cityID := nearby[0].CityID
+	if err := catalog.SetPreferredCity(ctx, viewerID, cityID); err != nil {
+		slog.Error("set preferred city", "error", err, "user_id", viewerID)
+	}
 	distances := make(map[int64]int, len(nearby))
 	for _, place := range nearby {
 		if place.CityID == cityID {

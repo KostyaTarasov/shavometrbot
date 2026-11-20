@@ -25,6 +25,9 @@ import (
 
 type catalogFixture struct {
 	nearbyCalls    int
+	preferredUser  int64
+	preferredCity  int64
+	setCityErr     error
 	scores         map[int64]domain.Score
 	dishScores     map[int64]domain.Score
 	scoresErr      error
@@ -101,6 +104,12 @@ func (c *catalogFixture) Nearby(_ context.Context, p domain.Point) ([]domain.Pla
 		{ID: 111, CityID: 3, Distance: 150},
 		{ID: 2, CityID: 2, Distance: 250},
 	}, false, nil
+}
+
+func (c *catalogFixture) SetPreferredCity(_ context.Context, userID, cityID int64) error {
+	c.preferredUser = userID
+	c.preferredCity = cityID
+	return c.setCityErr
 }
 
 func (c *catalogFixture) Place(_ context.Context, id int64) (domain.Place, []domain.Dish, error) {
@@ -864,6 +873,9 @@ func TestNearbyPlacesEndpoint(t *testing.T) {
 	}
 	if resp.City != "Тбилиси" || len(resp.Places) < 2 || resp.Places[0].ID != 1 || resp.Places[0].MyScore != 45 || resp.Places[0].Distance == nil || *resp.Places[0].Distance != 0 {
 		t.Fatalf("неожиданный ответ POST /api/nearby: %+v", resp)
+	}
+	if cat.preferredUser != 42 || cat.preferredCity != 2 {
+		t.Fatalf("сохранённый город: user=%d city=%d, хотим 42 и 2", cat.preferredUser, cat.preferredCity)
 	}
 }
 
