@@ -597,6 +597,10 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.preferredCitySavedText, html.EscapeString(city.Name)), markup: h.profileReplyMarkup(ctx, userID, lang)})
 	case "p":
+		if h.mapURL != "" && h.inlineCardStars(ctx, userID) {
+			h.openPlaceInPanel(ctx, b, userID, lang, id)
+			return
+		}
 		h.showPlace(ctx, b, userID, lang, id)
 	case "yarev":
 		if !h.users.IsAdmin(userID) {
@@ -1722,6 +1726,23 @@ func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang 
 	if err := h.showPlaceErr(ctx, b, userID, lang, id); err != nil {
 		h.fail(ctx, b, userID, lang, err)
 	}
+}
+
+func (h *Handler) openPlaceInPanel(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
+	if h.mapURL == "" {
+		h.showPlace(ctx, b, userID, lang, id)
+		return
+	}
+	place, _, err := h.catalog.Place(ctx, id)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	t := tr(lang)
+	h.send(ctx, b, userID, view{
+		text:   place.DisplayName(lang),
+		markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: h.panelPlaceURL(userID, lang, id, 0)}, Style: btnStylePrimary}}),
+	})
 }
 
 func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {

@@ -1958,7 +1958,7 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	panelPlaceCall := calls[len(calls)-1]
 	panelPlaceMarkup := fmt.Sprint(panelPlaceCall.body["reply_markup"])
 	if panelPlaceCall.method != "sendMessage" || !strings.Contains(panelPlaceMarkup, `lang=ru\u0026place=5`) ||
-		strings.Contains(panelPlaceMarkup, "morep:5") || !strings.Contains(panelPlaceMarkup, "spc:") || !strings.Contains(panelPlaceMarkup, "sv:5") {
+		strings.Contains(panelPlaceMarkup, "morep:5") || strings.Contains(panelPlaceMarkup, "spc:") || strings.Contains(panelPlaceMarkup, "sv:5") {
 		t.Fatalf("карточка заведения на старом клиенте при включённой панели должна вести в панель: %+v", panelPlaceCall)
 	}
 
