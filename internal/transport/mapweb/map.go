@@ -56,6 +56,7 @@ type catalogSource interface {
 	RemovePlaceLike(ctx context.Context, userID, placeID int64) error
 	UserMatchStats(ctx context.Context, userID int64) (domain.MatchStats, error)
 	GlobalMatchStats(ctx context.Context) (domain.MatchStats, error)
+	PlaceLikeRanking(ctx context.Context, userID int64, global bool, limit int) ([]domain.PlaceLikeRank, error)
 }
 
 type photoService interface {
@@ -262,6 +263,8 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.HandleFunc("GET /api/discover", handleDiscover(catalog, users, botUsername, key))
 	mux.HandleFunc("GET /api/discover/stats", handleMatchStats(catalog, users, key))
 	mux.HandleFunc("GET /api/discover/stats/global", handleGlobalMatchStats(catalog, users, key))
+	mux.HandleFunc("GET /api/discover/likes", handlePlaceLikeRanking(catalog, users, key, false))
+	mux.HandleFunc("GET /api/discover/likes/top", handlePlaceLikeRanking(catalog, users, key, true))
 	mux.HandleFunc("POST /api/place-like", handlePlaceLike(catalog, users, key))
 	mux.HandleFunc("POST /api/rate", handleRate(catalog, users, key))
 	mux.HandleFunc("DELETE /api/rate", handleDeleteRate(catalog, users, key))
@@ -559,6 +562,47 @@ func handleGlobalMatchStats(catalog catalogSource, users userSource, key []byte)
 			return
 		}
 		writeJSON(w, stats, "Match stats temporarily unavailable")
+	}
+}
+
+func handlePlaceLikeRanking(catalog catalogSource, users userSource, key []byte, global bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		var userID int64
+		if global {
+			if tgUser, ok := telegramUser(r.Header.Get("X-Telegram-Init-Data"), key, time.Now()); ok {
+				userID = tgUser.ID
+			} else if pid, ok := panelTokenUser(r.Header.Get(panelTokenHeader), key, time.Now()); ok {
+				userID = pid
+			}
+		} else {
+			tgUser, ok := authTelegramUser(w, r, users, key)
+			if !ok {
+				return
+			}
+			userID = tgUser.ID
+		}
+		query := r.URL.Query()
+		limit := 20
+		if raw := query.Get("limit"); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil || value < 1 || value > 50 {
+				http.Error(w, "Invalid limit", http.StatusBadRequest)
+				return
+			}
+			limit = value
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancel()
+		ranks, err := catalog.PlaceLikeRanking(ctx, userID, global, limit)
+		if err != nil {
+			http.Error(w, "Discover temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if ranks == nil {
+			ranks = []domain.PlaceLikeRank{}
+		}
+		writeJSON(w, ranks, "Discover temporarily unavailable")
 	}
 }
 

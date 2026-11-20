@@ -167,3 +167,11 @@ type MatchDayStats struct {
 	Dislikes int
 	Ratings  int
 }
+
+type PlaceLikeRank struct {
+	PlaceID  int64  `json:"place_id"`
+	Name     string `json:"name"`
+	CityName string `json:"city_name,omitempty"`
+	Likes    int    `json:"likes"`
+	Dislikes int    `json:"dislikes"`
+}

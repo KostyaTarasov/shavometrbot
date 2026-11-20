@@ -874,6 +874,68 @@ func (s *Store) PlaceLikeCounts(ctx context.Context, placeID int64) (int, int, e
 	return likes, dislikes, err
 }
 
+func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool, limit int) ([]domain.PlaceLikeRank, error) {
+	if global {
+		rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, COALESCE(c.name, ''), lc.likes, lc.dislikes
+			FROM places p
+			JOIN (
+				SELECT place_id,
+					COUNT(*) FILTER (WHERE value = 1) AS likes,
+					COUNT(*) FILTER (WHERE value = -1) AS dislikes
+				FROM place_likes GROUP BY place_id
+			) lc ON lc.place_id = p.id
+			LEFT JOIN cities c ON c.id = p.city_id
+			WHERE p.hidden_at IS NULL
+			ORDER BY (lc.likes - lc.dislikes) DESC, lc.likes DESC
+			LIMIT $1`, limit)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []domain.PlaceLikeRank
+		for rows.Next() {
+			var r domain.PlaceLikeRank
+			if err := rows.Scan(&r.PlaceID, &r.Name, &r.CityName, &r.Likes, &r.Dislikes); err != nil {
+				return nil, err
+			}
+			out = append(out, r)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, COALESCE(c.name, ''), lc.likes, lc.dislikes
+		FROM places p
+		JOIN place_likes pl ON pl.place_id = p.id AND pl.user_id = $1 AND pl.value = 1
+		LEFT JOIN cities c ON c.id = p.city_id
+		LEFT JOIN (
+			SELECT place_id,
+				COUNT(*) FILTER (WHERE value = 1) AS likes,
+				COUNT(*) FILTER (WHERE value = -1) AS dislikes
+			FROM place_likes GROUP BY place_id
+		) lc ON lc.place_id = p.id
+		WHERE p.hidden_at IS NULL
+		ORDER BY pl.created_at DESC, p.id
+		LIMIT $2`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.PlaceLikeRank
+	for rows.Next() {
+		var r domain.PlaceLikeRank
+		if err := rows.Scan(&r.PlaceID, &r.Name, &r.CityName, &r.Likes, &r.Dislikes); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (s *Store) UserMatchStats(ctx context.Context, userID int64) (domain.MatchStats, error) {
 	var stats domain.MatchStats
 	err := s.pool.QueryRow(ctx, `SELECT

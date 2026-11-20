@@ -312,6 +312,13 @@ func (c *catalogFixture) GlobalMatchStats(_ context.Context) (domain.MatchStats,
 	return domain.MatchStats{Likes: 10, Dislikes: 20, Ratings: 30}, nil
 }
 
+func (c *catalogFixture) PlaceLikeRanking(_ context.Context, _ int64, global bool, _ int) ([]domain.PlaceLikeRank, error) {
+	if global {
+		return []domain.PlaceLikeRank{{PlaceID: 1, Name: "Top", CityName: "T", Likes: 10, Dislikes: 2}}, nil
+	}
+	return []domain.PlaceLikeRank{{PlaceID: 2, Name: "Liked", CityName: "T", Likes: 1, Dislikes: 0}}, nil
+}
+
 type photoFixture struct {
 	uploadErr    error
 	bytesErr     error

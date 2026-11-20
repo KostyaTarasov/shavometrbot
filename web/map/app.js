@@ -2796,6 +2796,55 @@
         }
       }
     }
+    const likesBtn = $('discover-likes')
+    if (likesBtn) {
+      likesBtn.textContent = '🏆 Рейтинг по лайкам'
+      likesBtn.hidden = false
+      likesBtn.onclick = async () => {
+        const panel = $('discover-likes-panel')
+        if (!panel) return
+        panel.hidden = false
+        panel.textContent = text.loading
+        try {
+          const [personal, global] = await Promise.all([
+            apiRequest('./api/discover/likes'),
+            apiRequest('./api/discover/likes/top'),
+          ])
+          const normalize = value => Array.isArray(value)
+            ? value
+            : (Array.isArray(value?.places) ? value.places
+              : (Array.isArray(value?.items) ? value.items
+                : (Array.isArray(value?.results) ? value.results : [])))
+          const personalItems = normalize(personal)
+          const globalItems = normalize(global)
+          panel.textContent = ''
+          const renderSection = (title, items) => {
+            const section = document.createElement('div')
+            const heading = document.createElement('p')
+            heading.className = 'muted-note'
+            heading.textContent = title
+            section.append(heading)
+            if (!items.length) {
+              const empty = document.createElement('p')
+              empty.className = 'muted-note'
+              empty.textContent = text.empty
+              section.append(empty)
+              return section
+            }
+            for (const item of items) {
+              const row = document.createElement('div')
+              row.textContent = (item?.name || '') + (item?.city_name || item?.city ? ' · ' + (item?.city_name || item?.city) : '') + ' · ❤️ ' + (item?.likes ?? 0) + ' · ✖️ ' + (item?.dislikes ?? 0)
+              section.append(row)
+            }
+            return section
+          }
+          panel.append(renderSection('Мои лайки', personalItems))
+          panel.append(renderSection('Топ по лайкам', globalItems))
+        } catch (err) {
+          panel.textContent = errorMessage(err, text.discoverUnavailable)
+        }
+      }
+    }
     const restart = $('discover-restart')
     restart.textContent = text.discoverRefresh
     restart.onclick = async () => {

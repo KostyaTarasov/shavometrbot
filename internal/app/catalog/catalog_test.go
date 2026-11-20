@@ -426,6 +426,71 @@ func (f *fakeRepo) PlaceLikeCounts(_ context.Context, placeID int64) (int, int, 
 	return likes, dislikes, nil
 }
 
+func (f *fakeRepo) PlaceLikeRanking(_ context.Context, userID int64, global bool, limit int) ([]domain.PlaceLikeRank, error) {
+	if f.likes == nil {
+		return nil, nil
+	}
+	if global {
+		counts := map[int64][2]int{}
+		for pid, v := range f.likes {
+			c := counts[pid]
+			switch v {
+			case 1:
+				c[0]++
+			case -1:
+				c[1]++
+			}
+			counts[pid] = c
+		}
+		out := make([]domain.PlaceLikeRank, 0, len(counts))
+		for pid, c := range counts {
+			out = append(out, domain.PlaceLikeRank{PlaceID: pid, Likes: c[0], Dislikes: c[1]})
+		}
+		slices.SortFunc(out, func(a, b domain.PlaceLikeRank) int {
+			if a.Likes-a.Dislikes != b.Likes-b.Dislikes {
+				return (b.Likes - b.Dislikes) - (a.Likes - a.Dislikes)
+			}
+			return b.Likes - a.Likes
+		})
+		if limit > 0 && len(out) > limit {
+			out = out[:limit]
+		}
+		return out, nil
+	}
+	out := make([]domain.PlaceLikeRank, 0)
+	for pid, v := range f.likes {
+		if v != 1 {
+			continue
+		}
+		var likes, dislikes int
+		for p, val := range f.likes {
+			if p != pid {
+				continue
+			}
+			switch val {
+			case 1:
+				likes++
+			case -1:
+				dislikes++
+			}
+		}
+		out = append(out, domain.PlaceLikeRank{PlaceID: pid, Likes: likes, Dislikes: dislikes})
+	}
+	slices.SortFunc(out, func(a, b domain.PlaceLikeRank) int {
+		if a.PlaceID < b.PlaceID {
+			return -1
+		}
+		if a.PlaceID > b.PlaceID {
+			return 1
+		}
+		return 0
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
 func (f *fakeRepo) IsPlaceSaved(_ context.Context, _, placeID int64) (bool, error) {
 	return f.saved[placeID], nil
 }
