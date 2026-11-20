@@ -442,7 +442,7 @@ var locales = map[domain.Lang]texts{
 		btnSavePlace:           "Хочу сходить",
 		btnSaveFavPlace:        "В избранное",
 		btnSavedPlace:          "✓ Сохранено",
-		btnSaved:               "✅ Сохранённые",
+		btnSaved:               "✅ Сохраненные",
 		btnPublicNameOn:        "👁 Имя: ✓",
 		btnPublicNameOff:       "🙈 Имя: ✕",
 		btnBackProfile:         "← В профиль",
