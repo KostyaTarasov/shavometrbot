@@ -118,26 +118,29 @@ function loadApp() {
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
-test('личный рейтинг по лайкам показывает список', async () => {
+test('личный рейтинг по лайкам открывается сразу', async () => {
   const { getElement, requests } = loadApp()
   await settle()
-  const button = getElement('discover-personal')
-  assert.equal(typeof button.onclick, 'function')
-  await button.onclick()
+  const rank = getElement('discover-rank')
+  assert.equal(rank.value, 'personal')
+  assert.equal(rank.children.length, 2)
+  assert.deepEqual(rank.children.map(o => o.textContent), ['Мои лайки', 'Все'])
   const panel = getElement('discover-personal-panel')
   assert.notEqual(panel.textContent, 'Не удалось загрузить подборку. Попробуй еще раз.')
   assert.match(panel.children[0].children[0].textContent, /❤️ 3/)
   assert.ok(requests.some(url => url.includes('/api/discover/likes?')))
+  assert.equal(getElement('discover-global-panel').hidden, true)
 })
 
 test('общий рейтинг по лайкам показывает список', async () => {
   const { getElement, requests } = loadApp()
   await settle()
-  const button = getElement('discover-global')
-  assert.equal(typeof button.onclick, 'function')
-  await button.onclick()
+  const rank = getElement('discover-rank')
+  rank.value = 'global'
+  await rank.onchange()
   const panel = getElement('discover-global-panel')
   assert.notEqual(panel.textContent, 'Не удалось загрузить подборку. Попробуй еще раз.')
   assert.match(panel.children[0].children[0].textContent, /❤️ 5/)
   assert.ok(requests.some(url => url.includes('/api/discover/likes/top?')))
+  assert.equal(getElement('discover-personal-panel').hidden, true)
 })

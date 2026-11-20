@@ -73,7 +73,7 @@
       discoverRetry: 'Повторить', discoverRefresh: 'Искать еще',
       discoverSaveError: 'Не удалось сохранить выбор.',
       discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои лайки', rankAll: 'Все',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -131,7 +131,7 @@
       discoverUnavailable: 'Could not load the deck. Try again.',
       discoverRetry: 'Retry', discoverRefresh: 'Find more',
       discoverSaveError: 'Could not save your choice.',
-      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice',
+      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'My likes', rankAll: 'All',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Match',
     },
     ka: {
@@ -190,7 +190,7 @@
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
       discoverRetry: 'თავიდან', discoverRefresh: 'კიდევ ძიება',
       discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
-      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება',
+      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი ლაიქები', rankAll: 'ყველა',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 სვაიპი',
     },
   }[lang]
@@ -2792,15 +2792,9 @@
     updateDiscoverCounts()
     saveRequest.then(() => {
       const personalPanel = $('discover-personal-panel')
-      if (personalPanel && !personalPanel.hidden) {
-        const btn = $('discover-personal')
-        if (btn) btn.click()
-      }
+      if (personalPanel && !personalPanel.hidden) window.refreshDiscoverPersonal?.()
       const globalPanel = $('discover-global-panel')
-      if (globalPanel && !globalPanel.hidden) {
-        const btn = $('discover-global')
-        if (btn) btn.click()
-      }
+      if (globalPanel && !globalPanel.hidden) window.refreshDiscoverGlobal?.()
     })
     const undoBtn = $('discover-undo')
     if (undoBtn) undoBtn.hidden = false
@@ -2885,10 +2879,9 @@
       citySelect.onchange = () => {
         discoverCity = citySelect.value
         discoverCityID = discoverCity === catalogCity && Number.isSafeInteger(Number(city)) && Number(city) > 0 ? Number(city) : 0
-        const personalPanel = $('discover-personal-panel')
         const globalPanel = $('discover-global-panel')
-        if (personalPanel && !personalPanel.hidden) personalBtn.click()
-        if (globalPanel && !globalPanel.hidden) globalBtn.click()
+        if (globalPanel && !globalPanel.hidden) refreshGlobal()
+        else refreshPersonal()
       }
     }
     const normalize = value => Array.isArray(value)
@@ -2919,53 +2912,64 @@
       return list
     }
     const collectCities = items => items.map(i => i?.city_name || i?.city).filter(Boolean)
-    const personalBtn = $('discover-personal')
-    const globalBtn = $('discover-global')
-    if (personalBtn) {
-      personalBtn.hidden = false
-      async function refreshPersonal() {
-        const panel = $('discover-personal-panel')
-        if (!panel) return
-        panel.hidden = false
-        panel.textContent = text.loading
-        try {
-          const search = { limit: '50' }
-          if (discoverCityID) search.city = String(discoverCityID)
-          const data = await apiRequest('./api/discover/likes', { search })
-          const items = filterByCity(normalize(data))
-          panel.textContent = ''
-          panel.append(renderRankList(items))
-          if (citySelect) syncCityOptions(collectCities(normalize(data)).concat(Array.from(citySelect.options).map(o => o.value)))
-        } catch (err) {
-          panel.textContent = errorMessage(err, text.discoverUnavailable)
-        }
+    async function refreshPersonal() {
+      const panel = $('discover-personal-panel')
+      if (!panel) return
+      panel.hidden = false
+      panel.textContent = text.loading
+      try {
+        const search = { limit: '50' }
+        if (discoverCityID) search.city = String(discoverCityID)
+        const data = await apiRequest('./api/discover/likes', { search })
+        const items = filterByCity(normalize(data))
+        panel.textContent = ''
+        panel.append(renderRankList(items))
+        if (citySelect) syncCityOptions(collectCities(normalize(data)).concat(Array.from(citySelect.options).map(o => o.value)))
+      } catch (err) {
+        panel.textContent = errorMessage(err, text.discoverUnavailable)
       }
-      personalBtn.onclick = refreshPersonal
-      window.refreshDiscoverPersonal = refreshPersonal
     }
-    if (globalBtn) {
-      globalBtn.hidden = false
-      async function refreshGlobal() {
-        const panel = $('discover-global-panel')
-        if (!panel) return
-        panel.hidden = false
-        panel.textContent = text.loading
-        try {
-          const search = { limit: '50' }
-          if (discoverCityID) search.city = String(discoverCityID)
-          const data = await apiRequest('./api/discover/likes/top', { search })
-          const items = filterByCity(normalize(data))
-          panel.textContent = ''
-          panel.append(renderRankList(items))
-          if (citySelect) syncCityOptions(collectCities(normalize(data)).concat(Array.from(citySelect.options).map(o => o.value)))
-        } catch (err) {
-          panel.textContent = errorMessage(err, text.discoverUnavailable)
-        }
+    async function refreshGlobal() {
+      const panel = $('discover-global-panel')
+      if (!panel) return
+      panel.hidden = false
+      panel.textContent = text.loading
+      try {
+        const search = { limit: '50' }
+        if (discoverCityID) search.city = String(discoverCityID)
+        const data = await apiRequest('./api/discover/likes/top', { search })
+        const items = filterByCity(normalize(data))
+        panel.textContent = ''
+        panel.append(renderRankList(items))
+        if (citySelect) syncCityOptions(collectCities(normalize(data)).concat(Array.from(citySelect.options).map(o => o.value)))
+      } catch (err) {
+        panel.textContent = errorMessage(err, text.discoverUnavailable)
       }
-      globalBtn.onclick = refreshGlobal
-      window.refreshDiscoverGlobal = refreshGlobal
     }
+    const rankSelect = $('discover-rank')
+    const showRank = kind => {
+      const personal = kind !== 'global'
+      const personalPanel = $('discover-personal-panel')
+      const globalPanel = $('discover-global-panel')
+      if (personalPanel) personalPanel.hidden = !personal
+      if (globalPanel) globalPanel.hidden = personal
+      if (rankSelect) rankSelect.value = personal ? 'personal' : 'global'
+      return personal ? refreshPersonal() : refreshGlobal()
+    }
+    if (rankSelect) {
+      rankSelect.textContent = ''
+      for (const [value, label] of [['personal', text.rankMine], ['global', text.rankAll]]) {
+        const opt = document.createElement('option')
+        opt.value = value
+        opt.textContent = label
+        rankSelect.append(opt)
+      }
+      rankSelect.onchange = () => showRank(rankSelect.value)
+    }
+    window.refreshDiscoverPersonal = refreshPersonal
+    window.refreshDiscoverGlobal = refreshGlobal
     window.syncDiscoverCityOptions = () => {}
+    showRank('personal')
     const restart = $('discover-restart')
     restart.textContent = text.discoverRefresh
     restart.onclick = async () => {
@@ -3011,15 +3015,9 @@
         renderDiscoverDeck()
         updateDiscoverCounts()
         const personalPanel = $('discover-personal-panel')
-        if (personalPanel && !personalPanel.hidden) {
-          const btn = $('discover-personal')
-          if (btn) btn.click()
-        }
+        if (personalPanel && !personalPanel.hidden) window.refreshDiscoverPersonal?.()
         const globalPanel = $('discover-global-panel')
-        if (globalPanel && !globalPanel.hidden) {
-          const btn = $('discover-global')
-          if (btn) btn.click()
-        }
+        if (globalPanel && !globalPanel.hidden) window.refreshDiscoverGlobal?.()
       }
     }
   }

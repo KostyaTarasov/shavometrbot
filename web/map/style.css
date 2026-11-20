@@ -959,5 +959,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-nope { color: var(--muted); }
 .discover-entry { flex-shrink: 0; min-height: 2.75rem; padding-inline: 0.8rem; color: var(--accent-text); background: var(--accent); border-color: transparent; border-radius: 0.75rem; white-space: nowrap; }
 .discover-counts { margin-top: 0.65rem; text-align: center; }
-.discover-rank-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
-.discover-rank-actions .chip-action { flex: 1 1 auto; }
+.discover-rank-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+.discover-rank-actions .chip-action { flex: 1 1 0; min-width: 0; }
+.discover-rank-actions .chip-action.is-active { background: var(--accent); color: var(--accent-text); border-color: transparent; }
