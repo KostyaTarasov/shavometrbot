@@ -829,6 +829,17 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RemovePlaceLike(ctx, 16, lowRated); err != nil {
 		t.Fatal(err)
 	}
+	mine, err := s.PlaceLikeRanking(ctx, 16, false, tbilisi.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotMine := make(map[int64]bool)
+	for _, rank := range mine {
+		gotMine[rank.PlaceID] = true
+	}
+	if !gotMine[oneFive] || !gotMine[lowRated] || !gotMine[unrated] || gotMine[proven] {
+		t.Fatalf("личный рейтинг должен включать оценённые заведения без лайков: %+v", mine)
+	}
 	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, []int64{oneFive, lowRated, unrated}, 50)
 	if err != nil || len(randomPlaces) != 0 {
 		t.Fatalf("все оценённые заведения исключены: %+v, err=%v", randomPlaces, err)

@@ -927,9 +927,13 @@ func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool,
 		}
 		return out, nil
 	}
-	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, COALESCE(c.name, ''), lc.likes, lc.dislikes
+	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, COALESCE(c.name, ''), COALESCE(lc.likes, 0), COALESCE(lc.dislikes, 0)
 		FROM places p
-		JOIN place_likes pl ON pl.place_id = p.id AND pl.user_id = $1 AND pl.value = 1
+		JOIN (
+			SELECT place_id FROM place_likes WHERE user_id = $1 AND value = 1
+			UNION
+			SELECT place_id FROM place_ratings WHERE user_id = $1
+		) mine ON mine.place_id = p.id
 		LEFT JOIN cities c ON c.id = p.city_id
 		LEFT JOIN (
 			SELECT place_id,
@@ -939,7 +943,7 @@ func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool,
 		) lc ON lc.place_id = p.id
 		WHERE p.hidden_at IS NULL
 		  AND ($3::bigint = 0 OR p.city_id = $3)
-		ORDER BY (lc.likes - lc.dislikes) DESC, lc.likes DESC
+		ORDER BY (COALESCE(lc.likes, 0) - COALESCE(lc.dislikes, 0)) DESC, COALESCE(lc.likes, 0) DESC
 		LIMIT $2`, userID, limit, cityID)
 	if err != nil {
 		return nil, err
