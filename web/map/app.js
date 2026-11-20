@@ -346,6 +346,7 @@
   let locationPromise = null
   let mapBoundPlaces = []
   let nearbyBoundsFitted = false
+  let savedBoundsFitted = false
   let catalogCity = ''
   let chosen = null
   let chosenDetail = null
@@ -362,7 +363,8 @@
   let unpinnedPlaces = []
   let hideUncertain = false
   const viewParam = query.get('view')
-  let filterMode = viewParam === 'saved' ? 'saved' : 'all'
+  const isSavedView = viewParam === 'saved'
+  let filterMode = isSavedView ? 'saved' : 'all'
   let discoverPlaces = []
   let discoverShown = []
   let discoverIndex = 0
@@ -2242,6 +2244,11 @@
     nearbyBoundsFitted = true
     map.jumpTo({ center: [userCoords.longitude, userCoords.latitude], zoom: 14 })
   }
+  function fitSavedBounds() {
+    if (!map || !isSavedView || savedBoundsFitted || !userCoords) return
+    savedBoundsFitted = true
+    map.jumpTo({ center: [userCoords.longitude, userCoords.latitude], zoom: 14 })
+  }
 
   async function loadMap(places) {
     let stopped = false
@@ -2275,15 +2282,17 @@
       stage.hidden = false
       const bounds = new gl.LngLatBounds()
       const nearbyPlaces = isNearbyView ? places.filter(place => Number.isFinite(place.distance_m)) : []
-      const boundPlaces = nearbyPlaces.length ? nearbyPlaces : places
+      const savedPlaces = isSavedView ? places.filter(place => Boolean(place.saved)) : []
+      const boundPlaces = nearbyPlaces.length ? nearbyPlaces : (savedPlaces.length ? savedPlaces : places)
       nearbyBoundsFitted = false
+      savedBoundsFitted = false
       for (const place of boundPlaces) {
         bounds.extend([place.lon, place.lat])
       }
       map = new gl.Map({
         container: 'map',
         style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'),
-        ...(isNearbyView && userCoords ? { center: [userCoords.longitude, userCoords.latitude], zoom: 14 } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 16 } }),
+        ...(((isNearbyView || isSavedView) && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: 14 } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 16 } }),
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
@@ -2446,6 +2455,7 @@
       userCoords = value
       applyUserLocation(value)
       fitNearbyBounds()
+      fitSavedBounds()
       const point = [value.longitude, value.latitude]
       if (!position) {
         const element = document.createElement('div')
@@ -2718,6 +2728,18 @@
     if (place) discoverShown.push(place)
     discoverIndex++
     updateDiscoverCounts()
+    saveRequest.then(() => {
+      const likesPanel = $('discover-likes-panel')
+      if (likesPanel && !likesPanel.hidden) {
+        const btn = $('discover-likes')
+        if (btn) btn.click()
+      }
+      const statsPanel = $('discover-stats-panel')
+      if (statsPanel && !statsPanel.hidden) {
+        const btn = $('discover-stats')
+        if (btn) btn.click()
+      }
+    })
     const undoBtn = $('discover-undo')
     if (undoBtn) undoBtn.hidden = false
     haptic('selection')
@@ -2777,7 +2799,7 @@
     if (statsBtn) {
       statsBtn.textContent = '📊 Статистика'
       statsBtn.hidden = false
-      statsBtn.onclick = async () => {
+      async function refreshDiscoverStats() {
         try {
           const [personal, global] = await Promise.all([
             apiRequest('./api/discover/stats'),
@@ -2795,12 +2817,14 @@
           setStatus(errorMessage(err, text.discoverUnavailable))
         }
       }
+      statsBtn.onclick = refreshDiscoverStats
+      window.refreshDiscoverStats = refreshDiscoverStats
     }
     const likesBtn = $('discover-likes')
     if (likesBtn) {
       likesBtn.textContent = '🏆 Рейтинг по лайкам'
       likesBtn.hidden = false
-      likesBtn.onclick = async () => {
+      async function refreshDiscoverLikes() {
         const panel = $('discover-likes-panel')
         if (!panel) return
         panel.hidden = false
@@ -2844,6 +2868,8 @@
           panel.textContent = errorMessage(err, text.discoverUnavailable)
         }
       }
+      likesBtn.onclick = refreshDiscoverLikes
+      window.refreshDiscoverLikes = refreshDiscoverLikes
     }
     const restart = $('discover-restart')
     restart.textContent = text.discoverRefresh
@@ -2889,6 +2915,16 @@
           .catch(err => setStatus(errorMessage(err, text.discoverSaveError)))
         renderDiscoverDeck()
         updateDiscoverCounts()
+        const statsPanel = $('discover-stats-panel')
+        if (statsPanel && !statsPanel.hidden) {
+          const btn = $('discover-stats')
+          if (btn) btn.click()
+        }
+        const likesPanel = $('discover-likes-panel')
+        if (likesPanel && !likesPanel.hidden) {
+          const btn = $('discover-likes')
+          if (btn) btn.click()
+        }
       }
     }
   }

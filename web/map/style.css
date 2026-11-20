@@ -79,7 +79,7 @@ button { cursor: pointer; }
 
 .stage {
   height: clamp(13.5rem, 38vh, 25rem);
-  height: clamp(13.5rem, 38dvh, 25rem);
+  height: clamp(13.5rem, 38lvh, 25rem);
   overflow: hidden;
   position: relative;
   border: 1px solid var(--border);

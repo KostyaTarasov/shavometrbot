@@ -156,16 +156,16 @@ type UserRating struct {
 }
 
 type MatchStats struct {
-	Likes    int
-	Dislikes int
-	Ratings  int
-	ByDay    []MatchDayStats
+	Likes    int             `json:"likes"`
+	Dislikes int             `json:"dislikes"`
+	Ratings  int             `json:"ratings"`
+	ByDay    []MatchDayStats `json:"by_day,omitempty"`
 }
 type MatchDayStats struct {
-	Day      string
-	Likes    int
-	Dislikes int
-	Ratings  int
+	Day      string `json:"day"`
+	Likes    int    `json:"likes"`
+	Dislikes int    `json:"dislikes"`
+	Ratings  int    `json:"ratings"`
 }
 
 type PlaceLikeRank struct {

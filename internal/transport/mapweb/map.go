@@ -613,16 +613,32 @@ func handlePlaceLike(catalog catalogSource, users userSource, key []byte) http.H
 		if !ok {
 			return
 		}
-		q := r.URL.Query()
-		placeRaw := q.Get("place_id")
-		valueRaw := q.Get("value")
-		placeID, err := strconv.ParseInt(placeRaw, 10, 64)
-		if err != nil || placeID <= 0 {
-			http.Error(w, "Invalid request", http.StatusBadRequest)
-			return
+		var req struct {
+			PlaceID int64 `json:"place_id"`
+			Value   int   `json:"value"`
 		}
-		value, err := strconv.Atoi(valueRaw)
-		if err != nil || (value != 1 && value != -1 && value != 0) {
+		if r.ContentLength > 0 {
+			if !decodeJSON(w, r, &req, 4096) {
+				return
+			}
+		} else {
+			q := r.URL.Query()
+			pid, err := strconv.ParseInt(q.Get("place_id"), 10, 64)
+			if err != nil {
+				http.Error(w, "Invalid request", http.StatusBadRequest)
+				return
+			}
+			req.PlaceID = pid
+			v, err := strconv.Atoi(q.Get("value"))
+			if err != nil {
+				http.Error(w, "Invalid request", http.StatusBadRequest)
+				return
+			}
+			req.Value = v
+		}
+		placeID := req.PlaceID
+		value := req.Value
+		if placeID <= 0 || (value != 1 && value != -1 && value != 0) {
 			http.Error(w, "Invalid request", http.StatusBadRequest)
 			return
 		}
@@ -642,7 +658,7 @@ func handlePlaceLike(catalog catalogSource, users userSource, key []byte) http.H
 				return
 			}
 		}
-		w.WriteHeader(http.StatusNoContent)
+		writeJSON(w, map[string]bool{"ok": true}, "Action temporarily unavailable")
 	}
 }
 
