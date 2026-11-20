@@ -1378,10 +1378,6 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 		h.showPlace(ctx, b, userID, lang, id)
 	}
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
-	cleanName := strings.Join(strings.Fields(name), " ")
-	h.notifyAdmins(ctx, b, true, id, func(adminLang domain.Lang, t texts) string {
-		return fmt.Sprintf(t.modNewPlaceText, html.EscapeString(domain.Place{Name: cleanName}.DisplayName(adminLang)), html.EscapeString(d.City.Name))
-	})
 }
 
 func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, q *models.CallbackQuery, lang domain.Lang, place bool, id int64, score domain.Score, source string) {

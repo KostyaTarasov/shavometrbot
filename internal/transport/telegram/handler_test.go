@@ -1056,6 +1056,7 @@ func TestCreatePlaceWithWidgetTwoMessages(t *testing.T) {
 	users := &stubUsers{
 		lang:      domain.LangRU,
 		useWidget: true,
+		adminIDs:  []int64{900},
 		dialog:    domain.Dialog{Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"}, PlaceName: "Шаурма у Гиви", DraftID: "draft1"},
 	}
 	cat := &stubCatalog{}
@@ -1066,12 +1067,20 @@ func TestCreatePlaceWithWidgetTwoMessages(t *testing.T) {
 	})
 	var sent []apiCall
 	for _, c := range fb.listCalls() {
+		if c.body["chat_id"] == "900" {
+			t.Fatalf("новое заведение не должно уведомлять администратора: %+v", c)
+		}
 		if c.method == "sendMessage" {
 			sent = append(sent, c)
 		}
 	}
 	if len(sent) != 2 {
 		t.Fatalf("с виджетом должно быть два сообщения: %+v", sent)
+	}
+	for _, c := range sent {
+		if strings.Contains(fmt.Sprint(c.body["reply_markup"]), tr(domain.LangRU).btnModOpenPlace) {
+			t.Fatalf("в сообщениях не должно быть кнопки «Открыть заведение»: %+v", c)
+		}
 	}
 	firstText, _ := sent[0].body["text"].(string)
 	if !strings.Contains(firstText, tr(domain.LangRU).placeSavedText) {
@@ -1826,6 +1835,7 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 		t.Fatalf("нажатие unhp:5 админом должно восстанавливать заведение: %+v", cat.unhiddenPlaces)
 	}
 
+	beforePlace := len(fb.listCalls())
 	users.dialog = domain.Dialog{Step: domain.StepPlaceName, City: domain.City{ID: 1, Name: "Тбилиси"}}
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		Message: &models.Message{
@@ -1835,10 +1845,14 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 		},
 	})
 	h.onCallback(t.Context(), fb.bot, &models.CallbackQuery{From: models.User{ID: 10}, Data: "apf:" + users.dialog.DraftID}, domain.LangRU)
-	calls = fb.listCalls()
-	last := calls[len(calls)-1]
-	if last.body["chat_id"] != "900" || !strings.Contains(last.body["text"].(string), "Новое место") {
-		t.Fatalf("ожидалось уведомление администратору 900 о новом заведении: %+v", last)
+	var placeToAdmin []apiCall
+	for _, c := range fb.listCalls()[beforePlace:] {
+		if c.body["chat_id"] == "900" {
+			placeToAdmin = append(placeToAdmin, c)
+		}
+	}
+	if len(placeToAdmin) != 0 {
+		t.Fatalf("новое заведение не должно уведомлять администратора: %+v", placeToAdmin)
 	}
 
 	users.dialog = domain.Dialog{Step: domain.StepPlaceReview, TargetID: 5}
@@ -1851,7 +1865,7 @@ func TestHandlerModerationLoopNotificationsAndConfirmHide(t *testing.T) {
 		},
 	})
 	calls = fb.listCalls()
-	last = calls[len(calls)-1]
+	last := calls[len(calls)-1]
 	if last.body["chat_id"] != "900" || !strings.Contains(last.body["text"].(string), "Шаурма №1") {
 		t.Fatalf("ожидалось уведомление администратору 900 о новом фото в отзыве: %+v", last)
 	}
@@ -3766,8 +3780,9 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 func TestHandlerCreatePlaceMapBridgeSingleButton(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{
-		lang:   domain.LangRU,
-		dialog: domain.Dialog{Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"}, PlaceName: "Шаурма у Гиви", DraftID: "draft1"},
+		lang:     domain.LangRU,
+		adminIDs: []int64{900},
+		dialog:   domain.Dialog{Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"}, PlaceName: "Шаурма у Гиви", DraftID: "draft1"},
 	}
 	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -3775,6 +3790,9 @@ func TestHandlerCreatePlaceMapBridgeSingleButton(t *testing.T) {
 	})
 	var sent []apiCall
 	for _, c := range fb.listCalls() {
+		if c.body["chat_id"] == "900" {
+			t.Fatalf("новое заведение не должно уведомлять администратора: %+v", c)
+		}
 		if c.method == "sendMessage" {
 			sent = append(sent, c)
 		}
@@ -3786,7 +3804,7 @@ func TestHandlerCreatePlaceMapBridgeSingleButton(t *testing.T) {
 	if !strings.Contains(markup, "place=1") || !strings.Contains(markup, "lang=ru") || !strings.Contains(markup, "web_app") {
 		t.Fatalf("мост должен вести в панель с place: %s", markup)
 	}
-	if strings.Contains(markup, "callback_data") || strings.Contains(markup, "rm:") {
+	if strings.Contains(markup, "callback_data") || strings.Contains(markup, "rm:") || strings.Contains(markup, tr(domain.LangRU).btnModOpenPlace) {
 		t.Fatalf("в мосте не должно быть других кнопок: %s", markup)
 	}
 }

@@ -285,7 +285,6 @@ type texts struct {
 	placeMergedText        string
 	modReportPlaceText     string
 	modReportDishText      string
-	modNewPlaceText        string
 	modPhotoPlaceText      string
 	modPhotoDishText       string
 	unsupportedText        string
@@ -549,7 +548,6 @@ var locales = map[domain.Lang]texts{
 		placeMergedText:      "🔀 Заведения объединены",
 		modReportPlaceText:   "🚩 Жалоба на заведение «%s» (%s) — %s",
 		modReportDishText:    "🚩 Жалоба на блюдо «%s» (%s) — %s",
-		modNewPlaceText:      "🆕 Новое заведение «%s» (%s)",
 		modPhotoPlaceText:    "📷 Новое фото в отзыве к «%s» (%s)",
 		modPhotoDishText:     "📷 Новое фото к блюду «%s» (%s)",
 		unsupportedText:      "Эта страна пока не поддерживается 🙏 Мы уже знаем о ней",
@@ -825,7 +823,6 @@ var locales = map[domain.Lang]texts{
 		placeMergedText:      "🔀 Places merged",
 		modReportPlaceText:   "🚩 Report on place \"%s\" (%s) — %s",
 		modReportDishText:    "🚩 Report on dish \"%s\" (%s) — %s",
-		modNewPlaceText:      "🆕 New place \"%s\" (%s)",
 		modPhotoPlaceText:    "📷 New review photo on \"%s\" (%s)",
 		modPhotoDishText:     "📷 New review photo on dish \"%s\" (%s)",
 		unsupportedText:      "This country is not supported yet 🙏 We're already aware of it",
@@ -1101,7 +1098,6 @@ var locales = map[domain.Lang]texts{
 		placeMergedText:      "🔀 ობიექტები გაერთიანდა",
 		modReportPlaceText:   "🚩 საჩივარი ობიექტზე «%s» (%s) — %s",
 		modReportDishText:    "🚩 საჩივარი კერძზე «%s» (%s) — %s",
-		modNewPlaceText:      "🆕 ახალი ობიექტი «%s» (%s)",
 		modPhotoPlaceText:    "📷 ახალი ფოტო ობიექტზე «%s» (%s)",
 		modPhotoDishText:     "📷 ახალი ფოტო კერძზე «%s» (%s)",
 		unsupportedText:      "ეს ქვეყანა ჯერ არ არის მხარდაჭერილი 🙏 უკვე ვიცით მის შესახებ",
