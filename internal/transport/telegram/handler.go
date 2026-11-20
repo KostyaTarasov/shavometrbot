@@ -1725,7 +1725,12 @@ func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {
 func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
 	inlineStars := h.inlineCardStars(ctx, userID)
 	menu := mainMenuFor(lang, h.mapURL == "" || !inlineStars)
-	if h.mapURL == "" || !inlineStars {
+	if h.mapURL == "" {
+		return menu
+	}
+	lastRow := &menu.Keyboard[len(menu.Keyboard)-1]
+	(*lastRow)[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(lang)}
+	if !inlineStars {
 		return menu
 	}
 	city, err := h.catalog.PreferredCity(ctx, userID)
@@ -1736,7 +1741,7 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 	if city.ID == 0 {
 		return menu
 	}
-	savedButton := &menu.Keyboard[len(menu.Keyboard)-1][1]
+	savedButton := &(*lastRow)[1]
 	savedButton.WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(lang, city.ID)}
 	return menu
 }
@@ -1987,14 +1992,12 @@ func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lan
 
 func (h *Handler) openRandomPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
 	t := tr(lang)
-	if h.random == nil || h.inlineCardStars(ctx, userID) {
-		if panelURL := h.panelDiscoverURL(lang); panelURL != "" {
-			h.send(ctx, b, userID, view{
-				text:   t.wRandomHdr,
-				markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
-			})
-			return
-		}
+	if panelURL := h.panelDiscoverURL(lang); panelURL != "" {
+		h.send(ctx, b, userID, view{
+			text:   t.wRandomHdr,
+			markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
+		})
+		return
 	}
 	if h.random == nil {
 		h.send(ctx, b, userID, view{text: t.helpText, markup: h.userMainMenu(ctx, userID, lang)})

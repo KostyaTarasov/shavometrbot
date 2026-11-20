@@ -1213,6 +1213,7 @@ func (s *Store) RandomRatedPlaces(ctx context.Context, userID int64, exclude []i
 		WHERE p.hidden_at IS NULL AND p.merged_into IS NULL
 			AND NOT p.id = ANY(coalesce($1::bigint[], '{}'::bigint[]))
 			AND EXISTS (SELECT 1 FROM place_ratings pr WHERE pr.place_id = p.id AND pr.user_id = $2)
+			AND NOT EXISTS (SELECT 1 FROM place_likes pl WHERE pl.user_id = $2 AND pl.place_id = p.id)
 		GROUP BY p.id, c.name
 		ORDER BY random()
 		LIMIT $3`, exclude, userID, limit)

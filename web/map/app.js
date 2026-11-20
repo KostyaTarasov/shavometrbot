@@ -65,7 +65,15 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterWant: 'Хочу посетить', filterRated: 'Оценённое', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено', discoverHint: 'Свайп вправо — нравится, влево — нет. Оценки не меняются.', discoverEmpty: 'Больше нет случайных мест.', discoverRestart: 'Ещё раз', discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '🎲 Случайные места',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохранённое', filterWant: 'Хочу посетить', filterRated: 'Оценённое', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
+      discoverTitle: '💌 Мэтч', discoverClose: 'Закрыть',
+      discoverHint: 'Подборка из заведений, которым ты уже поставил оценку. Свайп вправо — лайк, влево — пропуск. Оценки не меняются.',
+      discoverEmpty: 'Пока нет новых оценённых тобой мест. Оцени заведения — и они появятся здесь.',
+      discoverUnavailable: 'Не удалось загрузить подборку. Попробуй ещё раз.',
+      discoverRetry: 'Повторить', discoverRefresh: 'Искать ещё',
+      discoverSaveError: 'Не удалось сохранить выбор.',
+      discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -116,7 +124,15 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterWant: 'Want to go', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted', discoverHint: 'Swipe right — like, left — nope. Ratings are not changed.', discoverEmpty: 'No more random places.', discoverRestart: 'Again', discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '🎲 Random places',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterWant: 'Want to go', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
+      discoverTitle: '💌 Match', discoverClose: 'Close',
+      discoverHint: 'Places you have rated. Swipe right to like, left to pass. Your ratings stay the same.',
+      discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
+      discoverUnavailable: 'Could not load the deck. Try again.',
+      discoverRetry: 'Retry', discoverRefresh: 'Find more',
+      discoverSaveError: 'Could not save your choice.',
+      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Match',
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
@@ -167,7 +183,15 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterWant: 'წასვლა მინდა', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა', discoverHint: 'სვაიპი მარჯვნივ — მოსწონს, მარცხნივ — არა. შეფასებები არ იცვლება.', discoverEmpty: 'შემთხვევითი ობიექტები აღარ არის.', discoverRestart: 'ისევ', discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '🎲 შემთხვევითი ობიექტები',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterWant: 'წასვლა მინდა', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
+      discoverTitle: '💌 სვაიპი', discoverClose: 'დახურვა',
+      discoverHint: 'შერჩეულია შენ მიერ შეფასებული ობიექტებიდან. მარჯვნივ — მოწონება, მარცხნივ — გამოტოვება. შეფასება არ იცვლება.',
+      discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
+      discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
+      discoverRetry: 'თავიდან', discoverRefresh: 'კიდევ ძიება',
+      discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
+      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 სვაიპი',
     },
   }[lang]
 
@@ -328,6 +352,7 @@
   let discoverLikes = 0
   let discoverDislikes = 0
   let discoverLast = null
+  let discoverError = ''
   let searchQuery = ''
   let searchTokens = []
   let searchTimer = 0
@@ -344,7 +369,7 @@
   }
 
   document.documentElement.lang = lang
-  document.title = singlePlaceID ? text.placeTitle : text.title
+  document.title = viewParam === 'discover' ? text.discoverTitle : singlePlaceID ? text.placeTitle : text.title
   $('back-to-overview').textContent = text.backToMap
   $('tab-overview').textContent = text.tabOverview
   $('tab-dishes').textContent = text.tabDishes
@@ -2461,8 +2486,6 @@
     }
     catalogCity = typeof data.city === 'string' ? data.city : ''
     syncMapCity(catalogCity)
-    $('summary').textContent = countFmt.format(pinned.length + unpinned.length)
-    $('summary').hidden = false
     pinnedPlaces = pinned
     unpinnedPlaces = unpinned
     placeRefs.clear()
@@ -2509,11 +2532,10 @@
     const exclude = discoverShown.map(p => p.id).join(',')
     const search = { limit: '20' }
     if (exclude) search.exclude = exclude
-    try {
-      const data = await apiRequest('./api/discover', { search })
-      const places = Array.isArray(data?.places) ? data.places : []
-      discoverPlaces = discoverPlaces.concat(places)
-    } catch {}
+    const data = await apiRequest('./api/discover', { search })
+    if (!Array.isArray(data?.places)) throw new Error('invalid_discover_response')
+    discoverPlaces = discoverPlaces.concat(data.places)
+    discoverError = ''
   }
 
   function updateDiscoverCounts() {
@@ -2538,10 +2560,10 @@
     addr.textContent = place.address || ''
     const likeStamp = document.createElement('span')
     likeStamp.className = 'discover-stamp discover-stamp-like'
-    likeStamp.textContent = '❤️ LIKE'
+    likeStamp.textContent = '❤️ ' + text.discoverLike
     const nopeStamp = document.createElement('span')
     nopeStamp.className = 'discover-stamp discover-stamp-nope'
-    nopeStamp.textContent = '✖️ NOPE'
+    nopeStamp.textContent = '✖️ ' + text.discoverPass
     card.append(title, stats, addr, likeStamp, nopeStamp)
     return card
   }
@@ -2550,11 +2572,21 @@
     const deck = $('discover-deck')
     if (!deck) return
     deck.textContent = ''
+    if (discoverError) {
+      const error = document.createElement('p')
+      error.className = 'muted-note'
+      error.textContent = discoverError
+      deck.append(error)
+      $('discover-restart').textContent = text.discoverRetry
+      $('discover-restart').hidden = false
+      return
+    }
     if (discoverIndex >= discoverPlaces.length) {
       const empty = document.createElement('p')
       empty.className = 'muted-note'
       empty.textContent = text.discoverEmpty
       deck.append(empty)
+      $('discover-restart').textContent = text.discoverRefresh
       $('discover-restart').hidden = false
       return
     }
@@ -2631,6 +2663,9 @@
       card.style.transition = 'transform 300ms ease, background 200ms ease'
       card.style.transform = 'scale(1) translateY(0)'
       card.style.background = ''
+      if (likeStamp) likeStamp.style.opacity = '0'
+      if (nopeStamp) nopeStamp.style.opacity = '0'
+      if (nextCard) nextCard.style.transform = 'scale(0.95) translateY(8px)'
     })
   }
 
@@ -2639,8 +2674,10 @@
     const card = deck?.querySelector('.discover-card')
     if (!card) return
     const place = discoverPlaces[discoverIndex]
+    let saveRequest = Promise.resolve()
     if (place) {
-      apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: like ? 1 : -1 } }).catch(() => {})
+      saveRequest = apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: like ? 1 : -1 } })
+        .catch(err => setStatus(errorMessage(err, text.discoverSaveError)))
       discoverLast = { place, like }
     }
     if (like) discoverLikes++
@@ -2657,7 +2694,14 @@
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const finish = () => {
       if (discoverIndex >= discoverPlaces.length) {
-        fetchDiscoverBatch().then(renderDiscoverDeck)
+        saveRequest.then(() => fetchDiscoverBatch())
+          .then(() => {
+            renderDiscoverDeck()
+          })
+          .catch(err => {
+            discoverError = errorMessage(err, text.discoverUnavailable)
+            renderDiscoverDeck()
+          })
       } else {
         renderDiscoverDeck()
       }
@@ -2683,20 +2727,52 @@
   }
 
   async function loadDiscover() {
+    $('discover-title').textContent = text.discoverTitle
+    $('discover-close').textContent = text.discoverClose
+    $('discover-close').onclick = () => {
+      if (typeof telegram()?.close === 'function') telegram().close()
+      else if (window.history.length > 1) window.history.back()
+    }
     $('discover-hint').textContent = text.discoverHint
-    $('discover-restart').textContent = text.discoverRestart
+    $('discover-nope').setAttribute('aria-label', text.discoverPass)
+    $('discover-like').setAttribute('aria-label', text.discoverLike)
+    $('discover-undo').setAttribute('aria-label', text.discoverUndo)
     discoverPlaces = []
     discoverShown = []
     discoverIndex = 0
     discoverLikes = 0
     discoverDislikes = 0
     discoverLast = null
+    discoverError = ''
     updateDiscoverCounts()
-    await fetchDiscoverBatch()
-    renderDiscoverDeck()
+    const restart = $('discover-restart')
+    restart.textContent = text.discoverRefresh
+    restart.onclick = async () => {
+      restart.disabled = true
+      discoverError = ''
+      setStatus(text.loading)
+      try {
+        await fetchDiscoverBatch()
+        setStatus('')
+      } catch (err) {
+        discoverError = errorMessage(err, text.discoverUnavailable)
+        setStatus('')
+      }
+      renderDiscoverDeck()
+      restart.disabled = false
+    }
     $('discover-nope').onclick = () => discoverAdvance(false)
     $('discover-like').onclick = () => discoverAdvance(true)
     document.addEventListener('keydown', discoverKeyHandler)
+    try {
+      setStatus(text.loading)
+      await fetchDiscoverBatch()
+      setStatus('')
+    } catch (err) {
+      discoverError = errorMessage(err, text.discoverUnavailable)
+      setStatus('')
+    }
+    renderDiscoverDeck()
     const undoBtn = $('discover-undo')
     if (undoBtn) {
       undoBtn.hidden = true
@@ -2709,19 +2785,11 @@
         discoverIndex = Math.max(0, discoverIndex - 1)
         discoverLast = null
         undoBtn.hidden = true
-        apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: 0 } }).catch(() => {})
+        apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: 0 } })
+          .catch(err => setStatus(errorMessage(err, text.discoverSaveError)))
         renderDiscoverDeck()
         updateDiscoverCounts()
       }
-    }
-    $('discover-restart').onclick = () => {
-      discoverPlaces = []
-      discoverShown = []
-      discoverIndex = 0
-      discoverLikes = 0
-      discoverDislikes = 0
-      updateDiscoverCounts()
-      fetchDiscoverBatch().then(renderDiscoverDeck)
     }
   }
 

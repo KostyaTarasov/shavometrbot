@@ -3812,3 +3812,22 @@ func TestHandlerRandomPlacePanelForTextClient(t *testing.T) {
 		t.Fatalf("текстовый клиент должен получить панель discover: %+v", last)
 	}
 }
+
+func TestHandlerMatchMenuOpensPanelForEveryClient(t *testing.T) {
+	for _, useWidget := range []bool{false, true} {
+		cat := &stubCatalog{preferred: 1}
+		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
+			WithMapURL("https://map.example.test/")
+		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
+		row := menu.Keyboard[len(menu.Keyboard)-1]
+		match := row[0]
+		if match.Text != "💌 Мэтч" || match.WebApp == nil ||
+			!strings.Contains(match.WebApp.URL, "view=discover") ||
+			!strings.Contains(match.WebApp.URL, "lang=ru") {
+			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
+		}
+		if useWidget && row[1].WebApp != nil {
+			t.Fatalf("для сохранённого списка у клиента с виджетами должен остаться чатовый путь: %+v", row[1])
+		}
+	}
+}

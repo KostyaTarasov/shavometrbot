@@ -805,6 +805,21 @@ func TestCatalogQueries(t *testing.T) {
 			t.Fatalf("исключённое заведение не должно попадать в выборку: %+v", randomPlaces)
 		}
 	}
+	if err := s.SetPlaceLike(ctx, 16, lowRated, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, nil, 50)
+	if err != nil || len(randomPlaces) != 2 {
+		t.Fatalf("заведение после свайпа не должно появляться снова: %+v, err=%v", randomPlaces, err)
+	}
+	for _, place := range randomPlaces {
+		if place.ID == lowRated {
+			t.Fatalf("уже просмотренное заведение вернулось в колоду: %+v", randomPlaces)
+		}
+	}
+	if err := s.RemovePlaceLike(ctx, 16, lowRated); err != nil {
+		t.Fatal(err)
+	}
 	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, []int64{oneFive, lowRated, unrated}, 50)
 	if err != nil || len(randomPlaces) != 0 {
 		t.Fatalf("все оценённые заведения исключены: %+v, err=%v", randomPlaces, err)
