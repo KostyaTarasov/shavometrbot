@@ -528,7 +528,9 @@
     }
     const rankPanel = document.querySelector('#discover-personal-panel:not([hidden]), #discover-global-panel:not([hidden])')
     if (rankPanel) {
-      rankPanel.hidden = true
+      $('discover-personal-panel').hidden = true
+      $('discover-global-panel').hidden = true
+      backFromDiscover()
       return
     }
     if (!$('discover-view').hidden) {
