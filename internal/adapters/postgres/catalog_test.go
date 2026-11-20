@@ -808,14 +808,13 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.SetPlaceLike(ctx, 16, lowRated, 1, now); err != nil {
 		t.Fatal(err)
 	}
-	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, nil, 50)
+	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, []int64{lowRated}, 50)
 	if err != nil || len(randomPlaces) != 2 {
-		t.Fatalf("заведение после свайпа не должно появляться снова: %+v, err=%v", randomPlaces, err)
+		t.Fatalf("лайк не должен убирать заведение из колоды: %+v, err=%v", randomPlaces, err)
 	}
-	for _, place := range randomPlaces {
-		if place.ID == lowRated {
-			t.Fatalf("уже просмотренное заведение вернулось в колоду: %+v", randomPlaces)
-		}
+	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, nil, 50)
+	if err != nil || len(randomPlaces) != 3 {
+		t.Fatalf("ожидались все оценённые заведения: %+v, err=%v", randomPlaces, err)
 	}
 	if err := s.RemovePlaceLike(ctx, 16, lowRated); err != nil {
 		t.Fatal(err)
