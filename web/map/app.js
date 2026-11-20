@@ -2682,9 +2682,13 @@
       startY = event.clientY
       startTime = Date.now()
       card.setPointerCapture(event.pointerId)
-      card.style.touchAction = 'none'
       card.style.transition = 'none'
     })
+    card.addEventListener('touchmove', event => {
+      if (!dragging) return
+      const touch = event.touches[0]
+      if (Math.abs(touch.clientX - startX) > Math.abs(touch.clientY - startY)) event.preventDefault()
+    }, { passive: false })
     card.addEventListener('pointermove', event => {
       if (!dragging) return
       const dx = event.clientX - startX
