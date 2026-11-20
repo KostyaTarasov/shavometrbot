@@ -26,10 +26,13 @@
         <button id="discover-like" class="discover-btn discover-like" type="button">❤️</button>
       </div>
       <p id="discover-counts" class="muted-note discover-counts"></p>
-      <button id="discover-stats" class="chip-action" type="button" hidden>📊 Статистика</button>
-      <div id="discover-stats-panel" class="muted-note" hidden></div>
-      <button id="discover-likes" class="chip-action" type="button" hidden>🏆 Рейтинг по лайкам</button>
-      <div id="discover-likes-panel" hidden></div>
+      <div class="discover-rank-actions">
+        <button id="discover-personal" class="chip-action" type="button" hidden>Рейтинг по моим лайкам</button>
+        <button id="discover-global" class="chip-action" type="button" hidden>Общий рейтинг</button>
+      </div>
+      <select id="discover-city" class="chip-action" hidden></select>
+      <div id="discover-personal-panel" hidden></div>
+      <div id="discover-global-panel" hidden></div>
       <button id="discover-restart" class="chip-action" type="button" hidden></button>>
     </section>
     <section id="places" hidden>

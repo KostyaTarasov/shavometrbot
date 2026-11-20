@@ -56,7 +56,7 @@ type catalogSource interface {
 	RemovePlaceLike(ctx context.Context, userID, placeID int64) error
 	UserMatchStats(ctx context.Context, userID int64) (domain.MatchStats, error)
 	GlobalMatchStats(ctx context.Context) (domain.MatchStats, error)
-	PlaceLikeRanking(ctx context.Context, userID int64, global bool, limit int) ([]domain.PlaceLikeRank, error)
+	PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error)
 }
 
 type photoService interface {
@@ -592,9 +592,18 @@ func handlePlaceLikeRanking(catalog catalogSource, users userSource, key []byte,
 			}
 			limit = value
 		}
+		var cityID int64
+		if raw := query.Get("city"); raw != "" {
+			value, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || value < 0 {
+				http.Error(w, "Invalid city", http.StatusBadRequest)
+				return
+			}
+			cityID = value
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
-		ranks, err := catalog.PlaceLikeRanking(ctx, userID, global, limit)
+		ranks, err := catalog.PlaceLikeRanking(ctx, userID, global, cityID, limit)
 		if err != nil {
 			http.Error(w, "Discover temporarily unavailable", http.StatusServiceUnavailable)
 			return

@@ -426,7 +426,7 @@ func (f *fakeRepo) PlaceLikeCounts(_ context.Context, placeID int64) (int, int, 
 	return likes, dislikes, nil
 }
 
-func (f *fakeRepo) PlaceLikeRanking(_ context.Context, userID int64, global bool, limit int) ([]domain.PlaceLikeRank, error) {
+func (f *fakeRepo) PlaceLikeRanking(_ context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error) {
 	if f.likes == nil {
 		return nil, nil
 	}

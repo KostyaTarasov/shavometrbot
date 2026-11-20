@@ -874,7 +874,7 @@ func (s *Store) PlaceLikeCounts(ctx context.Context, placeID int64) (int, int, e
 	return likes, dislikes, err
 }
 
-func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool, limit int) ([]domain.PlaceLikeRank, error) {
+func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error) {
 	if global {
 		rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, COALESCE(c.name, ''), lc.likes, lc.dislikes
 			FROM places p
@@ -886,8 +886,9 @@ func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool,
 			) lc ON lc.place_id = p.id
 			LEFT JOIN cities c ON c.id = p.city_id
 			WHERE p.hidden_at IS NULL
+			  AND ($1::bigint = 0 OR p.city_id = $1)
 			ORDER BY (lc.likes - lc.dislikes) DESC, lc.likes DESC
-			LIMIT $1`, limit)
+			LIMIT $2`, cityID, limit)
 		if err != nil {
 			return nil, err
 		}
@@ -916,8 +917,9 @@ func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool,
 			FROM place_likes GROUP BY place_id
 		) lc ON lc.place_id = p.id
 		WHERE p.hidden_at IS NULL
-		ORDER BY pl.created_at DESC, p.id
-		LIMIT $2`, userID, limit)
+		  AND ($3::bigint = 0 OR p.city_id = $3)
+		ORDER BY (lc.likes - lc.dislikes) DESC, lc.likes DESC
+		LIMIT $2`, userID, limit, cityID)
 	if err != nil {
 		return nil, err
 	}

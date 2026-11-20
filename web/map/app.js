@@ -372,6 +372,8 @@
   let discoverDislikes = 0
   let discoverLast = null
   let discoverError = ''
+  let discoverCity = catalogCity || ''
+  let discoverCityID = Number.isSafeInteger(Number(city)) && Number(city) > 0 ? Number(city) : 0
   let searchQuery = ''
   let searchTokens = []
   let searchTimer = 0
@@ -2729,14 +2731,14 @@
     discoverIndex++
     updateDiscoverCounts()
     saveRequest.then(() => {
-      const likesPanel = $('discover-likes-panel')
-      if (likesPanel && !likesPanel.hidden) {
-        const btn = $('discover-likes')
+      const personalPanel = $('discover-personal-panel')
+      if (personalPanel && !personalPanel.hidden) {
+        const btn = $('discover-personal')
         if (btn) btn.click()
       }
-      const statsPanel = $('discover-stats-panel')
-      if (statsPanel && !statsPanel.hidden) {
-        const btn = $('discover-stats')
+      const globalPanel = $('discover-global-panel')
+      if (globalPanel && !globalPanel.hidden) {
+        const btn = $('discover-global')
         if (btn) btn.click()
       }
     })
@@ -2795,82 +2797,114 @@
     discoverLast = null
     discoverError = ''
     updateDiscoverCounts()
-    const statsBtn = $('discover-stats')
-    if (statsBtn) {
-      statsBtn.textContent = '📊 Статистика'
-      statsBtn.hidden = false
-      async function refreshDiscoverStats() {
-        try {
-          const [personal, global] = await Promise.all([
-            apiRequest('./api/discover/stats'),
-            apiRequest('./api/discover/stats/global'),
-          ])
-          const panel = $('discover-stats-panel')
-          if (panel) {
-            const parts = []
-            parts.push('Вы: лайки ' + (personal?.likes ?? 0) + ', дизлайки ' + (personal?.dislikes ?? 0) + ', оценки ' + (personal?.ratings ?? 0))
-            parts.push('Все: лайки ' + (global?.likes ?? 0) + ', дизлайки ' + (global?.dislikes ?? 0) + ', оценки ' + (global?.ratings ?? 0))
-            panel.textContent = parts.join(' · ')
-            panel.hidden = false
-          }
-        } catch (err) {
-          setStatus(errorMessage(err, text.discoverUnavailable))
+    if (!discoverCity) discoverCity = catalogCity || ''
+    if (!discoverCityID && Number.isSafeInteger(Number(city)) && Number(city) > 0) discoverCityID = Number(city)
+    const citySelect = $('discover-city')
+    if (citySelect) {
+      citySelect.hidden = false
+      const syncCityOptions = cities => {
+        const set = new Set(cities.filter(Boolean))
+        if (discoverCity) set.add(discoverCity)
+        const prev = citySelect.value
+        citySelect.textContent = ''
+        for (const c of set) {
+          const opt = document.createElement('option')
+          opt.value = c
+          opt.textContent = c
+          citySelect.append(opt)
+        }
+        if (prev && set.has(prev)) citySelect.value = prev
+        else if (discoverCity && set.has(discoverCity)) citySelect.value = discoverCity
+        else if (citySelect.options.length) {
+          discoverCity = citySelect.options[0].value
+          citySelect.value = discoverCity
         }
       }
-      statsBtn.onclick = refreshDiscoverStats
-      window.refreshDiscoverStats = refreshDiscoverStats
+      syncCityOptions([])
+      citySelect.onchange = () => {
+        discoverCity = citySelect.value
+        discoverCityID = discoverCity === catalogCity && Number.isSafeInteger(Number(city)) && Number(city) > 0 ? Number(city) : 0
+        const personalPanel = $('discover-personal-panel')
+        const globalPanel = $('discover-global-panel')
+        if (personalPanel && !personalPanel.hidden) personalBtn.click()
+        if (globalPanel && !globalPanel.hidden) globalBtn.click()
+      }
     }
-    const likesBtn = $('discover-likes')
-    if (likesBtn) {
-      likesBtn.textContent = '🏆 Рейтинг по лайкам'
-      likesBtn.hidden = false
-      async function refreshDiscoverLikes() {
-        const panel = $('discover-likes-panel')
+    const normalize = value => Array.isArray(value)
+      ? value
+      : (Array.isArray(value?.places) ? value.places
+        : (Array.isArray(value?.items) ? value.items
+          : (Array.isArray(value?.results) ? value.results : [])))
+    const filterByCity = items => discoverCity
+      ? items.filter(item => {
+          const c = item?.city_name || item?.city || ''
+          return !c || String(c).toLowerCase() === discoverCity.toLowerCase()
+        })
+      : items
+    const renderRankList = items => {
+      const list = document.createElement('div')
+      if (!items.length) {
+        const empty = document.createElement('p')
+        empty.className = 'muted-note'
+        empty.textContent = text.empty
+        list.append(empty)
+        return list
+      }
+      for (const item of items) {
+        const row = document.createElement('div')
+        row.textContent = (item?.name || '') + (item?.city_name || item?.city ? ' · ' + (item?.city_name || item?.city) : '') + ' · ❤️ ' + (item?.likes ?? 0) + ' · ✖️ ' + (item?.dislikes ?? 0)
+        list.append(row)
+      }
+      return list
+    }
+    const collectCities = items => items.map(i => i?.city_name || i?.city).filter(Boolean)
+    const personalBtn = $('discover-personal')
+    const globalBtn = $('discover-global')
+    if (personalBtn) {
+      personalBtn.hidden = false
+      async function refreshPersonal() {
+        const panel = $('discover-personal-panel')
         if (!panel) return
         panel.hidden = false
         panel.textContent = text.loading
         try {
-          const [personal, global] = await Promise.all([
-            apiRequest('./api/discover/likes'),
-            apiRequest('./api/discover/likes/top'),
-          ])
-          const normalize = value => Array.isArray(value)
-            ? value
-            : (Array.isArray(value?.places) ? value.places
-              : (Array.isArray(value?.items) ? value.items
-                : (Array.isArray(value?.results) ? value.results : [])))
-          const personalItems = normalize(personal)
-          const globalItems = normalize(global)
+          const search = { limit: '50' }
+          if (discoverCityID) search.city = String(discoverCityID)
+          const data = await apiRequest('./api/discover/likes', { search })
+          const items = filterByCity(normalize(data))
           panel.textContent = ''
-          const renderSection = (title, items) => {
-            const section = document.createElement('div')
-            const heading = document.createElement('p')
-            heading.className = 'muted-note'
-            heading.textContent = title
-            section.append(heading)
-            if (!items.length) {
-              const empty = document.createElement('p')
-              empty.className = 'muted-note'
-              empty.textContent = text.empty
-              section.append(empty)
-              return section
-            }
-            for (const item of items) {
-              const row = document.createElement('div')
-              row.textContent = (item?.name || '') + (item?.city_name || item?.city ? ' · ' + (item?.city_name || item?.city) : '') + ' · ❤️ ' + (item?.likes ?? 0) + ' · ✖️ ' + (item?.dislikes ?? 0)
-              section.append(row)
-            }
-            return section
-          }
-          panel.append(renderSection('Мои лайки', personalItems))
-          panel.append(renderSection('Топ по лайкам', globalItems))
+          panel.append(renderRankList(items))
+          if (citySelect) syncCityOptions(collectCities(normalize(data)).concat(Array.from(citySelect.options).map(o => o.value)))
         } catch (err) {
           panel.textContent = errorMessage(err, text.discoverUnavailable)
         }
       }
-      likesBtn.onclick = refreshDiscoverLikes
-      window.refreshDiscoverLikes = refreshDiscoverLikes
+      personalBtn.onclick = refreshPersonal
+      window.refreshDiscoverPersonal = refreshPersonal
     }
+    if (globalBtn) {
+      globalBtn.hidden = false
+      async function refreshGlobal() {
+        const panel = $('discover-global-panel')
+        if (!panel) return
+        panel.hidden = false
+        panel.textContent = text.loading
+        try {
+          const search = { limit: '50' }
+          if (discoverCityID) search.city = String(discoverCityID)
+          const data = await apiRequest('./api/discover/likes/top', { search })
+          const items = filterByCity(normalize(data))
+          panel.textContent = ''
+          panel.append(renderRankList(items))
+          if (citySelect) syncCityOptions(collectCities(normalize(data)).concat(Array.from(citySelect.options).map(o => o.value)))
+        } catch (err) {
+          panel.textContent = errorMessage(err, text.discoverUnavailable)
+        }
+      }
+      globalBtn.onclick = refreshGlobal
+      window.refreshDiscoverGlobal = refreshGlobal
+    }
+    window.syncDiscoverCityOptions = () => {}
     const restart = $('discover-restart')
     restart.textContent = text.discoverRefresh
     restart.onclick = async () => {
@@ -2915,14 +2949,14 @@
           .catch(err => setStatus(errorMessage(err, text.discoverSaveError)))
         renderDiscoverDeck()
         updateDiscoverCounts()
-        const statsPanel = $('discover-stats-panel')
-        if (statsPanel && !statsPanel.hidden) {
-          const btn = $('discover-stats')
+        const personalPanel = $('discover-personal-panel')
+        if (personalPanel && !personalPanel.hidden) {
+          const btn = $('discover-personal')
           if (btn) btn.click()
         }
-        const likesPanel = $('discover-likes-panel')
-        if (likesPanel && !likesPanel.hidden) {
-          const btn = $('discover-likes')
+        const globalPanel = $('discover-global-panel')
+        if (globalPanel && !globalPanel.hidden) {
+          const btn = $('discover-global')
           if (btn) btn.click()
         }
       }
