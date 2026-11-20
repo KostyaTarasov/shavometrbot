@@ -2880,6 +2880,18 @@
           return !c || String(c).toLowerCase() === discoverCity.toLowerCase()
         })
       : items
+    const renderRankCell = (icon, value) => {
+      const cell = document.createElement('span')
+      cell.className = 'rank-count'
+      const iconEl = document.createElement('span')
+      iconEl.className = 'rank-count-icon'
+      iconEl.textContent = value ? icon : ''
+      const valueEl = document.createElement('span')
+      valueEl.className = 'rank-count-value'
+      valueEl.textContent = value ? String(value) : ''
+      cell.append(iconEl, valueEl)
+      return cell
+    }
     const renderRankList = items => {
       const list = document.createElement('div')
       if (!items.length) {
@@ -2891,7 +2903,11 @@
       }
       for (const item of items) {
         const row = document.createElement('div')
-        row.textContent = (item?.name || '') + (item?.city_name || item?.city ? ' · ' + (item?.city_name || item?.city) : '') + ' · ❤️ ' + (item?.likes ?? 0) + ' · ✖️ ' + (item?.dislikes ?? 0)
+        row.className = 'rank-row'
+        const name = document.createElement('span')
+        name.className = 'rank-name'
+        name.textContent = item?.name || ''
+        row.append(name, renderRankCell('❤️', item?.likes), renderRankCell('✖️', item?.dislikes))
         list.append(row)
       }
       return list

@@ -1016,3 +1016,16 @@ ul { margin: 0; padding: 0; list-style: none; }
   pointer-events: none;
 }
 .discover-rank-actions .chip-action.is-active { background-color: var(--accent); color: var(--accent-text); border-color: #76440f; }
+.rank-row { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.3rem 0; }
+.rank-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rank-count {
+  flex: 0 0 4.25rem;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  padding-left: 1ch;
+  border-left: 1px solid var(--border);
+  white-space: nowrap;
+}
+.rank-count-value { min-width: 1.5rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
