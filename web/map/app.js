@@ -7,6 +7,7 @@
   const nearby = query.get('nearby')
   const nearbyMode = query.get('mode') === 'nearby'
   const isNearbyView = Boolean(nearby) || nearbyMode
+  const nearbyZoom = 13.5
   const city = query.get('city')
   const cityName = query.get('cityName') || ''
   const placeParam = Number(query.get('place'))
@@ -2290,7 +2291,7 @@
   function fitNearbyBounds() {
     if (!map || !isNearbyView || nearbyBoundsFitted || !userCoords) return
     nearbyBoundsFitted = true
-    map.jumpTo({ center: [userCoords.longitude, userCoords.latitude], zoom: 14 })
+    map.jumpTo({ center: [userCoords.longitude, userCoords.latitude], zoom: nearbyZoom })
   }
   async function loadMap(places) {
     let stopped = false
@@ -2332,7 +2333,7 @@
       map = new gl.Map({
         container: 'map',
         style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'),
-        ...((isNearbyView && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: 14 } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 16 } }),
+        ...((isNearbyView && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: nearbyZoom } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 16 } }),
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
