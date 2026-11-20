@@ -1419,6 +1419,10 @@
     if (Number.isInteger(updated.count)) chosen.count = updated.count
     chosen.my_score = Number.isInteger(updated.my_score) ? updated.my_score : 0
     if (typeof updated.uncertain === 'boolean') chosen.uncertain = updated.uncertain
+    if (typeof updated.name === 'string') chosen.name = updated.name
+    if (typeof updated.address === 'string') chosen.address = updated.address
+    if (updated.lat != null) chosen.lat = updated.lat
+    if (updated.lon != null) chosen.lon = updated.lon
     const ref = placeRefs.get(chosen.id)
     if (ref) {
       renderRange(ref.listRange, chosen, hasCoordinates(chosen))
