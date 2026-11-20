@@ -597,10 +597,6 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: fmt.Sprintf(t.preferredCitySavedText, html.EscapeString(city.Name)), markup: h.profileReplyMarkup(ctx, userID, lang)})
 	case "p":
-		if h.mapURL != "" && h.inlineCardStars(ctx, userID) {
-			h.openPlaceInPanel(ctx, b, userID, lang, id)
-			return
-		}
 		h.showPlace(ctx, b, userID, lang, id)
 	case "yarev":
 		if !h.users.IsAdmin(userID) {
@@ -1112,8 +1108,48 @@ func (h *Handler) search(ctx context.Context, b *bot.Bot, userID int64, lang dom
 	}
 	h.logger.InfoContext(ctx, "поиск по названию", "event", "catalog_search", "user_id", userID, "places_count", len(places), "dishes_count", len(dishes))
 	h.recordEvent(ctx, userID, domain.EventCatalogSearch, "", len(places) == 0 && len(dishes) == 0)
-	for _, v := range searchViews(lang, query, places, dishes) {
+	views := searchViews(lang, query, places, dishes)
+	h.venueButtonsToPanel(ctx, userID, lang, dishes, views)
+	for _, v := range views {
 		h.send(ctx, b, userID, v)
+	}
+}
+
+func (h *Handler) venueButtonsToPanel(ctx context.Context, userID int64, lang domain.Lang, dishes []domain.Dish, views []view) {
+	if h.mapURL == "" || !h.inlineCardStars(ctx, userID) {
+		return
+	}
+	placeOfDish := make(map[int64]int64, len(dishes))
+	for _, d := range dishes {
+		placeOfDish[d.ID] = d.PlaceID
+	}
+	for vi := range views {
+		markup, ok := views[vi].markup.(*models.InlineKeyboardMarkup)
+		if !ok {
+			continue
+		}
+		for ri := range markup.InlineKeyboard {
+			for ci := range markup.InlineKeyboard[ri] {
+				btn := &markup.InlineKeyboard[ri][ci]
+				kind, idText, _ := strings.Cut(btn.CallbackData, ":")
+				if kind != "p" && kind != "d" {
+					continue
+				}
+				id, err := strconv.ParseInt(idText, 10, 64)
+				if err != nil || id <= 0 {
+					continue
+				}
+				placeID, dishID := id, int64(0)
+				if kind == "d" {
+					placeID, dishID = placeOfDish[id], id
+				}
+				panelURL := h.panelPlaceURL(userID, lang, placeID, dishID)
+				if panelURL == "" {
+					continue
+				}
+				*btn = models.InlineKeyboardButton{Text: btn.Text, WebApp: &models.WebAppInfo{URL: panelURL}}
+			}
+		}
 	}
 }
 
@@ -1726,23 +1762,6 @@ func (h *Handler) showPlace(ctx context.Context, b *bot.Bot, userID int64, lang 
 	if err := h.showPlaceErr(ctx, b, userID, lang, id); err != nil {
 		h.fail(ctx, b, userID, lang, err)
 	}
-}
-
-func (h *Handler) openPlaceInPanel(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, id int64) {
-	if h.mapURL == "" {
-		h.showPlace(ctx, b, userID, lang, id)
-		return
-	}
-	place, _, err := h.catalog.Place(ctx, id)
-	if err != nil {
-		h.fail(ctx, b, userID, lang, err)
-		return
-	}
-	t := tr(lang)
-	h.send(ctx, b, userID, view{
-		text:   place.DisplayName(lang),
-		markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: h.panelPlaceURL(userID, lang, id, 0)}, Style: btnStylePrimary}}),
-	})
 }
 
 func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {

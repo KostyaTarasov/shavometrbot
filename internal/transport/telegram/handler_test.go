@@ -876,6 +876,38 @@ func TestLoadNearbyViewRemembersCityOnlyForFirstSearch(t *testing.T) {
 	}
 }
 
+func TestHandlerSearchVenueButtonsOpenPanelForClientsWithoutWidgets(t *testing.T) {
+	cat := &stubCatalog{
+		places: []domain.Place{{ID: 5, CityID: 1, CityName: "Тбилиси", Name: "Шаурма №1"}},
+		dishes: []domain.Dish{{ID: 9, PlaceID: 5, Name: "Классическая"}},
+	}
+	searchMarkup := func(useWidget bool) string {
+		fb := newFakeBotServer(t)
+		users := &stubUsers{lang: domain.LangRU, useWidget: useWidget}
+		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+		h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &models.User{ID: 10}, Text: "Шаурма",
+		}})
+		calls := fb.listCalls()
+		return fmt.Sprint(calls[len(calls)-1].body["reply_markup"])
+	}
+
+	plain := searchMarkup(false)
+	for _, want := range []string{`"web_app"`, `place=5`, `dish=9`} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("в выдаче поиска без виджетов ожидалась кнопка панели с %s: %s", want, plain)
+		}
+	}
+	if strings.Contains(plain, `"callback_data":"p:5"`) || strings.Contains(plain, `"callback_data":"d:9"`) {
+		t.Fatalf("кнопки заведения и блюда без виджетов не должны быть callback-кнопками: %s", plain)
+	}
+
+	widget := searchMarkup(true)
+	if !strings.Contains(widget, `"callback_data":"p:5"`) || !strings.Contains(widget, `"callback_data":"d:9"`) || strings.Contains(widget, `"web_app"`) {
+		t.Fatalf("клиент с виджетом должен сохранить обычные кнопки выдачи: %s", widget)
+	}
+}
+
 func TestPlaceAddressAndMap(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{
@@ -1958,8 +1990,8 @@ func TestHandlerWidgetCompactButtonsAndSelectiveUnsupportedMark(t *testing.T) {
 	panelPlaceCall := calls[len(calls)-1]
 	panelPlaceMarkup := fmt.Sprint(panelPlaceCall.body["reply_markup"])
 	if panelPlaceCall.method != "sendMessage" || !strings.Contains(panelPlaceMarkup, `lang=ru\u0026place=5`) ||
-		strings.Contains(panelPlaceMarkup, "morep:5") || strings.Contains(panelPlaceMarkup, "spc:") || strings.Contains(panelPlaceMarkup, "sv:5") {
-		t.Fatalf("карточка заведения на старом клиенте при включённой панели должна вести в панель: %+v", panelPlaceCall)
+		!strings.Contains(panelPlaceMarkup, "spc:") || !strings.Contains(panelPlaceMarkup, "sv:5") {
+		t.Fatalf("карточка заведения на старом клиенте при включённой панели должна показывать полную карточку с рейтингом и ссылкой на панель: %+v", panelPlaceCall)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
