@@ -85,7 +85,6 @@ button { cursor: pointer; }
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   background: var(--map-fill);
-  margin-top: 0.75rem;
 }
 .stage:not(.ready) {
   position: absolute;
@@ -828,14 +827,6 @@ button.row-rated { border-left: 3px solid var(--danger); }
 .action-pin-yandex { color: var(--pin-yandex); }
 
 #list { margin-top: 0.9rem; }
-.list-head {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.45rem 0.6rem;
-  padding: 0 0.15rem 0.5rem;
-}
 .sort-btn {
   flex-shrink: 0;
   display: inline-flex;
@@ -937,12 +928,30 @@ ul { margin: 0; padding: 0; list-style: none; }
   }
 }
 
-.filter-chips { display: flex; justify-content: center; gap: 0.25rem; flex-wrap: wrap; margin: 0.5rem 0; }
-.match-row { margin-bottom: 0.5rem; }
-.match-row .discover-entry { width: 100%; }
+.filter-chips { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.filter-menu { position: relative; flex: 0 0 auto; }
+.filter-menu > summary { list-style: none; cursor: pointer; }
+.filter-menu > summary::-webkit-details-marker { display: none; }
+.filter-menu > summary::after { content: '▾'; font-size: 0.7em; }
+.filter-menu-options {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 100%;
+  padding: 0.3rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 6px 18px #251c2033;
+}
+.filter-menu-options .filter-chip-btn { width: 100%; }
 #filter[hidden] { display: inline-flex; visibility: hidden; }
 .filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset, .discover-rank-actions .chip-action {
-  width: 7.25rem;
+  width: 8rem;
   min-height: 2.5rem;
   padding: 0.35rem 0.3rem;
   font-size: 0.8rem;

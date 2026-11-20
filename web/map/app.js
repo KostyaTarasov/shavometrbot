@@ -7,7 +7,7 @@
   const nearby = query.get('nearby')
   const nearbyMode = query.get('mode') === 'nearby'
   const isNearbyView = Boolean(nearby) || nearbyMode
-  const nearbyZoom = 13.5
+  const nearbyZoom = 12
   const city = query.get('city')
   const cityName = query.get('cityName') || ''
   const placeParam = Number(query.get('place'))
@@ -25,7 +25,7 @@
       searchPh: 'Поиск', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
       sortDistance: 'По расстоянию', sortMatches: 'По мэтчам', sortReviews: 'По оценкам',
-      onlyConfirmed: 'Только с шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
+      onlyConfirmed: 'С шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
       unpinnedHeading: 'Без точки на карте',
       noPinNote: 'Точка на карте не указана.',
       loading: 'Загружаю…', mapLoading: 'Загружаю карту…',
@@ -83,7 +83,7 @@
       searchPh: 'Search places', searchClear: 'Clear search',
       searchEmpty: 'Nothing found', searchReset: 'Reset search',
       sortDistance: 'By distance', sortMatches: 'By matches', sortReviews: 'By ratings',
-      onlyConfirmed: 'Only shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
+      onlyConfirmed: 'With shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
       unpinnedHeading: 'Not on the map',
       noPinNote: 'No map pin set yet.',
       loading: 'Loading…', mapLoading: 'Loading the map…',
@@ -141,7 +141,7 @@
       searchPh: 'შაურმის ძებნა', searchClear: 'ძებნის გასუფთავება',
       searchEmpty: 'ვერაფერი მოიძებნა', searchReset: 'ძებნის განულება',
       sortDistance: 'მანძილით', sortMatches: 'მატჩებით', sortReviews: 'შეფასებებით',
-      onlyConfirmed: 'მხოლოდ შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
+      onlyConfirmed: 'შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       unpinnedHeading: 'რუკაზე წერტილის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
       loading: 'იტვირთება…', mapLoading: 'რუკა იტვირთება…',
@@ -2154,7 +2154,7 @@
   }
 
   function renderFilterChips() {
-    const node = $('filter-chips')
+    const node = $('filter-menu-options')
     if (!node) return
     node.textContent = ''
     const modes = [
@@ -2169,14 +2169,21 @@
       btn.textContent = label
       btn.addEventListener('click', () => {
         filterMode = mode
+        $('filter-menu').open = false
         haptic('selection')
         renderFilterChips()
         applyFilter()
       })
       node.append(btn)
     }
-    node.hidden = false
+    $('filter-menu-trigger').textContent = (modes.find(([mode]) => mode === filterMode) || modes[0])[1]
+    $('filter-chips').hidden = false
   }
+
+  document.addEventListener('click', event => {
+    const menu = $('filter-menu')
+    if (menu?.open && !menu.contains(event.target)) menu.open = false
+  })
 
   function nextFrame(fn) {
     return typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 0)
@@ -2333,7 +2340,7 @@
       map = new gl.Map({
         container: 'map',
         style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'),
-        ...((isNearbyView && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: nearbyZoom } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 16 } }),
+        ...((isNearbyView && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: nearbyZoom } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 13 } }),
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
@@ -2595,8 +2602,6 @@
       discoverEntry.hidden = false
       discoverEntry.onclick = openDiscover
     }
-    const matchRow = $('match-row')
-    if (matchRow) matchRow.hidden = Boolean(singlePlaceID)
     viewMode = 'overview'
     chosen = null
     chosenDetail = null
