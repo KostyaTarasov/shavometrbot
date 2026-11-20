@@ -22,7 +22,7 @@
       allDishes: '← Все блюда',
       searchPh: 'Поиск', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
-      sortDistance: 'По расстоянию', sortMatches: 'По матчам', sortReviews: 'По оценкам',
+      sortDistance: 'По расстоянию', sortMatches: 'По мэтчам', sortReviews: 'По оценкам',
       onlyConfirmed: 'Только с шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
       unpinnedHeading: 'Без точки на карте',
       noPinNote: 'Точка на карте не указана.',
