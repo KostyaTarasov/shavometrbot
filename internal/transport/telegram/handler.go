@@ -1773,20 +1773,19 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 	if h.mapURL == "" {
 		return menu
 	}
-	actions := menu.Keyboard[0]
-	actions[0].RequestLocation = false
-	actions[0].WebApp = &models.WebAppInfo{URL: h.mapLink(userID, url.Values{"mode": {"nearby"}, "lang": {string(lang)}})}
+	menu.Keyboard[0][0].RequestLocation = false
+	menu.Keyboard[0][0].WebApp = &models.WebAppInfo{URL: h.mapLink(userID, url.Values{"mode": {"nearby"}, "lang": {string(lang)}})}
 	city, err := h.catalog.PreferredCity(ctx, userID)
 	if err != nil {
 		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
 	}
 	if h.inlineCardStars(ctx, userID) {
-		actions[2].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
+		menu.Keyboard[1][1].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
 	}
 	if err != nil || city.ID == 0 {
 		return menu
 	}
-	menu.Keyboard[1][0].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(userID, lang, city.ID)}
+	menu.Keyboard[2][0].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(userID, lang, city.ID)}
 	return menu
 }
 
