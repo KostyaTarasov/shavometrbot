@@ -556,8 +556,17 @@ func TestProfileWidgetsButtonOnlyForAdmin(t *testing.T) {
 			if found != admin {
 				t.Fatalf("%s admin=%v: кнопка виджетов = %v", lang, admin, found)
 			}
-			if admin && kbd.Keyboard[len(kbd.Keyboard)-1][0].Text != tr(lang).btnWidgets {
-				t.Fatalf("%s: кнопка виджетов должна быть отдельным рядом в профиле: %+v", lang, kbd.Keyboard)
+			backRow := 1
+			if admin {
+				backRow = 2
+				if len(kbd.Keyboard) != 3 || len(kbd.Keyboard[1]) != 1 || kbd.Keyboard[1][0].Text != tr(lang).btnWidgets {
+					t.Fatalf("%s: кнопка виджетов должна стоять над «Назад»: %+v", lang, kbd.Keyboard)
+				}
+			} else if len(kbd.Keyboard) != 2 {
+				t.Fatalf("%s: без админских прав в профиле должно быть два ряда: %+v", lang, kbd.Keyboard)
+			}
+			if kbd.Keyboard[backRow][0].Text != tr(lang).btnBackMain {
+				t.Fatalf("%s: «Назад» должен быть последним рядом профиля: %+v", lang, kbd.Keyboard)
 			}
 		}
 	}

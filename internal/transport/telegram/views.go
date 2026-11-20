@@ -162,11 +162,11 @@ func profileMenu(lang domain.Lang, publicName, admin bool) *models.ReplyKeyboard
 	}
 	keyboard := [][]models.KeyboardButton{
 		{{Text: pubBtn}, {Text: t.btnLang}, {Text: t.btnMyCity}},
-		{{Text: t.btnBackMain}},
 	}
 	if admin {
 		keyboard = append(keyboard, []models.KeyboardButton{{Text: t.btnWidgets}})
 	}
+	keyboard = append(keyboard, []models.KeyboardButton{{Text: t.btnBackMain}})
 	return &models.ReplyKeyboardMarkup{
 		Keyboard:              keyboard,
 		ResizeKeyboard:        true,
