@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/KostyaTarasov/shavometrbot/internal/app/catalog"
@@ -463,64 +462,22 @@ func searchViews(lang domain.Lang, query string, places []domain.Place, dishes [
 			markup: inline(button(t.btnAdd, "ap")),
 		}}
 	}
-	title := fmt.Sprintf(t.searchTitle, escapedQuery)
-	lines := []string{title}
-	size := searchTextLength(title)
-	var messages []view
 	var rows [][]models.InlineKeyboardButton
-	lastHeading := ""
-	add := func(heading, line, label, data string) {
-		n := searchTextLength(line) + 1
-		if lastHeading != heading {
-			n += searchTextLength(heading) + 1
+	for _, p := range places {
+		displayName := p.DisplayName(lang)
+		label := btnPlacePrefix + displayName + " · " + p.CityName
+		if p.Rating.Count > 0 {
+			label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, displayName, p.CityName, p.Rating.Score)
 		}
-		if size+n > 4096 && len(rows) > 0 {
-			messages = append(messages, view{text: strings.Join(lines, "\n"), markup: inline(rows...)})
-			lines, rows, size, lastHeading = []string{title}, nil, searchTextLength(title), ""
-		}
-		if lastHeading != heading {
-			lines = append(lines, heading)
-			size += searchTextLength(heading) + 1
-			lastHeading = heading
-		}
-		lines = append(lines, line)
-		size += searchTextLength(line) + 1
-		rows = append(rows, button(label, data))
+		rows = append(rows, button(label, "p:"+strconv.FormatInt(p.ID, 10)))
 	}
-	if len(places) > 0 {
-		for _, p := range places {
-			displayName := p.DisplayName(lang)
-			city := html.EscapeString(truncateUTF8Bytes(p.CityName, 600))
-			line := fmt.Sprintf(t.searchPlaceUnrated, html.EscapeString(displayName), city)
-			label := btnPlacePrefix + displayName + " · " + p.CityName
-			if p.Rating.Count > 0 {
-				line = fmt.Sprintf(searchPlaceRated, html.EscapeString(displayName), city, ratingBadge(lang, p.Rating))
-				label = fmt.Sprintf("%s%s · %s ★%s", btnPlacePrefix, displayName, p.CityName, p.Rating.Score)
-			}
-			if p.NeedsShawarmaConfirmation() {
-				line += listSubSep + t.osmShawarmaUncertain
-			}
-			add(t.searchPlacesTitle, line, label, "p:"+strconv.FormatInt(p.ID, 10))
-		}
+	for _, d := range dishes {
+		rows = append(rows, button(btnDishPrefix+dishSummary(d)+" · "+d.DisplayPlaceName(lang), "d:"+strconv.FormatInt(d.ID, 10)))
 	}
-	if len(dishes) > 0 {
-		for _, d := range dishes {
-			placeName := d.DisplayPlaceName(lang)
-			line := fmt.Sprintf(searchDishLine, html.EscapeString(dishLineSummary(lang, d)), html.EscapeString(placeName), html.EscapeString(truncateUTF8Bytes(d.CityName, 600)))
-			add(t.dishesTitle, line, btnDishPrefix+dishSummary(d)+" · "+placeName, "d:"+strconv.FormatInt(d.ID, 10))
-		}
-	}
-	return append(messages, view{text: strings.Join(lines, "\n"), markup: inline(rows...)})
-}
-
-var searchTitleTags = strings.NewReplacer("<b>", "", "</b>", "")
-
-func searchTextLength(s string) int {
-	n := 0
-	for _, r := range html.UnescapeString(searchTitleTags.Replace(s)) {
-		n += utf16.RuneLen(r)
-	}
-	return n
+	return []view{{
+		text:   fmt.Sprintf(t.searchTitle, escapedQuery),
+		markup: inline(rows...),
+	}}
 }
 
 func sameCity(cities []string) bool {

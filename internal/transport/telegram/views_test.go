@@ -44,7 +44,6 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 	for _, got := range []string{
 		list,
 		savedPlacesView(lang, items).text,
-		searchViews(lang, p.Name, items, nil)[0].text,
 		inlinePlaceResult(lang, "shavometrbot", p).Description,
 		placeView(lang, "shavometrbot", p, nil, 0, false, false, false).text,
 		cityListWidget(lang, domain.City{ID: 1}, items, 1).list.caption(list),
@@ -53,7 +52,6 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 			t.Errorf("нет пометки в %q", got)
 		}
 	}
-
 	ratedAt := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	p.FirstRatedAt = &ratedAt
 	p.Rating = domain.Rating{Score: 40, Count: 1}
@@ -338,12 +336,12 @@ func TestFewRatingsLabelInLists(t *testing.T) {
 	}, []domain.Dish{
 		{ID: 7, PlaceID: 2, PlaceName: "New Spot", CityName: "Tbilisi", Name: "Cheese", Rating: domain.Rating{Score: 49, Count: 1}},
 	})[0]
-	if !strings.Contains(found.text, "★5.0 (2 · few ratings)") || !strings.Contains(found.text, "★4.9 (1 · few ratings)") {
-		t.Fatalf("в поиске EN ожидалась пометка few ratings: %s", found.text)
-	}
 	searchRows := found.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-	if strings.Contains(searchRows[1][0].Text, "few ratings") {
-		t.Fatalf("кнопка блюда должна оставаться компактной без пометки: %q", searchRows[1][0].Text)
+	if !strings.Contains(searchRows[0][0].Text, "★5.0") || !strings.Contains(searchRows[1][0].Text, "★4.9") {
+		t.Fatalf("в кнопках поиска EN ожидались оценки: %+v", searchRows)
+	}
+	if strings.Contains(searchRows[1][0].Text, "few ratings") || strings.Contains(found.text, "New Spot") {
+		t.Fatalf("поиск должен показывать только заголовок и кнопки: %s %+v", found.text, searchRows)
 	}
 
 	inlinePlace := inlinePlaceResult(domain.LangKA, "shavometrbot", domain.Place{
@@ -527,7 +525,7 @@ func TestPlaceReminderViews(t *testing.T) {
 	}
 }
 
-func TestSearchViewsKeepsRowsAndButtons(t *testing.T) {
+func TestSearchViewsKeepsOnlyButtons(t *testing.T) {
 	var places []domain.Place
 	var dishes []domain.Dish
 	for i := int64(1); i <= 10; i++ {
@@ -539,19 +537,15 @@ func TestSearchViewsKeepsRowsAndButtons(t *testing.T) {
 		dishes = append(dishes, domain.Dish{ID: i, Name: dishName, PlaceName: placeName, CityName: "Нижний Новгород", Rating: rating, Price: &price})
 	}
 	messages := searchViews(domain.LangRU, "Шаурма", places, dishes)
-	var buttons int
-	for _, message := range messages {
-		if searchTextLength(message.text) > 4096 {
-			t.Fatal("текст страницы превышает лимит")
-		}
-		rows := message.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
-		if strings.Count(message.text, "\n• ") != len(rows) {
-			t.Fatalf("строки не совпадают с кнопками: %s", message.text)
-		}
-		buttons += len(rows)
+	if len(messages) != 1 {
+		t.Fatalf("ожидалось одно сообщение с кнопками, получено %d", len(messages))
 	}
-	if len(messages) != 2 || buttons != 20 {
-		t.Fatalf("ожидалось два сообщения со всеми двадцатью результатами: %d, %d", len(messages), buttons)
+	rows := messages[0].markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+	if len(rows) != 20 {
+		t.Fatalf("ожидалось двадцать кнопок, получено %d", len(rows))
+	}
+	if strings.Contains(messages[0].text, strings.Repeat("а", 100)) || strings.Contains(messages[0].text, strings.Repeat("б", 100)) {
+		t.Fatalf("текст поиска не должен перечислять результаты: %s", messages[0].text)
 	}
 }
 

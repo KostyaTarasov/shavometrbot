@@ -53,7 +53,6 @@ const (
 
 	placeLineRated      = "%d. %s — %s"
 	searchPlaceRated    = "• %s (%s) — %s"
-	searchDishLine      = "• %s — %s (%s)"
 	userRatingLine      = "• %s%s (%s) — ★%s"
 	badgeLabelFmt       = "%s %s"
 	badgeIconsSuffixFmt = " %s"
@@ -150,7 +149,6 @@ type texts struct {
 	phReview               string
 	searchTitle            string
 	searchCitiesTitle      string
-	searchPlacesTitle      string
 	searchEmptyText        string
 	searchPlaceUnrated     string
 	btnNearby              string
@@ -407,7 +405,6 @@ var locales = map[domain.Lang]texts{
 		phReview:           "Отзыв до 300 символов…",
 		searchTitle:        "🔍 <b>Найдено по запросу «%s»</b>",
 		searchCitiesTitle:  "🏙 <b>Города по запросу «%s»</b>",
-		searchPlacesTitle:  "\n<b>Заведения:</b>",
 		searchEmptyText:    "🔍 По запросу «%s» ничего не нашлось.\nНет в списке? Добавь заведение!",
 		searchPlaceUnrated: "• %s (%s) — пока без оценок",
 
@@ -682,7 +679,6 @@ var locales = map[domain.Lang]texts{
 		phReview:           "Short review up to 300 chars…",
 		searchTitle:        "🔍 <b>Results for \"%s\"</b>",
 		searchCitiesTitle:  "🏙 <b>Cities for \"%s\"</b>",
-		searchPlacesTitle:  "\n<b>Places:</b>",
 		searchEmptyText:    "🔍 Nothing found for \"%s\".\nDidn't find it? Add the place!",
 		searchPlaceUnrated: "• %s (%s) — no ratings yet",
 
@@ -957,7 +953,6 @@ var locales = map[domain.Lang]texts{
 		phReview:           "მიმოხილვა 300 სიმბოლომდე…",
 		searchTitle:        "🔍 <b>ნაპოვნია «%s»-ით</b>",
 		searchCitiesTitle:  "🏙 <b>ქალაქები «%s»-ით</b>",
-		searchPlacesTitle:  "\n<b>ობიექტები:</b>",
 		searchEmptyText:    "🔍 «%s»-ით ვერაფერი მოიძებნა.\nვერ იპოვე? დაამატე ობიექტი!",
 		searchPlaceUnrated: "• %s (%s) — ჯერ შეფასების გარეშე",
 
