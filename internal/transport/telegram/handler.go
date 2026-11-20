@@ -1918,7 +1918,7 @@ func (h *Handler) panelPlaceURL(userID int64, lang domain.Lang, placeID, dishID 
 }
 
 func (h *Handler) panelSavedCityURL(userID int64, lang domain.Lang, cityID int64) string {
-	query := url.Values{"view": {"saved"}, "lang": {string(lang)}}
+	query := url.Values{"filter": {"rated"}, "lang": {string(lang)}}
 	if cityID > 0 {
 		query.Set("city", strconv.FormatInt(cityID, 10))
 	}

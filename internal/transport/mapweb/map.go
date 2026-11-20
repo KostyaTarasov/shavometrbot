@@ -59,7 +59,7 @@ type catalogSource interface {
 	UserMatchStats(ctx context.Context, userID int64) (domain.MatchStats, error)
 	GlobalMatchStats(ctx context.Context) (domain.MatchStats, error)
 	PlaceLikeCountsBulk(ctx context.Context, placeIDs []int64) (map[int64]domain.PlaceLikeCounts, error)
-	PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error)
+	PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64) ([]domain.PlaceLikeRank, error)
 }
 
 type photoService interface {
@@ -597,15 +597,6 @@ func handlePlaceLikeRanking(catalog catalogSource, users userSource, key []byte,
 			userID = tgUser.ID
 		}
 		query := r.URL.Query()
-		limit := 20
-		if raw := query.Get("limit"); raw != "" {
-			value, err := strconv.Atoi(raw)
-			if err != nil || value < 1 || value > 50 {
-				http.Error(w, "Invalid limit", http.StatusBadRequest)
-				return
-			}
-			limit = value
-		}
 		var cityID int64
 		if raw := query.Get("city"); raw != "" {
 			value, err := strconv.ParseInt(raw, 10, 64)
@@ -617,7 +608,7 @@ func handlePlaceLikeRanking(catalog catalogSource, users userSource, key []byte,
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
-		ranks, err := catalog.PlaceLikeRanking(ctx, userID, global, cityID, limit)
+		ranks, err := catalog.PlaceLikeRanking(ctx, userID, global, cityID)
 		if err != nil {
 			http.Error(w, "Discover temporarily unavailable", http.StatusServiceUnavailable)
 			return

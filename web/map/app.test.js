@@ -128,7 +128,7 @@ test('личный рейтинг по лайкам открывается ср�
   const panel = getElement('discover-personal-panel')
   assert.notEqual(panel.textContent, 'Не удалось загрузить подборку. Попробуй еще раз.')
   assert.match(panel.children[0].children[0].textContent, /❤️ 3/)
-  assert.ok(requests.some(url => url.includes('/api/discover/likes?')))
+  assert.ok(requests.some(url => url.includes('/api/discover/likes')))
   assert.equal(getElement('discover-global-panel').hidden, true)
 })
 
@@ -150,6 +150,6 @@ test('общий рейтинг по лайкам показывает спис�
   const panel = getElement('discover-global-panel')
   assert.notEqual(panel.textContent, 'Не удалось загрузить подборку. Попробуй еще раз.')
   assert.match(panel.children[0].children[0].textContent, /❤️ 5/)
-  assert.ok(requests.some(url => url.includes('/api/discover/likes/top?')))
+  assert.ok(requests.some(url => url.includes('/api/discover/likes/top')))
   assert.equal(getElement('discover-personal-panel').hidden, true)
 })

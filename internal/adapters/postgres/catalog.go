@@ -895,7 +895,7 @@ func (s *Store) PlaceLikeCountsBulk(ctx context.Context, placeIDs []int64) (map[
 	return out, rows.Err()
 }
 
-func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error) {
+func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64) ([]domain.PlaceLikeRank, error) {
 	if global {
 		rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, COALESCE(c.name, ''), lc.likes, lc.dislikes
 			FROM places p
@@ -908,8 +908,7 @@ func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool,
 			LEFT JOIN cities c ON c.id = p.city_id
 			WHERE p.hidden_at IS NULL
 			  AND ($1::bigint = 0 OR p.city_id = $1)
-			ORDER BY (lc.likes - lc.dislikes) DESC, lc.likes DESC
-			LIMIT $2`, cityID, limit)
+			ORDER BY (lc.likes - lc.dislikes) DESC, (lc.likes + lc.dislikes) DESC, lc.likes DESC`, cityID)
 		if err != nil {
 			return nil, err
 		}
@@ -930,7 +929,7 @@ func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool,
 	rows, err := s.pool.Query(ctx, `SELECT p.id, p.name, COALESCE(c.name, ''), COALESCE(lc.likes, 0), COALESCE(lc.dislikes, 0)
 		FROM places p
 		JOIN (
-			SELECT place_id FROM place_likes WHERE user_id = $1 AND value = 1
+			SELECT place_id FROM place_likes WHERE user_id = $1
 			UNION
 			SELECT place_id FROM place_ratings WHERE user_id = $1
 		) mine ON mine.place_id = p.id
@@ -942,9 +941,10 @@ func (s *Store) PlaceLikeRanking(ctx context.Context, userID int64, global bool,
 			FROM place_likes GROUP BY place_id
 		) lc ON lc.place_id = p.id
 		WHERE p.hidden_at IS NULL
-		  AND ($3::bigint = 0 OR p.city_id = $3)
-		ORDER BY (COALESCE(lc.likes, 0) - COALESCE(lc.dislikes, 0)) DESC, COALESCE(lc.likes, 0) DESC
-		LIMIT $2`, userID, limit, cityID)
+		  AND ($2::bigint = 0 OR p.city_id = $2)
+		ORDER BY (COALESCE(lc.likes, 0) - COALESCE(lc.dislikes, 0)) DESC,
+		         (COALESCE(lc.likes, 0) + COALESCE(lc.dislikes, 0)) DESC,
+		         COALESCE(lc.likes, 0) DESC`, userID, cityID)
 	if err != nil {
 		return nil, err
 	}

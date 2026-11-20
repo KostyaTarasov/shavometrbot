@@ -110,7 +110,6 @@ button { cursor: pointer; }
     z-index: 1;
   }
   .map-city[hidden] { display: none; }
-.top-actions { display: flex; justify-content: flex-end; margin-bottom: 0.6rem; }
 .controls-row {
   display: flex;
   align-items: stretch;
@@ -940,8 +939,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .filter-chips { display: flex; justify-content: center; gap: 0.25rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.match-row { margin-bottom: 0.5rem; }
+.match-row .discover-entry { width: 100%; }
 #filter[hidden] { display: inline-flex; visibility: hidden; }
-.filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset, #discover-restart, .discover-rank-actions .chip-action {
+.filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset, .discover-rank-actions .chip-action {
   width: 7.25rem;
   min-height: 2.5rem;
   padding: 0.35rem 0.3rem;
@@ -957,7 +958,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset, #discover-restart { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
+.filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
 .sort-icon { width: 1.15rem; height: 1.15rem; }
 .filter-chip-btn.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 

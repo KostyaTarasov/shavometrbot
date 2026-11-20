@@ -93,7 +93,7 @@ type Repository interface {
 	PlaceLikeValue(ctx context.Context, userID, placeID int64) (int8, bool, error)
 	PlaceLikeCounts(ctx context.Context, placeID int64) (int, int, error)
 	PlaceLikeCountsBulk(ctx context.Context, placeIDs []int64) (map[int64]domain.PlaceLikeCounts, error)
-	PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error)
+	PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64) ([]domain.PlaceLikeRank, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	SavedPlaces(ctx context.Context, userID int64, limit int) ([]domain.Place, error)
 	SetRatingReminder(ctx context.Context, userID, placeID int64, dueAt time.Time) error
@@ -783,20 +783,14 @@ func (s *Service) PlaceLikeCountsBulk(ctx context.Context, placeIDs []int64) (ma
 	return s.repo.PlaceLikeCountsBulk(ctx, placeIDs)
 }
 
-func (s *Service) PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64, limit int) ([]domain.PlaceLikeRank, error) {
+func (s *Service) PlaceLikeRanking(ctx context.Context, userID int64, global bool, cityID int64) ([]domain.PlaceLikeRank, error) {
 	if !global && userID <= 0 {
 		return nil, fmt.Errorf("%w: некорректный пользователь", domain.ErrValidation)
 	}
 	if cityID < 0 {
 		return nil, fmt.Errorf("%w: некорректный город", domain.ErrValidation)
 	}
-	if limit <= 0 {
-		limit = 20
-	}
-	if limit > 50 {
-		limit = 50
-	}
-	return s.repo.PlaceLikeRanking(ctx, userID, global, cityID, limit)
+	return s.repo.PlaceLikeRanking(ctx, userID, global, cityID)
 }
 
 func (s *Service) SetRatingReminder(ctx context.Context, userID, placeID int64) (bool, error) {

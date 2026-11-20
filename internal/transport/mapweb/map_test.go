@@ -335,7 +335,7 @@ func (c *catalogFixture) PlaceLikeCountsBulk(_ context.Context, placeIDs []int64
 	return out, nil
 }
 
-func (c *catalogFixture) PlaceLikeRanking(_ context.Context, _ int64, global bool, _ int64, _ int) ([]domain.PlaceLikeRank, error) {
+func (c *catalogFixture) PlaceLikeRanking(_ context.Context, _ int64, global bool, _ int64) ([]domain.PlaceLikeRank, error) {
 	if global {
 		return []domain.PlaceLikeRank{{PlaceID: 1, Name: "Top", CityName: "T", Likes: 10, Dislikes: 2}}, nil
 	}

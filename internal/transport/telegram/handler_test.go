@@ -3740,7 +3740,7 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 		WithMapURL("https://map.example.test/")
 	call := press(t, widget, fb)
 	markup := fmt.Sprint(call.body["reply_markup"])
-	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") ||
+	if call.method != "sendMessage" || !strings.Contains(markup, "filter=rated") || !strings.Contains(markup, "lang=ru") ||
 		!strings.Contains(markup, "city=1") || !strings.Contains(markup, "web_app") {
 		t.Fatalf("клиент с виджетами должен открывать панель сохранённого: %+v", call)
 	}
@@ -3749,7 +3749,7 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 	plain := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 	call = press(t, plain, fb)
 	markup = fmt.Sprint(call.body["reply_markup"])
-	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") ||
+	if call.method != "sendMessage" || !strings.Contains(markup, "filter=rated") || !strings.Contains(markup, "lang=ru") ||
 		!strings.Contains(markup, "city=1") || !strings.Contains(markup, "web_app") {
 		t.Fatalf("без виджета кнопка должна открывать панель сохранённого: %+v", call)
 	}
@@ -3771,7 +3771,7 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 		actions := menu.Keyboard[0]
 		savedButton := actions[len(actions)-1]
 		if savedButton.WebApp == nil || !strings.Contains(savedButton.WebApp.URL, "city=1") ||
-			!strings.Contains(savedButton.WebApp.URL, "view=saved") {
+			!strings.Contains(savedButton.WebApp.URL, "filter=rated") {
 			t.Fatalf("кнопка сохранённого должна сразу открывать панель у клиента useWidget=%v: %+v", useWidget, savedButton)
 		}
 	}
@@ -3892,7 +3892,7 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
 		}
 		saved := actions[len(actions)-1]
-		if saved.WebApp == nil || !strings.Contains(saved.WebApp.URL, "view=saved") ||
+		if saved.WebApp == nil || !strings.Contains(saved.WebApp.URL, "filter=rated") ||
 			!strings.Contains(saved.WebApp.URL, "city=1") {
 			t.Fatalf("Сохранённые должны открывать панель у клиента useWidget=%v: %+v", useWidget, saved)
 		}

@@ -66,12 +66,11 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterRated: 'Оцененные', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохраненные', filterRated: 'Оцененные', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
       discoverTitle: '💌 Мэтч',
       discoverHint: 'Подборка посещенных мест',
       discoverEmpty: 'Пока нет новых оцененных тобой мест. Оцени заведения — и они появятся здесь.',
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй еще раз.',
-      discoverRetry: 'Повторить', discoverRefresh: 'Искать еще',
       discoverSaveError: 'Не удалось сохранить выбор.',
       discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои лайки', rankAll: 'Все',
@@ -125,12 +124,11 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
       discoverTitle: '💌 Match',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
       discoverUnavailable: 'Could not load the deck. Try again.',
-      discoverRetry: 'Retry', discoverRefresh: 'Find more',
       discoverSaveError: 'Could not save your choice.',
       discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'My likes', rankAll: 'All',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Match',
@@ -184,12 +182,11 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
       discoverTitle: '💌 სვაიპი',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
-      discoverRetry: 'თავიდან', discoverRefresh: 'კიდევ ძიება',
       discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
       discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი ლაიქები', rankAll: 'ყველა',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 სვაიპი',
@@ -348,7 +345,6 @@
   let locationPromise = null
   let mapBoundPlaces = []
   let nearbyBoundsFitted = false
-  let savedBoundsFitted = false
   let catalogCity = ''
   let singlePlaceCityID = 0
   let chosen = null
@@ -367,8 +363,7 @@
   let unpinnedPlaces = []
   let hideUncertain = false
   const viewParam = query.get('view')
-  const isSavedView = viewParam === 'saved'
-  let filterMode = isSavedView ? 'saved' : 'all'
+  let filterMode = (query.get('filter') === 'rated' || viewParam === 'saved') ? 'rated' : 'all'
   let discoverPlaces = []
   let discoverShown = []
   let discoverIndex = 0
@@ -453,7 +448,7 @@
     const needBack = !$('discover-view').hidden
       || (!$('selected').hidden && (!singlePlaceID || !$('dish-subview').hidden))
       || ($('places').hidden && !$('status').hidden && $('discover-view').hidden)
-      || isSavedView || Boolean(singlePlaceID)
+      || Boolean(singlePlaceID)
       || Boolean(document.querySelector('.inline-form:not([hidden]), .review-form:not([hidden])'))
     if (needBack === backButtonShown) return
     backButtonShown = needBack
@@ -544,7 +539,7 @@
       openOverview()
     } else if ($('places').hidden && !$('status').hidden) {
       try { telegram()?.close?.() } catch {}
-    } else if (isSavedView || singlePlaceID) {
+    } else if (singlePlaceID) {
       const url = new URL(location.href)
       for (const key of ['place', 'dish', 'view']) url.searchParams.delete(key)
       if (singlePlaceCityID > 0) url.searchParams.set('city', String(singlePlaceCityID))
@@ -2168,12 +2163,12 @@
     const modes = [
       ['all', text.filterAll],
       ['rated', text.filterRated],
+      ['saved', text.filterSaved],
     ]
     for (const [mode, label] of modes) {
       const btn = document.createElement('button')
       btn.type = 'button'
-      const active = filterMode === mode && !(filterMode === 'saved' && mode === 'all')
-      btn.className = 'filter-chip-btn' + (active ? ' is-active' : '')
+      btn.className = 'filter-chip-btn' + (filterMode === mode ? ' is-active' : '')
       btn.textContent = label
       btn.addEventListener('click', () => {
         filterMode = mode
@@ -2302,12 +2297,6 @@
     nearbyBoundsFitted = true
     map.jumpTo({ center: [userCoords.longitude, userCoords.latitude], zoom: 14 })
   }
-  function fitSavedBounds() {
-    if (!map || !isSavedView || savedBoundsFitted || !userCoords) return
-    savedBoundsFitted = true
-    map.jumpTo({ center: [userCoords.longitude, userCoords.latitude], zoom: 14 })
-  }
-
   async function loadMap(places) {
     let stopped = false
     let timer
@@ -2340,17 +2329,15 @@
       stage.hidden = false
       const bounds = new gl.LngLatBounds()
       const nearbyPlaces = isNearbyView ? places.filter(place => Number.isFinite(place.distance_m)) : []
-      const savedPlaces = isSavedView ? places.filter(place => Boolean(place.saved)) : []
-      const boundPlaces = nearbyPlaces.length ? nearbyPlaces : (savedPlaces.length ? savedPlaces : places)
+      const boundPlaces = nearbyPlaces.length ? nearbyPlaces : places
       nearbyBoundsFitted = false
-      savedBoundsFitted = false
       for (const place of boundPlaces) {
         bounds.extend([place.lon, place.lat])
       }
       map = new gl.Map({
         container: 'map',
         style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'),
-        ...(((isNearbyView || isSavedView) && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: 14 } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 16 } }),
+        ...((isNearbyView && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: 14 } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 16 } }),
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
@@ -2513,7 +2500,6 @@
       userCoords = value
       applyUserLocation(value)
       fitNearbyBounds()
-      fitSavedBounds()
       const point = [value.longitude, value.latitude]
       if (!position) {
         const element = document.createElement('div')
@@ -2613,8 +2599,8 @@
       discoverEntry.hidden = false
       discoverEntry.onclick = openDiscover
     }
-    const topActions = $('top-actions')
-    if (topActions) topActions.hidden = Boolean(singlePlaceID)
+    const matchRow = $('match-row')
+    if (matchRow) matchRow.hidden = Boolean(singlePlaceID)
     viewMode = 'overview'
     chosen = null
     chosenDetail = null
@@ -2680,8 +2666,6 @@
       error.className = 'muted-note'
       error.textContent = discoverError
       deck.append(error)
-      $('discover-restart').textContent = text.discoverRetry
-      $('discover-restart').hidden = false
       return
     }
     if (discoverIndex >= discoverPlaces.length) {
@@ -2689,11 +2673,8 @@
       empty.className = 'muted-note'
       empty.textContent = text.discoverEmpty
       deck.append(empty)
-      $('discover-restart').textContent = text.discoverRefresh
-      $('discover-restart').hidden = false
       return
     }
-    $('discover-restart').hidden = true
     const levels = [0, 1, 2]
     const cards = []
     for (const level of levels) {
@@ -2921,7 +2902,7 @@
       panel.hidden = false
       panel.textContent = text.loading
       try {
-        const search = { limit: '50' }
+        const search = {}
         if (discoverCityID) search.city = String(discoverCityID)
         const data = await apiRequest('./api/discover/likes', { search })
         const items = filterByCity(normalize(data))
@@ -2938,7 +2919,7 @@
       panel.hidden = false
       panel.textContent = text.loading
       try {
-        const search = { limit: '50' }
+        const search = {}
         if (discoverCityID) search.city = String(discoverCityID)
         const data = await apiRequest('./api/discover/likes/top', { search })
         const items = filterByCity(normalize(data))
@@ -2973,22 +2954,6 @@
     window.refreshDiscoverGlobal = refreshGlobal
     window.syncDiscoverCityOptions = () => {}
     showRank('personal')
-    const restart = $('discover-restart')
-    restart.textContent = text.discoverRefresh
-    restart.onclick = async () => {
-      restart.disabled = true
-      discoverError = ''
-      setStatus(text.loading)
-      try {
-        await fetchDiscoverBatch()
-        setStatus('')
-      } catch (err) {
-        discoverError = errorMessage(err, text.discoverUnavailable)
-        setStatus('')
-      }
-      renderDiscoverDeck()
-      restart.disabled = false
-    }
     $('discover-nope').onclick = () => discoverAdvance(false)
     $('discover-like').onclick = () => discoverAdvance(true)
     document.addEventListener('keydown', discoverKeyHandler)

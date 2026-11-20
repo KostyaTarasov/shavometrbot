@@ -829,7 +829,20 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.RemovePlaceLike(ctx, 16, lowRated); err != nil {
 		t.Fatal(err)
 	}
-	mine, err := s.PlaceLikeRanking(ctx, 16, false, tbilisi.ID, 10)
+	disliked, err := s.AddPlace(ctx, domain.Place{CityID: tbilisi.ID, Name: "Дизлайкнутая", Point: &tbPt}, 10, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPlaceLike(ctx, 16, disliked, -1, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPlaceLike(ctx, 14, disliked, -1, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPlaceLike(ctx, 10, disliked, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	mine, err := s.PlaceLikeRanking(ctx, 16, false, tbilisi.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -837,8 +850,11 @@ func TestCatalogQueries(t *testing.T) {
 	for _, rank := range mine {
 		gotMine[rank.PlaceID] = true
 	}
-	if !gotMine[oneFive] || !gotMine[lowRated] || !gotMine[unrated] || gotMine[proven] {
-		t.Fatalf("личный рейтинг должен включать оценённые заведения без лайков: %+v", mine)
+	if !gotMine[oneFive] || !gotMine[lowRated] || !gotMine[unrated] || !gotMine[disliked] || gotMine[proven] {
+		t.Fatalf("личный рейтинг должен включать лайки, дизлайки и оценки: %+v", mine)
+	}
+	if mine[len(mine)-1].PlaceID != disliked {
+		t.Fatalf("заведение с преобладанием дизлайков должно быть последним: %+v", mine)
 	}
 	randomPlaces, err = s.RandomRatedPlaces(ctx, 16, []int64{oneFive, lowRated, unrated}, 50)
 	if err != nil || len(randomPlaces) != 0 {
