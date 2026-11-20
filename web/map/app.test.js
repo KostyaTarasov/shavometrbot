@@ -33,7 +33,7 @@ function element(id = '') {
   }
 }
 
-function loadApp() {
+function loadApp(search = '?view=discover') {
   const elements = new Map()
   const requests = []
   const getElement = id => {
@@ -77,8 +77,8 @@ function loadApp() {
     MutationObserver: class { observe() {} disconnect() {} },
     document,
     location: {
-      href: 'https://example.test/shavometr/map/?view=discover',
-      search: '?view=discover',
+      href: 'https://example.test/shavometr/map/' + search,
+      search,
       hash: '',
     },
     history: { replaceState() {}, pushState() {} },
@@ -130,6 +130,15 @@ test('личный рейтинг по лайкам открывается ср�
   assert.match(panel.children[0].children[0].textContent, /❤️ 3/)
   assert.ok(requests.some(url => url.includes('/api/discover/likes?')))
   assert.equal(getElement('discover-global-panel').hidden, true)
+})
+
+test('город из ссылки виден в кнопке выбора города', async () => {
+  const { getElement, requests } = loadApp('?view=discover&city=1&cityName=' + encodeURIComponent('Самара'))
+  await settle()
+  const citySelect = getElement('discover-city')
+  assert.equal(citySelect.children[0].textContent, 'Самара')
+  assert.equal(citySelect.value, 'Самара')
+  assert.ok(requests.some(url => url.includes('city=1')))
 })
 
 test('общий рейтинг по лайкам показывает список', async () => {

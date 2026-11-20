@@ -8,6 +8,7 @@
   const nearbyMode = query.get('mode') === 'nearby'
   const isNearbyView = Boolean(nearby) || nearbyMode
   const city = query.get('city')
+  const cityName = query.get('cityName') || ''
   const placeParam = Number(query.get('place'))
   const dishParam = Number(query.get('dish'))
   const singlePlaceID = Number.isSafeInteger(placeParam) && placeParam > 0 ? placeParam : 0
@@ -375,7 +376,7 @@
   let discoverDislikes = 0
   let discoverLast = null
   let discoverError = ''
-  let discoverCity = catalogCity || ''
+  let discoverCity = cityName || catalogCity || ''
   let discoverCityID = Number.isSafeInteger(Number(city)) && Number(city) > 0 ? Number(city) : 0
   let searchQuery = ''
   let searchTokens = []
@@ -2878,7 +2879,7 @@
       syncCityOptions([])
       citySelect.onchange = () => {
         discoverCity = citySelect.value
-        discoverCityID = discoverCity === catalogCity && Number.isSafeInteger(Number(city)) && Number(city) > 0 ? Number(city) : 0
+        discoverCityID = (discoverCity === catalogCity || discoverCity === cityName) && Number.isSafeInteger(Number(city)) && Number(city) > 0 ? Number(city) : 0
         const globalPanel = $('discover-global-panel')
         if (globalPanel && !globalPanel.hidden) refreshGlobal()
         else refreshPersonal()

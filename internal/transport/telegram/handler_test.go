@@ -3866,7 +3866,7 @@ func TestHandlerRandomPlacePanelForTextClient(t *testing.T) {
 	last := calls[len(calls)-1]
 	markup := fmt.Sprint(last.body["reply_markup"])
 	if last.method != "sendMessage" || !strings.Contains(markup, "view=discover") || !strings.Contains(markup, "lang=ru") ||
-		!strings.Contains(markup, "city=1") {
+		!strings.Contains(markup, "city=1") || !strings.Contains(markup, "cityName=") {
 		t.Fatalf("текстовый клиент должен получить панель discover с городом: %+v", last)
 	}
 }
@@ -3887,7 +3887,8 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 				t.Fatalf("для клиентов с виджетами Мэтч должен остаться виджетом: %+v", match)
 			}
 		} else if match.WebApp == nil || !strings.Contains(match.WebApp.URL, "view=discover") ||
-			!strings.Contains(match.WebApp.URL, "lang=ru") || !strings.Contains(match.WebApp.URL, "city=1") {
+			!strings.Contains(match.WebApp.URL, "lang=ru") || !strings.Contains(match.WebApp.URL, "city=1") ||
+			!strings.Contains(match.WebApp.URL, "cityName=") {
 			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
 		}
 		saved := actions[len(actions)-1]

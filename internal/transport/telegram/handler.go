@@ -1784,7 +1784,7 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
 	}
 	if inlineStars {
-		actions[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city.ID)}
+		actions[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
 	}
 	if err != nil || city.ID == 0 {
 		return menu
@@ -1925,10 +1925,11 @@ func (h *Handler) panelSavedCityURL(userID int64, lang domain.Lang, cityID int64
 	return h.mapLink(userID, query)
 }
 
-func (h *Handler) panelDiscoverURL(userID int64, lang domain.Lang, cityID int64) string {
+func (h *Handler) panelDiscoverURL(userID int64, lang domain.Lang, city domain.City) string {
 	query := url.Values{"view": {"discover"}, "lang": {string(lang)}}
-	if cityID > 0 {
-		query.Set("city", strconv.FormatInt(cityID, 10))
+	if city.ID > 0 {
+		query.Set("city", strconv.FormatInt(city.ID, 10))
+		query.Set("cityName", city.Name)
 	}
 	return h.mapLink(userID, query)
 }
@@ -2054,7 +2055,7 @@ func (h *Handler) openRandomPlace(ctx context.Context, b *bot.Bot, userID int64,
 		if err != nil {
 			h.logger.WarnContext(ctx, "не удалось прочитать город для мэтча", ErrorAttrs(err, "event", "match_city_read_failed", "user_id", userID)...)
 		}
-		if panelURL := h.panelDiscoverURL(userID, lang, city.ID); panelURL != "" {
+		if panelURL := h.panelDiscoverURL(userID, lang, city); panelURL != "" {
 			h.send(ctx, b, userID, view{
 				text:   t.wRandomHdr,
 				markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
