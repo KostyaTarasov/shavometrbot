@@ -661,18 +661,18 @@
       rateWrap.append(star, scoreFmt.format(place.score / 10))
       rangeNode.append(rateWrap)
     }
-    if (pinned && Number.isFinite(place.distance_m)) {
-      const distEl = document.createElement('span')
-      distEl.className = 'list-dist'
-      distEl.textContent = formatDistance(place.distance_m)
-      rangeNode.append(distEl)
-    }
     const match = matchOf(place)
     if (match.likes || match.dislikes) {
       const matchEl = document.createElement('span')
       matchEl.className = 'list-dist'
       matchEl.textContent = '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
       rangeNode.append(matchEl)
+    }
+    if (pinned && Number.isFinite(place.distance_m)) {
+      const distEl = document.createElement('span')
+      distEl.className = 'list-dist list-distance'
+      distEl.textContent = formatDistance(place.distance_m)
+      rangeNode.append(distEl)
     }
     const chevron = document.createElement('span')
     chevron.className = 'list-chevron'
