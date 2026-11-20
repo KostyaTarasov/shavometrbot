@@ -224,21 +224,13 @@ func TestLangViewAndMenu(t *testing.T) {
 func TestMainMenuFor(t *testing.T) {
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
 		msg := tr(lang)
-		withNearby := mainMenuFor(lang, true)
-		if len(withNearby.Keyboard) != 2 || len(withNearby.Keyboard[0]) != 3 ||
-			withNearby.Keyboard[0][0].Text != msg.btnNearby || !withNearby.Keyboard[0][0].RequestLocation ||
-			withNearby.Keyboard[0][1].Text != msg.btnRandomPlace || withNearby.Keyboard[0][2].Text != msg.btnSaved ||
-			len(withNearby.Keyboard[1]) != 2 || withNearby.Keyboard[1][0].Text != msg.btnAdd || withNearby.Keyboard[1][1].Text != msg.btnProfile ||
-			!withNearby.ResizeKeyboard || !withNearby.IsPersistent || withNearby.InputFieldPlaceholder == "" {
-			t.Fatalf("%s: неожиданное меню с кнопкой рядом: %+v", lang, withNearby)
-		}
-
-		withoutNearby := mainMenuFor(lang, false)
-		if len(withoutNearby.Keyboard) != 2 || len(withoutNearby.Keyboard[0]) != 2 ||
-			withoutNearby.Keyboard[0][0].Text != msg.btnRandomPlace || withoutNearby.Keyboard[0][1].Text != msg.btnSaved ||
-			len(withoutNearby.Keyboard[1]) != 2 || withoutNearby.Keyboard[1][0].Text != msg.btnAdd || withoutNearby.Keyboard[1][1].Text != msg.btnProfile ||
-			!withoutNearby.ResizeKeyboard || !withoutNearby.IsPersistent || withoutNearby.InputFieldPlaceholder == "" {
-			t.Fatalf("%s: неожиданное меню без кнопки рядом: %+v", lang, withoutNearby)
+		menu := mainMenuFor(lang)
+		if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 3 ||
+			menu.Keyboard[0][0].Text != msg.btnNearby || !menu.Keyboard[0][0].RequestLocation ||
+			menu.Keyboard[0][1].Text != msg.btnRandomPlace || menu.Keyboard[0][2].Text != msg.btnSaved ||
+			len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAdd || menu.Keyboard[1][1].Text != msg.btnProfile ||
+			!menu.ResizeKeyboard || !menu.IsPersistent || menu.InputFieldPlaceholder == "" {
+			t.Fatalf("%s: неожиданное меню с кнопкой рядом: %+v", lang, menu)
 		}
 	}
 }

@@ -1769,27 +1769,24 @@ func (h *Handler) inlineCardStars(ctx context.Context, userID int64) bool {
 }
 
 func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.Lang) *models.ReplyKeyboardMarkup {
-	inlineStars := h.inlineCardStars(ctx, userID)
-	showNearby := h.mapURL == "" || !inlineStars
-	menu := mainMenuFor(lang, showNearby)
+	menu := mainMenuFor(lang)
 	if h.mapURL == "" {
 		return menu
 	}
 	actions := menu.Keyboard[0]
-	if showNearby {
-		actions = actions[1:]
-	}
+	actions[0].RequestLocation = false
+	actions[0].WebApp = &models.WebAppInfo{URL: h.mapLink(userID, url.Values{"mode": {"nearby"}, "lang": {string(lang)}})}
 	city, err := h.catalog.PreferredCity(ctx, userID)
 	if err != nil {
 		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
 	}
-	if inlineStars {
-		actions[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
+	if h.inlineCardStars(ctx, userID) {
+		actions[1].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
 	}
 	if err != nil || city.ID == 0 {
 		return menu
 	}
-	actions[1].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(userID, lang, city.ID)}
+	actions[2].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(userID, lang, city.ID)}
 	return menu
 }
 

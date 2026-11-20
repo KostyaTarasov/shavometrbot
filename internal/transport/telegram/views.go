@@ -138,15 +138,12 @@ func formatRatioPercent(part, whole int64) string {
 }
 
 func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
-	return mainMenuFor(lang, true)
+	return mainMenuFor(lang)
 }
 
-func mainMenuFor(lang domain.Lang, showNearby bool) *models.ReplyKeyboardMarkup {
+func mainMenuFor(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
-	actions := []models.KeyboardButton{{Text: t.btnRandomPlace}, {Text: t.btnSaved}}
-	if showNearby {
-		actions = append([]models.KeyboardButton{{Text: t.btnNearby, RequestLocation: true}}, actions...)
-	}
+	actions := []models.KeyboardButton{{Text: t.btnNearby, RequestLocation: true}, {Text: t.btnRandomPlace}, {Text: t.btnSaved}}
 	rows := make([][]models.KeyboardButton, 0, 2)
 	rows = append(rows, actions, []models.KeyboardButton{{Text: t.btnAdd}, {Text: t.btnProfile}})
 	return &models.ReplyKeyboardMarkup{

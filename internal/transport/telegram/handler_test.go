@@ -3354,9 +3354,10 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	}
 
 	widgetCalls := sendBack()
+	widgetMarkup := fmt.Sprint(widgetCalls[0].body["reply_markup"])
 	if len(widgetCalls) != 1 || widgetCalls[0].method != "sendMessage" ||
-		!strings.Contains(fmt.Sprint(widgetCalls[0].body["reply_markup"]), `"request_location":true`) {
-		t.Fatalf("клиент с виджетами не должен менять кнопку меню и должен сохранять RequestLocation: %+v", widgetCalls)
+		!strings.Contains(widgetMarkup, "mode=nearby") || strings.Contains(widgetMarkup, `"request_location":true`) {
+		t.Fatalf("кнопка рядом должна сразу открывать панель с картой: %+v", widgetCalls)
 	}
 
 	users.useWidget = false
@@ -3367,11 +3368,12 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "mode=nearby") ||
 		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), "lang=ru") ||
 		!strings.Contains(fmt.Sprint(oldCalls[0].body["menu_button"]), fmt.Sprintf(`"text":%q`, ruMsg.btnMenuMap)) ||
-		strings.Contains(oldMarkup, ruMsg.btnNearby) ||
+		!strings.Contains(oldMarkup, ruMsg.btnNearby) ||
+		!strings.Contains(oldMarkup, "mode=nearby") ||
 		strings.Contains(oldMarkup, `"request_location":true`) ||
 		!strings.Contains(oldMarkup, ruMsg.btnAdd) ||
 		!strings.Contains(oldMarkup, ruMsg.btnProfile) {
-		t.Fatalf("клиент без виджетов должен получить MenuButtonWebApp и меню без дубля кнопки рядом: %+v", oldCalls)
+		t.Fatalf("клиент без виджетов должен получить MenuButtonWebApp и кнопку рядом в меню: %+v", oldCalls)
 	}
 
 	repeatCalls := sendBack()
@@ -3403,7 +3405,7 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	langCalls := fb.listCalls()[beforeLang:]
 	enMsg := tr(domain.LangEN)
 	hasEnMenu := false
-	hasEnReplyWithoutNearby := false
+	hasEnReplyWithNearby := false
 	for _, c := range langCalls {
 		if c.method == "setChatMenuButton" &&
 			strings.Contains(fmt.Sprint(c.body["menu_button"]), "lang=en") &&
@@ -3412,15 +3414,13 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		}
 		if c.method == "sendMessage" {
 			markup := fmt.Sprint(c.body["reply_markup"])
-			if !strings.Contains(markup, enMsg.btnNearby) &&
-				strings.Contains(markup, enMsg.btnAdd) &&
-				strings.Contains(markup, enMsg.btnProfile) {
-				hasEnReplyWithoutNearby = true
+			if strings.Contains(markup, enMsg.btnNearby) && strings.Contains(markup, "lang=en") {
+				hasEnReplyWithNearby = true
 			}
 		}
 	}
-	if !hasEnMenu || !hasEnReplyWithoutNearby {
-		t.Fatalf("смена языка должна обновить MenuButtonWebApp на lang=en и меню без кнопки рядом: %+v", langCalls)
+	if !hasEnMenu || !hasEnReplyWithNearby {
+		t.Fatalf("смена языка должна обновить MenuButtonWebApp и кнопку рядом на lang=en: %+v", langCalls)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
