@@ -1728,10 +1728,9 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 	if h.mapURL == "" {
 		return menu
 	}
-	lastRow := &menu.Keyboard[len(menu.Keyboard)-1]
-	(*lastRow)[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(lang)}
-	if !inlineStars {
-		return menu
+	actions := menu.Keyboard[len(menu.Keyboard)-2]
+	if inlineStars {
+		actions[0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(lang)}
 	}
 	city, err := h.catalog.PreferredCity(ctx, userID)
 	if err != nil {
@@ -1741,8 +1740,7 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 	if city.ID == 0 {
 		return menu
 	}
-	savedButton := &(*lastRow)[1]
-	savedButton.WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(lang, city.ID)}
+	actions[1].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(lang, city.ID)}
 	return menu
 }
 
@@ -1958,12 +1956,12 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 }
 
 func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
-	if h.inlineCardStars(ctx, userID) && h.mapURL != "" {
-		city, err := h.catalog.PreferredCity(ctx, userID)
-		if err != nil {
-			h.fail(ctx, b, userID, lang, err)
-			return
-		}
+	city, err := h.catalog.PreferredCity(ctx, userID)
+	if err != nil {
+		h.fail(ctx, b, userID, lang, err)
+		return
+	}
+	if h.mapURL != "" {
 		if city.ID == 0 {
 			v, err := h.citiesPage(ctx, lang, 0, true)
 			if err != nil {
@@ -1992,12 +1990,14 @@ func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lan
 
 func (h *Handler) openRandomPlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
 	t := tr(lang)
-	if panelURL := h.panelDiscoverURL(lang); panelURL != "" {
-		h.send(ctx, b, userID, view{
-			text:   t.wRandomHdr,
-			markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
-		})
-		return
+	if h.inlineCardStars(ctx, userID) {
+		if panelURL := h.panelDiscoverURL(lang); panelURL != "" {
+			h.send(ctx, b, userID, view{
+				text:   t.wRandomHdr,
+				markup: inline([]models.InlineKeyboardButton{{Text: t.btnOpenPanel, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
+			})
+			return
+		}
 	}
 	if h.random == nil {
 		h.send(ctx, b, userID, view{text: t.helpText, markup: h.userMainMenu(ctx, userID, lang)})

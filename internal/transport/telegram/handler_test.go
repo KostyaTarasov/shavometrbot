@@ -3688,19 +3688,21 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 		saved:       map[int64]bool{5: true},
 	}
 
+	cat.preferred = 1
 	fb := newFakeBotServer(t)
-	widget := New(&stubUsers{lang: domain.LangRU, useWidget: true}, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	widget := New(&stubUsers{lang: domain.LangRU, useWidget: true}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
+		WithMapURL("https://map.example.test/")
 	call := press(t, widget, fb)
-	text := fmt.Sprint(call.body["text"])
-	if !strings.Contains(text, tr(domain.LangRU).myRatingsTitle) || !strings.Contains(text, tr(domain.LangRU).savedPlacesTitle) {
-		t.Fatalf("в чате должны быть две секции — оценки и метки: %s", text)
+	markup := fmt.Sprint(call.body["reply_markup"])
+	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") ||
+		!strings.Contains(markup, "city=1") || !strings.Contains(markup, "web_app") {
+		t.Fatalf("клиент с виджетами должен открывать панель сохранённого: %+v", call)
 	}
 
 	fb = newFakeBotServer(t)
-	cat.preferred = 1
 	plain := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 	call = press(t, plain, fb)
-	markup := fmt.Sprint(call.body["reply_markup"])
+	markup = fmt.Sprint(call.body["reply_markup"])
 	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") ||
 		!strings.Contains(markup, "city=1") || !strings.Contains(markup, "web_app") {
 		t.Fatalf("без виджета кнопка должна открывать панель сохранённого: %+v", call)
@@ -3716,11 +3718,16 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 	}
 
 	cat.preferred = 1
-	menu := plain.userMainMenu(t.Context(), 10, domain.LangRU)
-	savedButton := menu.Keyboard[len(menu.Keyboard)-1][1]
-	if savedButton.WebApp == nil || !strings.Contains(savedButton.WebApp.URL, "city=1") ||
-		!strings.Contains(savedButton.WebApp.URL, "view=saved") {
-		t.Fatalf("кнопка главного меню должна сразу открывать панель в выбранном городе: %+v", savedButton)
+	for _, useWidget := range []bool{false, true} {
+		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
+			WithMapURL("https://map.example.test/")
+		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
+		actions := menu.Keyboard[len(menu.Keyboard)-2]
+		savedButton := actions[1]
+		if savedButton.WebApp == nil || !strings.Contains(savedButton.WebApp.URL, "city=1") ||
+			!strings.Contains(savedButton.WebApp.URL, "view=saved") {
+			t.Fatalf("кнопка сохранённого должна сразу открывать панель у клиента useWidget=%v: %+v", useWidget, savedButton)
+		}
 	}
 }
 
@@ -3762,7 +3769,7 @@ func TestHandlerRandomWidgetNoRatingWrite(t *testing.T) {
 		},
 		placeScores: map[int64]domain.Score{},
 	}
-	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		Message: &models.Message{
 			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
@@ -3813,21 +3820,29 @@ func TestHandlerRandomPlacePanelForTextClient(t *testing.T) {
 	}
 }
 
-func TestHandlerMatchMenuOpensPanelForEveryClient(t *testing.T) {
+func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 	for _, useWidget := range []bool{false, true} {
 		cat := &stubCatalog{preferred: 1}
 		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		row := menu.Keyboard[len(menu.Keyboard)-1]
-		match := row[0]
-		if match.Text != "💌 Мэтч" || match.WebApp == nil ||
-			!strings.Contains(match.WebApp.URL, "view=discover") ||
+		actions := menu.Keyboard[len(menu.Keyboard)-2]
+		match := actions[0]
+		if match.Text != "💌 Мэтч" {
+			t.Fatalf("кнопка должна называться «Мэтч» у клиента useWidget=%v: %+v", useWidget, match)
+		}
+		if useWidget {
+			if match.WebApp != nil {
+				t.Fatalf("для клиентов с виджетами Мэтч должен остаться виджетом: %+v", match)
+			}
+		} else if match.WebApp == nil || !strings.Contains(match.WebApp.URL, "view=discover") ||
 			!strings.Contains(match.WebApp.URL, "lang=ru") {
 			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
 		}
-		if useWidget && row[1].WebApp != nil {
-			t.Fatalf("для сохранённого списка у клиента с виджетами должен остаться чатовый путь: %+v", row[1])
+		saved := actions[1]
+		if saved.WebApp == nil || !strings.Contains(saved.WebApp.URL, "view=saved") ||
+			!strings.Contains(saved.WebApp.URL, "city=1") {
+			t.Fatalf("Сохранённые должны открывать панель у клиента useWidget=%v: %+v", useWidget, saved)
 		}
 	}
 }
