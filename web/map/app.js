@@ -2848,26 +2848,27 @@
     if (!discoverCity) discoverCity = catalogCity || ''
     if (!discoverCityID && Number.isSafeInteger(Number(city)) && Number(city) > 0) discoverCityID = Number(city)
     const citySelect = $('discover-city')
+    const syncCityOptions = cities => {
+      if (!citySelect) return
+      const set = new Set(cities.filter(Boolean))
+      if (discoverCity) set.add(discoverCity)
+      const prev = citySelect.value
+      citySelect.textContent = ''
+      for (const c of set) {
+        const opt = document.createElement('option')
+        opt.value = c
+        opt.textContent = c
+        citySelect.append(opt)
+      }
+      if (prev && set.has(prev)) citySelect.value = prev
+      else if (discoverCity && set.has(discoverCity)) citySelect.value = discoverCity
+      else if (citySelect.options.length) {
+        discoverCity = citySelect.options[0].value
+        citySelect.value = discoverCity
+      }
+    }
     if (citySelect) {
       citySelect.hidden = false
-      const syncCityOptions = cities => {
-        const set = new Set(cities.filter(Boolean))
-        if (discoverCity) set.add(discoverCity)
-        const prev = citySelect.value
-        citySelect.textContent = ''
-        for (const c of set) {
-          const opt = document.createElement('option')
-          opt.value = c
-          opt.textContent = c
-          citySelect.append(opt)
-        }
-        if (prev && set.has(prev)) citySelect.value = prev
-        else if (discoverCity && set.has(discoverCity)) citySelect.value = discoverCity
-        else if (citySelect.options.length) {
-          discoverCity = citySelect.options[0].value
-          citySelect.value = discoverCity
-        }
-      }
       syncCityOptions([])
       citySelect.onchange = () => {
         discoverCity = citySelect.value

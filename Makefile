@@ -11,6 +11,7 @@ lint:
 
 test:
 	go test -race ./...
+	node --test web/map/app.test.js
 
 run:
 	docker compose up -d --build
