@@ -995,6 +995,24 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-nope { color: var(--muted); }
 .discover-entry { flex-shrink: 0; color: var(--accent-text); background: var(--accent); border-color: transparent; }
 .discover-counts { margin-top: 0.65rem; text-align: center; }
-.discover-rank-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-.discover-rank-actions .chip-action { flex: 0 0 8rem; min-width: 0; text-align: center; }
-.discover-rank-actions .chip-action.is-active { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.discover-rank-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.discover-rank-actions .select-wrap { position: relative; flex: 0 0 8rem; }
+.discover-rank-actions .select-wrap select {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline: 1.1rem;
+  text-align: center;
+  text-align-last: center;
+}
+.discover-rank-actions .select-wrap::after {
+  content: '▾';
+  position: absolute;
+  top: 50%;
+  right: 0.45rem;
+  transform: translateY(-50%);
+  font-size: 0.7em;
+  color: var(--muted);
+  pointer-events: none;
+}
+.discover-rank-actions .chip-action.is-active { background-color: var(--accent); color: var(--accent-text); border-color: #76440f; }
