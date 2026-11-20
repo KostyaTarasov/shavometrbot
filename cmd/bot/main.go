@@ -94,7 +94,10 @@ func run(logger *slog.Logger) error {
 	users := user.New(store, adminIDs)
 	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL).WithProfilePhoto(assets.Logo).WithWidgetsDisabled(widgetsDisabled)
 	if mapURL != nil {
-		handler.WithMapURL(mapURL.String())
+		mapKey := mapweb.NewSigningKey(token)
+		handler.WithMapURL(mapURL.String()).WithMapToken(func(userID int64) string {
+			return mapweb.PanelToken(mapKey, userID, time.Now())
+		})
 	}
 	dispatcher := telegram.NewDispatcher(handler.Handle, logger)
 	defer dispatcher.Stop()
