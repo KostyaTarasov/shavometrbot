@@ -593,8 +593,8 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		}
 	}
 
-	if got := tr(domain.LangRU).btnSaved; got != "✅ СохранIGNED" {
-		t.Fatalf("ожидалась подпись объединённой кнопки, получено %q", got)
+	if got := tr(domain.LangRU).btnMap; got != "🗺 Карта мест" {
+		t.Fatalf("ожидалась подпись карты мест, получено %q", got)
 	}
 	full := profileView(domain.LangRU, domain.AuthorProfile{
 		RatingsCount:      7,
