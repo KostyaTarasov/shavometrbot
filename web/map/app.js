@@ -430,6 +430,7 @@
   else filter.textContent = text.onlyConfirmed
   filter.setAttribute('aria-label', text.onlyConfirmedFull)
   filter.title = text.onlyConfirmedFull
+  $('list').setAttribute('aria-label', text.list)
 
   function syncControlsRow() {
     if (controlsRow) controlsRow.hidden = searchWrap.hidden
@@ -2115,10 +2116,6 @@
     container.append(li)
   }
 
-  function listTitle(pinnedCount, unpinnedCount) {
-    return text.list + ' (' + countFmt.format(pinnedCount + unpinnedCount) + ')'
-  }
-
   function matchesSearch(place) {
     if (!searchTokens.length) return true
     const entry = searchIndex.get(place.id)
@@ -2145,7 +2142,6 @@
     const pinnedCount = pinnedPlaces.filter(shown).length
     const unpinnedCount = unpinnedPlaces.filter(shown).length
     $('pinned-list').hidden = !pinnedCount
-    $('list-title').textContent = listTitle(pinnedCount, unpinnedCount)
     $('unpinned').hidden = !unpinnedCount
     searchEmpty.hidden = !(searchTokens.length > 0 && pinnedCount === 0 && unpinnedCount === 0)
     filter.hidden = !hideUncertain && !pinnedPlaces.concat(unpinnedPlaces).some(place => place.uncertain)
@@ -2270,7 +2266,6 @@
   })
 
   function visibleList(pinned, unpinned) {
-    $('list-title').textContent = listTitle(pinned.length, unpinned.length)
     const pinnedItems = $('pinned-list')
     const unpinnedBox = $('unpinned')
     const unpinnedItems = $('unpinned-list')

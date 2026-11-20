@@ -832,11 +832,10 @@ button.row-rated { border-left: 3px solid var(--danger); }
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.45rem 0.6rem;
   padding: 0 0.15rem 0.5rem;
 }
-#list-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.02rem; font-weight: 700; letter-spacing: -0.01em; }
 .sort-btn {
   flex-shrink: 0;
   display: inline-flex;
@@ -960,7 +959,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
 .sort-icon { width: 1.15rem; height: 1.15rem; }
-.filter-chip-btn.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
+.filter-chip-btn.is-active, #filter[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 
 .discover-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .discover-head h1 { font-size: 1.15rem; line-height: 1.25; letter-spacing: -0.015em; }
