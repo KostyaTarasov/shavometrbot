@@ -520,7 +520,7 @@ var locales = map[domain.Lang]texts{
 			"🏅 <b>%s</b>%s\n\n" +
 			"🎁 <b>Бейджи</b>\n%s\n\n" +
 			"Оценок: <b>%d</b>\n" +
-			"Имя в оценках и отзывах: <b>%s</b>",
+			"👁 Имя видно другим в оценках и отзывах: <b>%s</b>",
 		rankNames:            [4]string{"Новичок", "Дегустатор", "Знаток", "Гуру шаурмы"},
 		nextRankFmt:          " · <i>«%s» с %d</i>",
 		badgeNames:           [domain.BadgeCount]string{"Первооткрыватель", "Фотоохотник", "Автор отзывов", "Знаток меню", "Путешественник", "Картограф"},
@@ -794,7 +794,7 @@ var locales = map[domain.Lang]texts{
 			"🏅 <b>%s</b>%s\n\n" +
 			"🎁 <b>Badges</b>\n%s\n\n" +
 			"Ratings: <b>%d</b>\n" +
-			"Name in ratings and reviews: <b>%s</b>",
+			"👁 Your name is visible to others in ratings and reviews: <b>%s</b>",
 		rankNames:            [4]string{"Newcomer", "Taster", "Connoisseur", "Shawarma guru"},
 		nextRankFmt:          " · <i>%s at %d</i>",
 		badgeNames:           [domain.BadgeCount]string{"Pioneer", "Photo hunter", "Reviewer", "Menu critic", "Traveler", "Mapper"},
@@ -1068,7 +1068,7 @@ var locales = map[domain.Lang]texts{
 			"🏅 <b>%s</b>%s\n\n" +
 			"🎁 <b>ნიშნები</b>\n%s\n\n" +
 			"შეფასება: <b>%d</b>\n" +
-			"შენი სახელი სხვებისთვის ხილვადია შეფასებებსა და მიმოხილვებში: <b>%s</b>",
+			"👁 შენი სახელი სხვებისთვის ხილვადია შეფასებებსა და მიმოხილვებში: <b>%s</b>",
 		rankNames:            [4]string{"დამწყები", "დეგუსტატორი", "მცოდნე", "შაურმის გურუ"},
 		nextRankFmt:          " · <i>«%s» %d-დან</i>",
 		badgeNames:           [domain.BadgeCount]string{"პირველაღმომჩენი", "ფოტომონადირე", "მიმომხილველი", "მენიუს მცოდნე", "მოგზაური", "კარტოგრაფი"},
