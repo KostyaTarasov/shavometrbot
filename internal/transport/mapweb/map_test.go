@@ -304,6 +304,10 @@ func (c *catalogFixture) RandomRatedPlaces(_ context.Context, userID int64, excl
 	return c.randomPlaces, nil
 }
 
+func (c *catalogFixture) UserMatchStats(_ context.Context, _ int64) (domain.MatchStats, error) {
+	return domain.MatchStats{Likes: 1, Dislikes: 2, Ratings: 3}, nil
+}
+
 type photoFixture struct {
 	uploadErr    error
 	bytesErr     error

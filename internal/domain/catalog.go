@@ -154,3 +154,16 @@ type UserRating struct {
 	Score     Score
 	UpdatedAt time.Time
 }
+
+type MatchStats struct {
+	Likes    int
+	Dislikes int
+	Ratings  int
+	ByDay    []MatchDayStats
+}
+type MatchDayStats struct {
+	Day      string
+	Likes    int
+	Dislikes int
+	Ratings  int
+}

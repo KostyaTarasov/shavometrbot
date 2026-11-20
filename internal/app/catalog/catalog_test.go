@@ -183,6 +183,10 @@ func (f *fakeRepo) RandomRatedPlaces(_ context.Context, userID int64, exclude []
 	return f.randomPlaces, f.randomErr
 }
 
+func (f *fakeRepo) UserMatchStats(_ context.Context, userID int64) (domain.MatchStats, error) {
+	return domain.MatchStats{}, nil
+}
+
 func (f *fakeRepo) Dish(_ context.Context, id int64) (domain.Dish, error) {
 	return domain.Dish{ID: id, PlaceID: 1, CityID: 7, Name: "Классика"}, nil
 }

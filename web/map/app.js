@@ -2773,6 +2773,27 @@
     discoverLast = null
     discoverError = ''
     updateDiscoverCounts()
+    const statsBtn = $('discover-stats')
+    if (statsBtn) {
+      statsBtn.textContent = '📊 Статистика'
+      statsBtn.hidden = false
+      statsBtn.onclick = async () => {
+        try {
+          const data = await apiRequest('./api/discover/stats')
+          const panel = $('discover-stats-panel')
+          if (panel) {
+            const parts = []
+            parts.push('Лайков: ' + (data?.likes ?? 0))
+            parts.push('Дизлайков: ' + (data?.dislikes ?? 0))
+            parts.push('Оценок: ' + (data?.ratings ?? 0))
+            panel.textContent = parts.join(' · ')
+            panel.hidden = false
+          }
+        } catch (err) {
+          setStatus(errorMessage(err, text.discoverUnavailable))
+        }
+      }
+    }
     const restart = $('discover-restart')
     restart.textContent = text.discoverRefresh
     restart.onclick = async () => {
