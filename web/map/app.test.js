@@ -7,7 +7,6 @@ const vm = require('node:vm')
 const appPath = path.join(__dirname, 'app.js')
 
 function element(id = '') {
-  const classes = new Set()
   return {
     id,
     textContent: '',
@@ -17,12 +16,7 @@ function element(id = '') {
     children: [],
     style: {},
     dataset: {},
-    classList: {
-      add: name => classes.add(name),
-      remove: name => classes.delete(name),
-      contains: name => classes.has(name),
-      toggle: (name, on) => { if (on) classes.add(name); else classes.delete(name); },
-    },
+    classList: { add() {}, remove() {}, contains() { return false } },
     setAttribute() {},
     getAttribute() { return null },
     append(...nodes) { this.children.push(...nodes) },
@@ -31,7 +25,7 @@ function element(id = '') {
     addEventListener() {},
     removeEventListener() {},
     click() { if (typeof this.onclick === 'function') this.onclick() },
-    closest() { return this },
+    closest() { return null },
     querySelector() { return null },
     querySelectorAll() { return [] },
     focus() {},
@@ -39,16 +33,12 @@ function element(id = '') {
   }
 }
 
-function loadApp(search = '?view=discover') {
+function loadApp() {
   const elements = new Map()
   const requests = []
-  let backHandler
   const getElement = id => {
     if (!elements.has(id)) elements.set(id, element(id))
     return elements.get(id)
-  }
-  for (const id of ['discover-view', 'places', 'selected', 'dish-subview', 'bottom-nav', 'filter-chips', 'controls-row', 'status']) {
-    getElement(id).hidden = true
   }
   const document = {
     title: '',
@@ -58,7 +48,7 @@ function loadApp(search = '?view=discover') {
     getElementById: getElement,
     createElement: () => element(),
     createElementNS: () => element(),
-    querySelector: () => null,
+    querySelector: () => element(),
     querySelectorAll: () => [],
     addEventListener() {},
     removeEventListener() {},
@@ -74,7 +64,7 @@ function loadApp(search = '?view=discover') {
     offEvent() {},
     sendData() {},
     close() {},
-    BackButton: { show() {}, hide() {}, onClick(handler) { backHandler = handler }, offClick() {} },
+    BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
     HapticFeedback: { impactOccurred() {}, selectionChanged() {} },
   }
   const context = {
@@ -87,17 +77,11 @@ function loadApp(search = '?view=discover') {
     MutationObserver: class { observe() {} disconnect() {} },
     document,
     location: {
-      href: 'https://example.test/shavometr/map/' + search,
-      search,
+      href: 'https://example.test/shavometr/map/?view=discover',
+      search: '?view=discover',
       hash: '',
     },
-    history: {
-      replaceState(_state, _title, url) {
-        context.location.href = String(url)
-        context.location.search = new URL(String(url)).search
-      },
-      pushState() {},
-    },
+    history: { replaceState() {}, pushState() {} },
     navigator: { language: 'ru' },
     window: {
       Telegram: { WebApp: app },
@@ -120,8 +104,6 @@ function loadApp(search = '?view=discover') {
         payload = [{ id: 1, name: 'Личный', city_name: 'Тбилиси', likes: 3, dislikes: 0 }]
       } else if (url.includes('/api/discover')) {
         payload = { places: [] }
-      } else if (url.includes('/api/places')) {
-        payload = { city: 'Тбилиси', places: [{ id: 7, name: 'Шаурма', lat: 41.7, lon: 44.8, saved: true }] }
       } else {
         payload = { ok: true }
       }
@@ -131,7 +113,7 @@ function loadApp(search = '?view=discover') {
   context.window.window = context.window
   context.globalThis = context
   vm.runInNewContext(fs.readFileSync(appPath, 'utf8'), context, { filename: appPath })
-  return { elements, getElement, requests, location: context.location, back: () => backHandler?.() }
+  return { elements, getElement, requests }
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
@@ -161,24 +143,4 @@ test('общий рейтинг по лайкам показывает спис�
   assert.match(panel.children[0].children[0].textContent, /❤️ 5/)
   assert.ok(requests.some(url => url.includes('/api/discover/likes/top?')))
   assert.equal(getElement('discover-personal-panel').hidden, true)
-})
-
-test('нижние кнопки панели переключают «Сохранённые» и возвращаются назад', async () => {
-  const { getElement, requests, location, back } = loadApp('?city=2&lang=ru')
-  await settle()
-  await settle()
-  await settle()
-  assert.ok(requests.some(url => url.includes('/api/places')), requests.join(', '))
-  assert.equal(getElement('bottom-nav').hidden, false)
-  assert.equal(getElement('nearby-entry').textContent, '📍 Рядом')
-  assert.equal(getElement('discover-entry').textContent, '💌 Мэтч')
-  assert.equal(getElement('saved-entry').textContent, 'Сохраненные')
-
-  getElement('saved-entry').click()
-  assert.equal(getElement('saved-entry').classList.contains('is-active'), true)
-  assert.equal(new URL(location.href).searchParams.get('view'), 'saved')
-
-  back()
-  assert.equal(getElement('saved-entry').classList.contains('is-active'), false)
-  assert.equal(new URL(location.href).searchParams.has('view'), false)
 })

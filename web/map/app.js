@@ -5,8 +5,8 @@
   const telegram = () => window.Telegram?.WebApp
   const query = new URLSearchParams(location.search)
   const nearby = query.get('nearby')
-  let nearbyMode = query.get('mode') === 'nearby'
-  let isNearbyView = Boolean(nearby) || nearbyMode
+  const nearbyMode = query.get('mode') === 'nearby'
+  const isNearbyView = Boolean(nearby) || nearbyMode
   const city = query.get('city')
   const placeParam = Number(query.get('place'))
   const dishParam = Number(query.get('dish'))
@@ -29,7 +29,7 @@
       loading: 'Загружаю…', mapLoading: 'Загружаю карту…',
       locating: 'Определяю геопозицию…',
       locationDenied: 'Не удалось получить геопозицию. Разреши доступ к геолокации, выбери город или отправь /nearby в боте.',
-      retryLocation: 'Повторить', navNearby: '📍 Рядом',
+      retryLocation: 'Повторить',
       mapError: 'Карта не загрузилась. Заведения и оценки доступны ниже.',
       here: 'Ты здесь',
       empty: 'В этой выдаче пока нет заведений.',
@@ -88,7 +88,7 @@
       loading: 'Loading…', mapLoading: 'Loading the map…',
       locating: 'Getting your location…',
       locationDenied: 'Could not get your location. Allow location access, choose a city, or send /nearby in the bot.',
-      retryLocation: 'Retry', navNearby: '📍 Nearby',
+      retryLocation: 'Retry',
       mapError: 'Map could not load. Places and rating controls stay available below.',
       here: 'You are here',
       empty: 'There are no places in these results yet.',
@@ -147,7 +147,7 @@
       loading: 'იტვირთება…', mapLoading: 'რუკა იტვირთება…',
       locating: 'მდებარეობის დადგენა…',
       locationDenied: 'მდებარეობის მიღება ვერ მოხერხდა. დაუშვი წვდომა, აირჩიე ქალაქი ან გაგზავნე /nearby ბოტში.',
-      retryLocation: 'თავიდან', navNearby: '📍 ახლოს',
+      retryLocation: 'თავიდან',
       mapError: 'რუკა ვერ ჩაიტვირთა. ობიექტები და შეფასება ქვემოთაა.',
       here: 'შენ აქ ხარ',
       empty: 'ამ შედეგებში ობიექტები ჯერ არ არის.',
@@ -368,8 +368,6 @@
   const viewParam = query.get('view')
   const isSavedView = viewParam === 'saved'
   let filterMode = isSavedView ? 'saved' : 'all'
-  let panelMode = isSavedView ? 'saved' : ''
-  let panelReturnState = null
   let discoverPlaces = []
   let discoverShown = []
   let discoverIndex = 0
@@ -436,16 +434,6 @@
   else filter.textContent = text.onlyConfirmed
   filter.setAttribute('aria-label', text.onlyConfirmedFull)
   filter.title = text.onlyConfirmedFull
-  $('nearby-entry').textContent = text.navNearby
-  $('saved-entry').textContent = text.filterSaved
-  $('nearby-entry').onclick = startPanelNearby
-  $('saved-entry').onclick = showPanelSaved
-  syncBottomNav()
-
-  function syncBottomNav() {
-    $('nearby-entry').classList.toggle('is-active', panelMode === 'nearby' || nearbyMode)
-    $('saved-entry').classList.toggle('is-active', panelMode === 'saved')
-  }
 
   function syncControlsRow() {
     if (controlsRow) controlsRow.hidden = searchWrap.hidden
@@ -464,7 +452,7 @@
     const needBack = !$('discover-view').hidden
       || (!$('selected').hidden && (!singlePlaceID || !$('dish-subview').hidden))
       || ($('places').hidden && !$('status').hidden && $('discover-view').hidden)
-      || isSavedView || Boolean(singlePlaceID) || panelMode !== ''
+      || isSavedView || Boolean(singlePlaceID)
       || Boolean(document.querySelector('.inline-form:not([hidden]), .review-form:not([hidden])'))
     if (needBack === backButtonShown) return
     backButtonShown = needBack
@@ -553,8 +541,6 @@
       renderDishes()
     } else if (!$('selected').hidden && !singlePlaceID) {
       openOverview()
-    } else if (panelMode && !isSavedView && panelReturnState) {
-      restorePanelState()
     } else if ($('places').hidden && !$('status').hidden) {
       try { telegram()?.close?.() } catch {}
     } else if (isSavedView || singlePlaceID) {
@@ -564,81 +550,6 @@
       if (panelToken) url.searchParams.set('t', panelToken)
       location.assign(url.toString())
     }
-  }
-
-  function setPanelQuery(mode) {
-    const url = new URL(location.href)
-    url.searchParams.delete('view')
-    url.searchParams.delete('mode')
-    url.searchParams.delete('nearby')
-    if (mode === 'nearby') url.searchParams.set('mode', 'nearby')
-    if (mode === 'saved') url.searchParams.set('view', 'saved')
-    history.replaceState(null, '', url.toString())
-  }
-
-  function capturePanelState() {
-    if (panelReturnState) return
-    panelReturnState = {
-      url: location.href,
-      nearbyMode,
-      isNearbyView,
-      filterMode,
-      sortModes: [...sortModes],
-      sortIndex,
-    }
-  }
-
-  function restorePanelState() {
-    const state = panelReturnState
-    if (!state) return
-    history.replaceState(null, '', state.url)
-    nearbyMode = state.nearbyMode
-    isNearbyView = state.isNearbyView
-    filterMode = state.filterMode
-    sortModes = state.sortModes
-    sortIndex = state.sortIndex
-    panelReturnState = null
-    panelMode = nearbyMode ? 'nearby' : filterMode === 'saved' ? 'saved' : ''
-    renderFilterChips()
-    applyFilter()
-    sortList()
-    syncBottomNav()
-    syncTelegramBackButton()
-    loadPlaces()
-  }
-
-  function startPanelNearby() {
-    if ($('bottom-nav').hidden) return
-    capturePanelState()
-    panelMode = 'nearby'
-    nearbyMode = true
-    isNearbyView = true
-    filterMode = 'all'
-    nearbyBoundsFitted = false
-    locationPromise = null
-    sortModes = ['distance', 'matches', 'reviews']
-    sortIndex = 0
-    setPanelQuery('nearby')
-    renderFilterChips()
-    applyFilter()
-    sortList()
-    syncBottomNav()
-    syncTelegramBackButton()
-    haptic('selection')
-    loadPlaces()
-  }
-
-  function showPanelSaved() {
-    if ($('bottom-nav').hidden) return
-    capturePanelState()
-    panelMode = 'saved'
-    filterMode = 'saved'
-    setPanelQuery('saved')
-    renderFilterChips()
-    applyFilter()
-    syncBottomNav()
-    syncTelegramBackButton()
-    haptic('selection')
   }
 
   function openDiscover() {
@@ -2701,8 +2612,6 @@
       discoverEntry.hidden = false
       discoverEntry.onclick = openDiscover
     }
-    const bottomNav = $('bottom-nav')
-    if (bottomNav && !singlePlaceID) bottomNav.hidden = false
     viewMode = 'overview'
     chosen = null
     chosenDetail = null
