@@ -830,13 +830,13 @@ button.row-rated { border-left: 3px solid var(--danger); }
 #list { margin-top: 0.9rem; }
 .list-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.45rem 0.6rem;
   padding: 0 0.15rem 0.5rem;
 }
-#list-title { font-size: 1.02rem; font-weight: 700; letter-spacing: -0.01em; min-width: 0; }
+#list-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.02rem; font-weight: 700; letter-spacing: -0.01em; }
 .sort-btn {
   flex-shrink: 0;
   display: inline-flex;
@@ -938,8 +938,9 @@ ul { margin: 0; padding: 0; list-style: none; }
   }
 }
 
-.filter-chips { display: flex; gap: 0.25rem; flex-wrap: wrap; margin: 0.5rem 0; }
-.filter-chip-btn, .sort-btn, .discover-entry, #retry-location, #search-reset, #discover-restart, .discover-rank-actions .chip-action {
+.filter-chips { display: flex; justify-content: center; gap: 0.25rem; flex-wrap: wrap; margin: 0.5rem 0; }
+#filter[hidden] { display: inline-flex; visibility: hidden; }
+.filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset, #discover-restart, .discover-rank-actions .chip-action {
   width: 7.25rem;
   min-height: 2.5rem;
   padding: 0.35rem 0.3rem;
@@ -955,8 +956,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.filter-chip-btn, .sort-btn, .discover-entry, #retry-location, #search-reset, #discover-restart { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
-.sort-icon { width: 0.8rem; height: 0.8rem; }
+.filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset, #discover-restart { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
+.sort-icon { width: 1.15rem; height: 1.15rem; }
 .filter-chip-btn.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 
 .discover-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
@@ -978,5 +979,5 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-entry { flex-shrink: 0; color: var(--accent-text); background: var(--accent); border-color: transparent; }
 .discover-counts { margin-top: 0.65rem; text-align: center; }
 .discover-rank-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-.discover-rank-actions .chip-action { flex: 0 0 7.25rem; min-width: 0; text-align: center; }
+.discover-rank-actions .chip-action { flex: 0 0 8rem; min-width: 0; text-align: center; }
 .discover-rank-actions .chip-action.is-active { background: var(--accent); color: var(--accent-text); border-color: transparent; }
