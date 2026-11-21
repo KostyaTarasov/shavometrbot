@@ -1463,7 +1463,7 @@
     const canSave = canInteract
     btn.hidden = !canSave
     if (!canSave) return
-    const saved = Boolean(chosenDetail?.saved)
+    const saved = Boolean(chosenDetail ? chosenDetail.saved : place.saved)
     btn.setAttribute('aria-pressed', String(saved))
     const label = saved ? text.saved : ((place.my_score || 0) > 0 ? text.saveFav : text.saveWant)
     $('save-place-label').textContent = label
