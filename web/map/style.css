@@ -14,6 +14,7 @@
   --danger: #b42318;
   --star-gold: #e59819;
   --star-track: #ded4ca;
+  --fav: #3f7d58;
   font: 100%/1.45 system-ui, sans-serif;
 }
 
@@ -30,6 +31,7 @@
   --danger: #ff8e86;
   --star-gold: #f5b82e;
   --star-track: #3e3a38;
+  --fav: #5fa373;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -46,6 +48,7 @@
     --danger: #ff8e86;
     --star-gold: #f5b82e;
     --star-track: #3e3a38;
+    --fav: #5fa373;
   }
 }
 
@@ -241,7 +244,7 @@ button { cursor: pointer; }
   box-shadow: 0 1px 4px #251c2033;
 }
 .pin[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: #76440f; z-index: 1; }
-.pin.pin-saved { background: var(--star-gold); color: #2b1b17; border-color: #b87a0f; }
+.pin.pin-saved { background: var(--fav); color: #fff; border-color: color-mix(in srgb, var(--fav) 70%, #000); }
 .pin.pin-want { background: var(--location); color: #fff; border-color: #1b46a6; }
 .pin.pin-rated { color: #fff; border-color: transparent; }
 .position {
@@ -758,7 +761,7 @@ button { cursor: pointer; }
 .btn-delete-inline:hover { color: var(--danger); }
 .btn-delete-inline:disabled { opacity: 0.5; }
 .review-write-btn { margin-top: 0.55rem; }
-button.row-saved { border-left: 3px solid var(--star-gold); }
+button.row-saved { border-left: 3px solid var(--fav); }
 button.row-want { border-left: 3px solid var(--location); }
 button.row-rated { border-left: 3px solid var(--danger); }
 
@@ -983,7 +986,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .legend-filter::before { content: ''; width: 0.5rem; height: 0.5rem; flex-shrink: 0; border-radius: 50%; background: var(--border); box-shadow: 0 0 0 1px #251c2033; }
 .legend-filter[data-filter="rated"]::before { background: var(--danger); }
 .legend-filter[data-filter="want"]::before { background: var(--location); }
-.legend-filter[data-filter="fav"]::before { background: var(--star-gold); }
+.legend-filter[data-filter="fav"]::before { background: var(--fav); }
 .legend-filter.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 .legend-filter.is-active::before { content: '✓'; width: 0.5rem; height: 0.5rem; background: transparent; box-shadow: none; color: var(--accent-text); font-size: 0.7rem; line-height: 0.5rem; text-align: center; }
 .legend-sort { color: var(--text); align-self: flex-end; }
