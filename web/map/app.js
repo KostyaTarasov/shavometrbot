@@ -67,7 +67,7 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', deletePlaceShort: 'Удалить', placeDeleted: '✓ Место удалено',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', openPhoto: 'Открыть фото', filterAll: 'Все', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', deletePlaceShort: 'Удалить', placeDeleted: '✓ Место удалено',
       discoverTitle: '💌 Мэтч',
       discoverHint: 'Подборка посещенных мест',
       discoverEmpty: 'Пока нет новых оцененных тобой мест. Оцени заведения — и они появятся здесь.',
@@ -125,7 +125,7 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', deletePlaceShort: 'Delete', placeDeleted: '✓ Place deleted',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', openPhoto: 'Open photo', filterAll: 'All', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', deletePlaceShort: 'Delete', placeDeleted: '✓ Place deleted',
       discoverTitle: '💌 Match',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
@@ -183,7 +183,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', deletePlaceShort: 'წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', openPhoto: 'ფოტოს გახსნა', filterAll: 'ყველა', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', deletePlaceShort: 'წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
       discoverTitle: '💌 სვაიპი',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
@@ -700,6 +700,28 @@
     } else if (saved && !rated) {
       pin.classList.add('pin-want')
     }
+  }
+
+  function openPhoto(src) {
+    const overlay = document.createElement('div')
+    overlay.className = 'photo-overlay'
+    overlay.setAttribute('role', 'dialog')
+    overlay.setAttribute('aria-modal', 'true')
+    const img = document.createElement('img')
+    img.className = 'photo-overlay-img'
+    img.src = src
+    img.alt = ''
+    const close = () => {
+      document.removeEventListener('keydown', onKey)
+      overlay.remove()
+    }
+    const onKey = event => {
+      if (event.key === 'Escape') close()
+    }
+    overlay.append(img)
+    overlay.addEventListener('click', close)
+    document.addEventListener('keydown', onKey)
+    document.body.append(overlay)
   }
 
   function svgEl(tag, attrs = {}) {
@@ -1338,12 +1360,20 @@
           meta.append(author, right)
           li.append(meta)
           if (rv.photo_file_id) {
+            const src = './api/photo?file_id=' + encodeURIComponent(rv.photo_file_id)
+            const thumb = document.createElement('button')
+            thumb.type = 'button'
+            thumb.className = 'review-photo-thumb'
+            thumb.setAttribute('aria-label', text.openPhoto)
             const img = document.createElement('img')
             img.className = 'review-photo'
-            img.src = './api/photo?file_id=' + encodeURIComponent(rv.photo_file_id)
+            img.src = src
             img.alt = ''
             img.loading = 'lazy'
-            li.append(img)
+            img.addEventListener('error', () => { thumb.hidden = true })
+            thumb.append(img)
+            thumb.addEventListener('click', () => openPhoto(src))
+            li.append(thumb)
           }
           if (rv.text) {
             const body = document.createElement('p')
