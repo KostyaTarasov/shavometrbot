@@ -72,10 +72,6 @@ func (m *Media) Bytes(ctx context.Context, fileID string) ([]byte, string, error
 	if resp.StatusCode != http.StatusOK {
 		return nil, "", fmt.Errorf("скачивание файла из Telegram: статус %d", resp.StatusCode)
 	}
-	contentType := resp.Header.Get("Content-Type")
-	if !strings.HasPrefix(contentType, "image/") {
-		return nil, "", fmt.Errorf("некорректный тип файла: %q", contentType)
-	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxFileBytes+1))
 	if err != nil {
 		return nil, "", fmt.Errorf("чтение файла из Telegram: %w", err)
@@ -83,5 +79,22 @@ func (m *Media) Bytes(ctx context.Context, fileID string) ([]byte, string, error
 	if int64(len(data)) > maxFileBytes {
 		return nil, "", errors.New("файл больше допустимого размера")
 	}
+	contentType := sniffImageType(data)
+	if contentType == "" {
+		return nil, "", errors.New("некорректный тип файла")
+	}
 	return data, contentType, nil
+}
+
+func sniffImageType(data []byte) string {
+	switch {
+	case len(data) >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF:
+		return "image/jpeg"
+	case len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n":
+		return "image/png"
+	case len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		return "image/webp"
+	default:
+		return ""
+	}
 }
