@@ -671,6 +671,9 @@ button { cursor: pointer; }
   justify-content: space-between;
   gap: 0.45rem;
 }
+.form-actions { flex-wrap: nowrap; justify-content: stretch; }
+.form-action { flex: 1 1 0; min-width: 0; padding-inline: 0.3rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.form-action-danger { color: var(--danger); }
 .review-form-btns {
   display: flex;
   align-items: center;

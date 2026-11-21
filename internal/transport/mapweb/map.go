@@ -468,13 +468,13 @@ func writePlaceDetailBody(ctx context.Context, w http.ResponseWriter, catalog ca
 			dishScores = ds
 		}
 	}
-	canEdit := viewerID > 0 && place.CreatedBy == viewerID
-	canDelete := false
-	if canEdit {
+	canEdit := false
+	if viewerID > 0 && place.CreatedBy == viewerID {
 		if foreign, foreignErr := catalog.HasForeignPlaceContent(ctx, place.ID, viewerID); foreignErr == nil {
-			canDelete = !foreign
+			canEdit = !foreign
 		}
 	}
+	canDelete := canEdit
 	var counts domain.PlaceLikeCounts
 	if bulk, bulkErr := catalog.PlaceLikeCountsBulk(ctx, []int64{place.ID}); bulkErr == nil {
 		counts = bulk[place.ID]

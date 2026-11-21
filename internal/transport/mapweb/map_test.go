@@ -1637,7 +1637,7 @@ func TestPlaceDetailCanEditCanDeletePhoto(t *testing.T) {
 		wantDelete bool
 	}{
 		{"владелец без чужих строк", "42", false, true, true},
-		{"владелец с чужими строками", "42", true, true, false},
+		{"владелец с чужими строками", "42", true, false, false},
 		{"не владелец", "44", false, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
