@@ -949,7 +949,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .map-legend {
   position: absolute;
   left: 0.5rem;
-  bottom: 2.1rem;
+  bottom: 0.5rem;
   z-index: 1;
   display: flex;
   align-items: flex-start;

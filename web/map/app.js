@@ -2373,7 +2373,7 @@
       })
       map.touchZoomRotate.disableRotation()
       map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
-      map.addControl(new gl.AttributionControl({ compact: false }), 'bottom-left')
+      map.addControl(new gl.AttributionControl({ compact: true }), 'top-right')
       map.on('webglcontextlost', failMap)
 
       for (const place of places) {
@@ -2584,7 +2584,6 @@
         loadMap([place])
       } else {
         stage.hidden = true
-        $('osm-attr').hidden = true
         setStatus('')
       }
     } catch (err) {
@@ -2636,7 +2635,6 @@
     $('places').hidden = false
     if (!pinned.length) {
       stage.hidden = true
-      $('osm-attr').hidden = true
       setStatus('')
       return
     }
