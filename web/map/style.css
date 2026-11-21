@@ -1038,15 +1038,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 .legend-filter.is-active::before {
   content: '✓';
   color: #fff;
-  font-size: 0.52rem;
+  background: transparent;
+  border-color: transparent;
+  font-size: 0.75rem;
   line-height: 0.62rem;
   text-align: center;
-  background: var(--accent);
-  border-color: #76440f;
 }
-.legend-filter[data-filter="all"].is-active::before { background: var(--muted); border-color: var(--muted); color: var(--surface); }
-.legend-filter[data-filter="fav"].is-active::before { background: var(--fav); border-color: var(--fav); }
-.legend-filter[data-filter="want"].is-active::before { background: var(--location); border-color: var(--location); }
+.legend-filter[data-filter="all"].is-active::before { color: var(--text); }
 .legend-sort { color: var(--text); align-self: flex-end; }
 .legend-sort .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
 #sort-by-distance { gap: 0.35rem; min-width: 8.5rem; justify-content: flex-start; }
