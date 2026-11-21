@@ -434,7 +434,7 @@ var locales = map[domain.Lang]texts{
 		btnUpdatePrice:         "💰 Обновить цену",
 		btnSetPrice:            "💰 Указать цену",
 		btnAllDishesFmt:        "🍽 Все блюда (%d)",
-		btnSavePlace:           "Хочу сходить",
+		btnSavePlace:           "Хочу посетить",
 		btnSaveFavPlace:        "В избранное",
 		btnSavedPlace:          "✓ Сохранено",
 		btnSaved:               "⭐ Сохраненные",
@@ -512,7 +512,7 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:      "Убрано из сохранённых мест",
 		toastRatingSavedFmt:    "✅ Оценка %s сохранена",
 		savedPlacesTitle:       "🔖 <b>Сохранённые места</b>",
-		savedPlacesEmpty:       "🔖 Сохранённых мест пока нет.\nОткрой карточку заведения и нажми «Хочу сходить» или «В избранное».",
+		savedPlacesEmpty:       "🔖 Сохранённых мест пока нет.\nОткрой карточку заведения и нажми «Хочу посетить» или «В избранное».",
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
 		profileText: "👤 <b>Твой профиль</b>\n\n" +
 			"🏅 <b>%s</b>%s\n\n" +
@@ -707,7 +707,7 @@ var locales = map[domain.Lang]texts{
 		btnUpdatePrice:         "💰 Update price",
 		btnSetPrice:            "💰 Add price",
 		btnAllDishesFmt:        "🍽 All dishes (%d)",
-		btnSavePlace:           "Want to try",
+		btnSavePlace:           "Want to go",
 		btnSaveFavPlace:        "Favorite",
 		btnSavedPlace:          "✓ Saved",
 		btnSaved:               "⭐ Saved",
@@ -785,7 +785,7 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:      "Removed from saved places",
 		toastRatingSavedFmt:    "✅ Saved rating %s",
 		savedPlacesTitle:       "🔖 <b>Saved places</b>",
-		savedPlacesEmpty:       "🔖 Your saved places list is empty.\nOpen any place card and tap \"Want to try\" or \"Favorite\".",
+		savedPlacesEmpty:       "🔖 Your saved places list is empty.\nOpen any place card and tap \"Want to go\" or \"Favorite\".",
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
 		profileText: "👤 <b>Your profile</b>\n\n" +
 			"🏅 <b>%s</b>%s\n\n" +
@@ -980,7 +980,7 @@ var locales = map[domain.Lang]texts{
 		btnUpdatePrice:         "💰 ფასის განახლება",
 		btnSetPrice:            "💰 ფასის მითითება",
 		btnAllDishesFmt:        "🍽 ყველა კერძი (%d)",
-		btnSavePlace:           "მინდა ვცადო",
+		btnSavePlace:           "წასვლა მინდა",
 		btnSaveFavPlace:        "რჩეულში",
 		btnSavedPlace:          "✓ შენახულია",
 		btnSaved:               "⭐ შენახული",
@@ -1058,7 +1058,7 @@ var locales = map[domain.Lang]texts{
 		toastPlaceUnsaved:      "წაიშალა შენახული ობიექტებიდან",
 		toastRatingSavedFmt:    "✅ შეფასება %s შენახულია",
 		savedPlacesTitle:       "🔖 <b>შენახული ობიექტები</b>",
-		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «მინდა ვცადო» ან «რჩეულში».",
+		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «წასვლა მინდა» ან «რჩეულში».",
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",
 		profileText: "👤 <b>შენი პროფილი</b>\n\n" +
 			"🏅 <b>%s</b>%s\n\n" +

@@ -44,7 +44,7 @@
       unrated: 'Пока без оценок', uncertain: 'Неизвестно, есть ли шаурма в меню',
       straight: 'по прямой', metres: 'м', kilometres: 'км',
       pioneer: 'Первооткрыватель: {name}',
-      saveWant: '☆ Хочу сходить', saveFav: '☆ В избранное', saved: '★ Сохранено',
+      saveWant: '☆ Хочу посетить', saveFav: '☆ В избранное', saved: '★ Сохранено',
       ratePlace: 'Оценка заведения', rateDish: 'Оценка блюда',
       myRatingShort: 'Моя оценка', myRatingCompact: 'Моя: {score}',
       draftHint: 'Потяни дугу или выбери звезду', wasScore: 'Было ★ {score}',
