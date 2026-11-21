@@ -2373,7 +2373,7 @@
       })
       map.touchZoomRotate.disableRotation()
       map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
-      map.addControl(new gl.AttributionControl({ compact: true }), 'top-right')
+      map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
       map.on('webglcontextlost', failMap)
 
       for (const place of places) {

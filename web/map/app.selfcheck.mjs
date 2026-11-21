@@ -117,7 +117,7 @@ assert.match(body('applyFilter'), /filter\.setAttribute\('aria-pressed', String\
 assert.match(css, /\.filter-chips \{[^}]*flex-wrap: wrap;/)
 assert.match(css, /\.legend-filter, \.legend-sort \{[^}]*border: 1px solid var\(--border\);/)
 assert.match(css, /\.legend-sort \{ color: var\(--text\); \}/)
-assert.match(source, /AttributionControl\(\{ compact: true \}\), 'top-right'/)
+assert.match(source, /AttributionControl\(\{ compact: true \}\), 'top-left'/)
 assert.doesNotMatch(markup, /id="osm-attr"/)
 assert.doesNotMatch(source, /\$\('osm-attr'\)/)
 assert.match(css, /\.map-city \{[^}]*text-shadow:[^}]*pointer-events: none;/)
