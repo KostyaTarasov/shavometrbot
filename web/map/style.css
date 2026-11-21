@@ -887,7 +887,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .range {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.15rem;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   font-size: 0.7rem;
@@ -896,7 +896,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .list-rating {
   display: inline-flex;
   align-items: center;
-  gap: 0.08rem;
+  gap: 0.05rem;
   font-weight: 650;
   color: var(--text);
 }
@@ -906,14 +906,13 @@ ul { margin: 0; padding: 0; list-style: none; }
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  min-width: 3rem;
-  padding-left: 0.25rem;
+  padding-left: 0.2rem;
   border-left: 1px solid var(--border);
   text-align: right;
   white-space: nowrap;
 }
-.list-match { justify-content: flex-start; min-width: 3.4rem; text-align: left; }
-.list-distance { min-width: 3.5rem; }
+.list-match { justify-content: flex-start; text-align: left; }
+.list-distance { text-align: right; }
 .list-chevron { color: var(--muted); font-size: 1.05rem; line-height: 1; opacity: 0.7; }
 .unpinned { margin-top: 0.85rem; }
 .unpinned-title { padding: 0 0.15rem 0.45rem; color: var(--muted); font-size: 0.84rem; font-weight: 600; }
