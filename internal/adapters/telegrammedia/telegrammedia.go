@@ -74,7 +74,7 @@ func (m *Media) Bytes(ctx context.Context, fileID string) ([]byte, string, error
 	}
 	contentType := resp.Header.Get("Content-Type")
 	if !strings.HasPrefix(contentType, "image/") {
-		return nil, "", errors.New("некорректный тип файла")
+		return nil, "", fmt.Errorf("некорректный тип файла: %q", contentType)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxFileBytes+1))
 	if err != nil {
