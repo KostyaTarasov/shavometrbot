@@ -1782,10 +1782,6 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 	if h.inlineCardStars(ctx, userID) {
 		menu.Keyboard[1][1].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
 	}
-	if err != nil || city.ID == 0 {
-		return menu
-	}
-	menu.Keyboard[2][0].WebApp = &models.WebAppInfo{URL: h.panelSavedCityURL(userID, lang, city.ID)}
 	return menu
 }
 

@@ -67,7 +67,7 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterSaved: 'Сохраненные', filterRated: 'Оцененные', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', filterAll: 'Все', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
       discoverTitle: '💌 Мэтч',
       discoverHint: 'Подборка посещенных мест',
       discoverEmpty: 'Пока нет новых оцененных тобой мест. Оцени заведения — и они появятся здесь.',
@@ -125,7 +125,7 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterSaved: 'Saved', filterRated: 'Rated', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', filterAll: 'All', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
       discoverTitle: '💌 Match',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
@@ -183,7 +183,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterSaved: 'შენახული', filterRated: 'შეფასებული', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', filterAll: 'ყველა', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
       discoverTitle: '💌 სვაიპი',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
@@ -364,7 +364,9 @@
   let unpinnedPlaces = []
   let hideUncertain = false
   const viewParam = query.get('view')
-  let filterMode = (query.get('filter') === 'rated' || viewParam === 'saved') ? 'rated' : 'all'
+  const panelFilter = query.get('filter')
+  let filterMode = panelFilter === 'want' || panelFilter === 'fav' || panelFilter === 'rated' ? panelFilter : 'all'
+  if (viewParam === 'saved') filterMode = 'rated'
   let discoverPlaces = []
   let discoverShown = []
   let discoverIndex = 0
@@ -2127,7 +2129,8 @@
   function placePassesViewFilter(place) {
     const saved = Boolean(place.saved)
     const rated = (place.my_score || 0) > 0
-    if (filterMode === 'saved') return saved
+    if (filterMode === 'want') return saved && !rated
+    if (filterMode === 'fav') return saved && rated
     if (filterMode === 'rated') return rated
     return true
   }
@@ -2154,36 +2157,28 @@
   }
 
   function renderFilterChips() {
-    const node = $('filter-menu-options')
-    if (!node) return
-    node.textContent = ''
-    const modes = [
-      ['all', text.filterAll],
-      ['rated', text.filterRated],
-      ['saved', text.filterSaved],
-    ]
-    for (const [mode, label] of modes) {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'filter-chip-btn' + (filterMode === mode ? ' is-active' : '')
-      btn.textContent = label
-      btn.addEventListener('click', () => {
+    const legend = $('map-legend')
+    if (!legend) return
+    const labels = {
+      all: text.filterAll,
+      rated: text.filterRated,
+      want: text.filterWant,
+      fav: text.filterFav,
+    }
+    for (const btn of legend.querySelectorAll('[data-filter]')) {
+      const mode = btn.dataset.filter
+      btn.textContent = labels[mode]
+      btn.classList.toggle('is-active', filterMode === mode)
+      btn.setAttribute('aria-pressed', String(filterMode === mode))
+      btn.onclick = () => {
         filterMode = mode
-        $('filter-menu').open = false
         haptic('selection')
         renderFilterChips()
         applyFilter()
-      })
-      node.append(btn)
+      }
     }
-    $('filter-menu-trigger').textContent = (modes.find(([mode]) => mode === filterMode) || modes[0])[1]
-    $('filter-chips').hidden = false
+    legend.hidden = false
   }
-
-  document.addEventListener('click', event => {
-    const menu = $('filter-menu')
-    if (menu?.open && !menu.contains(event.target)) menu.open = false
-  })
 
   function nextFrame(fn) {
     return typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 0)
@@ -2535,7 +2530,8 @@
       searchWrap.hidden = true
       $('list').hidden = true
       filter.hidden = true
-       $('filter-chips').hidden = true
+      $('filter-chips').hidden = true
+      $('map-legend').hidden = true
       syncControlsRow()
       if (typeof data.city === 'string' && data.city) {
         syncMapCity(data.city)

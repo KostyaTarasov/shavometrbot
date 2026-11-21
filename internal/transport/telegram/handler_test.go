@@ -3767,9 +3767,8 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
 		savedButton := menu.Keyboard[2][0]
-		if savedButton.WebApp == nil || !strings.Contains(savedButton.WebApp.URL, "city=1") ||
-			!strings.Contains(savedButton.WebApp.URL, "filter=rated") {
-			t.Fatalf("кнопка сохранённого должна сразу открывать панель у клиента useWidget=%v: %+v", useWidget, savedButton)
+		if savedButton.WebApp != nil {
+			t.Fatalf("кнопка сохранённого не должна дублировать фильтр в панели у клиента useWidget=%v: %+v", useWidget, savedButton)
 		}
 	}
 }
@@ -3888,9 +3887,8 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
 		}
 		saved := menu.Keyboard[2][0]
-		if saved.WebApp == nil || !strings.Contains(saved.WebApp.URL, "filter=rated") ||
-			!strings.Contains(saved.WebApp.URL, "city=1") {
-			t.Fatalf("Сохранённые должны открывать панель у клиента useWidget=%v: %+v", useWidget, saved)
+		if saved.WebApp != nil {
+			t.Fatalf("Сохранённые не должны дублировать фильтр в панели у клиента useWidget=%v: %+v", useWidget, saved)
 		}
 	}
 }

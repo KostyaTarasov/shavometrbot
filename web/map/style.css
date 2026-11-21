@@ -827,27 +827,6 @@ button.row-rated { border-left: 3px solid var(--danger); }
 .action-pin-yandex { color: var(--pin-yandex); }
 
 #list { margin-top: 0.9rem; }
-.sort-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 2.375rem;
-  padding: 0.35rem 0.72rem;
-  font: inherit;
-  font-size: 0.84rem;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  box-shadow: 0 1px 2px #251c200d;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease-out;
-}
-.sort-btn:hover { border-color: color-mix(in srgb, var(--border) 60%, var(--text)); }
-.sort-btn:active { transform: scale(0.97); background: var(--background); }
-.sort-icon { width: 0.95rem; height: 0.95rem; color: var(--muted); flex-shrink: 0; }
 #pinned-list, .unpinned-list {
   margin-top: 0;
   background: var(--surface);
@@ -936,29 +915,54 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .filter-chips { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
-.filter-menu { position: relative; flex: 0 0 auto; }
-.filter-menu > summary { list-style: none; cursor: pointer; }
-.filter-menu > summary::-webkit-details-marker { display: none; }
-.filter-menu > summary::after { content: '▾'; font-size: 0.7em; }
-.filter-menu-options {
+.map-legend {
   position: absolute;
-  top: calc(100% + 0.3rem);
-  left: 0;
-  z-index: 2;
+  top: 0.5rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  z-index: 1;
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
   padding: 0.3rem;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  box-shadow: 0 2px 8px #251c2026;
+  backdrop-filter: blur(6px);
+}
+.legend-filters { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.legend-filter, .legend-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.5rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  box-shadow: 0 6px 18px #251c2033;
+  border-radius: 0.55rem;
+  cursor: pointer;
+  transition: transform 100ms ease-out, background-color 140ms ease;
 }
-.filter-menu-options .filter-chip-btn { width: 100%; }
+.legend-filter:active, .legend-sort:active { transform: scale(0.97); }
+.legend-filter::before { content: ''; width: 0.6rem; height: 0.6rem; flex-shrink: 0; border-radius: 50%; background: var(--border); }
+.legend-filter[data-filter="rated"]::before { background: var(--star-gold); }
+.legend-filter[data-filter="want"]::before { background: var(--location); }
+.legend-filter[data-filter="fav"]::before { background: var(--star-gold); }
+.legend-filter.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
+.legend-sort { color: var(--muted); }
+.legend-sort .sort-icon { width: 1rem; height: 1rem; flex-shrink: 0; }
 #filter[hidden] { display: inline-flex; visibility: hidden; }
-.filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset, .discover-rank-actions .chip-action {
-  width: 8rem;
+.legend-filter, .discover-entry, #filter, #retry-location, #search-reset, .discover-rank-actions .chip-action {
+  width: auto;
+  min-height: 2.5rem;
   min-height: 2.5rem;
   padding: 0.35rem 0.3rem;
   font-size: 0.8rem;
@@ -973,9 +977,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.filter-chip-btn, .sort-btn, .discover-entry, #filter, #retry-location, #search-reset { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
-.sort-icon { width: 1.15rem; height: 1.15rem; }
-.filter-chip-btn.is-active, #filter[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
+.legend-filter, .discover-entry, #filter, #retry-location, #search-reset { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
+#filter[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 
 .discover-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .discover-head h1 { font-size: 1.15rem; line-height: 1.25; letter-spacing: -0.015em; }
