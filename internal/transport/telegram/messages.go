@@ -142,7 +142,6 @@ type texts struct {
 	cmdHelpDesc            string
 	searchPlaceholder      string
 	phPlaceWhere           string
-	phPlaceName            string
 	phDishName             string
 	phDishPrice            string
 	phDishPriceUpdate      string
@@ -397,7 +396,6 @@ var locales = map[domain.Lang]texts{
 		cmdHelpDesc:        "Справка и команды",
 		searchPlaceholder:  "Название шаурмичной…",
 		phPlaceWhere:       "Например: Тбилиси, Руставели 1",
-		phPlaceName:        "Например: Шаурма №1",
 		phDishName:         "Например: Шаурма классическая",
 		phDishPrice:        "Например: 12.50 или -",
 		phDishPriceUpdate:  "Например: 12.50",
@@ -670,7 +668,6 @@ var locales = map[domain.Lang]texts{
 		cmdHelpDesc:        "Help and commands",
 		searchPlaceholder:  "Shawarma spot or dish…",
 		phPlaceWhere:       "e.g. Tbilisi, Rustaveli 1",
-		phPlaceName:        "e.g. Shawarma #1",
 		phDishName:         "e.g. Classic shawarma",
 		phDishPrice:        "e.g. 12.50 or -",
 		phDishPriceUpdate:  "e.g. 12.50",
@@ -943,7 +940,6 @@ var locales = map[domain.Lang]texts{
 		cmdHelpDesc:        "დახმარება და ბრძანებები",
 		searchPlaceholder:  "საშაურმის სახელი…",
 		phPlaceWhere:       "მაგ.: თბილისი, რუსთაველის 1",
-		phPlaceName:        "მაგ.: შაურმა №1",
 		phDishName:         "მაგ.: კლასიკური შაურმა",
 		phDishPrice:        "მაგ.: 12.50 ან -",
 		phDishPriceUpdate:  "მაგ.: 12.50",

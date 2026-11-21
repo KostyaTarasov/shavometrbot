@@ -1313,7 +1313,7 @@ func (h *Handler) askPlaceName(ctx context.Context, b *bot.Bot, userID int64, la
 	if d.Address != "" {
 		where += ", " + d.Address
 	}
-	h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askPlaceNameText, html.EscapeString(where)), markup: stepKeyboard(lang, t.phPlaceName)})
+	h.send(ctx, b, userID, view{text: fmt.Sprintf(t.askPlaceNameText, html.EscapeString(where)), markup: h.userMainMenu(ctx, userID, lang)})
 }
 
 func (h *Handler) savePlace(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang, d domain.Dialog, name string) {

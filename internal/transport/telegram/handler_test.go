@@ -932,8 +932,8 @@ func TestPlaceAddressAndMap(t *testing.T) {
 	})
 	calls := fb.listCalls()
 	markupRaw, _ := json.Marshal(calls[0].body["reply_markup"])
-	if !strings.Contains(string(markupRaw), tr(domain.LangRU).phPlaceName) {
-		t.Fatalf("нет input_field_placeholder в клавиатуре шага: %s", string(markupRaw))
+	if !strings.Contains(string(markupRaw), tr(domain.LangRU).btnAdd) || strings.Contains(string(markupRaw), tr(domain.LangRU).btnCancel) {
+		t.Fatalf("при вводе названия должно быть главное меню без «Отмены»: %s", string(markupRaw))
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -989,12 +989,34 @@ func TestHandlerDuplicateCheckWhenAddingPlace(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{
 		lang:   domain.LangRU,
-		dialog: domain.Dialog{Step: domain.StepPlaceName, City: domain.City{ID: 1, Name: "Тбилиси"}},
+		dialog: domain.Dialog{Step: domain.StepPlaceWhere, City: domain.City{ID: 1, Name: "Тбилиси"}},
 	}
 	cat := &stubCatalog{
 		places: []domain.Place{{ID: 1, CityID: 1, CityName: "Тбилиси", Name: "Шаурма у Гиви", Distance: 60}},
 	}
 	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From: &models.User{ID: 10},
+			Text: "Руставели, 1",
+		},
+	})
+	var nameStepFound bool
+	for _, c := range fb.listCalls() {
+		if c.method != "sendMessage" || !strings.Contains(fmt.Sprint(c.body["text"]), "Как называется заведение?") {
+			continue
+		}
+		nameStepFound = true
+		markup := fmt.Sprint(c.body["reply_markup"])
+		if !strings.Contains(markup, tr(domain.LangRU).btnAdd) || strings.Contains(markup, tr(domain.LangRU).btnCancel) {
+			t.Fatalf("при вводе названия должно быть главное меню без «Отмены»: %s", markup)
+		}
+	}
+	if !nameStepFound {
+		t.Fatal("нет сообщения с запросом названия")
+	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		Message: &models.Message{
@@ -1006,12 +1028,18 @@ func TestHandlerDuplicateCheckWhenAddingPlace(t *testing.T) {
 	if users.dialog.Step != domain.StepConfirmPlace || users.dialog.PlaceName != "Шаурма" || len(cat.places) != 1 {
 		t.Fatalf("ожидался шаг подтверждения дубля без сохранения: dialog=%+v places=%d", users.dialog, len(cat.places))
 	}
+	beforePublish := len(fb.listCalls())
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
 		CallbackQuery: &models.CallbackQuery{ID: "q_new", From: models.User{ID: 10}, Data: "apf:" + users.dialog.DraftID},
 	})
 	if len(cat.places) != 2 || cat.places[1].Name != "Шаурма" || users.dialog.Step != domain.StepNone {
 		t.Fatalf("ожидалось создание нового заведения после подтверждения: places=%+v step=%q", cat.places, users.dialog.Step)
+	}
+	for _, c := range fb.listCalls()[beforePublish:] {
+		if strings.Contains(fmt.Sprint(c.body["reply_markup"]), `"keyboard"`) {
+			t.Fatalf("после публикации клавиатура шага не должна перекрывать главное меню: %+v", c)
+		}
 	}
 }
 
