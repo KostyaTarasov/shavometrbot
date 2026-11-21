@@ -660,7 +660,7 @@
     star.setAttribute('aria-hidden', 'true')
     star.textContent = '★'
     const scoreText = document.createElement('span')
-    scoreText.textContent = rating(place) ? scoreFmt.format(place.score / 10) : '—'
+    scoreText.textContent = rating(place) ? scoreFmt.format(place.score / 10) : ' '
     rateWrap.append(star, scoreText)
     rangeNode.append(rateWrap)
     const match = matchOf(place)
@@ -668,13 +668,13 @@
     matchEl.className = 'list-dist list-col list-match'
     matchEl.textContent = (match.likes || match.dislikes)
       ? '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
-      : '—'
+      : ' '
     rangeNode.append(matchEl)
     const distEl = document.createElement('span')
     distEl.className = 'list-dist list-col list-distance'
     distEl.textContent = (pinned && Number.isFinite(place.distance_m))
       ? formatDistance(place.distance_m)
-      : '—'
+      : ' '
     rangeNode.append(distEl)
     const chevron = document.createElement('span')
     chevron.className = 'list-chevron'
