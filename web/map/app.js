@@ -74,7 +74,7 @@
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй еще раз.',
       discoverSaveError: 'Не удалось сохранить выбор.',
       discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои', rankAll: 'Всех',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои', rankAll: 'Всех', rankFilterAria: 'Фильтр рейтинга', rankCityAria: 'Город',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -131,7 +131,7 @@
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
       discoverUnavailable: 'Could not load the deck. Try again.',
       discoverSaveError: 'Could not save your choice.',
-      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'Mine', rankAll: 'Everyone',
+      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'Mine', rankAll: 'Everyone', rankFilterAria: 'Rating filter', rankCityAria: 'City',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Match',
     },
     ka: {
@@ -184,12 +184,12 @@
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
       ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', openPhoto: 'ფოტოს გახსნა', filterAll: 'ყველა', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', deletePlaceShort: 'წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
-      discoverTitle: '💌 სვაიპი', rankTitle: 'გულები და განაჩენები:',
+      discoverTitle: '💌 სვაიპი', rankTitle: 'გულები და ვერდიქტები:',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
       discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
-      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი', rankAll: 'ყველას',
+      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი', rankAll: 'ყველას', rankFilterAria: 'რეიტინგის ფილტრი', rankCityAria: 'ქალაქი',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 სვაიპი',
     },
   }[lang]
@@ -2374,6 +2374,11 @@
       map.touchZoomRotate.disableRotation()
       map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
       map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
+      const attribEl = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
+      if (attribEl) {
+        attribEl.classList.remove('maplibregl-compact-show')
+        attribEl.removeAttribute('open')
+      }
       map.on('webglcontextlost', failMap)
 
       for (const place of places) {
@@ -2849,6 +2854,8 @@
   async function loadDiscover() {
     $('discover-title').textContent = text.discoverTitle
     $('discover-rank-title').textContent = text.rankTitle
+    $('discover-rank').setAttribute('aria-label', text.rankFilterAria)
+    $('discover-city').setAttribute('aria-label', text.rankCityAria)
     $('discover-hint').textContent = text.discoverHint
     $('discover-nope').setAttribute('aria-label', text.discoverPass)
     $('discover-like').setAttribute('aria-label', text.discoverLike)
