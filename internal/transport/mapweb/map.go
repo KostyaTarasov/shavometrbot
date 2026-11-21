@@ -942,6 +942,7 @@ func handlePhotoProxy(photos photoService, catalog catalogSource) http.HandlerFu
 		}
 		data, contentType, err := photos.Bytes(ctx, fileID)
 		if err != nil {
+			slog.Error("photo proxy bytes", "event", "photo_proxy_bytes_failed", "error", err)
 			http.Error(w, "Photo temporarily unavailable", http.StatusBadGateway)
 			return
 		}
