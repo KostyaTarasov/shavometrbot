@@ -2631,11 +2631,16 @@
     applyFilter()
     searchWrap.hidden = Boolean(singlePlaceID)
     syncControlsRow()
-    const discoverEntry = $('discover-entry')
-    if (discoverEntry && !singlePlaceID) {
-      discoverEntry.textContent = text.discoverEntry
-      discoverEntry.hidden = false
-      discoverEntry.onclick = openDiscover
+    const sortByDistance = $('sort-by-distance')
+    if (sortByDistance && !singlePlaceID && sortModes.includes('distance')) {
+      sortByDistance.textContent = text.sortDistance
+      sortByDistance.hidden = false
+      sortByDistance.onclick = () => {
+        sortIndex = sortModes.indexOf('distance')
+        sortList()
+      }
+    } else if (sortByDistance) {
+      sortByDistance.hidden = true
     }
     viewMode = 'overview'
     chosen = null
