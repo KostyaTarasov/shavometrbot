@@ -2637,8 +2637,8 @@ func TestHandlerProfileMenuButton(t *testing.T) {
 		if markup := fmt.Sprint(profCall.body["reply_markup"]); strings.Contains(markup, trL.btnMap) || !strings.Contains(markup, trL.btnBackMain) {
 			t.Fatalf("%s: кнопка меню не открыла нижнюю панель профиля: %+v", lang, profCall)
 		}
-		if call := press(trL.btnSaved); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") {
-			t.Fatalf("%s: кнопка сохранённого не показала оценки и метки: %+v", lang, call)
+		if call := press("/saved"); !strings.Contains(fmt.Sprint(call.body["text"]), "Шаурма №1") {
+			t.Fatalf("%s: команда сохранённого не показала оценки и метки: %+v", lang, call)
 		}
 		toggleCall := press(trL.btnPublicNameOff)
 		if !strings.Contains(fmt.Sprint(toggleCall.body["text"]), trL.toastPubNameOn) || !strings.Contains(fmt.Sprint(toggleCall.body["reply_markup"]), trL.btnPublicNameOn) {
@@ -3371,7 +3371,6 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		!strings.Contains(oldMarkup, "mode=nearby") ||
 		strings.Contains(oldMarkup, `"request_location":true`) ||
 		!strings.Contains(oldMarkup, ruMsg.btnAdd) ||
-		!strings.Contains(oldMarkup, ruMsg.btnSaved) ||
 		!strings.Contains(oldMarkup, ruMsg.btnProfile) {
 		t.Fatalf("клиент без виджетов должен получить кнопку рядом в меню: %+v", oldCalls)
 	}
@@ -3717,12 +3716,12 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 			Message: &models.Message{
 				Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
 				From: &models.User{ID: 10},
-				Text: tr(domain.LangRU).btnSaved,
+				Text: "/saved",
 			},
 		})
 		calls := fb.listCalls()[before:]
 		if len(calls) == 0 {
-			t.Fatalf("ожидался ответ на кнопку сохранённого: %+v", calls)
+			t.Fatalf("ожидался ответ на команду сохранённого: %+v", calls)
 		}
 		return calls[len(calls)-1]
 	}
@@ -3761,14 +3760,14 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 		t.Fatalf("без выбранного города нужно предложить выбрать его: %+v", call)
 	}
 
-	cat.preferred = 1
-	for _, useWidget := range []bool{false, true} {
-		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
-			WithMapURL("https://map.example.test/")
-		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		savedButton := menu.Keyboard[2][0]
-		if savedButton.WebApp != nil {
-			t.Fatalf("кнопка сохранённого не должна дублировать фильтр в панели у клиента useWidget=%v: %+v", useWidget, savedButton)
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		menu := mainMenuFor(lang)
+		for _, row := range menu.Keyboard {
+			for _, btn := range row {
+				if isSavedButton(btn.Text) {
+					t.Fatalf("%s: кнопка сохранённого не должна оставаться в главном меню: %+v", lang, menu.Keyboard)
+				}
+			}
 		}
 	}
 }

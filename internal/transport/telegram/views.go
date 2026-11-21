@@ -146,7 +146,7 @@ func mainMenuFor(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	rows := [][]models.KeyboardButton{
 		{{Text: t.btnNearby, RequestLocation: true}},
 		{{Text: t.btnAdd}, {Text: t.btnRandomPlace}},
-		{{Text: t.btnSaved}, {Text: t.btnProfile}},
+		{{Text: t.btnProfile}},
 	}
 	return &models.ReplyKeyboardMarkup{
 		Keyboard:              rows,
