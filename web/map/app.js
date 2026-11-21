@@ -2177,8 +2177,19 @@
         applyFilter()
       }
     }
-    legend.hidden = false
+    $('legend-wrap').hidden = false
   }
+
+  $('legend-open').addEventListener('click', () => {
+    $('legend-wrap').hidden = false
+    $('legend-open').hidden = true
+    $('legend-toggle').setAttribute('aria-expanded', 'true')
+  })
+  $('legend-toggle').addEventListener('click', () => {
+    $('legend-wrap').hidden = true
+    $('legend-open').hidden = false
+    $('legend-toggle').setAttribute('aria-expanded', 'false')
+  })
 
   function nextFrame(fn) {
     return typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 0)
@@ -2531,7 +2542,8 @@
       $('list').hidden = true
       filter.hidden = true
       $('filter-chips').hidden = true
-      $('map-legend').hidden = true
+      $('legend-wrap').hidden = true
+      $('legend-open').hidden = true
       syncControlsRow()
       if (typeof data.city === 'string' && data.city) {
         syncMapCity(data.city)
