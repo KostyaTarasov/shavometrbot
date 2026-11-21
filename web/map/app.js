@@ -748,6 +748,24 @@
     return icon
   }
 
+  function pencilIcon(size = 14) {
+    const icon = svgEl('svg', {
+      width: size,
+      height: size,
+      viewBox: '0 0 16 16',
+      'aria-hidden': 'true',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 1.5,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    })
+    icon.append(svgEl('path', {
+      d: 'M11.5 2.5l2 2L6 12l-2.5.5L4 10l7.5-7.5ZM9.5 4.5l2 2',
+    }))
+    return icon
+  }
+
   async function apiRequest(path, { method = 'GET', search = null, body = null } = {}) {
     const endpoint = new URL(path, location.href)
     if (search) endpoint.search = new URLSearchParams(search)
@@ -1244,7 +1262,7 @@
     }
   }
 
-  function renderReviewsBlock({ container, reviews, canRate, hasScore, onSubmit, onDelete, photoTarget = null, onPhoto }) {
+  function renderReviewsBlock({ container, reviews, canRate, hasScore, onSubmit, onDelete, photoTarget = null, onPhoto, canEditPlace = false, onEditPlace = null }) {
     container.textContent = ''
     const head = document.createElement('div')
     head.className = 'subpanel-head'
@@ -1306,6 +1324,7 @@
       return { form, area }
     }
 
+    let placeEditShown = false
     if (list.length) {
       const ul = document.createElement('ul')
       ul.className = 'reviews-list'
@@ -1339,6 +1358,17 @@
               area.focus()
             })
             right.append(editBtn)
+          }
+          if (canEditPlace && onEditPlace && !placeEditShown) {
+            placeEditShown = true
+            const placeEditBtn = document.createElement('button')
+            placeEditBtn.type = 'button'
+            placeEditBtn.className = 'btn-edit-inline btn-delete-inline btn-place-edit-inline'
+            placeEditBtn.title = text.editPlace
+            placeEditBtn.setAttribute('aria-label', text.editPlace)
+            placeEditBtn.append(pencilIcon(14))
+            placeEditBtn.addEventListener('click', onEditPlace)
+            right.append(placeEditBtn)
           }
           if (rv.mine && rv.text && canRate && onDelete) {
             const delBtn = document.createElement('button')
@@ -1391,6 +1421,16 @@
       empty.className = 'muted-note'
       empty.textContent = text.reviewsEmpty
       container.append(empty)
+    }
+    if (!placeEditShown && canEditPlace && onEditPlace) {
+      const placeEditBtn = document.createElement('button')
+      placeEditBtn.type = 'button'
+      placeEditBtn.className = 'btn-edit-inline btn-delete-inline btn-place-edit-inline'
+      placeEditBtn.title = text.editPlace
+      placeEditBtn.setAttribute('aria-label', text.editPlace)
+      placeEditBtn.append(pencilIcon(14))
+      placeEditBtn.addEventListener('click', onEditPlace)
+      head.append(placeEditBtn)
     }
 
     if (!canRate) return
@@ -1864,9 +1904,13 @@
     $('google-link').href = googleHref
     $('yandex-link').href = yandexHref
 
+    const canEdit = Boolean(chosenDetail?.can_edit)
+    let togglePlaceEdit = () => {}
     renderReviewsBlock({
       container: $('place-reviews-slot'),
       reviews: chosenDetail?.reviews || [],
+      canEditPlace: canEdit,
+      onEditPlace: () => togglePlaceEdit(),
       canRate,
       hasScore: (place.my_score || 0) > 0,
       photoTarget: { placeId: place.id },
@@ -1894,14 +1938,9 @@
 
     const editActions = $('place-edit-actions')
     editActions.textContent = ''
-    const canEdit = Boolean(chosenDetail?.can_edit)
     const canDelete = Boolean(chosenDetail?.can_delete)
-    editActions.hidden = !(canEdit || canDelete)
+    editActions.hidden = true
     if (canEdit) {
-      const editBtn = document.createElement('button')
-      editBtn.type = 'button'
-      editBtn.className = 'chip-action'
-      editBtn.textContent = text.editPlace
       const form = document.createElement('form')
       form.className = 'inline-form'
       form.hidden = true
@@ -1964,7 +2003,10 @@
       feedback.className = 'form-feedback'
       feedback.setAttribute('role', 'status')
       form.append(nameInput, addrInput, latInput, lonInput, actions, feedback)
-      editBtn.addEventListener('click', () => { form.hidden = !form.hidden })
+      togglePlaceEdit = () => {
+        form.hidden = !form.hidden
+        if (!form.hidden) form.scrollIntoView({ block: 'nearest' })
+      }
       cancelBtn.addEventListener('click', () => { form.hidden = true })
       form.addEventListener('submit', async event => {
         event.preventDefault()
@@ -1993,7 +2035,7 @@
           submitBtn.disabled = false
         }
       })
-      editActions.append(editBtn, form)
+      editActions.append(form)
     }
 
     renderDishes()
