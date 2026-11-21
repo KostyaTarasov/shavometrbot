@@ -653,29 +653,29 @@
 
   function renderRange(rangeNode, place, pinned) {
     rangeNode.textContent = ''
-    if (rating(place)) {
-      const rateWrap = document.createElement('span')
-      rateWrap.className = 'list-rating list-col'
-      const star = document.createElement('span')
-      star.className = 'list-star'
-      star.setAttribute('aria-hidden', 'true')
-      star.textContent = '★'
-      rateWrap.append(star, scoreFmt.format(place.score / 10))
-      rangeNode.append(rateWrap)
-    }
+    const rateWrap = document.createElement('span')
+    rateWrap.className = 'list-rating list-col'
+    const star = document.createElement('span')
+    star.className = 'list-star'
+    star.setAttribute('aria-hidden', 'true')
+    star.textContent = '★'
+    const scoreText = document.createElement('span')
+    scoreText.textContent = rating(place) ? scoreFmt.format(place.score / 10) : '—'
+    rateWrap.append(star, scoreText)
+    rangeNode.append(rateWrap)
     const match = matchOf(place)
-    if (match.likes || match.dislikes) {
-      const matchEl = document.createElement('span')
-      matchEl.className = 'list-dist list-col list-match'
-      matchEl.textContent = '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
-      rangeNode.append(matchEl)
-    }
-    if (pinned && Number.isFinite(place.distance_m)) {
-      const distEl = document.createElement('span')
-      distEl.className = 'list-dist list-col list-distance'
-      distEl.textContent = formatDistance(place.distance_m)
-      rangeNode.append(distEl)
-    }
+    const matchEl = document.createElement('span')
+    matchEl.className = 'list-dist list-col list-match'
+    matchEl.textContent = (match.likes || match.dislikes)
+      ? '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
+      : '—'
+    rangeNode.append(matchEl)
+    const distEl = document.createElement('span')
+    distEl.className = 'list-dist list-col list-distance'
+    distEl.textContent = (pinned && Number.isFinite(place.distance_m))
+      ? formatDistance(place.distance_m)
+      : '—'
+    rangeNode.append(distEl)
     const chevron = document.createElement('span')
     chevron.className = 'list-chevron'
     chevron.setAttribute('aria-hidden', 'true')
