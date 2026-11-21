@@ -246,7 +246,7 @@
   const searchEmpty = $('search-empty')
   const searchReset = $('search-reset')
   const filter = $('filter')
-  const sortButton = $('sort')
+  const sortButton = $('sort-by-distance')
   const placeRefs = new Map()
   const searchIndex = new Map()
   const launchInitData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''
@@ -2483,6 +2483,9 @@
       sortModes = ['matches', 'distance', 'reviews']
       sortIndex = Math.max(0, sortModes.indexOf(currentMode))
     }
+    const sortByDistance = $('sort-by-distance')
+    if (sortByDistance) sortByDistance.hidden = Boolean(singlePlaceID) || sortModes.length < 2
+    sortList()
     if (updatedDistance && chosen && viewMode === 'place' && hasCoordinates(chosen)) renderSelectedCard()
   }
 
@@ -2686,15 +2689,8 @@
     searchWrap.hidden = Boolean(singlePlaceID)
     syncControlsRow()
     const sortByDistance = $('sort-by-distance')
-    if (sortByDistance && !singlePlaceID && sortModes.includes('distance')) {
-      sortByDistance.textContent = text.sortDistance
-      sortByDistance.hidden = false
-      sortByDistance.onclick = () => {
-        sortIndex = sortModes.indexOf('distance')
-        sortList()
-      }
-    } else if (sortByDistance) {
-      sortByDistance.hidden = true
+    if (sortByDistance) {
+      sortByDistance.hidden = Boolean(singlePlaceID) || sortModes.length < 2
     }
     viewMode = 'overview'
     chosen = null

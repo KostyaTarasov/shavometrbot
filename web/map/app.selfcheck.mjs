@@ -87,8 +87,6 @@ assert.ok(legend, 'map legend not found')
 for (const mode of ['all', 'rated', 'want', 'fav']) {
   assert.match(legend, new RegExp(`data-filter="${mode}"`))
 }
-assert.match(legend, /id="sort" class="legend-sort"/)
-assert.match(legend, /id="sort-label"/)
 const filterRow = markup.match(/<div id="filter-chips" class="filter-chips" hidden>([\s\S]*?)\n        <\/div>/)?.[1]
 assert.ok(filterRow, 'filter row not found')
 assert.match(filterRow, /id="filter" class="chip filter-chip"/)
@@ -96,6 +94,7 @@ assert.doesNotMatch(filterRow, /id="sort"|discover-entry/)
 const controlsRow = markup.match(/<div id="controls-row" class="controls-row" hidden>([\s\S]*?)\n        <\/div>/)?.[1]
 assert.ok(controlsRow, 'controls row not found')
 assert.match(controlsRow, /id="sort-by-distance" class="chip-action"/)
+assert.match(controlsRow, /id="sort-by-distance"[\s\S]*?id="sort-label"/)
 assert.doesNotMatch(controlsRow, /discover-entry/)
 assert.doesNotMatch(controlsRow, /id="filter" class="chip filter-chip"/)
 assert.doesNotMatch(markup, /discover-restart|top-actions/)
