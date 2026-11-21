@@ -74,7 +74,7 @@
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй еще раз.',
       discoverSaveError: 'Не удалось сохранить выбор.',
       discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои лайки', rankAll: 'Все',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои', rankAll: 'Всех',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -131,7 +131,7 @@
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
       discoverUnavailable: 'Could not load the deck. Try again.',
       discoverSaveError: 'Could not save your choice.',
-      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'My likes', rankAll: 'All',
+      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'Mine', rankAll: 'Everyone',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Match',
     },
     ka: {
@@ -189,7 +189,7 @@
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
       discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
-      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი ლაიქები', rankAll: 'ყველა',
+      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი', rankAll: 'ყველას',
       discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 სვაიპი',
     },
   }[lang]

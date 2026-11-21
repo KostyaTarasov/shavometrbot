@@ -124,7 +124,7 @@ test('личный рейтинг по лайкам открывается ср�
   const rank = getElement('discover-rank')
   assert.equal(rank.value, 'personal')
   assert.equal(rank.children.length, 2)
-  assert.deepEqual(rank.children.map(o => o.textContent), ['Мои лайки', 'Все'])
+  assert.deepEqual(rank.children.map(o => o.textContent), ['Мои', 'Всех'])
   const panel = getElement('discover-personal-panel')
   assert.notEqual(panel.textContent, 'Не удалось загрузить подборку. Попробуй еще раз.')
   const row = panel.children[0].children[0]
