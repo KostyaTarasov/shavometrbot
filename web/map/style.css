@@ -977,7 +977,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   cursor: pointer;
   transition: transform 100ms ease-out, background-color 140ms ease;
 }
-.legend-filter[data-filter="rated"], .legend-filter[data-filter="want"], .legend-filter[data-filter="fav"] { min-width: 7rem; }
+.legend-filter[data-filter="rated"], .legend-filter[data-filter="want"], .legend-filter[data-filter="fav"] { min-width: 6.5rem; }
 .legend-filter:active, .legend-sort:active { transform: scale(0.97); }
 .legend-filter::before { content: ''; width: 0.5rem; height: 0.5rem; flex-shrink: 0; border-radius: 50%; background: var(--border); box-shadow: 0 0 0 1px #251c2033; }
 .legend-filter[data-filter="rated"]::before { background: var(--danger); }
