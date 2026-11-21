@@ -71,6 +71,10 @@ assert.match(rankRow, /id="discover-city" class="chip-action"/)
 assert.equal((rankRow.match(/class="select-wrap"/g) || []).length, 2)
 assert.doesNotMatch(rankRow, /select-label|discover-rank-label|discover-city-label/)
 assert.match(markup, /id="discover-rank-title" class="discover-rank-title"/)
+for (const id of ['google-link', 'yandex-link']) {
+  assert.ok(markup.includes(`id="${id}"`), id)
+  assert.ok(source.includes(`'${id}'`), id)
+}
 assert.doesNotMatch(markup, /legend-wrap|legend-open|legend-toggle/)
 const legend = markup.match(/<div id="map-legend" class="map-legend" hidden>([\s\S]*?)\n            <\/div>/)?.[1]
 assert.ok(legend, 'map legend not found')

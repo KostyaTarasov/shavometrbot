@@ -2106,7 +2106,7 @@
     }
   })
 
-  for (const id of ['google-link', 'yandex-link', 'osm-license']) {
+  for (const id of ['google-link', 'yandex-link']) {
     $(id).addEventListener('click', event => {
       const app = telegram()
       if (!$(id).href || !app?.initData || typeof app.openLink !== 'function') return
