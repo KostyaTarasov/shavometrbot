@@ -963,8 +963,28 @@ ul { margin: 0; padding: 0; list-style: none; }
   gap: 0.5rem;
   max-width: calc(100% - 1rem);
 }
-.legend-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; }
-.legend-title { font-size: 0.7rem; font-weight: 650; color: var(--muted); padding-left: 0.2rem; }
+.legend-filters {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, var(--muted));
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: 0 1px 3px #251c2026;
+  overflow: hidden;
+}
+.legend-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 750;
+  color: var(--muted);
+  padding: 0.2rem 0.45rem;
+  border-bottom: 1px solid var(--border);
+}
+.legend-funnel { width: 0.75rem; height: 0.75rem; flex-shrink: 0; }
 .legend-filter, .legend-sort {
   display: inline-flex;
   align-items: center;
@@ -984,24 +1004,49 @@ ul { margin: 0; padding: 0; list-style: none; }
   cursor: pointer;
   transition: transform 100ms ease-out, background-color 140ms ease;
 }
+.legend-filter {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 1px solid var(--border);
+  padding-inline: 0.45rem;
+}
 .legend-filter[data-filter="rated"], .legend-filter[data-filter="want"], .legend-filter[data-filter="fav"] { min-width: 6.5rem; }
 .legend-filter:active, .legend-sort:active { transform: scale(0.97); }
-.legend-filter::before { content: ''; width: 0.5rem; height: 0.5rem; flex-shrink: 0; border-radius: 50%; background: var(--border); box-shadow: 0 0 0 1px #251c2033; }
-.legend-filter[data-filter="rated"]::before { background: color-mix(in srgb, var(--star-gold) 70%, var(--surface)); }
-.legend-filter[data-filter="want"]::before { background: var(--location); }
-.legend-filter[data-filter="fav"]::before { background: var(--fav); }
+.legend-filter::before {
+  content: '';
+  width: 0.62rem;
+  height: 0.62rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: transparent;
+  border: 1.5px solid var(--border);
+  box-shadow: none;
+}
+.legend-filter[data-filter="rated"]::before { border-color: color-mix(in srgb, var(--star-gold) 70%, var(--surface)); }
+.legend-filter[data-filter="want"]::before { border-color: var(--location); }
+.legend-filter[data-filter="fav"]::before { border-color: var(--fav); }
 .legend-filter.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 .legend-filter[data-filter="all"].is-active {
   background: color-mix(in srgb, var(--muted) 28%, var(--surface));
   color: var(--text);
-  border-color: var(--muted);
   font-weight: 750;
 }
-.legend-filter[data-filter="all"].is-active::before { color: var(--text); }
-.legend-filter[data-filter="fav"].is-active { background: var(--fav); color: #fff; border-color: transparent; }
-.legend-filter[data-filter="want"].is-active { background: var(--location); color: #fff; border-color: transparent; }
-.legend-filter.is-active::before { content: '✓'; width: 0.5rem; height: 0.5rem; background: transparent; box-shadow: none; color: var(--accent-text); font-size: 0.7rem; line-height: 0.5rem; text-align: center; }
-.legend-filter[data-filter="fav"].is-active::before, .legend-filter[data-filter="want"].is-active::before { color: #fff; }
+.legend-filter[data-filter="fav"].is-active { background: var(--fav); color: #fff; }
+.legend-filter[data-filter="want"].is-active { background: var(--location); color: #fff; }
+.legend-filter.is-active::before {
+  content: '✓';
+  color: #fff;
+  font-size: 0.52rem;
+  line-height: 0.62rem;
+  text-align: center;
+  background: var(--accent);
+  border-color: #76440f;
+}
+.legend-filter[data-filter="all"].is-active::before { background: var(--muted); border-color: var(--muted); color: var(--surface); }
+.legend-filter[data-filter="fav"].is-active::before { background: var(--fav); border-color: var(--fav); }
+.legend-filter[data-filter="want"].is-active::before { background: var(--location); border-color: var(--location); }
 .legend-sort { color: var(--text); align-self: flex-end; }
 .legend-sort .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
 #sort-by-distance { gap: 0.35rem; min-width: 8.5rem; justify-content: flex-start; }

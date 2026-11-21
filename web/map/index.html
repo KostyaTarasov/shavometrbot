@@ -45,7 +45,12 @@
             <span id="map-city" class="map-city" aria-hidden="true" hidden></span>
             <div id="map-legend" class="map-legend" hidden>
               <div class="legend-filters" role="group" aria-label="Фильтры заведений">
-                <span id="legend-title" class="legend-title"></span>
+                <div class="legend-title">
+                  <svg class="legend-funnel" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 3.5h12L9.3 8.6v4.2l-2.6 1.2V8.6z"/>
+                  </svg>
+                  <span id="legend-title-text"></span>
+                </div>
                 <button type="button" class="legend-filter" data-filter="all"></button>
                 <button type="button" class="legend-filter" data-filter="want"></button>
                 <button type="button" class="legend-filter" data-filter="rated"></button>

@@ -2239,6 +2239,7 @@
   function renderFilterChips() {
     const legend = $('map-legend')
     if (!legend) return
+    $('legend-title-text').textContent = text.legendTitle
     const labels = {
       all: text.filterAll,
       rated: text.filterRated,
