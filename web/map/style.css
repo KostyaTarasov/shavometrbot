@@ -949,7 +949,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .map-legend {
   position: absolute;
   left: 0.5rem;
-  bottom: 0.5rem;
+  bottom: 2.1rem;
   z-index: 1;
   display: flex;
   align-items: flex-start;
@@ -969,7 +969,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   white-space: nowrap;
   color: var(--text);
   background: transparent;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: 0.45rem;
   cursor: pointer;
   transition: transform 100ms ease-out, background-color 140ms ease;
@@ -980,7 +980,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .legend-filter[data-filter="want"]::before { background: var(--location); }
 .legend-filter[data-filter="fav"]::before { background: var(--star-gold); }
 .legend-filter.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
-.legend-sort { color: var(--muted); border-color: var(--border); background: var(--surface); }
+.legend-sort { color: var(--text); }
 .legend-sort .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
 #filter[hidden] { display: inline-flex; visibility: hidden; }
 .discover-entry, #filter, #retry-location, #search-reset, .discover-rank-actions .chip-action {
