@@ -78,8 +78,8 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--location); outline-offset: 2px; }
 
 .stage {
-  height: clamp(13.5rem, 38vh, 25rem);
-  height: clamp(13.5rem, 38lvh, 25rem);
+  height: clamp(16rem, 52vh, 34rem);
+  height: clamp(16rem, 52lvh, 34rem);
   overflow: hidden;
   position: relative;
   border: 1px solid var(--border);
@@ -949,12 +949,6 @@ ul { margin: 0; padding: 0; list-style: none; }
   align-items: flex-start;
   gap: 0.25rem;
   max-width: 100%;
-  padding: 0.3rem;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
-  box-shadow: 0 2px 8px #251c2026;
-  backdrop-filter: blur(6px);
 }
 .legend-filters { display: flex; flex-wrap: wrap; gap: 0.2rem; }
 .legend-filter, .legend-sort {
@@ -975,8 +969,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   transition: transform 100ms ease-out, background-color 140ms ease;
 }
 .legend-filter:active, .legend-sort:active { transform: scale(0.97); }
-.legend-filter::before { content: ''; width: 0.5rem; height: 0.5rem; flex-shrink: 0; border-radius: 50%; background: var(--border); }
-.legend-filter[data-filter="rated"]::before { background: var(--star-gold); }
+.legend-filter::before { content: ''; width: 0.5rem; height: 0.5rem; flex-shrink: 0; border-radius: 50%; background: var(--border); box-shadow: 0 0 0 1px #251c2033; }
+.legend-filter[data-filter="rated"]::before { background: var(--danger); }
 .legend-filter[data-filter="want"]::before { background: var(--location); }
 .legend-filter[data-filter="fav"]::before { background: var(--star-gold); }
 .legend-filter.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
