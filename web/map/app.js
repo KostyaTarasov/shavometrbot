@@ -68,7 +68,7 @@
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
       ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', openPhoto: 'Открыть фото', filterAll: 'Все', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', deletePlaceShort: 'Удалить', placeDeleted: '✓ Место удалено',
-      discoverTitle: '💌 Мэтч',
+      discoverTitle: '💌 Мэтч', rankTitle: 'Сердца и приговоры:',
       discoverHint: 'Подборка посещенных мест',
       discoverEmpty: 'Пока нет новых оцененных тобой мест. Оцени заведения — и они появятся здесь.',
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй еще раз.',
@@ -126,7 +126,7 @@
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
       ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', openPhoto: 'Open photo', filterAll: 'All', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', deletePlaceShort: 'Delete', placeDeleted: '✓ Place deleted',
-      discoverTitle: '💌 Match',
+      discoverTitle: '💌 Match', rankTitle: 'Hearts and verdicts:',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
       discoverUnavailable: 'Could not load the deck. Try again.',
@@ -184,7 +184,7 @@
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
       ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', openPhoto: 'ფოტოს გახსნა', filterAll: 'ყველა', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', deletePlaceShort: 'წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
-      discoverTitle: '💌 სვაიპი',
+      discoverTitle: '💌 სვაიპი', rankTitle: 'გულები და განაჩენები:',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
@@ -2850,6 +2850,7 @@
 
   async function loadDiscover() {
     $('discover-title').textContent = text.discoverTitle
+    $('discover-rank-title').textContent = text.rankTitle
     $('discover-hint').textContent = text.discoverHint
     $('discover-nope').setAttribute('aria-label', text.discoverPass)
     $('discover-like').setAttribute('aria-label', text.discoverLike)

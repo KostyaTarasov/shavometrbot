@@ -1037,6 +1037,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-nope { color: var(--muted); }
 .discover-entry { flex-shrink: 0; color: var(--accent-text); background: var(--accent); border-color: transparent; }
 .discover-counts { margin-top: 0.65rem; text-align: center; }
+.discover-rank-title { margin-top: 1rem; font-size: 1rem; }
 .discover-rank-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 .discover-rank-actions .select-wrap { position: relative; flex: 0 0 8rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .discover-rank-actions .select-wrap select {

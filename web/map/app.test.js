@@ -121,6 +121,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 test('личный рейтинг по лайкам открывается сразу', async () => {
   const { getElement, requests } = loadApp()
   await settle()
+  assert.equal(getElement('discover-rank-title').textContent, 'Сердца и приговоры:')
   const rank = getElement('discover-rank')
   assert.equal(rank.value, 'personal')
   assert.equal(rank.children.length, 2)
