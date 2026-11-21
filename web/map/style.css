@@ -946,15 +946,15 @@ ul { margin: 0; padding: 0; list-style: none; }
 .filter-chips { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
 .map-legend {
   position: absolute;
-  left: 0.5rem;
-  bottom: 0.5rem;
+  left: 0.15rem;
+  bottom: 0.25rem;
   z-index: 1;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0.5rem;
   max-width: calc(100% - 1rem);
 }
-.legend-filters { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+.legend-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
 .legend-filter, .legend-sort {
   display: inline-flex;
   align-items: center;
@@ -967,7 +967,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   font-weight: 650;
   white-space: nowrap;
   color: var(--text);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
   border: 1px solid color-mix(in srgb, var(--border) 85%, var(--muted));
   border-radius: 0.45rem;
   box-shadow: 0 1px 3px #251c2026;
@@ -981,8 +981,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .legend-filter[data-filter="want"]::before { background: var(--location); }
 .legend-filter[data-filter="fav"]::before { background: var(--star-gold); }
 .legend-filter.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
-.legend-sort { color: var(--text); }
+.legend-sort { color: var(--text); align-self: flex-end; }
 .legend-sort .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
+.attrib-collapsed .maplibregl-ctrl-attrib-inner { display: none; }
 #filter[hidden] { display: inline-flex; visibility: hidden; }
 .discover-entry, #filter, #retry-location, #search-reset, .discover-rank-actions .chip-action {
   width: auto;

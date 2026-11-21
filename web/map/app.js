@@ -2374,11 +2374,11 @@
       map.touchZoomRotate.disableRotation()
       map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
       map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
-      const attribEl = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
-      if (attribEl) {
-        attribEl.classList.remove('maplibregl-compact-show')
-        attribEl.removeAttribute('open')
-      }
+      const mapEl = map.getContainer()
+      mapEl.classList.add('attrib-collapsed')
+      mapEl.addEventListener('click', event => {
+        if (event.target.closest('.maplibregl-ctrl-attrib-button')) mapEl.classList.toggle('attrib-collapsed')
+      })
       map.on('webglcontextlost', failMap)
 
       for (const place of places) {
