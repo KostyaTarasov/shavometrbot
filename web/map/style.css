@@ -987,7 +987,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .legend-filter.is-active::before { content: '✓'; width: 0.5rem; height: 0.5rem; background: transparent; box-shadow: none; color: var(--accent-text); font-size: 0.7rem; line-height: 0.5rem; text-align: center; }
 .legend-sort { color: var(--text); align-self: flex-end; }
 .legend-sort .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
-#sort-by-distance { gap: 0.35rem; }
+#sort-by-distance { gap: 0.35rem; min-width: 8.5rem; justify-content: flex-start; }
 #sort-by-distance .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
 .attrib-collapsed .maplibregl-ctrl-attrib-inner { display: none; }
 #filter[hidden] { display: inline-flex; visibility: hidden; }
