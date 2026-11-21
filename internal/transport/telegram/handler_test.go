@@ -407,6 +407,7 @@ type stubCatalog struct {
 	unhiddenPlaces []int64
 	reportedIDs    []int64
 	photos         map[int64]string
+	reviewTexts    map[int64]string
 	reportReasons  []domain.ReportReason
 	userRatings    []domain.UserRating
 	randomPlaces   []domain.Place
@@ -441,14 +442,18 @@ func (c *stubCatalog) ReportDish(_ context.Context, _, dishID int64, reason doma
 	return domain.Dish{}, false, domain.ErrNotFound
 }
 
-func (c *stubCatalog) SavePlaceReview(_ context.Context, _, placeID int64, _, photo string) (bool, error) {
+func (c *stubCatalog) SavePlaceReview(_ context.Context, _, placeID int64, review, photo string) (bool, error) {
 	if c.photos == nil {
 		c.photos = map[int64]string{}
+	}
+	if c.reviewTexts == nil {
+		c.reviewTexts = map[int64]string{}
 	}
 	fresh := photo != "" && c.photos[placeID] != photo
 	if photo != "" {
 		c.photos[placeID] = photo
 	}
+	c.reviewTexts[placeID] = review
 	return fresh, nil
 }
 
@@ -1120,6 +1125,42 @@ func TestCreatePlaceWithWidgetTwoMessages(t *testing.T) {
 	}
 	if users.dialog.Step != domain.StepNone {
 		t.Fatalf("диалог не сброшен: %+v", users.dialog)
+	}
+}
+
+func TestHandlerAttachesChatPhotoToLastAddedPlace(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{
+		lang:   domain.LangRU,
+		dialog: domain.Dialog{Step: domain.StepConfirmPlace, City: domain.City{ID: 1, Name: "Тбилиси"}, PlaceName: "Тест", DraftID: "draft1"},
+	}
+	cat := &stubCatalog{}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "qadd", From: models.User{ID: 10}, Data: "apf:draft1"},
+	})
+	h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+		Chat:    models.Chat{ID: 10, Type: models.ChatTypePrivate},
+		From:    &models.User{ID: 10},
+		Photo:   []models.PhotoSize{{FileID: "ph_new"}},
+		Caption: "Вкусно",
+	}})
+	var hint bool
+	for _, c := range fb.listCalls() {
+		if c.body["text"] == tr(domain.LangRU).photoForPlaceText {
+			hint = true
+		}
+	}
+	if !hint {
+		t.Fatal("нет подсказки о прикреплении фото")
+	}
+
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		CallbackQuery: &models.CallbackQuery{ID: "qrate", From: models.User{ID: 10}, Data: "spc:1:5"},
+	})
+	if cat.photos[1] != "ph_new" || cat.reviewTexts[1] != "Вкусно" {
+		t.Fatalf("фото и отзыв не прикреплены к заведению: photos=%+v texts=%+v", cat.photos, cat.reviewTexts)
 	}
 }
 

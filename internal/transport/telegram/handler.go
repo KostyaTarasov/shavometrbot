@@ -129,7 +129,15 @@ type Handler struct {
 	reviewAlbums       map[int64]string
 	menuButtonsMu      sync.Mutex
 	menuButtons        map[int64]string
+	placePhotosMu      sync.Mutex
+	placePhotos        map[int64]pendingPlacePhoto
 	widgetBreaker      *widgetBreaker
+}
+
+type pendingPlacePhoto struct {
+	placeID int64
+	fileID  string
+	text    string
 }
 
 func New(users Users, catalog Catalog, logger *slog.Logger) *Handler {
@@ -142,6 +150,7 @@ func New(users Users, catalog Catalog, logger *slog.Logger) *Handler {
 		logger:        logger,
 		reviewAlbums:  make(map[int64]string),
 		menuButtons:   make(map[int64]string),
+		placePhotos:   make(map[int64]pendingPlacePhoto),
 		widgetBreaker: newWidgetBreaker(),
 	}
 }
@@ -340,6 +349,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	}
 	if command == "/start" {
 		h.logger.InfoContext(ctx, "пользователь запустил бота", "event", "bot_start", "user_id", userID)
+		h.forgetPlacePhoto(userID)
 		h.reset(ctx, userID)
 		if link, ok := user.ParseDeepLink(payload); ok {
 			h.logger.InfoContext(ctx, "открыта глубокая ссылка", "event", "deep_link_opened", "user_id", userID, "kind", string(link.Kind), "is_new", isNew)
@@ -389,6 +399,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		return
 	case command == "/cancel" || isCancelButton(text):
 		h.users.ClearNearby(userID)
+		h.forgetPlacePhoto(userID)
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.cancelledText, markup: h.userMainMenu(ctx, userID, lang)})
 		return
@@ -519,6 +530,18 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	default:
 		if msg.MediaGroupID != "" && h.isHandledReviewAlbum(userID, msg.MediaGroupID) {
 			return
+		}
+		if len(msg.Photo) > 0 && msg.MediaGroupID == "" && d.Step == domain.StepNone && !strings.HasPrefix(text, "/") {
+			if placeID := h.lastPlaceForPhoto(userID); placeID > 0 {
+				reviewText := text
+				if reviewText == "" {
+					reviewText = strings.TrimSpace(msg.Caption)
+				}
+				h.rememberPlacePhoto(userID, pendingPlacePhoto{placeID: placeID, fileID: msg.Photo[len(msg.Photo)-1].FileID, text: reviewText})
+				h.send(ctx, b, userID, view{text: t.photoForPlaceText, markup: h.userMainMenu(ctx, userID, lang)})
+				h.promptRate(ctx, b, userID, lang, true, placeID, "")
+				return
+			}
 		}
 		if text == "" || strings.HasPrefix(text, "/") {
 			h.send(ctx, b, userID, view{text: t.helpText, markup: h.userMainMenu(ctx, userID, lang)})
@@ -1370,6 +1393,7 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 		return
 	}
 	h.logger.InfoContext(ctx, "добавлено заведение", "event", "place_added", "user_id", userID, "place_id", id, "city_id", d.City.ID)
+	h.rememberPlacePhoto(userID, pendingPlacePhoto{placeID: id})
 	h.reset(ctx, userID)
 	if h.inlineCardStars(ctx, userID) {
 		h.send(ctx, b, userID, placeAddedView(lang, d.City.Name, name, h.panelPlaceURL(userID, lang, id, 0)))
@@ -1401,6 +1425,9 @@ func (h *Handler) saveScore(ctx context.Context, b *bot.Bot, q *models.CallbackQ
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", source)
 	h.recordEvent(ctx, userID, domain.EventRatingSaved, source, false)
+	if place {
+		h.flushPlacePhoto(ctx, userID, id)
+	}
 	h.reset(ctx, userID)
 	h.updateRateText(ctx, b, q, rateSavedView(lang, place, id, score), true)
 	h.notifyNewBadges(ctx, b, userID, lang, beforeBadges, badgesOK)
@@ -1831,6 +1858,9 @@ func (h *Handler) onRateCard(ctx context.Context, b *bot.Bot, q *models.Callback
 	}
 	h.logger.InfoContext(ctx, "сохранена оценка", "event", "rating_saved", "user_id", userID, "target", target, "target_id", id, "source", "button")
 	h.recordEvent(ctx, userID, domain.EventRatingSaved, "button", false)
+	if isPlace {
+		h.flushPlacePhoto(ctx, userID, id)
+	}
 	h.reset(ctx, userID)
 	updated := false
 	if m := q.Message.Message; m != nil && m.ID > 0 && m.Chat.ID == userID && m.Chat.Type == models.ChatTypePrivate && m.Widget == nil {
@@ -2472,5 +2502,44 @@ func (h *Handler) setDialog(ctx context.Context, userID int64, d domain.Dialog) 
 func (h *Handler) reset(ctx context.Context, userID int64) {
 	if err := h.users.ResetDialog(ctx, userID); err != nil {
 		h.logger.ErrorContext(ctx, "не удалось сбросить шаг диалога", "event", "dialog_reset_failed", "user_id", userID, "error_kind", ErrorKind(err))
+	}
+}
+
+func (h *Handler) rememberPlacePhoto(userID int64, p pendingPlacePhoto) {
+	h.placePhotosMu.Lock()
+	defer h.placePhotosMu.Unlock()
+	h.placePhotos[userID] = p
+}
+
+func (h *Handler) lastPlaceForPhoto(userID int64) int64 {
+	h.placePhotosMu.Lock()
+	defer h.placePhotosMu.Unlock()
+	return h.placePhotos[userID].placeID
+}
+
+func (h *Handler) takePlacePhoto(userID, placeID int64) pendingPlacePhoto {
+	h.placePhotosMu.Lock()
+	defer h.placePhotosMu.Unlock()
+	p := h.placePhotos[userID]
+	delete(h.placePhotos, userID)
+	if p.placeID != placeID {
+		return pendingPlacePhoto{}
+	}
+	return p
+}
+
+func (h *Handler) forgetPlacePhoto(userID int64) {
+	h.placePhotosMu.Lock()
+	defer h.placePhotosMu.Unlock()
+	delete(h.placePhotos, userID)
+}
+
+func (h *Handler) flushPlacePhoto(ctx context.Context, userID, placeID int64) {
+	p := h.takePlacePhoto(userID, placeID)
+	if p.fileID == "" {
+		return
+	}
+	if _, err := h.catalog.SavePlaceReview(ctx, userID, placeID, p.text, p.fileID); err != nil {
+		h.logger.WarnContext(ctx, "не удалось прикрепить фото к заведению", ErrorAttrs(err, "event", "place_photo_failed", "user_id", userID)...)
 	}
 }

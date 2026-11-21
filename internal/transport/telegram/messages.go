@@ -239,6 +239,7 @@ type texts struct {
 	askUpdateDishPriceText string
 	askRateText            string
 	askReviewText          string
+	photoForPlaceText      string
 	rateLimitText          string
 	contributionLimitText  string
 	askMergeTargetText     string
@@ -495,6 +496,7 @@ var locales = map[domain.Lang]texts{
 		askUpdateDishPriceText: "Какая сейчас цена у «%s»? Напиши число, например <i>12.50</i>",
 		askRateText:            "Оцени «%s» от 1 до 5",
 		askReviewText:          "💬 Напиши короткий отзыв (до 300 символов) или пришли фото шаурмы",
+		photoForPlaceText:      "📷 Фото прикреплено к этому заведению. Поставь оценку, чтобы сохранить его",
 		rateLimitText:          "⏳ Достигнут лимит оценок за 24 часа. Попробуй позже",
 		contributionLimitText:  "⏳ Достигнут лимит добавлений, правок и жалоб за 24 часа. Попробуй позже",
 		askMergeTargetText:     "🔀 С каким заведением объединить «%s»?\nОценки и блюда перенесутся, а дубль скроется",
@@ -767,6 +769,7 @@ var locales = map[domain.Lang]texts{
 		askUpdateDishPriceText: "What is the current price of \"%s\"? Enter a number, e.g. <i>12.50</i>",
 		askRateText:            "Rate \"%s\" from 1 to 5",
 		askReviewText:          "💬 Write a short review (up to 300 characters) or send a photo of the shawarma",
+		photoForPlaceText:      "📷 Photo attached to this place. Add a rating to save it",
 		rateLimitText:          "⏳ 24-hour rating limit reached. Please try again later",
 		contributionLimitText:  "⏳ 24-hour limit for additions, edits and reports reached. Please try again later",
 		askMergeTargetText:     "🔀 Merge \"%s\" into which place?\nRatings and dishes will be moved and the duplicate hidden",
@@ -1039,6 +1042,7 @@ var locales = map[domain.Lang]texts{
 		askUpdateDishPriceText: "რა ღირს ახლა «%s»? დაწერე რიცხვი, მაგალითად <i>12.50</i>",
 		askRateText:            "შეაფასე «%s» 1-დან 5-მდე",
 		askReviewText:          "💬 დაწერე მოკლე მიმოხილვა (300 სიმბოლომდე) ან გამოაგზავნე შაურმის ფოტო",
+		photoForPlaceText:      "📷 ფოტო მიმაგრებულია ამ ობიექტს — შეაფასე შესანახად",
 		rateLimitText:          "⏳ 24 საათის შეფასებების ლიმიტი ამოიწურა. სცადე მოგვიანებით",
 		contributionLimitText:  "⏳ 24 საათის დამატებების, ცვლილებებისა და საჩივრების ლიმიტი ამოიწურა. სცადე მოგვიანებით",
 		askMergeTargetText:     "🔀 რომელ ობიექტთან გავაერთიანოთ «%s»?\nშეფასებები და კერძები გადავა, დუბლი დაიმალება",
