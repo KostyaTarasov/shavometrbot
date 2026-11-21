@@ -653,28 +653,33 @@
 
   function renderRange(rangeNode, place, pinned) {
     rangeNode.textContent = ''
+    const rated = Boolean(rating(place))
     const rateWrap = document.createElement('span')
-    rateWrap.className = 'list-rating list-col'
-    const star = document.createElement('span')
-    star.className = 'list-star'
-    star.setAttribute('aria-hidden', 'true')
-    star.textContent = '★'
-    const scoreText = document.createElement('span')
-    scoreText.textContent = rating(place) ? scoreFmt.format(place.score / 10) : ' '
-    rateWrap.append(star, scoreText)
+    rateWrap.className = rated ? 'list-rating list-col' : 'list-rating'
+    if (rated) {
+      const star = document.createElement('span')
+      star.className = 'list-star'
+      star.setAttribute('aria-hidden', 'true')
+      star.textContent = '★'
+      const scoreText = document.createElement('span')
+      scoreText.textContent = scoreFmt.format(place.score / 10)
+      rateWrap.append(star, scoreText)
+    }
     rangeNode.append(rateWrap)
     const match = matchOf(place)
+    const hasMatch = Boolean(match.likes || match.dislikes)
     const matchEl = document.createElement('span')
-    matchEl.className = 'list-dist list-col list-match'
-    matchEl.textContent = (match.likes || match.dislikes)
-      ? '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
-      : ' '
+    matchEl.className = hasMatch ? 'list-dist list-col list-match' : 'list-dist list-match'
+    if (hasMatch) {
+      matchEl.textContent = '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
+    }
     rangeNode.append(matchEl)
+    const hasDistance = pinned && Number.isFinite(place.distance_m)
     const distEl = document.createElement('span')
-    distEl.className = 'list-dist list-col list-distance'
-    distEl.textContent = (pinned && Number.isFinite(place.distance_m))
-      ? formatDistance(place.distance_m)
-      : ' '
+    distEl.className = hasDistance ? 'list-dist list-col list-distance' : 'list-dist list-distance'
+    if (hasDistance) {
+      distEl.textContent = formatDistance(place.distance_m)
+    }
     rangeNode.append(distEl)
     const chevron = document.createElement('span')
     chevron.className = 'list-chevron'
