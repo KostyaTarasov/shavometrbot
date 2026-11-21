@@ -2380,9 +2380,21 @@
       map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
       map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
       const mapEl = map.getContainer()
-      mapEl.classList.add('attrib-collapsed')
+      let attribExpanded = false
+      const syncAttribution = () => {
+        const attrib = mapEl.querySelector('.maplibregl-ctrl-attrib')
+        if (!attrib) return
+        attrib.classList.toggle('maplibregl-compact-show', attribExpanded)
+        mapEl.classList.toggle('attrib-collapsed', !attribExpanded)
+      }
+      syncAttribution()
+      map.on('styledata', syncAttribution)
+      map.on('sourcedata', syncAttribution)
+      map.on('resize', syncAttribution)
       mapEl.addEventListener('click', event => {
-        if (event.target.closest('.maplibregl-ctrl-attrib-button')) mapEl.classList.toggle('attrib-collapsed')
+        if (!event.target.closest('.maplibregl-ctrl-attrib-button')) return
+        attribExpanded = !attribExpanded
+        syncAttribution()
       })
       map.on('webglcontextlost', failMap)
 
