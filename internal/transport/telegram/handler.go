@@ -1780,7 +1780,7 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
 	}
 	if h.inlineCardStars(ctx, userID) {
-		menu.Keyboard[1][1].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
+		menu.Keyboard[0][1].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
 	}
 	return menu
 }

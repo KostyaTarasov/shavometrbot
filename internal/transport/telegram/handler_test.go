@@ -3872,7 +3872,7 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		match := menu.Keyboard[1][1]
+		match := menu.Keyboard[0][1]
 		if match.Text != "💌 Мэтч" {
 			t.Fatalf("кнопка должна называться «Мэтч» у клиента useWidget=%v: %+v", useWidget, match)
 		}
@@ -3885,9 +3885,12 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 			!strings.Contains(match.WebApp.URL, "cityName=") {
 			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
 		}
-		saved := menu.Keyboard[2][0]
-		if saved.WebApp != nil {
-			t.Fatalf("Сохранённые не должны дублировать фильтр в панели у клиента useWidget=%v: %+v", useWidget, saved)
+		for _, row := range menu.Keyboard {
+			for _, btn := range row {
+				if isSavedButton(btn.Text) {
+					t.Fatalf("Сохранённые не должны дублировать фильтр в панели у клиента useWidget=%v: %+v", useWidget, btn)
+				}
+			}
 		}
 	}
 }
