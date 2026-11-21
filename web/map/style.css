@@ -1039,7 +1039,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-counts { margin-top: 0.65rem; text-align: center; }
 .discover-rank-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 .discover-rank-actions .select-wrap { position: relative; flex: 0 0 8rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.select-label { font-size: 0.72rem; font-weight: 650; color: var(--muted); }
 .discover-rank-actions .select-wrap select {
   width: 100%;
   appearance: none;

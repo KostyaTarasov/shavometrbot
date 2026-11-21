@@ -74,7 +74,7 @@
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй еще раз.',
       discoverSaveError: 'Не удалось сохранить выбор.',
       discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои лайки', rankAll: 'Все', rankFilterLabel: 'Фильтр', rankCityLabel: 'Город',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои лайки', rankAll: 'Все',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -132,7 +132,7 @@
       discoverUnavailable: 'Could not load the deck. Try again.',
       discoverSaveError: 'Could not save your choice.',
       discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'My likes', rankAll: 'All',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Match', rankFilterLabel: 'Filter', rankCityLabel: 'City',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Match',
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
@@ -190,7 +190,7 @@
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
       discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
       discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი ლაიქები', rankAll: 'ყველა',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 სვაიპი', rankFilterLabel: 'ფილტრი', rankCityLabel: 'ქალაქი',
+      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 სვაიპი',
     },
   }[lang]
 
@@ -2854,8 +2854,6 @@
     $('discover-nope').setAttribute('aria-label', text.discoverPass)
     $('discover-like').setAttribute('aria-label', text.discoverLike)
     $('discover-undo').setAttribute('aria-label', text.discoverUndo)
-    $('discover-rank-label').textContent = text.rankFilterLabel
-    $('discover-city-label').textContent = text.rankCityLabel
     discoverPlaces = []
     discoverShown = []
     discoverIndex = 0
