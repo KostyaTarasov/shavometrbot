@@ -946,42 +946,17 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .filter-chips { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
-.legend-wrap {
+.map-legend {
   position: absolute;
   left: 0.5rem;
   bottom: 0.5rem;
   z-index: 1;
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: 0.25rem;
+  gap: 0.5rem;
   max-width: calc(100% - 1rem);
 }
-.legend-open, .legend-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  font: inherit;
-  font-size: 0.9rem;
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  box-shadow: 0 2px 8px #251c2026;
-  cursor: pointer;
-}
-.legend-open { position: absolute; left: 0.5rem; bottom: 0.5rem; z-index: 1; }
-.map-legend {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  max-width: 100%;
-}
-.legend-filters { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.legend-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
 .legend-filter, .legend-sort {
   display: inline-flex;
   align-items: center;
@@ -1063,23 +1038,23 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-entry { flex-shrink: 0; color: var(--accent-text); background: var(--accent); border-color: transparent; }
 .discover-counts { margin-top: 0.65rem; text-align: center; }
 .discover-rank-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
-.discover-rank-actions .select-wrap { position: relative; flex: 0 0 8rem; }
+.discover-rank-actions .select-wrap { position: relative; flex: 0 0 8rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.select-label { font-size: 0.72rem; font-weight: 650; color: var(--muted); }
 .discover-rank-actions .select-wrap select {
   width: 100%;
   appearance: none;
   -webkit-appearance: none;
-  padding-inline: 1.1rem;
+  padding-inline: 0.6rem 1.7rem;
   text-align: center;
   text-align-last: center;
 }
 .discover-rank-actions .select-wrap::after {
-  content: '▾';
+  content: '▼';
   position: absolute;
-  top: 50%;
-  right: 0.45rem;
-  transform: translateY(-50%);
-  font-size: 0.7em;
-  color: var(--muted);
+  bottom: 0.7rem;
+  right: 0.6rem;
+  font-size: 0.65rem;
+  color: var(--text);
   pointer-events: none;
 }
 .discover-rank-actions .chip-action.is-active { background-color: var(--accent); color: var(--accent-text); border-color: #76440f; }

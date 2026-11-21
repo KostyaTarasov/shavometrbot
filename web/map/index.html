@@ -27,12 +27,14 @@
       </div>
       <p id="discover-counts" class="muted-note discover-counts"></p>
       <div class="discover-rank-actions">
-        <div class="select-wrap">
+        <label class="select-wrap">
+          <span id="discover-rank-label" class="select-label"></span>
           <select id="discover-rank" class="chip-action is-active" aria-label="Фильтр рейтинга"></select>
-        </div>
-        <div class="select-wrap">
+        </label>
+        <label class="select-wrap">
+          <span id="discover-city-label" class="select-label"></span>
           <select id="discover-city" class="chip-action" aria-label="Город"></select>
-        </div>
+        </label>
       </div>
       <div id="discover-personal-panel" hidden></div>
       <div id="discover-global-panel" hidden></div>
@@ -42,24 +44,20 @@
         <div id="stage" class="stage" hidden>
           <div id="map" class="map" role="region">
             <span id="map-city" class="map-city" aria-hidden="true" hidden></span>
-            <div id="legend-wrap" class="legend-wrap" hidden>
-              <div id="map-legend" class="map-legend">
-                <div class="legend-filters">
-                  <button type="button" class="legend-filter" data-filter="all"></button>
-                  <button type="button" class="legend-filter" data-filter="rated"></button>
-                  <button type="button" class="legend-filter" data-filter="want"></button>
-                  <button type="button" class="legend-filter" data-filter="fav"></button>
-                </div>
-                <button id="sort" class="legend-sort" type="button">
-                  <svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 3v10M5 3 2.75 5.25M5 3l2.25 2.25M11 13V3M11 13l-2.25-2.25M11 13l2.25-2.25"/>
-                  </svg>
-                  <span id="sort-label"></span>
-                </button>
+            <div id="map-legend" class="map-legend" hidden>
+              <div class="legend-filters">
+                <button type="button" class="legend-filter" data-filter="all"></button>
+                <button type="button" class="legend-filter" data-filter="rated"></button>
+                <button type="button" class="legend-filter" data-filter="want"></button>
+                <button type="button" class="legend-filter" data-filter="fav"></button>
               </div>
-              <button id="legend-toggle" class="legend-toggle" type="button" aria-label="Скрыть фильтры" aria-expanded="true">✕</button>
+              <button id="sort" class="legend-sort" type="button">
+                <svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 3v10M5 3 2.75 5.25M5 3l2.25 2.25M11 13V3M11 13l-2.25-2.25M11 13l2.25-2.25"/>
+                </svg>
+                <span id="sort-label"></span>
+              </button>
             </div>
-            <button id="legend-open" class="legend-open" type="button" aria-label="Показать фильтры" aria-expanded="false" hidden>⚙</button>
           </div>
         </div>
         <div id="controls-row" class="controls-row" hidden>
