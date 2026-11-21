@@ -328,6 +328,9 @@ button { cursor: pointer; }
   color: #fff;
   border-color: transparent;
 }
+.bookmark-btn[aria-pressed="true"].is-want {
+  background: var(--location);
+}
 .bookmark-btn:disabled { opacity: 0.6; cursor: default; }
 .place-address, .place-stats, .place-pioneer, .place-status { margin-top: 0.25rem; }
 .place-stats { font-size: 0.9rem; font-weight: 650; font-variant-numeric: tabular-nums; }

@@ -44,7 +44,7 @@
       unrated: 'Пока без оценок', uncertain: 'Неизвестно, есть ли шаурма в меню',
       straight: 'по прямой', metres: 'м', kilometres: 'км',
       pioneer: 'Первооткрыватель: {name}',
-      saveWant: '☆ Хочу посетить', saveFav: '☆ В избранное', saved: '★ Избранное',
+      saveWant: '☆ Хочу посетить', saveFav: '☆ В избранное', saved: '★ Избранное', savedWant: '★ Хочу посетить',
       ratePlace: 'Оценка заведения', rateDish: 'Оценка блюда',
       myRatingShort: 'Моя оценка', myRatingCompact: 'Моя: {score}',
       draftHint: 'Потяни дугу или выбери звезду', wasScore: 'Было ★ {score}',
@@ -102,7 +102,7 @@
       unrated: 'Not yet rated', uncertain: 'Unknown whether shawarma is on the menu',
       straight: 'straight-line distance', metres: 'm', kilometres: 'km',
       pioneer: 'Pioneer: {name}',
-      saveWant: '☆ Want to go', saveFav: '☆ Favorite', saved: '★ Favorite',
+      saveWant: '☆ Want to go', saveFav: '☆ Favorite', saved: '★ Favorite', savedWant: '★ Want to go',
       ratePlace: 'Rate this place', rateDish: 'Rate this dish',
       myRatingShort: 'My rating', myRatingCompact: 'Mine: {score}',
       draftHint: 'Drag the arc or tap a star', wasScore: 'Was ★ {score}',
@@ -160,7 +160,7 @@
       unrated: 'ჯერ შეფასება არ აქვს', uncertain: 'უცნობია, არის თუ არა შაურმა მენიუში',
       straight: 'პირდაპირი მანძილი', metres: 'მ', kilometres: 'კმ',
       pioneer: 'პირველაღმომჩენი: {name}',
-      saveWant: '☆ წასვლა მინდა', saveFav: '☆ რჩეულებში', saved: '★ რჩეულები',
+      saveWant: '☆ წასვლა მინდა', saveFav: '☆ რჩეულებში', saved: '★ რჩეულები', savedWant: '★ წასვლა მინდა',
       ratePlace: 'ობიექტის შეფასება', rateDish: 'კერძის შეფასება',
       myRatingShort: 'ჩემი შეფასება', myRatingCompact: 'ჩემი: {score}',
       draftHint: 'გაასრიალე რკალი ან აირჩიე ვარსკვლავი', wasScore: 'იყო ★ {score}',
@@ -407,7 +407,7 @@
   $('tab-dishes').textContent = text.tabDishes
   $('google-label').textContent = text.google
   $('yandex-label').textContent = text.yandex
-  for (const labelText of [text.saveWant, text.saveFav, text.saved]) {
+  for (const labelText of [text.saveWant, text.saveFav, text.saved, text.savedWant]) {
     const span = document.createElement('span')
     span.textContent = labelText
     $('save-place-sizer').append(span)
@@ -1534,8 +1534,10 @@
     btn.hidden = !canSave
     if (!canSave) return
     const saved = Boolean(chosenDetail ? chosenDetail.saved : place.saved)
+    const rated = (place.my_score || 0) > 0
     btn.setAttribute('aria-pressed', String(saved))
-    const label = saved ? text.saved : ((place.my_score || 0) > 0 ? text.saveFav : text.saveWant)
+    btn.classList.toggle('is-want', saved && !rated)
+    const label = saved ? (rated ? text.saved : text.savedWant) : (rated ? text.saveFav : text.saveWant)
     $('save-place-label').textContent = label
     btn.setAttribute('aria-label', label)
   }
