@@ -1033,8 +1033,8 @@ func TestCreatePlaceInlineCardRestoresMenu(t *testing.T) {
 			sent = append(sent, c)
 		}
 	}
-	if len(sent) != 2 {
-		t.Fatalf("после добавления места должно быть два сообщения: %+v", sent)
+	if len(sent) != 1 || sent[0].method != "sendMessage" {
+		t.Fatalf("после добавления места должно быть одно сообщение: %+v", sent)
 	}
 	text, _ := sent[0].body["text"].(string)
 	for _, want := range []string{"Тбилиси", "Шаурма у Гиви", "пока без оценок", "Блюд пока нет", "поставь первую оценку"} {
@@ -1045,13 +1045,6 @@ func TestCreatePlaceInlineCardRestoresMenu(t *testing.T) {
 	markup, _ := sent[0].body["reply_markup"].(string)
 	if strings.Contains(markup, "Оценить позже") || strings.Contains(markup, "Ещё") || strings.Contains(markup, "Открыть в панели") {
 		t.Fatalf("в сообщении не должно быть лишних кнопок: %s", markup)
-	}
-	if sent[1].body["text"] != tr(domain.LangRU).deepLinkMenuHint {
-		t.Fatalf("второе сообщение должно возвращать меню: %+v", sent[1])
-	}
-	menu, _ := sent[1].body["reply_markup"].(string)
-	if !strings.Contains(menu, tr(domain.LangRU).btnAdd) || !strings.Contains(menu, `"is_persistent":true`) {
-		t.Fatalf("нижняя панель не восстановлена: %s", menu)
 	}
 	if users.dialog.Step != domain.StepNone {
 		t.Fatalf("диалог не сброшен: %+v", users.dialog)
@@ -3799,8 +3792,8 @@ func TestHandlerCreatePlaceMapBridgeSingleButton(t *testing.T) {
 			sent = append(sent, c)
 		}
 	}
-	if len(sent) != 2 {
-		t.Fatalf("ожидались два сообщения: %+v", sent)
+	if len(sent) != 1 {
+		t.Fatalf("ожидался один мост-сообщение: %+v", sent)
 	}
 	markup := fmt.Sprint(sent[0].body["reply_markup"])
 	if !strings.Contains(markup, "place=1") || !strings.Contains(markup, "lang=ru") || !strings.Contains(markup, "web_app") {
@@ -3808,9 +3801,6 @@ func TestHandlerCreatePlaceMapBridgeSingleButton(t *testing.T) {
 	}
 	if strings.Contains(markup, "callback_data") || strings.Contains(markup, "rm:") || strings.Contains(markup, tr(domain.LangRU).btnModOpenPlace) {
 		t.Fatalf("в мосте не должно быть других кнопок: %s", markup)
-	}
-	if menu, _ := sent[1].body["reply_markup"].(string); !strings.Contains(menu, tr(domain.LangRU).btnAdd) {
-		t.Fatalf("нижняя панель не восстановлена: %s", menu)
 	}
 }
 

@@ -1373,7 +1373,6 @@ func (h *Handler) createPlace(ctx context.Context, b *bot.Bot, userID int64, lan
 	h.reset(ctx, userID)
 	if h.inlineCardStars(ctx, userID) {
 		h.send(ctx, b, userID, placeAddedView(lang, d.City.Name, name, h.panelPlaceURL(userID, lang, id, 0)))
-		h.send(ctx, b, userID, view{text: tr(lang).deepLinkMenuHint, markup: h.userMainMenu(ctx, userID, lang)})
 	} else {
 		h.send(ctx, b, userID, view{text: tr(lang).placeSavedText, markup: h.userMainMenu(ctx, userID, lang)})
 		h.showPlace(ctx, b, userID, lang, id)
