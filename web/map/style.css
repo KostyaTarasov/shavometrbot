@@ -954,6 +954,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   max-width: calc(100% - 1rem);
 }
 .legend-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.legend-title { font-size: 0.7rem; font-weight: 650; color: var(--muted); padding-left: 0.2rem; }
 .legend-filter, .legend-sort {
   display: inline-flex;
   align-items: center;
@@ -980,6 +981,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .legend-filter[data-filter="want"]::before { background: var(--location); }
 .legend-filter[data-filter="fav"]::before { background: var(--star-gold); }
 .legend-filter.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
+.legend-filter.is-active::before { content: '✓'; width: 0.5rem; height: 0.5rem; background: transparent; box-shadow: none; color: var(--accent-text); font-size: 0.7rem; line-height: 0.5rem; text-align: center; }
 .legend-sort { color: var(--text); align-self: flex-end; }
 .legend-sort .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
 .attrib-collapsed .maplibregl-ctrl-attrib-inner { display: none; }
