@@ -655,7 +655,7 @@
     rangeNode.textContent = ''
     if (rating(place)) {
       const rateWrap = document.createElement('span')
-      rateWrap.className = 'list-rating'
+      rateWrap.className = 'list-rating list-col'
       const star = document.createElement('span')
       star.className = 'list-star'
       star.setAttribute('aria-hidden', 'true')
@@ -666,13 +666,13 @@
     const match = matchOf(place)
     if (match.likes || match.dislikes) {
       const matchEl = document.createElement('span')
-      matchEl.className = 'list-dist'
+      matchEl.className = 'list-dist list-col list-match'
       matchEl.textContent = '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
       rangeNode.append(matchEl)
     }
     if (pinned && Number.isFinite(place.distance_m)) {
       const distEl = document.createElement('span')
-      distEl.className = 'list-dist list-distance'
+      distEl.className = 'list-dist list-col list-distance'
       distEl.textContent = formatDistance(place.distance_m)
       rangeNode.append(distEl)
     }
