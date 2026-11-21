@@ -886,7 +886,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .list-name { font-weight: 650; }
 .list-sub { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
 .range {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 4ch 11ch 7ch 1.5ch;
   align-items: center;
   gap: 0.15rem;
   flex-shrink: 0;
