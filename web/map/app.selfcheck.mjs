@@ -123,6 +123,7 @@ assert.match(css, /\.legend-filter\[data-filter="fav"\]::before \{ background: v
 assert.match(css, /height: clamp\(16rem, 52vh, 34rem\)/)
 assert.match(css, /\.legend-filter::before \{[^}]*border-radius: 50%;/)
 assert.match(css, /\.legend-filter\.is-active \{ background: var\(--accent\)/)
+assert.match(css, /\.legend-filter\[data-filter="all"\]\.is-active \{[^}]*font-weight: 750;/)
 assert.match(css, /\.legend-filters \{ display: flex;/)
 assert.match(css, /#filter\[hidden\] \{ display: inline-flex; visibility: hidden; \}/)
 assert.match(css, /#filter\[aria-pressed="true"\] \{ background: var\(--accent\)/)

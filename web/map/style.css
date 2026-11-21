@@ -991,6 +991,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 .legend-filter[data-filter="want"]::before { background: var(--location); }
 .legend-filter[data-filter="fav"]::before { background: var(--fav); }
 .legend-filter.is-active { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
+.legend-filter[data-filter="all"].is-active {
+  background: color-mix(in srgb, var(--muted) 28%, var(--surface));
+  color: var(--text);
+  border-color: var(--muted);
+  font-weight: 750;
+}
+.legend-filter[data-filter="all"].is-active::before { color: var(--text); }
 .legend-filter[data-filter="fav"].is-active { background: var(--fav); color: #fff; border-color: transparent; }
 .legend-filter[data-filter="want"].is-active { background: var(--location); color: #fff; border-color: transparent; }
 .legend-filter.is-active::before { content: '✓'; width: 0.5rem; height: 0.5rem; background: transparent; box-shadow: none; color: var(--accent-text); font-size: 0.7rem; line-height: 0.5rem; text-align: center; }
