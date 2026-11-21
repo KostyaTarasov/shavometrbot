@@ -887,7 +887,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .list-sub { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
 .range {
   display: grid;
-  grid-template-columns: 4ch 11ch 7ch 1.5ch;
+  grid-template-columns: 4.5ch 9ch 7ch 1.5ch;
   align-items: center;
   gap: 0.15rem;
   flex-shrink: 0;
@@ -1010,6 +1010,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   cursor: pointer;
 }
 #sort-by-distance, #filter, #retry-location, #search-reset { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
+#sort-by-distance { width: 10rem; min-width: 10rem; justify-content: flex-start; gap: 0.35rem; }
+.list-rating { padding-left: 0.2rem; }
 #filter[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 
 .discover-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }

@@ -1541,19 +1541,23 @@
   }
 
   function syncPlaceInCatalog(updated) {
-    if (!chosen || chosen.id !== updated.id) return
-    if (Number.isInteger(updated.score)) chosen.score = updated.score
-    if (Number.isInteger(updated.count)) chosen.count = updated.count
-    chosen.my_score = Number.isInteger(updated.my_score) ? updated.my_score : 0
-    if (typeof updated.uncertain === 'boolean') chosen.uncertain = updated.uncertain
-    if (typeof updated.name === 'string') chosen.name = updated.name
-    if (typeof updated.address === 'string') chosen.address = updated.address
-    if (updated.lat != null) chosen.lat = updated.lat
-    if (updated.lon != null) chosen.lon = updated.lon
-    const ref = placeRefs.get(chosen.id)
+    if (!Number.isInteger(updated?.id)) return
+    const place = pinnedPlaces.concat(unpinnedPlaces).find(p => p.id === updated.id)
+      || (chosen?.id === updated.id ? chosen : null)
+    if (!place) return
+    if (Number.isInteger(updated.score)) place.score = updated.score
+    if (Number.isInteger(updated.count)) place.count = updated.count
+    if (Number.isInteger(updated.my_score)) place.my_score = updated.my_score
+    if (typeof updated.uncertain === 'boolean') place.uncertain = updated.uncertain
+    if (typeof updated.name === 'string') place.name = updated.name
+    if (typeof updated.address === 'string') place.address = updated.address
+    if (updated.lat != null) place.lat = updated.lat
+    if (updated.lon != null) place.lon = updated.lon
+    if (typeof updated.saved === 'boolean') place.saved = updated.saved
+    const ref = placeRefs.get(place.id)
     if (ref) {
-      renderRange(ref.listRange, chosen, hasCoordinates(chosen))
-      if (ref.pin) updatePin(ref.pin, chosen)
+      renderRange(ref.listRange, place, hasCoordinates(place))
+      if (ref.pin) updatePin(ref.pin, place)
     }
     if (!singlePlaceID) {
       applyFilter()
@@ -2090,15 +2094,7 @@
       if (!chosenDetail) chosenDetail = {}
       const saved = Boolean(resp?.saved)
       chosenDetail.saved = saved
-      chosen.saved = saved
-      for (const list of [pinnedPlaces, unpinnedPlaces]) {
-        const cached = list.find(p => p.id === chosen.id)
-        if (cached) cached.saved = saved
-      }
-      if (!singlePlaceID) {
-        applyFilter()
-        sortList()
-      }
+      syncPlaceInCatalog({ id: chosen.id, saved })
       haptic()
       updateBookmarkButton(chosen)
     } catch {} finally {
