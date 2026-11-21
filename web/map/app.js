@@ -2129,9 +2129,14 @@
     button.type = 'button'
     main.className = 'list-main'
     name.className = 'list-name'
-    name.textContent = placeName(place)
+    name.textContent = place.name
     main.append(name)
-    if (!pinned && place.address) {
+    if (lang !== 'ka' && place.en_name) {
+      const alias = document.createElement('span')
+      alias.className = 'list-sub'
+      alias.textContent = place.en_name
+      main.append(alias)
+    } else if (!pinned && place.address) {
       const sub = document.createElement('span')
       sub.className = 'list-sub'
       sub.textContent = place.address
