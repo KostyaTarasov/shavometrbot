@@ -666,12 +666,11 @@
       rateWrap.append(star, scoreText)
     }
     rangeNode.append(rateWrap)
-    const match = matchOf(place)
-    const hasMatch = Boolean(match.likes || match.dislikes)
+    const likes = Number(place.likes) || 0
     const matchEl = document.createElement('span')
-    matchEl.className = hasMatch ? 'list-dist list-col list-match' : 'list-dist list-match'
-    if (hasMatch) {
-      matchEl.textContent = '❤️ ' + match.likes + (match.dislikes ? ' ✖️ ' + match.dislikes : '')
+    matchEl.className = likes ? 'list-dist list-col list-match' : 'list-dist list-match'
+    if (likes) {
+      matchEl.textContent = '❤️ ' + likes
     }
     rangeNode.append(matchEl)
     const hasDistance = pinned && Number.isFinite(place.distance_m)
