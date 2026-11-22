@@ -1539,6 +1539,7 @@ func TestPlaceEdit(t *testing.T) {
 		{"полукоординаты", `{"place_id":55,"lat":41.7}`, signed("42"), nil, http.StatusBadRequest},
 		{"ошибка валидации сервиса", `{"place_id":55,"name":"Ш"}`, signed("42"), domain.ValidationError(domain.ErrNameTooLong120), http.StatusBadRequest},
 		{"чужое заведение", `{"place_id":55,"name":"Шаурма"}`, signed("42"), domain.ErrNotFound, http.StatusNotFound},
+		{"чужие строки", `{"place_id":55,"name":"Шаурма"}`, signed("42"), domain.ErrForeignContent, http.StatusForbidden},
 		{"ошибка сервиса", `{"place_id":55,"name":"Шаурма"}`, signed("42"), errors.New("db failure"), http.StatusServiceUnavailable},
 		{"успешная правка", `{"place_id":55,"name":"Новая шаурма","lat":41.7,"lon":44.8}`, signed("42"), nil, http.StatusOK},
 	} {

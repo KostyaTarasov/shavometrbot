@@ -869,15 +869,21 @@ func TestCatalogQueries(t *testing.T) {
 	if err := s.UpdatePlace(ctx, oneFive, 16, valuePtr("Чужая правка"), nil, nil, nil); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("правка чужого заведения должна вернуть ErrNotFound: %v", err)
 	}
-	if err := s.UpdatePlace(ctx, oneFive, 10, valuePtr("Одна пятёрка после правки"), nil, nil, nil); err != nil {
-		t.Fatalf("правка своего заведения: %v", err)
+	if err := s.UpdatePlace(ctx, oneFive, 10, valuePtr("Одна пятёрка после правки"), nil, nil, nil); !errors.Is(err, domain.ErrForeignContent) {
+		t.Fatalf("чужие оценки блокируют правку своего заведения: %v", err)
 	}
-	if place, err := s.Place(ctx, oneFive); err != nil || place.Name != "Одна пятёрка после правки" || place.CreatedBy != 10 {
-		t.Fatalf("заведение после правки: %+v, err=%v", place, err)
+	if place, err := s.Place(ctx, oneFive); err != nil || place.Name != "Одна пятёрка" {
+		t.Fatalf("заведение не должно меняться при чужой оценке: %+v, err=%v", place, err)
 	}
 	delID, err := s.AddPlace(ctx, domain.Place{CityID: tbilisi.ID, Name: "К удалению", Point: &tbPt}, 16, now)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := s.UpdatePlace(ctx, delID, 16, valuePtr("К удалению после правки"), nil, nil, nil); err != nil {
+		t.Fatalf("правка своего заведения без чужих строк: %v", err)
+	}
+	if place, err := s.Place(ctx, delID); err != nil || place.Name != "К удалению после правки" || place.CreatedBy != 16 {
+		t.Fatalf("заведение после правки: %+v, err=%v", place, err)
 	}
 	if _, err := s.AddDish(ctx, domain.Dish{PlaceID: delID, Name: "Блюдо к удалению"}, 16, now); err != nil {
 		t.Fatal(err)
@@ -887,6 +893,9 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	if err := s.RatePlace(ctx, delID, 10, 45, since, 20, now); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.UpdatePlace(ctx, delID, 16, valuePtr("Правка при чужой оценке"), nil, nil, nil); !errors.Is(err, domain.ErrForeignContent) {
+		t.Fatalf("чужие оценки блокируют правку: %v", err)
 	}
 	if err := s.DeletePlace(ctx, delID, 16); !errors.Is(err, domain.ErrForeignContent) {
 		t.Fatalf("чужие оценки блокируют удаление: %v", err)

@@ -710,6 +710,10 @@ func handlePlaceEdit(catalog catalogSource, users userSource, botUsername string
 			edit.Lat, edit.Lon = &point.Lat, &point.Lon
 		}
 		if err := catalog.EditPlace(ctx, tgUser.ID, req.PlaceID, edit); err != nil {
+			if errors.Is(err, domain.ErrForeignContent) {
+				http.Error(w, "Place has contributions from other users", http.StatusForbidden)
+				return
+			}
 			writeCatalogErr(w, err, "Place not found", "Invalid place", "Edit temporarily unavailable")
 			return
 		}

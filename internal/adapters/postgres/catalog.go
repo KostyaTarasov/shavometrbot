@@ -1445,12 +1445,35 @@ func (s *Store) PhotoExists(ctx context.Context, fileID string) (bool, error) {
 }
 
 func (s *Store) UpdatePlace(ctx context.Context, placeID, userID int64, name, address *string, cityID *int64, point *domain.Point) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("начало транзакции правки заведения: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var createdBy int64
+	err = tx.QueryRow(ctx, `SELECT created_by FROM places WHERE id = $1 AND hidden_at IS NULL FOR UPDATE`, placeID).Scan(&createdBy)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("блокировка заведения при правке: %w", err)
+	}
+	if createdBy != userID {
+		return domain.ErrNotFound
+	}
+	foreign, err := placeForeignContent(ctx, tx, placeID, userID)
+	if err != nil {
+		return err
+	}
+	if foreign > 0 {
+		return domain.ErrForeignContent
+	}
 	var lat, lon *float64
 	hasPoint := point != nil
 	if point != nil {
 		lat, lon = &point.Lat, &point.Lon
 	}
-	tag, err := s.pool.Exec(ctx, `UPDATE places SET
+	tag, err := tx.Exec(ctx, `UPDATE places SET
 		name = coalesce($3, name),
 		address = coalesce($4, address),
 		city_id = coalesce($5, city_id),
@@ -1465,7 +1488,13 @@ func (s *Store) UpdatePlace(ctx context.Context, placeID, userID int64, name, ad
 		}
 		return fmt.Errorf("обновление заведения: %w", err)
 	}
-	return affected(tag, nil)
+	if err := affected(tag, nil); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("фиксация правки заведения: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) DeletePlace(ctx context.Context, placeID, userID int64) error {
