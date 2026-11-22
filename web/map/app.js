@@ -2540,6 +2540,9 @@
       map.touchZoomRotate.disableRotation()
       map.addControl(createLocateControl(), 'bottom-right')
       map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
+      for (const zoomBtn of map.getContainer().querySelectorAll('.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out')) {
+        zoomBtn.addEventListener('click', () => haptic('selection'))
+      }
       map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
       const mapEl = map.getContainer()
       let attribExpanded = false
@@ -3074,6 +3077,7 @@
       citySelect.hidden = false
       syncCityOptions([])
       citySelect.onchange = () => {
+        haptic('selection')
         discoverCity = citySelect.value
         discoverCityID = (discoverCity === catalogCity || discoverCity === cityName) && Number.isSafeInteger(Number(city)) && Number(city) > 0 ? Number(city) : 0
         const globalPanel = $('discover-global-panel')
@@ -3177,7 +3181,7 @@
         opt.textContent = label
         rankSelect.append(opt)
       }
-      rankSelect.onchange = () => showRank(rankSelect.value)
+      rankSelect.onchange = () => { haptic('selection'); return showRank(rankSelect.value) }
     }
     window.refreshDiscoverPersonal = refreshPersonal
     window.refreshDiscoverGlobal = refreshGlobal
