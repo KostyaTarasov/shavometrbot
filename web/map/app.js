@@ -2446,17 +2446,22 @@
   }
 
   function createLocateControl() {
-    const container = document.createElement('div')
-    container.className = 'maplibregl-ctrl maplibregl-ctrl-group map-locate-control'
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'map-locate'
-    button.title = text.myLocation
-    button.setAttribute('aria-label', text.myLocation)
-    button.append(locateIcon())
-    button.addEventListener('click', () => locateCurrentPosition())
-    container.append(button)
-    return container
+    return {
+      onAdd() {
+        const container = document.createElement('div')
+        container.className = 'maplibregl-ctrl maplibregl-ctrl-group map-locate-control'
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'map-locate'
+        button.title = text.myLocation
+        button.setAttribute('aria-label', text.myLocation)
+        button.append(locateIcon())
+        button.addEventListener('click', () => locateCurrentPosition())
+        container.append(button)
+        return container
+      },
+      onRemove() {},
+    }
   }
 
   async function locateCurrentPosition() {

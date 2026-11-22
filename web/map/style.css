@@ -255,11 +255,22 @@ button { cursor: pointer; }
   border: 2px solid #fff;
   box-shadow: 0 0 0 3px #225bd133;
 }
+.map-locate-control {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  border-radius: 0.5rem;
+}
 .map-locate-control button {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--location);
+  color: #fff;
+  border: 0;
+  border-radius: 0.5rem;
 }
+.map-locate-control button:hover { filter: brightness(1.08); }
 .map-locate-control .map-locate svg {
   display: block;
   transition: transform 120ms ease-out, opacity 200ms ease;
