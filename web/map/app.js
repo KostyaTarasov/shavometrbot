@@ -1409,10 +1409,13 @@
             img.src = src
             img.alt = ''
             img.loading = 'lazy'
-            img.addEventListener('error', () => { thumb.hidden = true })
+            let clearBtn = null
+            img.addEventListener('error', () => {
+              thumb.hidden = true
+              if (clearBtn) clearBtn.classList.add('shown')
+            })
             thumb.append(img)
             row.append(thumb)
-            let clearBtn = null
             if (rv.mine && onClearPhoto) {
               clearBtn = document.createElement('button')
               clearBtn.type = 'button'
