@@ -150,7 +150,7 @@ assert.match(css, /\.legend-filter, \.legend-sort \{[^}]*background: color-mix\(
 assert.match(css, /\.legend-filter\[data-filter="fav"\] \{ min-width: 6.5rem; \}/)
 assert.match(css, /\.legend-sort \{ color: var\(--text\); align-self: flex-end; \}/)
 assert.match(source, /AttributionControl\(\{ compact: true \}\), 'top-left'/)
-assert.match(source, /map\.addControl\(new gl\.NavigationControl\(\{ showCompass: false \}\), 'bottom-right'\)\n\s+map\.addControl\(createLocateControl\(\), 'bottom-right'\)/)
+assert.match(source, /map\.addControl\(createLocateControl\(\), 'bottom-right'\)\n\s+map\.addControl\(new gl\.NavigationControl\(\{ showCompass: false \}\), 'bottom-right'\)/)
 assert.match(body('createLocateControl'), /setAttribute\('aria-label', text\.myLocation\)/)
 assert.match(body('locateCurrentPosition'), /await requestUserLocation\(\)/)
 assert.match(body('locateCurrentPosition'), /showPosition\(\)\n\s+map\.easeTo/)

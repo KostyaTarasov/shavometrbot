@@ -2432,16 +2432,11 @@
     const icon = svgEl('svg', {
       width: 18,
       height: 18,
-      viewBox: '0 0 24 24',
+      viewBox: '0 0 14 14',
       'aria-hidden': 'true',
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-width': 1.9,
-      'stroke-linecap': 'round',
+      fill: 'currentColor',
     })
-    icon.append(svgEl('circle', { cx: 12, cy: 12, r: 7.2 }))
-    icon.append(svgEl('circle', { cx: 12, cy: 12, r: 2.6, fill: 'currentColor', stroke: 'none' }))
-    icon.append(svgEl('path', { d: 'M12 1.6v2.9M12 19.5v2.9M1.6 12h2.9M19.5 12h2.9' }))
+    icon.append(svgEl('path', { d: 'M1.315 6.73c-.482.227-.39.94.134 1.037l4.06.724.723 4.06c.098.525.81.617 1.037.135l4.675-9.9a.55.55 0 0 0-.732-.73l-9.9 4.674h.002z' }))
     return icon
   }
 
@@ -2539,8 +2534,8 @@
         attributionControl: false,
       })
       map.touchZoomRotate.disableRotation()
-      map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
       map.addControl(createLocateControl(), 'bottom-right')
+      map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
       map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
       const mapEl = map.getContainer()
       let attribExpanded = false
