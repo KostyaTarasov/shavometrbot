@@ -1388,6 +1388,8 @@
           }
           meta.append(author, right)
           li.append(meta)
+          const reviewBody = document.createElement('div')
+          reviewBody.className = 'review-body'
           if (rv.photo_file_id) {
             const src = './api/photo?file_id=' + encodeURIComponent(rv.photo_file_id)
             const row = document.createElement('div')
@@ -1412,6 +1414,7 @@
               clearBtn = document.createElement('button')
               clearBtn.type = 'button'
               clearBtn.className = 'btn-edit-inline btn-delete-inline review-clear-photo'
+              clearBtn.classList.add('shown')
               clearBtn.title = text.clearPhoto
               clearBtn.setAttribute('aria-label', text.clearPhoto)
               clearBtn.append(trashIcon(14))
@@ -1429,14 +1432,15 @@
               if (clearBtn) clearBtn.classList.toggle('shown')
               openPhoto(src)
             })
-            li.append(row)
+            reviewBody.append(row)
           }
           if (rv.text) {
             const body = document.createElement('p')
             body.className = 'review-text'
             body.textContent = rv.text
-            li.append(body)
+            reviewBody.append(body)
           }
+          li.append(reviewBody)
         }
         renderItemView()
         ul.append(li)

@@ -760,6 +760,9 @@ button { cursor: pointer; }
 }
 .review-score { font-variant-numeric: tabular-nums; }
 .review-text { margin-top: 0.25rem; font-size: 0.88rem; }
+.review-body { display: flex; gap: 0.5rem; align-items: flex-start; margin-top: 0.25rem; }
+.review-body .review-text { margin-top: 0; flex: 1 1 auto; min-width: 0; }
+.review-photo-row { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 0.25rem; }
 .review-photo-thumb {
   display: block;
   width: 5rem;
