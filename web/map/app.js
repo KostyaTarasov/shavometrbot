@@ -67,7 +67,7 @@
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
-      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', openPhoto: 'Открыть фото', clearPhoto: 'Удалить фото', filterAll: 'Все', legendTitle: 'Фильтры', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', deletePlaceShort: 'Удалить', placeDeleted: '✓ Место удалено',
+      ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', openPhoto: 'Открыть фото', clearPhoto: 'Удалить фото', filterAll: 'Все', legendTitle: 'Фильтры', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
       discoverTitle: '💌 Мэтч', rankTitle: 'Сердца и приговоры:',
       discoverHint: 'Подборка посещенных мест',
       discoverEmpty: 'Пока нет новых оцененных тобой мест. Оцени заведения — и они появятся здесь.',
@@ -125,7 +125,7 @@
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
-      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', openPhoto: 'Open photo', clearPhoto: 'Remove photo', filterAll: 'All', legendTitle: 'Filter', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', deletePlaceShort: 'Delete', placeDeleted: '✓ Place deleted',
+      ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', openPhoto: 'Open photo', clearPhoto: 'Remove photo', filterAll: 'All', legendTitle: 'Filter', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
       discoverTitle: '💌 Match', rankTitle: 'Hearts and verdicts:',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
@@ -183,7 +183,7 @@
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
-      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', openPhoto: 'ფოტოს გახსნა', clearPhoto: 'ფოტოს წაშლა', filterAll: 'ყველა', legendTitle: 'ფილტრი', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', deletePlaceShort: 'წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
+      ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', openPhoto: 'ფოტოს გახსნა', clearPhoto: 'ფოტოს წაშლა', filterAll: 'ყველა', legendTitle: 'ფილტრი', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
       discoverTitle: '💌 სვაიპი', rankTitle: 'გულები და ვერდიქტები:',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
@@ -1989,10 +1989,38 @@
       },
     })
 
+    const deleteActions = $('place-delete-actions')
+    deleteActions.textContent = ''
+    const canDelete = Boolean(chosenDetail?.can_delete)
+    deleteActions.hidden = !canDelete
+    if (canDelete) {
+      const delBtn = document.createElement('button')
+      delBtn.type = 'button'
+      delBtn.className = 'btn-ghost place-delete-btn'
+      delBtn.textContent = text.deletePlace
+      delBtn.addEventListener('click', async () => {
+        const app = telegram()
+        const ok = app?.showConfirm ? await new Promise(resolve => app.showConfirm(text.deletePlace + '?', resolve)) : confirm(text.deletePlace + '?')
+        if (!ok) return
+        delBtn.disabled = true
+        try {
+          await apiRequest('./api/place', { method: 'DELETE', search: { place_id: String(place.id) } })
+          if (singlePlaceID) {
+            setStatus(text.placeDeleted)
+          } else {
+            openOverview()
+            await loadPlaces()
+          }
+        } catch (err) {
+          delBtn.disabled = false
+        }
+      })
+      deleteActions.append(delBtn)
+    }
+
     const editActions = $('place-edit-actions')
     editActions.textContent = ''
-    const canDelete = Boolean(chosenDetail?.can_delete)
-    editActions.hidden = true
+    editActions.hidden = !canEdit
     if (canEdit) {
       const form = document.createElement('form')
       form.className = 'inline-form'
@@ -2028,30 +2056,6 @@
       const actions = document.createElement('div')
       actions.className = 'inline-form-actions form-actions'
       actions.append(submitBtn, cancelBtn)
-      if (canDelete) {
-        const delBtn = document.createElement('button')
-        delBtn.type = 'button'
-        delBtn.className = 'btn-ghost form-action form-action-danger'
-        delBtn.textContent = text.deletePlaceShort
-        delBtn.addEventListener('click', async () => {
-          const app = telegram()
-          const ok = app?.showConfirm ? await new Promise(resolve => app.showConfirm(text.deletePlace + '?', resolve)) : confirm(text.deletePlace + '?')
-          if (!ok) return
-          delBtn.disabled = true
-          try {
-            await apiRequest('./api/place', { method: 'DELETE', search: { place_id: String(place.id) } })
-            if (singlePlaceID) {
-              setStatus(text.placeDeleted)
-            } else {
-              openOverview()
-              await loadPlaces()
-            }
-          } catch (err) {
-            delBtn.disabled = false
-          }
-        })
-        actions.append(delBtn)
-      }
       const feedback = document.createElement('p')
       feedback.className = 'form-feedback'
       feedback.setAttribute('role', 'status')

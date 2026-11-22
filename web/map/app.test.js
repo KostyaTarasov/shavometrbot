@@ -7,7 +7,7 @@ const vm = require('node:vm')
 const appPath = path.join(__dirname, 'app.js')
 
 function element(id = '') {
-  return {
+  const node = {
     id,
     textContent: '',
     hidden: false,
@@ -16,26 +16,33 @@ function element(id = '') {
     children: [],
     style: {},
     dataset: {},
+    listeners: {},
     classList: { add() {}, remove() {}, contains() { return false } },
     setAttribute() {},
     getAttribute() { return null },
     append(...nodes) { this.children.push(...nodes) },
     appendChild(node) { this.children.push(node); return node },
     remove() {},
-    addEventListener() {},
+    addEventListener(type, fn) { this.listeners[type] = fn },
     removeEventListener() {},
-    click() { if (typeof this.onclick === 'function') this.onclick() },
+    click() {
+      if (typeof this.onclick === 'function') this.onclick()
+      if (typeof this.listeners.click === 'function') return this.listeners.click()
+    },
     closest() { return null },
     querySelector() { return null },
     querySelectorAll() { return [] },
     focus() {},
+    scrollIntoView() {},
     getBoundingClientRect() { return { top: 0, left: 0, width: 0, height: 0 } },
   }
+  return node
 }
 
-function loadApp(search = '?view=discover') {
+function loadApp(search = '?view=discover', { placeDetail = null } = {}) {
   const elements = new Map()
   const requests = []
+  const calls = []
   const getElement = id => {
     if (!elements.has(id)) elements.set(id, element(id))
     return elements.get(id)
@@ -71,6 +78,7 @@ function loadApp(search = '?view=discover') {
     console,
     setTimeout,
     clearTimeout,
+    confirm: () => true,
     URL,
     URLSearchParams,
     AbortController,
@@ -94,11 +102,14 @@ function loadApp(search = '?view=discover') {
     },
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: fn => setTimeout(fn, 0),
-    fetch: async endpoint => {
+    fetch: async (endpoint, options = {}) => {
       const url = String(endpoint)
       requests.push(url)
+      calls.push({ url, method: options.method || 'GET' })
       let payload
-      if (url.includes('/api/discover/likes/top')) {
+      if (placeDetail && url.includes('/api/place?')) {
+        payload = placeDetail
+      } else if (url.includes('/api/discover/likes/top')) {
         payload = [{ id: 2, name: 'Глобальный', city_name: 'Тбилиси', likes: 5, dislikes: 1 }]
       } else if (url.includes('/api/discover/likes')) {
         payload = [{ id: 1, name: 'Личный', city_name: 'Тбилиси', likes: 3, dislikes: 0 }]
@@ -113,7 +124,7 @@ function loadApp(search = '?view=discover') {
   context.window.window = context.window
   context.globalThis = context
   vm.runInNewContext(fs.readFileSync(appPath, 'utf8'), context, { filename: appPath })
-  return { elements, getElement, requests }
+  return { elements, getElement, requests, calls }
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
@@ -162,4 +173,35 @@ test('общий рейтинг по лайкам показывает спис�
   assert.ok(!row.children.some(cell => String(cell.textContent).includes('Тбилиси')))
   assert.ok(requests.some(url => url.includes('/api/discover/likes/top')))
   assert.equal(getElement('discover-personal-panel').hidden, true)
+})
+
+test('автор видит кнопку удаления заведения в карточке', async () => {
+  const place = { id: 1, name: 'Шаурма', city_name: 'Тбилиси' }
+  const detail = { place, can_edit: true, can_delete: true, reviews: [], dishes: [] }
+  const { getElement, calls } = loadApp('?place=1', { placeDetail: detail })
+  await settle()
+  await settle()
+  const actions = getElement('place-delete-actions')
+  assert.equal(actions.hidden, false)
+  assert.equal(actions.children[0].textContent, 'Удалить место')
+  assert.equal(getElement('place-edit-actions').hidden, false)
+  const editForm = getElement('place-edit-actions').children[0]
+  const pencil = getElement('place-reviews-slot').children[0].children[1]
+  pencil.click()
+  assert.equal(editForm.hidden, false)
+  actions.children[0].click()
+  await settle()
+  await settle()
+  assert.ok(calls.some(call => call.method === 'DELETE' && call.url.includes('/api/place?place_id=1')))
+})
+
+test('кнопка удаления заведения скрыта без права удаления', async () => {
+  const place = { id: 2, name: 'Шаурма', city_name: 'Тбилиси' }
+  const detail = { place, can_edit: false, can_delete: false, reviews: [], dishes: [] }
+  const { getElement } = loadApp('?place=2', { placeDetail: detail })
+  await settle()
+  await settle()
+  const actions = getElement('place-delete-actions')
+  assert.equal(actions.hidden, true)
+  assert.equal(actions.children.length, 0)
 })

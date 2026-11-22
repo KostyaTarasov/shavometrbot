@@ -677,7 +677,6 @@ button { cursor: pointer; }
 }
 .form-actions { flex-wrap: nowrap; justify-content: stretch; }
 .form-action { flex: 1 1 0; min-width: 0; padding-inline: 0.3rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.form-action-danger { color: var(--danger); }
 .review-form-btns {
   display: flex;
   align-items: center;
@@ -861,6 +860,14 @@ button.row-rated { border-left: 3px solid var(--danger); }
 }
 .actions a:hover { border-color: color-mix(in srgb, var(--border) 60%, var(--text)); }
 .actions a:active { transform: scale(0.985); }
+.place-delete-actions { margin-top: 0.55rem; }
+.place-delete-btn {
+  width: 100%;
+  min-height: 2.75rem;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+.place-delete-btn:hover { border-color: var(--danger); }
 .action-pin { flex-shrink: 0; }
 .action-pin-google { color: var(--pin-google); }
 .action-pin-yandex { color: var(--pin-yandex); }
