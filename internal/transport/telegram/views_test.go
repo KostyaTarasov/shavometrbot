@@ -45,7 +45,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 		list,
 		savedPlacesView(lang, items).text,
 		inlinePlaceResult(lang, "shavometrbot", p).Description,
-		placeView(lang, "shavometrbot", p, nil, 0, false, false, false).text,
+		placeView(lang, "shavometrbot", p, nil, 0, false, false, false, false).text,
 		cityListWidget(lang, domain.City{ID: 1}, items, 1).list.caption(list),
 	} {
 		if !strings.Contains(got, warning) {
@@ -55,7 +55,7 @@ func TestOSMPlaceStatusInListsAndCard(t *testing.T) {
 	ratedAt := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	p.FirstRatedAt = &ratedAt
 	p.Rating = domain.Rating{Score: 40, Count: 1}
-	card := placeView(lang, "shavometrbot", p, nil, 0, false, false, false).text
+	card := placeView(lang, "shavometrbot", p, nil, 0, false, false, false, false).text
 	if !strings.Contains(card, "Первая оценка: 14.11.2026") || strings.Contains(card, warning) {
 		t.Errorf("карточка после первой оценки: %q", card)
 	}
@@ -79,7 +79,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Rating:      domain.Rating{Score: 44, Count: 2},
 		LastRatedAt: &ratedAt,
 		PioneerName: "<b>Костя</b>",
-	}, nil, 0, false, false, false)
+	}, nil, 0, false, false, false, false)
 	if strings.Contains(v.text, "<b>Ашот</b>") || !strings.Contains(v.text, "&lt;b&gt;Ашот&lt;/b&gt; &amp; Co") || !strings.Contains(v.text, "Первооткрыватель: <b>&lt;b&gt;Костя&lt;/b&gt;</b>") {
 		t.Errorf("текст или имя первооткрывателя не экранированы: %s", v.text)
 	}
@@ -101,7 +101,7 @@ func TestPlaceViewEscapesUserText(t *testing.T) {
 		Name:     "Шаурма",
 		Point:    &domain.Point{Lat: 55.75, Lon: 37.62},
 		Reviews:  []domain.Review{{UserID: 7, Author: "Костя", Score: 48, Text: "Отлично", PhotoFileID: "ph1"}},
-	}, nil, 48, true, true, false)
+	}, nil, 48, true, true, false, false)
 	if !strings.Contains(adminView.text, "Моя оценка: <b>4.8</b>") {
 		t.Fatalf("ожидался показ своей оценки в карточке заведения: %s", adminView.text)
 	}
@@ -130,7 +130,7 @@ func TestPlaceViewPhotoCaptionShrinksReviewsNotDishes(t *testing.T) {
 		},
 	}, []domain.Dish{
 		{ID: 10, PlaceID: 1, Name: "Фирменная с сыром"},
-	}, 0, false, false, false)
+	}, 0, false, false, false, false)
 	if v.photo != "cover_id" || utf8.RuneCountInString(v.text) > maxCaptionRunes {
 		t.Fatalf("ожидалась обложка фото с подписью <= 1024 символов: photo=%q len=%d", v.photo, utf8.RuneCountInString(v.text))
 	}
@@ -369,7 +369,7 @@ func TestModerationButtonsAndCoverPhotoThreshold(t *testing.T) {
 			{UserID: 12, Author: "Костя", Score: 39, Text: "Средне", PhotoFileID: "meh_photo"},
 		},
 	}
-	lowScoreCard := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, true, false)
+	lowScoreCard := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, true, false, false)
 	if lowScoreCard.photo != "" {
 		t.Fatalf("фото с оценкой ниже 4.0 не должно становиться обложкой карточки: %q", lowScoreCard.photo)
 	}
@@ -489,7 +489,7 @@ func hasCallbackButton(markup any, want string) bool {
 
 func TestPlaceReminderViews(t *testing.T) {
 	place := domain.Place{ID: 14, Name: "<Шаурма>", CityName: "Тбилиси"}
-	unrated := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, false, false)
+	unrated := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, false, false, false)
 	if hasCallbackButton(unrated.markup, "rm:14") || hasCallbackButton(unrated.markup, "xpask:14") {
 		t.Fatalf("в карточке без своей оценки нет напоминания и удаления: %+v", unrated.markup)
 	}
@@ -500,7 +500,7 @@ func TestPlaceReminderViews(t *testing.T) {
 	if hasCallbackButton(unrated.markup, "fgp:14") {
 		t.Fatalf("для обычного пользователя не должно быть кнопки жалобы: %+v", unrated.markup)
 	}
-	rated := placeView(domain.LangRU, "shavometrbot", place, nil, 45, false, false, false)
+	rated := placeView(domain.LangRU, "shavometrbot", place, nil, 45, false, false, false, false)
 	if !hasCallbackButton(rated.markup, "xpask:14") || !hasCallbackButton(rated.markup, "rvp:14") {
 		t.Fatalf("в карточке со своей оценкой нет удаления и отзыва: %+v", rated.markup)
 	}
@@ -513,6 +513,25 @@ func TestPlaceReminderViews(t *testing.T) {
 		dueView := reminderView(domain.RatingReminder{UserID: 1, Lang: lang, PlaceID: 14, PlaceName: "<Шаурма>"})
 		if !strings.Contains(dueView.text, "&lt;Шаурма&gt;") || !hasCallbackButton(dueView.markup, "rp:14") || !hasCallbackButton(dueView.markup, "p:14") {
 			t.Fatalf("%s: неожиданный вид напоминания: %+v", lang, dueView)
+		}
+	}
+}
+
+func TestPlaceDeleteView(t *testing.T) {
+	place := domain.Place{ID: 14, Name: "<Шаурма>", CityName: "Тбилиси", Rating: domain.Rating{Score: 40, Count: 1}}
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		card := placeView(lang, "shavometrbot", place, nil, 0, false, false, false, true)
+		if !hasCallbackButton(card.markup, "xplaceask:14") {
+			t.Fatalf("%s: в карточке автора нет кнопки удаления: %+v", lang, card.markup)
+		}
+		without := placeView(lang, "shavometrbot", place, nil, 0, false, false, false, false)
+		if hasCallbackButton(without.markup, "xplaceask:14") {
+			t.Fatalf("%s: кнопка удаления показана без права удаления: %+v", lang, without.markup)
+		}
+		confirm := deletePlaceConfirmView(lang, place.ID, place.Name)
+		if !strings.Contains(confirm.text, "&lt;Шаурма&gt;") || strings.Contains(confirm.text, "<Шаурма>") ||
+			!hasCallbackButton(confirm.markup, "xplace:14") || !hasCallbackButton(confirm.markup, "p:14") {
+			t.Fatalf("%s: неожиданное подтверждение удаления: %+v", lang, confirm)
 		}
 	}
 }
@@ -631,7 +650,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 			{UserID: 1, Author: "Костя", Badges: []domain.Badge{domain.BadgePioneer, domain.BadgePhoto}, Score: 48, Text: "Супер"},
 			{UserID: 2, Author: "", Badges: []domain.Badge{domain.BadgePioneer, domain.BadgeReviewer}, Score: 45, Text: "Анонимно"},
 		},
-	}, nil, 0, false, false, false)
+	}, nil, 0, false, false, false, false)
 	if !strings.Contains(card.text, "🧭 Первооткрыватель: <b>Костя</b> 🧭📍") {
 		t.Fatalf("ожидались иконки бейджей у первооткрывателя с открытым именем: %s", card.text)
 	}
@@ -701,7 +720,7 @@ func TestCommandHelpUsesGELanguageLabel(t *testing.T) {
 func TestPlaceActionsYandexLinkFallsBackToSearch(t *testing.T) {
 	place := domain.Place{ID: 1, Name: "Шаурма", Address: "ул. Абая, 1", CityName: "Тбилиси"}
 	yandex := func() models.InlineKeyboardButton {
-		rows := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, false, false).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
+		rows := placeView(domain.LangRU, "shavometrbot", place, nil, 0, false, false, false, false).markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 		for _, row := range rows {
 			for _, btn := range row {
 				if btn.Text == tr(domain.LangRU).btnYandexReviews {
@@ -846,7 +865,7 @@ func TestPlaceAndDishViewInlineStars(t *testing.T) {
 	}
 	for _, tc := range placeTests {
 		t.Run("place/"+tc.name, func(t *testing.T) {
-			v := placeView(domain.LangRU, "shavometrbot", place, nil, tc.myScore, tc.saved, false, tc.inlineStars)
+			v := placeView(domain.LangRU, "shavometrbot", place, nil, tc.myScore, tc.saved, false, tc.inlineStars, false)
 			assertCallbackDataLimit(t, v)
 			rows := v.markup.(*models.InlineKeyboardMarkup).InlineKeyboard
 			if !tc.inlineStars {
@@ -1028,7 +1047,7 @@ func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
 		Point:    &domain.Point{Lat: 41.72, Lon: 44.78},
 	}
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN} {
-		card := placeView(lang, "shavometrbot", place, nil, 0, false, false, false)
+		card := placeView(lang, "shavometrbot", place, nil, 0, false, false, false, false)
 		if !strings.Contains(card.text, "ფუდმენი (Foodman)") {
 			t.Fatalf("lang=%s: ожидалась пара в карточке: %s", lang, card.text)
 		}
@@ -1037,7 +1056,7 @@ func TestGeorgianPlaceDisplayAndMapQuery(t *testing.T) {
 			t.Fatalf("lang=%s: ожидалась пара в inline title: %q", lang, inlineItem.Title)
 		}
 	}
-	kaCard := placeView(domain.LangKA, "shavometrbot", place, nil, 0, false, false, false)
+	kaCard := placeView(domain.LangKA, "shavometrbot", place, nil, 0, false, false, false, false)
 	if strings.Contains(kaCard.text, "(Foodman)") || !strings.Contains(kaCard.text, "ფუდმენი") {
 		t.Fatalf("lang=ka не должна добавлять латинскую пару: %s", kaCard.text)
 	}

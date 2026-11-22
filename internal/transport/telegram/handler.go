@@ -85,6 +85,8 @@ type Catalog interface {
 	HideDishReview(ctx context.Context, dishID, userID int64) error
 	DeletePlaceRating(ctx context.Context, userID, placeID int64) error
 	DeleteDishRating(ctx context.Context, userID, dishID int64) error
+	DeletePlace(ctx context.Context, userID, placeID int64) error
+	HasForeignPlaceContent(ctx context.Context, placeID, authorID int64) (bool, error)
 	ReportPlace(ctx context.Context, userID, placeID int64, reason domain.ReportReason) (domain.Place, bool, error)
 	ReportDish(ctx context.Context, userID, dishID int64, reason domain.ReportReason) (domain.Dish, bool, error)
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
@@ -732,6 +734,33 @@ func (h *Handler) onCallback(ctx context.Context, b *bot.Bot, q *models.Callback
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.ratingDeletedText, markup: h.userMainMenu(ctx, userID, lang)})
 		show(ctx, b, userID, lang, id)
+	case "xplaceask":
+		place, _, err := h.catalog.Place(ctx, id)
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		if place.CreatedBy != userID {
+			h.fail(ctx, b, userID, lang, domain.ErrNotFound)
+			return
+		}
+		if !h.canDeletePlace(ctx, userID, place) {
+			h.send(ctx, b, userID, view{text: t.placeDeleteBlockedText, markup: h.userMainMenu(ctx, userID, lang)})
+			return
+		}
+		h.send(ctx, b, userID, deletePlaceConfirmView(lang, place.ID, place.DisplayName(lang)))
+	case "xplace":
+		if err := h.catalog.DeletePlace(ctx, userID, id); err != nil {
+			if errors.Is(err, domain.ErrForeignContent) {
+				h.send(ctx, b, userID, view{text: t.placeDeleteBlockedText, markup: h.userMainMenu(ctx, userID, lang)})
+				return
+			}
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		h.logger.InfoContext(ctx, "заведение удалено автором", "event", "place_deleted", "user_id", userID, "place_id", id)
+		h.reset(ctx, userID)
+		h.send(ctx, b, userID, view{text: t.placeDeletedText, markup: h.userMainMenu(ctx, userID, lang)})
 	case "rm":
 		place, _, err := h.catalog.Place(ctx, id)
 		if err != nil {
@@ -1914,7 +1943,7 @@ func (h *Handler) inlineCardView(ctx context.Context, userID int64, lang domain.
 		}
 		saved, _ := h.catalog.IsPlaceSaved(ctx, userID, place.ID)
 		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
-		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), true)
+		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), true, h.canDeletePlace(ctx, userID, place))
 		usePanelCard(&v, lang, h.panelPlaceURL(userID, lang, place.ID, 0))
 		return v, true
 	}
@@ -2029,12 +2058,20 @@ func (h *Handler) showPlaceErr(ctx context.Context, b *bot.Bot, userID int64, la
 	h.logger.InfoContext(ctx, "загружена карточка заведения", "event", "place_card_loaded", "user_id", userID, "place_id", place.ID)
 	h.recordEvent(ctx, userID, domain.EventCardOpened, "place", false)
 	inlineStars := h.inlineCardStars(ctx, userID)
-	v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), inlineStars)
+	v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), inlineStars, h.canDeletePlace(ctx, userID, place))
 	if inlineStars {
 		usePanelCard(&v, lang, h.panelPlaceURL(userID, lang, place.ID, 0))
 	}
 	h.send(ctx, b, userID, v)
 	return nil
+}
+
+func (h *Handler) canDeletePlace(ctx context.Context, userID int64, place domain.Place) bool {
+	if place.CreatedBy != userID || place.Rating.Count > 1 {
+		return false
+	}
+	foreign, err := h.catalog.HasForeignPlaceContent(ctx, place.ID, userID)
+	return err == nil && !foreign
 }
 
 func (h *Handler) savedPlaces(ctx context.Context, b *bot.Bot, userID int64, lang domain.Lang) {
@@ -2241,7 +2278,7 @@ func (h *Handler) onToggleSaved(ctx context.Context, b *bot.Bot, q *models.Callb
 	h.logger.InfoContext(ctx, "изменён статус закладки", "event", "place_saved_toggled", "user_id", userID, "place_id", place.ID, "saved", saved)
 	if q.Message.Message != nil {
 		myScore, _ := h.catalog.UserPlaceScore(ctx, userID, place.ID)
-		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID))
+		v := placeView(lang, h.username, place, dishes, myScore, saved, h.users.IsAdmin(userID), h.inlineCardStars(ctx, userID), h.canDeletePlace(ctx, userID, place))
 		if _, eErr := b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
 			ChatID:      q.Message.Message.Chat.ID,
 			MessageID:   q.Message.Message.ID,

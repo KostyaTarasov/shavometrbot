@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -416,6 +417,31 @@ type stubCatalog struct {
 	reminders      map[int64]bool
 	reminderMorn   bool
 	dueReminders   []domain.RatingReminder
+	foreignContent map[int64]bool
+	deletedPlaces  []int64
+	deletePlaceErr error
+}
+
+func (c *stubCatalog) HasForeignPlaceContent(_ context.Context, placeID, _ int64) (bool, error) {
+	return c.foreignContent[placeID], nil
+}
+
+func (c *stubCatalog) DeletePlace(_ context.Context, userID, placeID int64) error {
+	if c.deletePlaceErr != nil {
+		return c.deletePlaceErr
+	}
+	for i, p := range c.places {
+		if p.ID != placeID {
+			continue
+		}
+		if p.CreatedBy != userID {
+			return domain.ErrNotFound
+		}
+		c.places = append(c.places[:i], c.places[i+1:]...)
+		c.deletedPlaces = append(c.deletedPlaces, placeID)
+		return nil
+	}
+	return domain.ErrNotFound
 }
 
 func (c *stubCatalog) ReportPlace(_ context.Context, _, placeID int64, reason domain.ReportReason) (domain.Place, bool, error) {
@@ -2670,6 +2696,114 @@ func TestHandlerDeleteOwnRating(t *testing.T) {
 				t.Fatalf("повторное подтверждение должно отвечать как удаление: %s", again)
 			}
 		})
+	}
+}
+
+func TestHandlerPlaceDeleteButtonVisibility(t *testing.T) {
+	tests := []struct {
+		name    string
+		place   domain.Place
+		foreign bool
+		want    bool
+	}{
+		{name: "автор без оценок", place: domain.Place{ID: 5, Name: "Шаурма №1", CityName: "Тбилиси", CreatedBy: 10}, want: true},
+		{name: "автор с одной оценкой", place: domain.Place{ID: 6, Name: "Шаурма №2", CityName: "Тбилиси", CreatedBy: 10, Rating: domain.Rating{Score: 40, Count: 1}}, want: true},
+		{name: "чужая оценка", place: domain.Place{ID: 7, Name: "Шаурма №3", CityName: "Тбилиси", CreatedBy: 10, Rating: domain.Rating{Score: 40, Count: 1}}, foreign: true},
+		{name: "больше одной оценки", place: domain.Place{ID: 8, Name: "Шаурма №4", CityName: "Тбилиси", CreatedBy: 10, Rating: domain.Rating{Score: 44, Count: 2}}},
+		{name: "не автор", place: domain.Place{ID: 9, Name: "Шаурма №5", CityName: "Тбилиси", CreatedBy: 11}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fb := newFakeBotServer(t)
+			users := &stubUsers{lang: domain.LangRU}
+			cat := &stubCatalog{
+				places:         []domain.Place{tt.place},
+				foreignContent: map[int64]bool{tt.place.ID: tt.foreign},
+			}
+			h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			h.Handle(t.Context(), fb.bot, &models.Update{
+				CallbackQuery: &models.CallbackQuery{ID: "cb_card", From: models.User{ID: 10}, Data: "p:" + strconv.FormatInt(tt.place.ID, 10)},
+			})
+			calls := fb.listCalls()
+			if len(calls) == 0 || calls[len(calls)-1].method != "sendMessage" {
+				t.Fatalf("ожидалась карточка заведения: %+v", calls)
+			}
+			card := fmt.Sprint(calls[len(calls)-1].body["reply_markup"])
+			if got := strings.Contains(card, "xplaceask:"); got != tt.want {
+				t.Fatalf("кнопка удаления = %v, ожидалось %v: %s", got, tt.want, card)
+			}
+		})
+	}
+}
+
+func TestHandlerDeletePlace(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{{
+			ID: 5, Name: "Шаурма №1", CityName: "Тбилиси", CreatedBy: 10,
+			Rating: domain.Rating{Score: 40, Count: 1},
+		}},
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	press := func(data string) string {
+		before := len(fb.listCalls())
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "cb_" + data, From: models.User{ID: 10}, Data: data},
+		})
+		return fmt.Sprintf("%+v", fb.listCalls()[before:])
+	}
+	if card := press("p:5"); !strings.Contains(card, "xplaceask:5") {
+		t.Fatalf("в карточке автора нет кнопки удаления: %s", card)
+	}
+	if confirm := press("xplaceask:5"); !strings.Contains(confirm, "xplace:5") || !strings.Contains(confirm, "Шаурма №1") {
+		t.Fatalf("ожидалось подтверждение удаления: %s", confirm)
+	}
+	if len(cat.deletedPlaces) != 0 || len(cat.places) != 1 {
+		t.Fatalf("заведение удалено до подтверждения: %+v", cat.places)
+	}
+	done := press("xplace:5")
+	if !slices.Contains(cat.deletedPlaces, int64(5)) || len(cat.places) != 0 {
+		t.Fatalf("заведение не удалено: calls=%+v places=%+v", cat.deletedPlaces, cat.places)
+	}
+	if !strings.Contains(done, tr(domain.LangRU).placeDeletedText) || strings.Contains(done, "xplaceask:5") {
+		t.Fatalf("ожидалось сообщение об удалении без старой карточки: %s", done)
+	}
+	if users.dialog.Step != "" {
+		t.Fatalf("диалог не сброшен после удаления: %+v", users.dialog)
+	}
+}
+
+func TestHandlerDeletePlaceBlocked(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	cat := &stubCatalog{
+		places: []domain.Place{
+			{
+				ID: 5, Name: "Шаурма №1", CityName: "Тбилиси", CreatedBy: 10,
+				Rating: domain.Rating{Score: 40, Count: 1},
+			},
+			{ID: 6, Name: "Шаурма №2", CityName: "Тбилиси", CreatedBy: 11},
+		},
+		foreignContent: map[int64]bool{5: true},
+		deletePlaceErr: domain.ErrForeignContent,
+	}
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	press := func(data string) string {
+		before := len(fb.listCalls())
+		h.Handle(t.Context(), fb.bot, &models.Update{
+			CallbackQuery: &models.CallbackQuery{ID: "cb_" + data, From: models.User{ID: 10}, Data: data},
+		})
+		return fmt.Sprintf("%+v", fb.listCalls()[before:])
+	}
+	if blocked := press("xplaceask:5"); !strings.Contains(blocked, tr(domain.LangRU).placeDeleteBlockedText) || strings.Contains(blocked, "xplace:5") {
+		t.Fatalf("ожидался отказ в удалении при чужой оценке: %s", blocked)
+	}
+	if blocked := press("xplace:5"); !strings.Contains(blocked, tr(domain.LangRU).placeDeleteBlockedText) || len(cat.deletedPlaces) != 0 {
+		t.Fatalf("удаление должно быть отклонено при чужой оценке: %s", blocked)
+	}
+	if notFound := press("xplaceask:6"); !strings.Contains(notFound, tr(domain.LangRU).notFoundText) {
+		t.Fatalf("чужое заведение должно отвечать как ненайденное: %s", notFound)
 	}
 }
 

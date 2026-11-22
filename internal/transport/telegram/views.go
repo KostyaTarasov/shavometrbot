@@ -652,7 +652,7 @@ func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
 	return view{text: strings.Join(lines, "\n"), markup: inline(rows...)}
 }
 
-func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, myScore domain.Score, saved, admin, inlineStars bool) view {
+func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []domain.Dish, myScore domain.Score, saved, admin, inlineStars, canDelete bool) view {
 	t := tr(lang)
 	where := p.CityName
 	if p.Address != "" {
@@ -732,6 +732,9 @@ func placeView(lang domain.Lang, botUsername string, p domain.Place, dishes []do
 	}
 	if admin {
 		rows = append(rows, button(t.btnModeration, "modp:"+id))
+	}
+	if canDelete {
+		rows = append(rows, []models.InlineKeyboardButton{{Text: t.btnDeletePlace, CallbackData: "xplaceask:" + id, Style: btnStyleDanger}})
 	}
 	return view{text: cardText, photo: photoID, markup: inline(rows...)}
 }
@@ -995,6 +998,18 @@ func deleteRatingConfirmView(lang domain.Lang, place bool, id int64, name string
 		markup: inline(
 			[]models.InlineKeyboardButton{{Text: t.btnConfirmDeleteRating, CallbackData: confirmPrefix + idStr, Style: btnStyleDanger}},
 			button(t.btnCancel, backPrefix+idStr),
+		),
+	}
+}
+
+func deletePlaceConfirmView(lang domain.Lang, id int64, name string) view {
+	t := tr(lang)
+	idStr := strconv.FormatInt(id, 10)
+	return view{
+		text: fmt.Sprintf(t.askDeletePlaceText, html.EscapeString(name)),
+		markup: inline(
+			[]models.InlineKeyboardButton{{Text: t.btnConfirmDeletePlace, CallbackData: "xplace:" + idStr, Style: btnStyleDanger}},
+			button(t.btnCancel, "p:"+idStr),
 		),
 	}
 }
