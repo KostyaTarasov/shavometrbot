@@ -175,33 +175,50 @@ test('общий рейтинг по лайкам показывает спис�
   assert.equal(getElement('discover-personal-panel').hidden, true)
 })
 
-test('автор видит кнопку удаления заведения в карточке', async () => {
+test('автор редактирует и удаляет заведение из отдельной кнопки', async () => {
   const place = { id: 1, name: 'Шаурма', city_name: 'Тбилиси' }
   const detail = { place, can_edit: true, can_delete: true, reviews: [], dishes: [] }
   const { getElement, calls } = loadApp('?place=1', { placeDetail: detail })
   await settle()
   await settle()
-  const actions = getElement('place-delete-actions')
-  assert.equal(actions.hidden, false)
-  assert.equal(actions.children[0].textContent, 'Удалить место')
-  assert.equal(getElement('place-edit-actions').hidden, false)
-  const editForm = getElement('place-edit-actions').children[0]
-  const pencil = getElement('place-reviews-slot').children[0].children[1]
-  pencil.click()
+  const manage = getElement('place-manage-actions')
+  assert.equal(manage.hidden, false)
+  assert.equal(manage.children[0].textContent, 'Редактировать')
+  assert.equal(getElement('place-edit-actions').hidden, true)
+
+  manage.children[0].click()
+  const editActions = getElement('place-edit-actions')
+  const editForm = editActions.children[0]
+  assert.equal(editActions.hidden, false)
   assert.equal(editForm.hidden, false)
-  actions.children[0].click()
+
+  const delBtn = editForm.children[4].children[2]
+  assert.equal(delBtn.title, 'Удалить место')
+  delBtn.click()
   await settle()
   await settle()
   assert.ok(calls.some(call => call.method === 'DELETE' && call.url.includes('/api/place?place_id=1')))
+  assert.equal(editActions.hidden, true)
 })
 
-test('кнопка удаления заведения скрыта без права удаления', async () => {
+test('кнопка редактирования заведения скрыта без права правки', async () => {
   const place = { id: 2, name: 'Шаурма', city_name: 'Тбилиси' }
   const detail = { place, can_edit: false, can_delete: false, reviews: [], dishes: [] }
   const { getElement } = loadApp('?place=2', { placeDetail: detail })
   await settle()
   await settle()
-  const actions = getElement('place-delete-actions')
+  const actions = getElement('place-manage-actions')
   assert.equal(actions.hidden, true)
   assert.equal(actions.children.length, 0)
+})
+
+test('в форме заведения без права удаления нет корзины', async () => {
+  const place = { id: 3, name: 'Шаурма', city_name: 'Тбилиси' }
+  const detail = { place, can_edit: true, can_delete: false, reviews: [], dishes: [] }
+  const { getElement } = loadApp('?place=3', { placeDetail: detail })
+  await settle()
+  await settle()
+  getElement('place-manage-actions').children[0].click()
+  const form = getElement('place-edit-actions').children[0]
+  assert.equal(form.children[4].children.length, 2)
 })

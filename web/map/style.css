@@ -860,14 +860,14 @@ button.row-rated { border-left: 3px solid var(--danger); }
 }
 .actions a:hover { border-color: color-mix(in srgb, var(--border) 60%, var(--text)); }
 .actions a:active { transform: scale(0.985); }
-.place-delete-actions { margin-top: 0.55rem; }
-.place-delete-btn {
-  width: 100%;
+.place-manage-actions { margin-top: 0.55rem; }
+.place-manage-btn { width: 100%; min-height: 2.75rem; }
+.place-form-delete {
+  flex: 0 0 2.75rem;
+  min-width: 2.75rem;
   min-height: 2.75rem;
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
 }
-.place-delete-btn:hover { border-color: var(--danger); }
 .action-pin { flex-shrink: 0; }
 .action-pin-google { color: var(--pin-google); }
 .action-pin-yandex { color: var(--pin-yandex); }
