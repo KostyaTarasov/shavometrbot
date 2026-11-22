@@ -59,8 +59,8 @@ type Repository interface {
 	UpdateDishPrice(ctx context.Context, dishID int64, price domain.Money, userID int64, now time.Time) error
 	RatePlace(ctx context.Context, placeID, userID int64, s domain.Score, since time.Time, dailyLimit int, now time.Time) error
 	RateDish(ctx context.Context, dishID, userID int64, s domain.Score, since time.Time, dailyLimit int, now time.Time) error
-	SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) (bool, error)
-	SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, now time.Time) (bool, error)
+	SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, clearPhoto bool, now time.Time) (bool, error)
+	SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, clearPhoto bool, now time.Time) (bool, error)
 	PlaceReviews(ctx context.Context, placeID int64, limit int) ([]domain.Review, error)
 	DishReviews(ctx context.Context, dishID int64, limit int) ([]domain.Review, error)
 	HidePlaceReview(ctx context.Context, placeID, userID int64, now time.Time) error
@@ -528,24 +528,24 @@ func validateReportReason(reason domain.ReportReason, place bool) error {
 	return domain.ValidationError(domain.ErrInvalidReport)
 }
 
-func (s *Service) SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) (bool, error) {
-	review, photoFileID, err := s.prepareReview(ctx, userID, review, photoFileID)
+func (s *Service) SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string, clearPhoto bool) (bool, error) {
+	review, photoFileID, err := s.prepareReview(ctx, userID, review, photoFileID, clearPhoto)
 	if err != nil {
 		return false, err
 	}
-	return s.repo.SavePlaceReview(ctx, placeID, userID, review, photoFileID, s.now())
+	return s.repo.SavePlaceReview(ctx, placeID, userID, review, photoFileID, clearPhoto, s.now())
 }
 
-func (s *Service) SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) (bool, error) {
-	review, photoFileID, err := s.prepareReview(ctx, userID, review, photoFileID)
+func (s *Service) SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string, clearPhoto bool) (bool, error) {
+	review, photoFileID, err := s.prepareReview(ctx, userID, review, photoFileID, clearPhoto)
 	if err != nil {
 		return false, err
 	}
-	return s.repo.SaveDishReview(ctx, dishID, userID, review, photoFileID, s.now())
+	return s.repo.SaveDishReview(ctx, dishID, userID, review, photoFileID, clearPhoto, s.now())
 }
 
-func (s *Service) prepareReview(ctx context.Context, userID int64, review, photoFileID string) (string, string, error) {
-	review, photoFileID, err := cleanReview(review, photoFileID)
+func (s *Service) prepareReview(ctx context.Context, userID int64, review, photoFileID string, clearPhoto bool) (string, string, error) {
+	review, photoFileID, err := cleanReview(review, photoFileID, clearPhoto)
 	if err != nil {
 		return "", "", err
 	}
@@ -948,7 +948,7 @@ func text(s string, limit int, emptyErr, longErr error) (string, error) {
 	return s, nil
 }
 
-func cleanReview(review, photoFileID string) (string, string, error) {
+func cleanReview(review, photoFileID string, clearPhoto bool) (string, string, error) {
 	review = strings.Join(strings.Fields(review), " ")
 	photoFileID = strings.TrimSpace(photoFileID)
 	if utf8.RuneCountInString(review) > maxReviewLen {
@@ -957,7 +957,7 @@ func cleanReview(review, photoFileID string) (string, string, error) {
 	if len(photoFileID) > maxPhotoIDLen {
 		return "", "", domain.ValidationError(domain.ErrInvalidPhoto)
 	}
-	if review == "" && photoFileID == "" {
+	if review == "" && photoFileID == "" && !clearPhoto {
 		return "", "", domain.ValidationError(domain.ErrReviewEmpty)
 	}
 	return review, photoFileID, nil

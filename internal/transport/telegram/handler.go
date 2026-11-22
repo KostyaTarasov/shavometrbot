@@ -79,8 +79,8 @@ type Catalog interface {
 	CanRate(ctx context.Context, userID int64) error
 	RatePlace(ctx context.Context, userID, placeID int64, s domain.Score) error
 	RateDish(ctx context.Context, userID, dishID int64, s domain.Score) error
-	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) (bool, error)
-	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) (bool, error)
+	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string, clearPhoto bool) (bool, error)
+	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string, clearPhoto bool) (bool, error)
 	HidePlaceReview(ctx context.Context, placeID, userID int64) error
 	HideDishReview(ctx context.Context, dishID, userID int64) error
 	DeletePlaceRating(ctx context.Context, userID, placeID int64) error
@@ -1472,7 +1472,7 @@ func (h *Handler) saveReview(ctx context.Context, b *bot.Bot, userID int64, lang
 		save, show = h.catalog.SavePlaceReview, h.showPlace
 		target = "place"
 	}
-	freshPhoto, err := save(ctx, userID, id, reviewText, photoID)
+	freshPhoto, err := save(ctx, userID, id, reviewText, photoID, false)
 	if err != nil {
 		h.fail(ctx, b, userID, lang, err)
 		return false
@@ -2539,7 +2539,7 @@ func (h *Handler) flushPlacePhoto(ctx context.Context, userID, placeID int64) {
 	if p.fileID == "" {
 		return
 	}
-	if _, err := h.catalog.SavePlaceReview(ctx, userID, placeID, p.text, p.fileID); err != nil {
+	if _, err := h.catalog.SavePlaceReview(ctx, userID, placeID, p.text, p.fileID, false); err != nil {
 		h.logger.WarnContext(ctx, "не удалось прикрепить фото к заведению", ErrorAttrs(err, "event", "place_photo_failed", "user_id", userID)...)
 	}
 }

@@ -442,7 +442,7 @@ func (c *stubCatalog) ReportDish(_ context.Context, _, dishID int64, reason doma
 	return domain.Dish{}, false, domain.ErrNotFound
 }
 
-func (c *stubCatalog) SavePlaceReview(_ context.Context, _, placeID int64, review, photo string) (bool, error) {
+func (c *stubCatalog) SavePlaceReview(_ context.Context, _, placeID int64, review, photo string, _ bool) (bool, error) {
 	if c.photos == nil {
 		c.photos = map[int64]string{}
 	}
@@ -457,7 +457,7 @@ func (c *stubCatalog) SavePlaceReview(_ context.Context, _, placeID int64, revie
 	return fresh, nil
 }
 
-func (c *stubCatalog) SaveDishReview(_ context.Context, _, _ int64, _, photo string) (bool, error) {
+func (c *stubCatalog) SaveDishReview(_ context.Context, _, _ int64, _, photo string, _ bool) (bool, error) {
 	return photo != "", nil
 }
 

@@ -24,57 +24,58 @@ import (
 )
 
 type catalogFixture struct {
-	nearbyCalls    int
-	preferredUser  int64
-	preferredCity  int64
-	setCityErr     error
-	scores         map[int64]domain.Score
-	dishScores     map[int64]domain.Score
-	scoresErr      error
-	rateErr        error
-	deleteErr      error
-	placeErr       error
-	dishErr        error
-	actionErr      error
-	place          domain.Place
-	dishes         []domain.Dish
-	dish           domain.Dish
-	saved          bool
-	ratedUserID    int64
-	ratedPlaceID   int64
-	ratedDishID    int64
-	ratedScore     domain.Score
-	rateCalls      int
-	deletedUserID  int64
-	deletedPlace   int64
-	deletedDish    int64
-	deleteCalls    int
-	hiddenUserID   int64
-	hiddenPlace    int64
-	hiddenDish     int64
-	hideCalls      int
-	hideErr        error
-	addedDishName  string
-	addedPrice     string
-	reviewText     string
-	savedPhoto     string
-	savedIDs       map[int64]bool
-	savedIDsErr    error
-	randomPlaces   []domain.Place
-	randomErr      error
-	randomExclude  []int64
-	randomLimit    int
-	foreign        bool
-	foreignErr     error
-	updatedPlace   int64
-	updatedBy      int64
-	updatedName    *string
-	updatedAddress *string
-	updatedCityID  *int64
-	updatedPoint   *domain.Point
-	updateErr      error
-	placeDeleteErr error
-	likeCounts     map[int64]domain.PlaceLikeCounts
+	nearbyCalls     int
+	preferredUser   int64
+	preferredCity   int64
+	setCityErr      error
+	scores          map[int64]domain.Score
+	dishScores      map[int64]domain.Score
+	scoresErr       error
+	rateErr         error
+	deleteErr       error
+	placeErr        error
+	dishErr         error
+	actionErr       error
+	place           domain.Place
+	dishes          []domain.Dish
+	dish            domain.Dish
+	saved           bool
+	ratedUserID     int64
+	ratedPlaceID    int64
+	ratedDishID     int64
+	ratedScore      domain.Score
+	rateCalls       int
+	deletedUserID   int64
+	deletedPlace    int64
+	deletedDish     int64
+	deleteCalls     int
+	hiddenUserID    int64
+	hiddenPlace     int64
+	hiddenDish      int64
+	hideCalls       int
+	hideErr         error
+	addedDishName   string
+	addedPrice      string
+	reviewText      string
+	savedPhoto      string
+	savedClearPhoto bool
+	savedIDs        map[int64]bool
+	savedIDsErr     error
+	randomPlaces    []domain.Place
+	randomErr       error
+	randomExclude   []int64
+	randomLimit     int
+	foreign         bool
+	foreignErr      error
+	updatedPlace    int64
+	updatedBy       int64
+	updatedName     *string
+	updatedAddress  *string
+	updatedCityID   *int64
+	updatedPoint    *domain.Point
+	updateErr       error
+	placeDeleteErr  error
+	likeCounts      map[int64]domain.PlaceLikeCounts
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -209,22 +210,20 @@ func upsertFixtureReview(reviews []domain.Review, userID int64, text string) []d
 	return append(reviews, domain.Review{UserID: userID, Score: 50, Text: text})
 }
 
-func (c *catalogFixture) SavePlaceReview(_ context.Context, userID, _ int64, review, photo string) (bool, error) {
+func (c *catalogFixture) SavePlaceReview(_ context.Context, userID, _ int64, review, photo string, clearPhoto bool) (bool, error) {
 	if c.actionErr != nil {
 		return false, c.actionErr
 	}
-	c.reviewText = review
-	c.savedPhoto = photo
+	c.reviewText, c.savedPhoto, c.savedClearPhoto = review, photo, clearPhoto
 	c.place.Reviews = upsertFixtureReview(c.place.Reviews, userID, review)
 	return false, nil
 }
 
-func (c *catalogFixture) SaveDishReview(_ context.Context, userID, _ int64, review, photo string) (bool, error) {
+func (c *catalogFixture) SaveDishReview(_ context.Context, userID, _ int64, review, photo string, clearPhoto bool) (bool, error) {
 	if c.actionErr != nil {
 		return false, c.actionErr
 	}
-	c.reviewText = review
-	c.savedPhoto = photo
+	c.reviewText, c.savedPhoto, c.savedClearPhoto = review, photo, clearPhoto
 	c.dish.Reviews = upsertFixtureReview(c.dish.Reviews, userID, review)
 	return false, nil
 }
@@ -833,6 +832,12 @@ func TestPlaceDetailAndPanelActions(t *testing.T) {
 	}
 	if rec := post("/api/review", `{"place_id":10,"text":"Отличный лаваш"}`); rec.Code != http.StatusOK || cat.reviewText != "Отличный лаваш" {
 		t.Fatalf("отзыв на заведение: code=%d text=%q body=%s", rec.Code, cat.reviewText, rec.Body)
+	}
+	if rec := post("/api/review", `{"place_id":10,"clear_photo":true}`); rec.Code != http.StatusOK || !cat.savedClearPhoto {
+		t.Fatalf("очистка фото отзыва: code=%d clear=%v body=%s", rec.Code, cat.savedClearPhoto, rec.Body)
+	}
+	if rec := post("/api/review", `{"place_id":10}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("отзыв без текста и без очистки фото: code=%d", rec.Code)
 	}
 }
 

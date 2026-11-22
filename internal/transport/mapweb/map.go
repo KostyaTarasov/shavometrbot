@@ -40,8 +40,8 @@ type catalogSource interface {
 	DeleteDish(ctx context.Context, userID, dishID int64) error
 	HidePlaceReview(ctx context.Context, placeID, userID int64) error
 	HideDishReview(ctx context.Context, dishID, userID int64) error
-	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string) (bool, error)
-	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string) (bool, error)
+	SavePlaceReview(ctx context.Context, userID, placeID int64, review, photoFileID string, clearPhoto bool) (bool, error)
+	SaveDishReview(ctx context.Context, userID, dishID int64, review, photoFileID string, clearPhoto bool) (bool, error)
 	ToggleSavedPlace(ctx context.Context, userID, placeID int64) (bool, error)
 	IsPlaceSaved(ctx context.Context, userID, placeID int64) (bool, error)
 	UserPlaceScore(ctx context.Context, userID, placeID int64) (domain.Score, error)
@@ -175,9 +175,10 @@ type updatePriceRequest struct {
 }
 
 type reviewRequest struct {
-	PlaceID int64  `json:"place_id,omitempty"`
-	DishID  int64  `json:"dish_id,omitempty"`
-	Text    string `json:"text"`
+	PlaceID    int64  `json:"place_id,omitempty"`
+	DishID     int64  `json:"dish_id,omitempty"`
+	Text       string `json:"text"`
+	ClearPhoto bool   `json:"clear_photo,omitempty"`
 }
 
 type reviewResponse struct {
@@ -893,7 +894,7 @@ func handlePhotoUpload(photos photoService, catalog catalogSource, users userSou
 			return
 		}
 		if placeRaw != "" {
-			if _, err := catalog.SavePlaceReview(ctx, tgUser.ID, placeID, "", fileID); err != nil {
+			if _, err := catalog.SavePlaceReview(ctx, tgUser.ID, placeID, "", fileID, false); err != nil {
 				writeCatalogErr(w, err, "Place not found", "Invalid request", "Photo temporarily unavailable")
 				return
 			}
@@ -905,7 +906,7 @@ func handlePhotoUpload(photos photoService, catalog catalogSource, users userSou
 			writeJSON(w, reviewResponse{Reviews: buildMapReviews(place.Reviews, tgUser.ID)}, "Photo temporarily unavailable")
 			return
 		}
-		if _, err := catalog.SaveDishReview(ctx, tgUser.ID, dishID, "", fileID); err != nil {
+		if _, err := catalog.SaveDishReview(ctx, tgUser.ID, dishID, "", fileID, false); err != nil {
 			writeCatalogErr(w, err, "Dish not found", "Invalid request", "Photo temporarily unavailable")
 			return
 		}
@@ -1206,7 +1207,7 @@ func handleReview(catalog catalogSource, users userSource, key []byte) http.Hand
 		if !decodeJSON(w, r, &req, 2048) {
 			return
 		}
-		if (req.PlaceID > 0) == (req.DishID > 0) || req.PlaceID < 0 || req.DishID < 0 || strings.TrimSpace(req.Text) == "" {
+		if (req.PlaceID > 0) == (req.DishID > 0) || req.PlaceID < 0 || req.DishID < 0 || (strings.TrimSpace(req.Text) == "" && !req.ClearPhoto) {
 			http.Error(w, "Invalid review", http.StatusBadRequest)
 			return
 		}
@@ -1216,7 +1217,7 @@ func handleReview(catalog catalogSource, users userSource, key []byte) http.Hand
 			return
 		}
 		if req.DishID > 0 {
-			if _, err := catalog.SaveDishReview(ctx, tgUser.ID, req.DishID, req.Text, ""); err != nil {
+			if _, err := catalog.SaveDishReview(ctx, tgUser.ID, req.DishID, req.Text, "", req.ClearPhoto); err != nil {
 				writeCatalogErr(w, err, "Dish not found", "Invalid review", "Action temporarily unavailable")
 				return
 			}
@@ -1228,7 +1229,7 @@ func handleReview(catalog catalogSource, users userSource, key []byte) http.Hand
 			writeJSON(w, reviewResponse{Reviews: buildMapReviews(dish.Reviews, tgUser.ID)}, "Action temporarily unavailable")
 			return
 		}
-		if _, err := catalog.SavePlaceReview(ctx, tgUser.ID, req.PlaceID, req.Text, ""); err != nil {
+		if _, err := catalog.SavePlaceReview(ctx, tgUser.ID, req.PlaceID, req.Text, "", req.ClearPhoto); err != nil {
 			writeCatalogErr(w, err, "Place not found", "Invalid review", "Action temporarily unavailable")
 			return
 		}

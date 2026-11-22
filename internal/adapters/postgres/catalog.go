@@ -712,32 +712,32 @@ func (t ratingTable) sql(query string) string {
 	return fmt.Sprintf(query, t.name, t.idColumn)
 }
 
-func (s *Store) SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, now time.Time) (bool, error) {
-	return s.saveReview(ctx, placeRatings, placeID, userID, review, photoFileID, now)
+func (s *Store) SavePlaceReview(ctx context.Context, placeID, userID int64, review, photoFileID string, clearPhoto bool, now time.Time) (bool, error) {
+	return s.saveReview(ctx, placeRatings, placeID, userID, review, photoFileID, clearPhoto, now)
 }
 
-func (s *Store) SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, now time.Time) (bool, error) {
-	return s.saveReview(ctx, dishRatings, dishID, userID, review, photoFileID, now)
+func (s *Store) SaveDishReview(ctx context.Context, dishID, userID int64, review, photoFileID string, clearPhoto bool, now time.Time) (bool, error) {
+	return s.saveReview(ctx, dishRatings, dishID, userID, review, photoFileID, clearPhoto, now)
 }
 
-func (s *Store) saveReview(ctx context.Context, t ratingTable, id, userID int64, review, photoFileID string, now time.Time) (bool, error) {
+func (s *Store) saveReview(ctx context.Context, t ratingTable, id, userID int64, review, photoFileID string, clearPhoto bool, now time.Time) (bool, error) {
 	var newPhoto bool
 	err := s.pool.QueryRow(ctx, t.sql(`WITH prev AS (
 			SELECT photo_file_id FROM %[1]s WHERE %[2]s = $1 AND user_id = $2
 		), saved AS (
 			UPDATE %[1]s
 			SET review = CASE WHEN $3 <> '' THEN $3 ELSE review END,
-				photo_file_id = CASE WHEN $4 <> '' THEN $4 ELSE photo_file_id END,
+				photo_file_id = CASE WHEN $4 <> '' THEN $4 WHEN $5 = TRUE THEN '' ELSE photo_file_id END,
 				media_hidden_at = NULL,
-				updated_at = $5
+				updated_at = $6
 			WHERE %[2]s = $1 AND user_id = $2
 			RETURNING $4 <> '' AND (SELECT photo_file_id FROM prev) IS DISTINCT FROM $4 AS new_photo
 		), logged AS (
 			INSERT INTO analytics_events (user_id, event, created_at)
-			SELECT $2, $6, $5 FROM saved WHERE new_photo
+			SELECT $2, $7, $6 FROM saved WHERE new_photo
 		)
 		SELECT new_photo FROM saved`),
-		id, userID, review, photoFileID, now, domain.EventReviewPhoto).Scan(&newPhoto)
+		id, userID, review, photoFileID, clearPhoto, now, domain.EventReviewPhoto).Scan(&newPhoto)
 	return newPhoto, notFound(err)
 }
 
