@@ -192,17 +192,18 @@ func TestCatalogQueries(t *testing.T) {
 	}
 	for _, step := range []struct {
 		review, photo string
+		clearPhoto    bool
 		newPhoto      bool
 	}{
-		{"Лучшая в центре", "photo_1", true},
-		{"", "photo_1", false},
-		{"Правка текста", "", false},
-		{"", "photo_2", true},
-		{"Лучшая в центре", "photo_1", true},
-		{"", "", true},
+		{"Лучшая в центре", "photo_1", false, true},
+		{"", "photo_1", false, false},
+		{"Правка текста", "", false, false},
+		{"", "photo_2", false, true},
+		{"Лучшая в центре", "photo_1", false, true},
+		{"", "", true, false},
 	} {
-		if newPhoto, err := s.SaveDishReview(ctx, dish, 2, step.review, step.photo, false, now); err != nil || newPhoto != step.newPhoto {
-			t.Fatalf("отзыв %q с фото %q: newPhoto=%v, ожидалось %v, %v", step.review, step.photo, newPhoto, step.newPhoto, err)
+		if newPhoto, err := s.SaveDishReview(ctx, dish, 2, step.review, step.photo, step.clearPhoto, now); err != nil || newPhoto != step.newPhoto {
+			t.Fatalf("отзыв %q с фото %q (clear=%v): newPhoto=%v, ожидалось %v, %v", step.review, step.photo, step.clearPhoto, newPhoto, step.newPhoto, err)
 		}
 	}
 	if count, err := s.DailyContributions(ctx, 2, daySince); err != nil || count != photoEditorBefore+3 {
