@@ -255,6 +255,20 @@ button { cursor: pointer; }
   border: 2px solid #fff;
   box-shadow: 0 0 0 3px #225bd133;
 }
+.map-locate-control button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.map-locate-control .map-locate svg {
+  display: block;
+  transition: transform 120ms ease-out, opacity 200ms ease;
+}
+.map-locate-control .map-locate:active svg { transform: scale(0.9); }
+.map-locate-control .map-locate.is-busy svg { animation: map-locate-pulse 900ms ease-in-out infinite; }
+@keyframes map-locate-pulse {
+  50% { opacity: 0.3; }
+}
 .selected {
   margin-top: 0.65rem;
   padding: 0.9rem;

@@ -34,6 +34,7 @@
       retryLocation: 'Повторить',
       mapError: 'Карта не загрузилась. Заведения и оценки доступны ниже.',
       here: 'Ты здесь',
+      myLocation: 'Моё местоположение',
       empty: 'В этой выдаче пока нет заведений.',
       expired: 'Поиск устарел. Вернись в бот и снова нажми «Рядом со мной».',
       unauthorized: 'Открой панель из Telegram-бота.',
@@ -92,6 +93,7 @@
       retryLocation: 'Retry',
       mapError: 'Map could not load. Places and rating controls stay available below.',
       here: 'You are here',
+      myLocation: 'My location',
       empty: 'There are no places in these results yet.',
       expired: 'This search has expired. Run “Nearby” again in the bot.',
       unauthorized: 'Open this panel from the Telegram bot.',
@@ -150,6 +152,7 @@
       retryLocation: 'თავიდან',
       mapError: 'რუკა ვერ ჩაიტვირთა. ობიექტები და შეფასება ქვემოთაა.',
       here: 'შენ აქ ხარ',
+      myLocation: 'ჩემი მდებარეობა',
       empty: 'ამ შედეგებში ობიექტები ჯერ არ არის.',
       expired: 'ძიების ვადა ამოიწურა. ბოტში ისევ აირჩიე „ჩემთან ახლოს“.',
       unauthorized: 'გახსენი პანელი Telegram-ბოტიდან.',
@@ -344,6 +347,7 @@
   let position
   let userCoords = null
   let locationPromise = null
+  let locateBusy = false
   let mapBoundPlaces = []
   let nearbyBoundsFitted = false
   let catalogCity = ''
@@ -2421,6 +2425,68 @@
     nearbyBoundsFitted = true
     map.jumpTo({ center: [userCoords.longitude, userCoords.latitude], zoom: nearbyZoom })
   }
+
+  const locateZoom = 15
+
+  function locateIcon() {
+    const icon = svgEl('svg', {
+      width: 18,
+      height: 18,
+      viewBox: '0 0 24 24',
+      'aria-hidden': 'true',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 1.9,
+      'stroke-linecap': 'round',
+    })
+    icon.append(svgEl('circle', { cx: 12, cy: 12, r: 7.2 }))
+    icon.append(svgEl('circle', { cx: 12, cy: 12, r: 2.6, fill: 'currentColor', stroke: 'none' }))
+    icon.append(svgEl('path', { d: 'M12 1.6v2.9M12 19.5v2.9M1.6 12h2.9M19.5 12h2.9' }))
+    return icon
+  }
+
+  function createLocateControl() {
+    const container = document.createElement('div')
+    container.className = 'maplibregl-ctrl maplibregl-ctrl-group map-locate-control'
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'map-locate'
+    button.title = text.myLocation
+    button.setAttribute('aria-label', text.myLocation)
+    button.append(locateIcon())
+    button.addEventListener('click', () => locateCurrentPosition())
+    container.append(button)
+    return container
+  }
+
+  async function locateCurrentPosition() {
+    if (locateBusy || !map) return
+    locateBusy = true
+    const button = map.getContainer().querySelector('.map-locate')
+    button?.classList.add('is-busy')
+    button?.setAttribute('aria-busy', 'true')
+    haptic('selection')
+    try {
+      const fresh = await requestUserLocation()
+      const value = fresh || userCoords
+      if (!value || !map) {
+        setStatus(text.locationDenied)
+        return
+      }
+      userCoords = value
+      if (status.textContent === text.locationDenied) setStatus('')
+      showPosition()
+      map.easeTo({
+        center: [value.longitude, value.latitude],
+        zoom: Math.max(map.getZoom(), locateZoom),
+        duration: 600,
+      })
+    } finally {
+      locateBusy = false
+      button?.classList.remove('is-busy')
+      button?.removeAttribute('aria-busy')
+    }
+  }
   async function loadMap(places) {
     let stopped = false
     let timer
@@ -2469,6 +2535,7 @@
       })
       map.touchZoomRotate.disableRotation()
       map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
+      map.addControl(createLocateControl(), 'bottom-right')
       map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
       const mapEl = map.getContainer()
       let attribExpanded = false
