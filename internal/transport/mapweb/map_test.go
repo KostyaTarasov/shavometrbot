@@ -1626,9 +1626,9 @@ func TestPlaceDelete(t *testing.T) {
 
 func TestPlaceDetailCanEditCanDeletePhoto(t *testing.T) {
 	const token = "123:fixture"
-	newHandler := func(foreign bool) (http.Handler, *catalogFixture) {
+	newHandler := func(foreign bool, reviews int) (http.Handler, *catalogFixture) {
 		cat := &catalogFixture{
-			place:   domain.Place{ID: 55, CreatedBy: 42, CityName: "Тбилиси", Name: "Шаурма", Rating: domain.Rating{Score: 45, Count: 3}, Reviews: []domain.Review{{UserID: 43, Author: "А", Score: 44, Text: "Вкусно", PhotoFileID: "photo_77"}}},
+			place:   domain.Place{ID: 55, CreatedBy: 42, CityName: "Тбилиси", Name: "Шаурма", Rating: domain.Rating{Score: 45, Count: reviews}, Reviews: []domain.Review{{UserID: 43, Author: "А", Score: 44, Text: "Вкусно", PhotoFileID: "photo_77"}}},
 			foreign: foreign,
 		}
 		assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}
@@ -1638,15 +1638,17 @@ func TestPlaceDetailCanEditCanDeletePhoto(t *testing.T) {
 	for _, tc := range []struct {
 		name, id   string
 		foreign    bool
+		reviews    int
 		wantEdit   bool
 		wantDelete bool
 	}{
-		{"владелец без чужих строк", "42", false, true, true},
-		{"владелец с чужими строками", "42", true, false, false},
-		{"не владелец", "44", false, false, false},
+		{"владелец без чужих строк", "42", false, 1, true, true},
+		{"владелец с чужими строками", "42", true, 1, false, false},
+		{"владелец с несколькими оценками", "42", false, 2, true, false},
+		{"не владелец", "44", false, 1, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			handler, _ := newHandler(tc.foreign)
+			handler, _ := newHandler(tc.foreign, tc.reviews)
 			req := httptest.NewRequest("GET", "/api/place?id=55", nil)
 			req.Header.Set("X-Telegram-Init-Data", signed(tc.id))
 			res := httptest.NewRecorder()
@@ -1666,7 +1668,7 @@ func TestPlaceDetailCanEditCanDeletePhoto(t *testing.T) {
 			}
 		})
 	}
-	handler, _ := newHandler(false)
+	handler, _ := newHandler(false, 1)
 	res := httptest.NewRecorder()
 	handler.ServeHTTP(res, httptest.NewRequest("GET", "/api/place?id=55", nil))
 	var data placeDetailResponse

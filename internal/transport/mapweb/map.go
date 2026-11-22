@@ -475,7 +475,7 @@ func writePlaceDetailBody(ctx context.Context, w http.ResponseWriter, catalog ca
 			canEdit = !foreign
 		}
 	}
-	canDelete := canEdit
+	canDelete := canEdit && place.Rating.Count <= 1
 	var counts domain.PlaceLikeCounts
 	if bulk, bulkErr := catalog.PlaceLikeCountsBulk(ctx, []int64{place.ID}); bulkErr == nil {
 		counts = bulk[place.ID]
