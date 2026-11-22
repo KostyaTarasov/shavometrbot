@@ -2104,6 +2104,7 @@
       syncPlaceInCatalog({ id: chosen.id, saved })
       haptic()
       updateBookmarkButton(chosen)
+      refreshPlaceDetail(chosen.id)
     } catch {} finally {
       btn.disabled = false
     }
