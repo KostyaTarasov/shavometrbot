@@ -1352,7 +1352,9 @@
             const editBtn = document.createElement('button')
             editBtn.type = 'button'
             editBtn.className = 'btn-edit-inline'
-            editBtn.textContent = text.editReview
+            editBtn.title = text.editReview
+            editBtn.setAttribute('aria-label', text.editReview)
+            editBtn.append(pencilIcon(14))
             editBtn.addEventListener('click', () => {
               li.textContent = ''
               const { form, area } = createReviewForm({
@@ -1392,27 +1394,12 @@
             })
             right.append(delBtn)
           }
-          if (rv.mine && rv.photo_file_id && onClearPhoto) {
-            const clearBtn = document.createElement('button')
-            clearBtn.type = 'button'
-            clearBtn.className = 'btn-edit-inline btn-delete-inline btn-clear-photo'
-            clearBtn.title = text.clearPhoto
-            clearBtn.setAttribute('aria-label', text.clearPhoto)
-            clearBtn.append(trashIcon(14))
-            clearBtn.addEventListener('click', async () => {
-              clearBtn.disabled = true
-              try {
-                await onClearPhoto()
-              } catch (err) {
-                clearBtn.disabled = false
-              }
-            })
-            right.append(clearBtn)
-          }
           meta.append(author, right)
           li.append(meta)
           if (rv.photo_file_id) {
             const src = './api/photo?file_id=' + encodeURIComponent(rv.photo_file_id)
+            const row = document.createElement('div')
+            row.className = 'review-photo-row'
             const thumb = document.createElement('button')
             thumb.type = 'button'
             thumb.className = 'review-photo-thumb'
@@ -1424,8 +1411,30 @@
             img.loading = 'lazy'
             img.addEventListener('error', () => { thumb.hidden = true })
             thumb.append(img)
-            thumb.addEventListener('click', () => openPhoto(src))
-            li.append(thumb)
+            row.append(thumb)
+            let clearBtn = null
+            if (rv.mine && onClearPhoto) {
+              clearBtn = document.createElement('button')
+              clearBtn.type = 'button'
+              clearBtn.className = 'btn-edit-inline btn-delete-inline review-clear-photo'
+              clearBtn.title = text.clearPhoto
+              clearBtn.setAttribute('aria-label', text.clearPhoto)
+              clearBtn.append(trashIcon(14))
+              clearBtn.addEventListener('click', async () => {
+                clearBtn.disabled = true
+                try {
+                  await onClearPhoto()
+                } catch (err) {
+                  clearBtn.disabled = false
+                }
+              })
+              row.append(clearBtn)
+            }
+            thumb.addEventListener('click', () => {
+              if (clearBtn) clearBtn.classList.toggle('shown')
+              openPhoto(src)
+            })
+            li.append(row)
           }
           if (rv.text) {
             const body = document.createElement('p')
