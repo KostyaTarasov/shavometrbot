@@ -940,8 +940,8 @@
       class: 'arc-thumb-group',
       transform: `translate(${ARC_CX}, ${ARC_CY - ARC_R})`,
     })
-    const thumb = svgEl('circle', { class: 'arc-thumb', cx: 0, cy: 0, r: 12 })
-    const thumbStar = svgEl('path', { class: 'arc-thumb-star', d: THUMB_STAR_PATH })
+    const thumb = svgEl('circle', { class: 'arc-thumb', cx: 0, cy: 0, r: 14.5 })
+    const thumbStar = svgEl('path', { class: 'arc-thumb-star', d: THUMB_STAR_PATH, transform: 'scale(1.2)' })
     thumbGroup.append(thumb, thumbStar)
 
     const insideHint = svgEl('g', { class: 'arc-inside-hint' })
@@ -966,7 +966,7 @@
         class: `arc-pulse-dot arc-pulse-dot-${i + 1}`,
         cx: (ARC_CX + rDot * Math.cos(angle)).toFixed(1),
         cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
-        r: '7.2',
+        r: '8',
         fill: 'var(--surface)',
         stroke: 'var(--muted)',
         'stroke-width': '0.8',
@@ -1224,7 +1224,7 @@
       if (!dragging) return
       dragging = false
       delete svg.dataset.dragging
-      thumb.setAttribute('r', '12')
+      thumb.setAttribute('r', '14.5')
       unlockVerticalSwipes()
       window.removeEventListener('blur', onWindowBlur)
       if (event?.pointerId !== undefined) {
@@ -1241,7 +1241,7 @@
       dragging = true
       interacted = true
       svg.dataset.dragging = 'true'
-      thumb.setAttribute('r', '14')
+      thumb.setAttribute('r', '16.5')
       window.addEventListener('blur', onWindowBlur)
       try { svg.setPointerCapture?.(event.pointerId) } catch {}
       const prevDraft = draft
