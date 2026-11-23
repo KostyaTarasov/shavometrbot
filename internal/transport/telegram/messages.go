@@ -525,7 +525,7 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 Сохранённых мест пока нет.\nОткрой карточку заведения и нажми «Хочу посетить» или «В избранное».",
 		pioneerLine:            "🧭 Первооткрыватель: <b>%s</b>%s",
 		profileText: "👤 <b>Твой профиль</b>\n\n" +
-			"🏅 <b>%s</b>%s\n\n" +
+			"🏅 <b>%s</b>%s\n" +
 			"🎁 <b>Бейджи:</b>\n%s\n\n" +
 			"Оценок: <b>%d</b>\n" +
 			"👁 <b>%s</b> в оценках и отзывах",
@@ -803,7 +803,7 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 Your saved places list is empty.\nOpen any place card and tap \"Want to go\" or \"Favorite\".",
 		pioneerLine:            "🧭 Pioneer: <b>%s</b>%s",
 		profileText: "👤 <b>Your profile</b>\n\n" +
-			"🏅 <b>%s</b>%s\n\n" +
+			"🏅 <b>%s</b>%s\n" +
 			"🎁 <b>Badges:</b>\n%s\n\n" +
 			"Ratings: <b>%d</b>\n" +
 			"👁 <b>%s</b> in ratings and reviews",
@@ -1081,7 +1081,7 @@ var locales = map[domain.Lang]texts{
 		savedPlacesEmpty:       "🔖 შენახული ობიექტების სია ჯერ ცარიელია.\nგახსენი ნებისმიერი ობიექტის ბარათი და დააჭირე «წასვლა მინდა» ან «რჩეულში».",
 		pioneerLine:            "🧭 პირველაღმომჩენი: <b>%s</b>%s",
 		profileText: "👤 <b>შენი პროფილი</b>\n\n" +
-			"🏅 <b>%s</b>%s\n\n" +
+			"🏅 <b>%s</b>%s\n" +
 			"🎁 <b>ნიშნები:</b>\n%s\n\n" +
 			"შეფასება: <b>%d</b>\n" +
 			"👁 <b>%s</b> შეფასებებსა და მიმოხილვებში",
