@@ -543,7 +543,7 @@ button { cursor: pointer; }
 }
 .arc-thumb {
   fill: var(--surface);
-  stroke: var(--text);
+  stroke: var(--muted);
   stroke-width: 2.75;
   filter: drop-shadow(0 2px 5px #251c2044);
   transition: r 110ms ease-out, stroke-width 110ms ease;
