@@ -46,7 +46,10 @@ function element(id = '') {
   return node
 }
 
-function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [] } = {}) {
+function loadApp(search = '?view=discover', {
+  placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [],
+  saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(),
+} = {}) {
   const elements = new Map()
   const requests = []
   const calls = []
@@ -94,8 +97,9 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
     Image: class {
       set src(value) {
         calls.push({ url: value, method: 'GET' })
-        this.onload()
+        this.onload?.()
       }
+      decode() { return decodeDiscoverAnimation }
       remove() { document.body.children = document.body.children.filter(node => node !== this) }
     },
     document,
@@ -122,6 +126,7 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
       requests.push(url)
       calls.push({ url, method: options.method || 'GET' })
       let payload
+      if (url.endsWith('/api/place-like')) await saveDiscoverVote
       if (placeDetail && url.includes('/api/place?')) {
         payload = placeDetail
       } else if (url.endsWith('/api/dishes')) {
@@ -157,21 +162,32 @@ test('в пустой колоде Мэтча анимация сменяетс�
   assert.equal(cat.getAttribute('src'), './match-cat.webp')
   document.hidden = false
   document.listeners.visibilitychange()
+  await settle()
   assert.equal(cat.getAttribute('src'), './match-cat-loop.webp')
 })
 
-test('после последней карточки Мэтч сообщает, что колода пролистана', async () => {
-  const { getElement } = loadApp('?view=discover&t=fixture', {
+test('после последней карточки кот появляется до ответа на голосование', async () => {
+  let saved
+  let decoded
+  const { getElement, calls } = loadApp('?view=discover&t=fixture', {
     discoverPlaces: [{ id: 1, name: 'Шаурма' }],
-    reducedMotion: true,
+    saveDiscoverVote: new Promise(resolve => { saved = resolve }),
+    decodeDiscoverAnimation: new Promise(resolve => { decoded = resolve }),
   })
   await settle()
   const deck = getElement('discover-deck')
   assert.equal(deck.querySelector('.discover-empty-title'), null)
+  assert.ok(calls.some(call => call.url === './match-cat-loop.webp'))
   getElement('discover-nope').click()
-  await new Promise(resolve => setTimeout(resolve, 220))
+  await new Promise(resolve => setTimeout(resolve, 320))
   assert.equal(deck.querySelector('.discover-empty-title').textContent, 'Ты пролистал все карточки')
-  assert.ok(deck.querySelector('.discover-cat'))
+  const cat = deck.querySelector('.discover-cat')
+  assert.equal(cat.getAttribute('src'), './match-cat.webp')
+  assert.ok(!calls.some(call => call.url.includes('exclude=')))
+  saved()
+  decoded()
+  await settle()
+  assert.equal(cat.getAttribute('src'), './match-cat-loop.webp')
 })
 
 test('при уменьшенном движении Мэтч показывает стоп-кадр', async () => {

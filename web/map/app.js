@@ -379,6 +379,9 @@
   let filterMode = panelFilter === 'want' || panelFilter === 'fav' || panelFilter === 'rated' || panelFilter === 'saved' ? panelFilter : 'all'
   if (viewParam === 'saved') filterMode = 'saved'
   let discoverPlaces = []
+  const discoverBatchSize = 20
+  let discoverHasMore = false
+  let discoverAnimation
   let discoverShown = []
   let discoverIndex = 0
   let discoverLikes = 0
@@ -2942,11 +2945,12 @@
 
   async function fetchDiscoverBatch() {
     const exclude = discoverShown.map(p => p.id).join(',')
-    const search = { limit: '20' }
+    const search = { limit: String(discoverBatchSize) }
     if (exclude) search.exclude = exclude
     const data = await apiRequest('./api/discover', { search })
     if (!Array.isArray(data?.places)) throw new Error('invalid_discover_response')
     discoverPlaces = discoverPlaces.concat(data.places)
+    discoverHasMore = data.places.length === discoverBatchSize
     discoverError = ''
   }
 
@@ -2980,13 +2984,24 @@
     return card
   }
 
-  function syncDiscoverAnimation() {
+  function preloadDiscoverAnimation() {
+    if (!discoverAnimation) {
+      const image = new Image()
+      image.src = './match-cat-loop.webp'
+      discoverAnimation = image.decode().then(() => true, () => false)
+    }
+    return discoverAnimation
+  }
+
+  async function syncDiscoverAnimation() {
     const cat = $('discover-deck').querySelector('.discover-cat')
     if (!cat) return
-    const still = document.hidden || $('discover-view').hidden
+    const still = () => document.hidden || $('discover-view').hidden
       || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const source = still ? './match-cat.webp' : './match-cat-loop.webp'
-    if (cat.getAttribute('src') !== source) cat.setAttribute('src', source)
+    if (still() || !cat.getAttribute('src')) cat.setAttribute('src', './match-cat.webp')
+    if (!still() && await preloadDiscoverAnimation() && !still()) {
+      if (cat.getAttribute('src') !== './match-cat-loop.webp') cat.setAttribute('src', './match-cat-loop.webp')
+    }
   }
 
   document.addEventListener('visibilitychange', syncDiscoverAnimation)
@@ -3027,6 +3042,10 @@
     }
     const top = cards[0]
     if (!top) return
+    if (!discoverHasMore && discoverPlaces.length - discoverIndex <= 3
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      preloadDiscoverAnimation()
+    }
     attachDiscoverSwipe(top, cards)
   }
 
@@ -3102,7 +3121,8 @@
   function discoverAdvance(like) {
     const deck = $('discover-deck')
     const card = deck?.querySelector('.discover-card')
-    if (!card) return
+    if (!card || card.dataset.advancing) return
+    card.dataset.advancing = 'true'
     const place = discoverPlaces[discoverIndex]
     let saveRequest = Promise.resolve()
     if (place) {
@@ -3128,19 +3148,12 @@
       try { telegram().HapticFeedback.impactOccurred?.(like ? 'medium' : 'light') } catch {}
     }
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const finish = () => {
-      if (discoverIndex >= discoverPlaces.length) {
-        saveRequest.then(() => fetchDiscoverBatch())
-          .then(() => {
-            renderDiscoverDeck()
-          })
-          .catch(err => {
-            discoverError = errorMessage(err, text.discoverUnavailable)
-            renderDiscoverDeck()
-          })
-      } else {
-        renderDiscoverDeck()
-      }
+    const nextBatch = discoverHasMore && discoverIndex >= discoverPlaces.length
+      ? fetchDiscoverBatch().catch(err => { discoverError = errorMessage(err, text.discoverUnavailable) })
+      : null
+    const finish = async () => {
+      if (nextBatch) await nextBatch
+      renderDiscoverDeck()
     }
     if (reduced) {
       card.style.transition = 'opacity 200ms ease'
@@ -3163,6 +3176,8 @@
   }
 
   async function loadDiscover() {
+    const poster = new Image()
+    poster.src = './match-cat.webp'
     $('discover-title').textContent = text.discoverTitle
     $('discover-rank-title').textContent = text.rankTitle
     $('discover-rank').setAttribute('aria-label', text.rankFilterAria)
@@ -3172,6 +3187,7 @@
     $('discover-like').setAttribute('aria-label', text.discoverLike)
     $('discover-undo').setAttribute('aria-label', text.discoverUndo)
     discoverPlaces = []
+    discoverHasMore = false
     discoverShown = []
     discoverIndex = 0
     discoverLikes = 0
