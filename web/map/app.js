@@ -1150,7 +1150,7 @@
       numberEl.textContent = formatted
 
       for (const { step, tick } of ticks) {
-        tick.style.stroke = step <= clamped ? 'url(#' + gradID + ')' : 'var(--border)'
+        tick.style.stroke = step <= clamped ? 'url(#' + gradID + ')' : 'var(--muted)'
         if (step <= clamped) tick.dataset.active = 'true'
         else delete tick.dataset.active
       }
@@ -1159,7 +1159,7 @@
       pulseDots.forEach((dot, idx) => {
         const step = 10 + idx * 10
         const active = svg.dataset.dragging === 'true' && step === nearest
-        dot.style.stroke = active ? 'var(--star-gold)' : (step <= clamped ? 'url(#' + gradID + ')' : 'var(--border)')
+        dot.style.stroke = active ? 'var(--star-gold)' : (step <= clamped ? 'url(#' + gradID + ')' : 'var(--muted)')
         dot.style.opacity = active ? '1' : ''
       })
 
