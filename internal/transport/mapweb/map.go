@@ -260,6 +260,8 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.Handle("GET /dish-added.webp", http.FileServerFS(assets))
 	mux.Handle("GET /low-rating.webp", http.FileServerFS(assets))
 	mux.Handle("GET /mid-rating.webp", http.FileServerFS(assets))
+	mux.Handle("GET /match-cat.webp", http.FileServerFS(assets))
+	mux.Handle("GET /match-cat.webm", http.FileServerFS(assets))
 	mux.HandleFunc("GET /privacy", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "privacy.html")
 	})
@@ -289,7 +291,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://telegram.org https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://tiles.openfreemap.org; img-src 'self' data: blob: https://tiles.openfreemap.org; worker-src blob:; base-uri 'none'; form-action 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://telegram.org https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://tiles.openfreemap.org; img-src 'self' data: blob: https://tiles.openfreemap.org; media-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'")
 		mux.ServeHTTP(w, r)
 	})
 }

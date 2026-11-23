@@ -55,7 +55,9 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
     documentElement: element('html'),
     body: element('body'),
     getElementById: getElement,
-    createElement: () => element(),
+    createElement: tag => tag === 'video'
+      ? Object.assign(element(), { paused: true, play() { calls.push({ url: this.src, method: 'PLAY' }); return Promise.resolve() } })
+      : element(),
     createElementNS: () => element(),
     querySelector: () => element(),
     querySelectorAll: () => [],
@@ -139,6 +141,19 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+test('на пустой колоде Мэтча ролик запускается только по нажатию', async () => {
+  const { getElement, calls } = loadApp('?view=discover&t=fixture')
+  await settle()
+  const button = getElement('discover-deck').children.find(node => node.className === 'discover-cat')
+  const video = button.children[0]
+  assert.equal(video.poster, './match-cat.webp')
+  assert.equal(video.src, undefined)
+  assert.equal(video.muted, true)
+  await button.click()
+  assert.equal(video.src, './match-cat.webm')
+  assert.ok(calls.some(call => call.method === 'PLAY' && call.url === video.src))
+})
 
 test('стикер загружается только после успешного добавления блюда', async () => {
   for (const dishStatus of [200, 400]) {
