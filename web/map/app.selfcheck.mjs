@@ -49,7 +49,7 @@ assert.match(body('loadDiscover'), /rankSelect\.onchange = \(\) => \{ haptic\('s
 assert.match(body('renderDiscoverCard'), /stats\.textContent = rating\(place\) \|\| text\.unrated/)
 const discoverCss = readFileSync(join(dir, 'style.css'), 'utf8')
 assert.match(discoverCss, /\.discover-card \{[^}]*justify-content: flex-end;/)
-assert.match(discoverCss, /\.discover-card \{[^}]*background: color-mix\(in srgb, var\(--accent\) 18%, var\(--surface\)\)/)
+assert.match(discoverCss, /\.discover-card,\s*\.discover-deck:has\(\.discover-cat\),[^}]*background: color-mix\(in srgb, var\(--accent\) 18%, var\(--surface\)\)/)
 assert.match(discoverCss, /\.form-actions \{ flex-wrap: nowrap;/)
 assert.match(discoverCss, /\.form-action \{ flex: 1 1 0;/)
 assert.match(body('updateBookmarkButton'), /chosenDetail \? chosenDetail\.saved : place\.saved/)

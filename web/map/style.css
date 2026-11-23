@@ -1194,6 +1194,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   gap: 0.4rem;
+  padding: 1rem 1.2rem;
 }
 .discover-empty-title { font-size: 1.1rem; }
 .discover-cat {
@@ -1207,20 +1208,25 @@ ul { margin: 0; padding: 0; list-style: none; }
   object-fit: contain;
   border-radius: 0.75rem;
 }
-.discover-card {
-  position: absolute;
-  inset: 0;
-  margin: auto;
+.discover-card,
+.discover-deck:has(.discover-cat),
+.discover-deck:has(.discover-card[data-advancing]:only-child) {
   width: 100%;
   max-width: 22rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 1.2rem;
+  margin-inline: auto;
   border-radius: 1rem;
   background: color-mix(in srgb, var(--accent) 18%, var(--surface));
   border: 1px solid var(--border);
   box-shadow: 0 8px 24px #251c2033;
+}
+.discover-card {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 1.2rem;
   touch-action: pan-y;
   user-select: none;
   transform-origin: 50% 100%;
