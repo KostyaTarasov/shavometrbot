@@ -1189,13 +1189,21 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .discover-head h1 { font-size: 1.15rem; line-height: 1.25; letter-spacing: -0.015em; }
 .discover-hint { margin-top: 0.65rem; }
-.discover-deck { position: relative; min-height: 16rem; margin: 1rem 0; }
-.discover-empty-title { margin: 0 0 0.4rem; font-size: 1.1rem; }
+.discover-deck { position: relative; height: 16rem; margin: 1rem 0; }
+.discover-deck:has(.discover-cat) {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0.4rem;
+}
+.discover-empty-title { font-size: 1.1rem; }
 .discover-cat {
   display: block;
-  width: min(100%, 32rem, 60dvh);
+  justify-self: center;
+  height: 100%;
+  min-height: 0;
+  max-width: 100%;
+  width: auto;
   aspect-ratio: 1;
-  margin: 1rem auto 0;
   object-fit: contain;
   border-radius: 0.75rem;
 }
