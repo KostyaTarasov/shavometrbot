@@ -940,8 +940,8 @@
       class: 'arc-thumb-group',
       transform: `translate(${ARC_CX}, ${ARC_CY - ARC_R})`,
     })
-    const thumb = svgEl('circle', { class: 'arc-thumb', cx: 0, cy: 0, r: 14.5 })
-    const thumbStar = svgEl('path', { class: 'arc-thumb-star', d: THUMB_STAR_PATH, transform: 'scale(1.2)' })
+    const thumb = svgEl('circle', { class: 'arc-thumb', cx: 0, cy: 0, r: 16 })
+    const thumbStar = svgEl('path', { class: 'arc-thumb-star', d: THUMB_STAR_PATH, transform: 'scale(1.3)' })
     thumbGroup.append(thumb, thumbStar)
 
     const insideHint = svgEl('g', { class: 'arc-inside-hint' })
@@ -966,7 +966,7 @@
         class: `arc-pulse-dot arc-pulse-dot-${i + 1}`,
         cx: (ARC_CX + rDot * Math.cos(angle)).toFixed(1),
         cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
-        r: '8',
+        r: '9',
         fill: 'var(--surface)',
         stroke: 'var(--border)',
         'stroke-width': '0.8',
@@ -1148,8 +1148,12 @@
         }
       }
 
+      const nearest = Math.round(clamped / 10) * 10
       pulseDots.forEach((dot, idx) => {
-        dot.style.stroke = 10 + idx * 10 <= clamped ? 'url(#' + gradID + ')' : ''
+        const step = 10 + idx * 10
+        const active = svg.dataset.dragging === 'true' && step === nearest
+        dot.style.stroke = active ? 'var(--star-gold)' : (step <= clamped ? 'url(#' + gradID + ')' : '')
+        dot.style.opacity = active ? '1' : ''
       })
 
       for (const { index, btn, clipRect, sStop0, sStop1 } of stars) {
@@ -1228,12 +1232,13 @@
       if (!dragging) return
       dragging = false
       delete svg.dataset.dragging
-      thumb.setAttribute('r', '14.5')
+      thumb.setAttribute('r', '16')
       unlockVerticalSwipes()
       window.removeEventListener('blur', onWindowBlur)
       if (event?.pointerId !== undefined) {
         try { svg.releasePointerCapture?.(event.pointerId) } catch {}
       }
+      render()
     }
 
     svg.addEventListener('touchstart', event => { event.preventDefault() }, { passive: false })
@@ -1245,7 +1250,7 @@
       dragging = true
       interacted = true
       svg.dataset.dragging = 'true'
-      thumb.setAttribute('r', '16.5')
+      thumb.setAttribute('r', '17.5')
       window.addEventListener('blur', onWindowBlur)
       try { svg.setPointerCapture?.(event.pointerId) } catch {}
       const prevDraft = draft
