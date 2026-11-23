@@ -573,11 +573,14 @@ button { cursor: pointer; }
 .arc-pulse-dot[data-pulsing="true"].arc-pulse-dot-5 { animation-delay: 1.6s; }
 
 @keyframes arcPulseDot {
-  0%, 100% {
+  0% {
     r: 4.5px;
   }
-  50% {
-    r: 5.5px;
+  10% {
+    r: 5.7px;
+  }
+  20%, 100% {
+    r: 4.5px;
   }
 }
 .arc-svg:focus-visible .arc-thumb {
