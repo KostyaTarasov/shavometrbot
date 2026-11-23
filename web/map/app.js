@@ -966,10 +966,10 @@
         class: `arc-pulse-dot arc-pulse-dot-${i + 1}`,
         cx: (ARC_CX + rDot * Math.cos(angle)).toFixed(1),
         cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
-        r: '5.2',
+        r: '6',
         fill: 'var(--surface)',
         stroke: 'var(--muted)',
-        'stroke-width': '1.5',
+        'stroke-width': '1',
         'data-pulsing': 'false',
         'pointer-events': 'none',
       })

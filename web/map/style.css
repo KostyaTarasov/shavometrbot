@@ -578,13 +578,13 @@ button { cursor: pointer; }
 
 @keyframes arcPulseDot {
   0% {
-    r: 5.2px;
+    r: 6px;
   }
   10% {
-    r: 5.75px;
+    r: 6.3px;
   }
   20%, 100% {
-    r: 5.2px;
+    r: 6px;
   }
 }
 .arc-svg:focus-visible .arc-thumb {
