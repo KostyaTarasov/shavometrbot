@@ -954,18 +954,22 @@
     })
     insideHint.append(hintText)
 
+    svg.append(hintGroup)
+
     const pulseDots = []
     for (let i = 0; i < 5; i++) {
       const step = 10 + i * 10
       const ratio = (step - 10) / 40
       const angle = Math.PI * (1 - ratio)
-      const rDot = ARC_R - 9
+      const rDot = ARC_R
       const dot = svgEl('circle', {
         class: `arc-pulse-dot arc-pulse-dot-${i + 1}`,
         cx: (ARC_CX + rDot * Math.cos(angle)).toFixed(1),
         cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
-        r: '3',
-        fill: 'var(--muted)',
+        r: '4.5',
+        fill: 'var(--surface)',
+        stroke: 'var(--muted)',
+        'stroke-width': '1.5',
         'data-pulsing': 'false',
         'pointer-events': 'none',
       })
@@ -973,7 +977,7 @@
       pulseDots.push(dot)
     }
 
-    svg.append(hintGroup, thumbGroup, insideHint)
+    svg.append(thumbGroup, insideHint)
 
     const readout = document.createElement('div')
     readout.className = 'arc-readout'

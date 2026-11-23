@@ -561,7 +561,7 @@ button { cursor: pointer; }
 }
 .arc-pulse-dot {
   pointer-events: none;
-  opacity: 0.4;
+  opacity: 0.8;
 }
 .arc-pulse-dot[data-pulsing="true"] {
   animation: arcPulseDot 2s ease-in-out infinite;
@@ -574,12 +574,10 @@ button { cursor: pointer; }
 
 @keyframes arcPulseDot {
   0%, 100% {
-    r: 3px;
-    opacity: 0.4;
+    r: 4.5px;
   }
   50% {
-    r: 4.5px;
-    opacity: 0.95;
+    r: 5.5px;
   }
 }
 .arc-svg:focus-visible .arc-thumb {
