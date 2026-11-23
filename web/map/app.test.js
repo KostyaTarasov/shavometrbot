@@ -149,7 +149,22 @@ test('стикер загружается только после успешно
     await getElement('add-dish-form').listeners.submit({ preventDefault() {} })
     assert.ok(calls.some(call => call.method === 'POST' && call.url.endsWith('/api/dishes')))
     assert.equal(calls.some(call => call.url === './dish-added.webp'), dishStatus === 200)
-    assert.equal(document.body.children.some(node => node.className === 'dish-added-sticker'), dishStatus === 200)
+    assert.equal(document.body.children.some(node => node.className === 'feedback-sticker'), dishStatus === 200)
+  }
+})
+
+test('после сохранения 1,0 появляется стикер', async () => {
+  for (const key of ['Home', 'End']) {
+    const place = { id: 1, name: 'Шаурма' }
+    const { getElement, calls } = loadApp('?place=1&t=fixture', { placeDetail: { place, reviews: [], dishes: [] } })
+    await settle()
+    const rater = getElement('place-rate-slot').children.find(node => node.className === 'rater')
+    const slider = rater.children.find(node => node.className === 'arc-gauge').children[0]
+    slider.listeners.keydown({ key, preventDefault() {} })
+    const save = rater.children.find(node => node.className === 'rater-actions').children[0]
+    await save.click()
+    assert.ok(calls.some(call => call.method === 'POST' && call.url.endsWith('/api/rate')))
+    assert.equal(calls.some(call => call.url === './low-rating.webp'), key === 'Home')
   }
 })
 

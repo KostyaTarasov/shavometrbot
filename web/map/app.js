@@ -838,6 +838,18 @@
     return ({ 400: text.actionInvalid, 401: text.rateAuth, 404: text.rateMissing, 410: text.expired, 429: text.rateLimit })[err?.status] || fallback
   }
 
+  function showFeedbackSticker(source) {
+    const sticker = new Image(144, 144)
+    sticker.alt = ''
+    sticker.className = 'feedback-sticker'
+    sticker.onload = () => {
+      document.querySelector('.feedback-sticker')?.remove()
+      document.body.append(sticker)
+      setTimeout(() => sticker.remove(), 1400)
+    }
+    sticker.src = source
+  }
+
   function createRater({ container, title, savedScore = 0, initialFeedback = null, deletable = true, onSave, onDelete }) {
     container.textContent = ''
     let confirmed = Number.isInteger(savedScore) && savedScore >= 10 && savedScore <= 50 ? savedScore : 0
@@ -1308,6 +1320,7 @@
         } else {
           confirmed = draft
         }
+        if (confirmed === 10) showFeedbackSticker('./low-rating.webp')
         flash = { msg: text.ratingSaved, state: 'saved' }
         haptic('notification', 'success')
       } catch (err) {
@@ -2283,15 +2296,7 @@
       $('dish-price-input').value = ''
       $('add-dish-form').hidden = true
       renderDishes()
-      const sticker = new Image(144, 144)
-      sticker.alt = ''
-      sticker.className = 'dish-added-sticker'
-      sticker.onload = () => {
-        document.querySelector('.dish-added-sticker')?.remove()
-        document.body.append(sticker)
-        setTimeout(() => sticker.remove(), 1400)
-      }
-      sticker.src = './dish-added.webp'
+      showFeedbackSticker('./dish-added.webp')
     } catch (err) {
       setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
     } finally {
