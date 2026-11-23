@@ -2943,7 +2943,7 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		cat.placeScores = map[int64]domain.Score{}
 		prof = domain.AuthorProfile{}
-		h.WithBadgeSticker("sticker_file_id")
+		h.WithBadgeAnimation("animation_file_id")
 
 		step := 0
 		users.profileFn = func() domain.AuthorProfile {
@@ -2964,9 +2964,10 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		if got := calls[len(calls)-1].body["message_effect_id"]; got != badgeCelebrationEffectID {
 			t.Fatalf("ожидался эффект поздравления: %v", got)
 		}
-		sticker := calls[len(calls)-2]
-		if sticker.method != "sendSticker" || sticker.body["sticker"] != "sticker_file_id" {
-			t.Fatalf("ожидался стикер перед поздравлением: %+v", sticker)
+		for _, call := range calls {
+			if call.method == "sendAnimation" {
+				t.Fatal("для бейджа первооткрывателя анимация не предусмотрена")
+			}
 		}
 
 		beforeRepeat := len(calls)
@@ -2975,7 +2976,7 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		})
 		repeatCalls := fb.listCalls()[beforeRepeat:]
 		for _, c := range repeatCalls {
-			if txt, _ := c.body["text"].(string); c.method == "sendSticker" || strings.Contains(txt, "🎉") {
+			if txt, _ := c.body["text"].(string); c.method == "sendAnimation" || strings.Contains(txt, "🎉") {
 				t.Fatalf("повторное сохранение без нового бейджа не должно отправлять поздравление: %+v", repeatCalls)
 			}
 		}
@@ -3016,6 +3017,7 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 			dishes: []domain.Dish{{ID: 17, PlaceID: 5, PlaceName: "Shawarma #1", Name: "Classic"}},
 		}
 		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		h.WithBadgeAnimation("animation_file_id")
 		h.Handle(t.Context(), fb.bot, &models.Update{
 			WidgetQuery: &models.WidgetQuery{
 				ID:        "wq_d",
@@ -3029,6 +3031,10 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		lastText, _ := calls[len(calls)-1].body["text"].(string)
 		if lastText != "🎉 <b>New badges:</b> 🍽 Menu critic · 🗺 Traveler" {
 			t.Fatalf("ожидалось поздравление EN после оценки блюда через виджет: %+v", calls)
+		}
+		animation := calls[len(calls)-2]
+		if animation.method != "sendAnimation" || animation.body["animation"] != "animation_file_id" {
+			t.Fatalf("ожидалась анимация перед поздравлением: %+v", animation)
 		}
 	})
 

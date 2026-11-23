@@ -75,9 +75,9 @@ func run(logger *slog.Logger) error {
 	if privacyURL == "" && mapURL != nil {
 		privacyURL = mapURL.JoinPath("privacy").String()
 	}
-	badgeStickerID := strings.TrimSpace(os.Getenv("BADGE_STICKER_FILE_ID"))
-	if badgeStickerID != "" && !regexp.MustCompile(`^[A-Za-z0-9_-]+$`).MatchString(badgeStickerID) {
-		const message = "неверный формат BADGE_STICKER_FILE_ID"
+	badgeAnimationID := strings.TrimSpace(os.Getenv("BADGE_ANIMATION_FILE_ID"))
+	if badgeAnimationID != "" && !regexp.MustCompile(`^[A-Za-z0-9_-]+$`).MatchString(badgeAnimationID) {
+		const message = "неверный формат BADGE_ANIMATION_FILE_ID"
 		logger.Error(message, "event", "config_invalid")
 		return errors.New(message)
 	}
@@ -100,7 +100,7 @@ func run(logger *slog.Logger) error {
 	cat := catalog.New(store).WithGeocoder(nominatim.New(nominatim.DefaultBaseURL))
 	users := user.New(store, adminIDs)
 	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL).WithProfilePhoto(assets.Logo).WithWidgetsDisabled(widgetsDisabled)
-	handler.WithBadgeSticker(badgeStickerID)
+	handler.WithBadgeAnimation(badgeAnimationID)
 	if mapURL != nil {
 		mapKey := mapweb.NewSigningKey(token)
 		handler.WithMapURL(mapURL.String()).WithMapToken(func(userID int64) string {

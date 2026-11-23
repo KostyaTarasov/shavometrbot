@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -126,7 +127,7 @@ type Handler struct {
 	profilePhoto       []byte
 	profilePhotoMu     sync.RWMutex
 	profilePhotoFileID string
-	badgeStickerID     string
+	badgeAnimationID   string
 	logger             *slog.Logger
 	albumMu            sync.Mutex
 	reviewAlbums       map[int64]string
@@ -185,8 +186,8 @@ func (h *Handler) WithMapToken(token func(int64) string) *Handler {
 	return h
 }
 
-func (h *Handler) WithBadgeSticker(fileID string) *Handler {
-	h.badgeStickerID = fileID
+func (h *Handler) WithBadgeAnimation(fileID string) *Handler {
+	h.badgeAnimationID = fileID
 	return h
 }
 
@@ -1420,16 +1421,16 @@ func (h *Handler) notifyNewBadges(ctx context.Context, b *bot.Bot, userID int64,
 		return
 	}
 	h.logger.InfoContext(ctx, "открыт новый бейдж", "event", "badge_unlocked", "user_id", userID, "count", len(unlocked))
-	if h.badgeStickerID != "" {
-		stickerCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		_, err := b.SendSticker(stickerCtx, &bot.SendStickerParams{
+	if h.badgeAnimationID != "" && slices.Contains(unlocked, domain.BadgeDishCritic) {
+		animationCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		_, err := b.SendAnimation(animationCtx, &bot.SendAnimationParams{
 			ChatID:              userID,
-			Sticker:             &models.InputFileString{Data: h.badgeStickerID},
+			Animation:           &models.InputFileString{Data: h.badgeAnimationID},
 			DisableNotification: true,
 		})
 		cancel()
 		if err != nil {
-			h.logger.WarnContext(ctx, "не удалось отправить стикер бейджа", "event", "badge_sticker_failed", "user_id", userID, "error_kind", ErrorKind(err))
+			h.logger.WarnContext(ctx, "не удалось отправить анимацию бейджа", "event", "badge_animation_failed", "user_id", userID, "error_kind", ErrorKind(err))
 		}
 	}
 	h.send(ctx, b, userID, badgeUnlockedView(lang, unlocked))
