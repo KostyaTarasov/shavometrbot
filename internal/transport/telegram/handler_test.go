@@ -2960,6 +2960,9 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		if lastText != "🎉 <b>Новый бейдж:</b> 🧭 Первооткрыватель" {
 			t.Fatalf("ожидалось поздравление с открытием бейджа первооткрывателя: %+v", calls)
 		}
+		if got := calls[len(calls)-1].body["message_effect_id"]; got != badgeCelebrationEffectID {
+			t.Fatalf("ожидался эффект поздравления: %v", got)
+		}
 
 		beforeRepeat := len(calls)
 		h.Handle(t.Context(), fb.bot, &models.Update{

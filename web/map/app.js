@@ -2283,6 +2283,15 @@
       $('dish-price-input').value = ''
       $('add-dish-form').hidden = true
       renderDishes()
+      const sticker = new Image(144, 144)
+      sticker.alt = ''
+      sticker.className = 'dish-added-sticker'
+      sticker.onload = () => {
+        document.querySelector('.dish-added-sticker')?.remove()
+        document.body.append(sticker)
+        setTimeout(() => sticker.remove(), 1400)
+      }
+      sticker.src = './dish-added.webp'
     } catch (err) {
       setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
     } finally {

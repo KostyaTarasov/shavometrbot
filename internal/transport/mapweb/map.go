@@ -257,6 +257,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.Handle("GET /{$}", http.FileServerFS(assets))
 	mux.Handle("GET /app.js", http.FileServerFS(assets))
 	mux.Handle("GET /style.css", http.FileServerFS(assets))
+	mux.Handle("GET /dish-added.webp", http.FileServerFS(assets))
 	mux.HandleFunc("GET /privacy", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "privacy.html")
 	})

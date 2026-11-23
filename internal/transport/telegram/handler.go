@@ -2500,13 +2500,19 @@ func (h *Handler) sendText(ctx context.Context, b *bot.Bot, chatID int64, v view
 	params := &bot.SendMessageParams{
 		ChatID:             chatID,
 		Text:               v.text,
+		MessageEffectID:    v.effectID,
 		ParseMode:          models.ParseModeHTML,
 		LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: bot.True()},
 	}
 	if v.markup != nil {
 		params.ReplyMarkup = v.markup
 	}
-	if _, err := b.SendMessage(ctx, params); err != nil {
+	_, err := b.SendMessage(ctx, params)
+	if params.MessageEffectID != "" && errors.Is(err, bot.ErrorBadRequest) {
+		params.MessageEffectID = ""
+		_, err = b.SendMessage(ctx, params)
+	}
+	if err != nil {
 		if strings.Contains(v.text, "<tg-time") {
 			params.Text = stripTgTime(v.text)
 			if _, retryErr := b.SendMessage(ctx, params); retryErr == nil {

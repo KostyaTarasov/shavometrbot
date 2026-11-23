@@ -41,7 +41,7 @@ function element(id = '') {
   return node
 }
 
-function loadApp(search = '?view=discover', { placeDetail = null } = {}) {
+function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 200 } = {}) {
   const elements = new Map()
   const requests = []
   const calls = []
@@ -85,6 +85,13 @@ function loadApp(search = '?view=discover', { placeDetail = null } = {}) {
     URLSearchParams,
     AbortController,
     MutationObserver: class { observe() {} disconnect() {} },
+    Image: class {
+      set src(value) {
+        calls.push({ url: value, method: 'GET' })
+        this.onload()
+      }
+      remove() { document.body.children = document.body.children.filter(node => node !== this) }
+    },
     document,
     location: {
       href: 'https://example.test/shavometr/map/' + search,
@@ -111,6 +118,8 @@ function loadApp(search = '?view=discover', { placeDetail = null } = {}) {
       let payload
       if (placeDetail && url.includes('/api/place?')) {
         payload = placeDetail
+      } else if (url.endsWith('/api/dishes')) {
+        return { ok: dishStatus === 200, status: dishStatus, json: async () => ({ dish_id: 7, dishes: [] }) }
       } else if (url.includes('/api/discover/likes/top')) {
         payload = [{ id: 2, name: 'Глобальный', city_name: 'Тбилиси', likes: 5, dislikes: 1 }]
       } else if (url.includes('/api/discover/likes')) {
@@ -126,10 +135,23 @@ function loadApp(search = '?view=discover', { placeDetail = null } = {}) {
   context.window.window = context.window
   context.globalThis = context
   vm.runInNewContext(fs.readFileSync(appPath, 'utf8'), context, { filename: appPath })
-  return { elements, getElement, requests, calls }
+  return { elements, getElement, requests, calls, document }
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+test('стикер загружается только после успешного добавления блюда', async () => {
+  for (const dishStatus of [200, 400]) {
+    const placeDetail = { place: { id: 1, name: 'Шаурма' }, dishes: [], reviews: [] }
+    const { getElement, calls, document } = loadApp('?place=1&t=fixture', { placeDetail, dishStatus })
+    await settle()
+    getElement('dish-name-input').value = 'Классическая'
+    await getElement('add-dish-form').listeners.submit({ preventDefault() {} })
+    assert.ok(calls.some(call => call.method === 'POST' && call.url.endsWith('/api/dishes')))
+    assert.equal(calls.some(call => call.url === './dish-added.webp'), dishStatus === 200)
+    assert.equal(document.body.children.some(node => node.className === 'dish-added-sticker'), dishStatus === 200)
+  }
+})
 
 test('личный рейтинг по лайкам открывается сразу', async () => {
   const { getElement, requests } = loadApp()

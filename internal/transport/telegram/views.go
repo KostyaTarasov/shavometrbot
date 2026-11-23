@@ -17,6 +17,7 @@ import (
 
 type view struct {
 	text         string
+	effectID     string
 	photo        string
 	photoBytes   []byte
 	markup       models.ReplyMarkup
@@ -606,13 +607,15 @@ func formatBadgeIconsSuffix(badges []domain.Badge) string {
 	return fmt.Sprintf(badgeIconsSuffixFmt, b.String())
 }
 
+const badgeCelebrationEffectID = "5046509860389126442"
+
 func badgeUnlockedView(lang domain.Lang, badges []domain.Badge) view {
 	t := tr(lang)
 	format := t.badgeUnlockedOneFmt
 	if len(badges) > 1 {
 		format = t.badgeUnlockedManyFmt
 	}
-	return view{text: fmt.Sprintf(format, formatBadges(lang, badges, listSubSep))}
+	return view{text: fmt.Sprintf(format, formatBadges(lang, badges, listSubSep)), effectID: badgeCelebrationEffectID}
 }
 
 func userRatingsView(lang domain.Lang, items []domain.UserRating) view {
