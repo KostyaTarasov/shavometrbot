@@ -1149,13 +1149,9 @@
       numberEl.textContent = formatted
 
       for (const { step, tick } of ticks) {
-        if (step <= clamped) {
-          tick.dataset.active = 'true'
-          tick.style.stroke = tipColor
-        } else {
-          delete tick.dataset.active
-          tick.style.stroke = ''
-        }
+        tick.style.stroke = 'url(#' + gradID + ')'
+        if (step <= clamped) tick.dataset.active = 'true'
+        else delete tick.dataset.active
       }
 
       const nearest = Math.round(clamped / 10) * 10
