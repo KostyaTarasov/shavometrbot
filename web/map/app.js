@@ -73,7 +73,6 @@
       discoverTitle: '💌 Мэтч', rankTitle: 'Сердца и приговоры:',
       discoverHint: 'Подборка посещенных мест',
       discoverEmpty: 'Пока нет новых оцененных тобой мест. Оцени заведения — и они появятся здесь.',
-      discoverPlayCat: 'Проиграть ролик с котом',
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй еще раз.',
       discoverSaveError: 'Не удалось сохранить выбор.',
       discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
@@ -133,7 +132,6 @@
       discoverTitle: '💌 Match', rankTitle: 'Hearts and verdicts:',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
-      discoverPlayCat: 'Play the cat clip',
       discoverUnavailable: 'Could not load the deck. Try again.',
       discoverSaveError: 'Could not save your choice.',
       discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'Mine', rankAll: 'Everyone', rankFilterAria: 'Rating filter', rankCityAria: 'City',
@@ -193,7 +191,6 @@
       discoverTitle: '💌 სვაიპი', rankTitle: 'გულები და ვერდიქტები:',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
-      discoverPlayCat: 'კატის ვიდეოს დაკვრა',
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
       discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
       discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი', rankAll: 'ყველას', rankFilterAria: 'რეიტინგის ფილტრი', rankCityAria: 'ქალაქი',
@@ -571,6 +568,7 @@
   function backFromDiscover() {
     document.removeEventListener('keydown', discoverKeyHandler)
     $('discover-view').hidden = true
+    syncDiscoverVideo()
     $('places').hidden = false
     document.title = text.title
     syncTelegramBackButton()
@@ -842,13 +840,13 @@
   }
 
   function showFeedbackSticker(source) {
-    const sticker = new Image(144, 144)
+    const sticker = new Image(160, 160)
     sticker.alt = ''
     sticker.className = 'feedback-sticker'
     sticker.onload = () => {
       document.querySelector('.feedback-sticker')?.remove()
       document.body.append(sticker)
-      setTimeout(() => sticker.remove(), 1400)
+      setTimeout(() => sticker.remove(), 2800)
     }
     sticker.src = source
   }
@@ -1325,6 +1323,7 @@
         }
         if (confirmed >= 10 && confirmed <= 12) showFeedbackSticker('./low-rating.webp')
         if (confirmed >= 28 && confirmed <= 32) showFeedbackSticker('./mid-rating.webp')
+        if (confirmed === 50) showFeedbackSticker('./top-rating.webp')
         flash = { msg: text.ratingSaved, state: 'saved' }
         haptic('notification', 'success')
       } catch (err) {
@@ -2975,6 +2974,15 @@
     return card
   }
 
+  function syncDiscoverVideo() {
+    const cat = $('discover-deck').querySelector('.discover-cat')
+    if (!cat?.src) return
+    if (document.hidden || $('discover-view').hidden) cat.pause()
+    else cat.play().catch(() => {})
+  }
+
+  document.addEventListener('visibilitychange', syncDiscoverVideo)
+
   function renderDiscoverDeck() {
     const deck = $('discover-deck')
     if (!deck) return
@@ -2990,22 +2998,16 @@
       const empty = document.createElement('p')
       empty.className = 'muted-note'
       empty.textContent = text.discoverEmpty
-      const play = document.createElement('button')
-      play.type = 'button'
-      play.className = 'discover-cat'
-      play.setAttribute('aria-label', text.discoverPlayCat)
       const cat = document.createElement('video')
+      cat.className = 'discover-cat'
       cat.poster = './match-cat.webp'
       cat.playsInline = true
       cat.muted = true
+      cat.loop = true
       cat.setAttribute('aria-hidden', 'true')
-      play.append(cat)
-      play.addEventListener('click', () => {
-        if (!cat.paused && cat.src) return
-        if (!cat.src) cat.src = './match-cat.webm'
-        return cat.play().catch(() => cat.removeAttribute('src'))
-      })
-      deck.append(empty, play)
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) cat.src = './match-cat.webm'
+      deck.append(empty, cat)
+      syncDiscoverVideo()
       return
     }
     const levels = [0, 1, 2]

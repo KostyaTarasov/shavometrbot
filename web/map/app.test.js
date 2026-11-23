@@ -32,7 +32,12 @@ function element(id = '') {
       if (typeof this.listeners.click === 'function') return this.listeners.click()
     },
     closest() { return null },
-    querySelector() { return null },
+    querySelector(selector) {
+      if (id === 'discover-deck' && selector === '.discover-cat') {
+        return this.children.find(node => node.className === 'discover-cat') ?? null
+      }
+      return null
+    },
     querySelectorAll() { return [] },
     focus() {},
     scrollIntoView() {},
@@ -41,7 +46,7 @@ function element(id = '') {
   return node
 }
 
-function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 200 } = {}) {
+function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 200, reducedMotion = false } = {}) {
   const elements = new Map()
   const requests = []
   const calls = []
@@ -55,13 +60,15 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
     documentElement: element('html'),
     body: element('body'),
     getElementById: getElement,
-    createElement: tag => tag === 'video'
-      ? Object.assign(element(), { paused: true, play() { calls.push({ url: this.src, method: 'PLAY' }); return Promise.resolve() } })
-      : element(),
+    createElement: tag => tag === 'video' ? Object.assign(element(), {
+      play() { calls.push({ url: this.src, method: 'PLAY' }); return Promise.resolve() },
+      pause() { calls.push({ url: this.src, method: 'PAUSE' }) },
+    }) : element(),
     createElementNS: () => element(),
     querySelector: () => element(),
     querySelectorAll: () => [],
-    addEventListener() {},
+    listeners: {},
+    addEventListener(name, handler) { this.listeners[name] = handler },
     removeEventListener() {},
   }
   const app = {
@@ -108,7 +115,7 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
       removeEventListener() {},
       scrollTo() {},
       scrollY: 0,
-      matchMedia: () => ({ matches: false }),
+      matchMedia: () => ({ matches: reducedMotion }),
       visualViewport: null,
     },
     matchMedia: () => ({ matches: false }),
@@ -142,17 +149,30 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
-test('на пустой колоде Мэтча ролик запускается только по нажатию', async () => {
-  const { getElement, calls } = loadApp('?view=discover&t=fixture')
+test('в пустой колоде Мэтча видео зациклено и ставится на паузу в фоне', async () => {
+  const { getElement, calls, document } = loadApp('?view=discover&t=fixture')
   await settle()
-  const button = getElement('discover-deck').children.find(node => node.className === 'discover-cat')
-  const video = button.children[0]
+  const video = getElement('discover-deck').querySelector('.discover-cat')
   assert.equal(video.poster, './match-cat.webp')
-  assert.equal(video.src, undefined)
   assert.equal(video.muted, true)
-  await button.click()
+  assert.equal(video.loop, true)
   assert.equal(video.src, './match-cat.webm')
   assert.ok(calls.some(call => call.method === 'PLAY' && call.url === video.src))
+  document.hidden = true
+  document.listeners.visibilitychange()
+  assert.equal(calls.at(-1).method, 'PAUSE')
+  document.hidden = false
+  document.listeners.visibilitychange()
+  assert.equal(calls.at(-1).method, 'PLAY')
+})
+
+test('при уменьшенном движении Мэтч показывает стоп-кадр', async () => {
+  const { getElement, calls } = loadApp('?view=discover&t=fixture', { reducedMotion: true })
+  await settle()
+  const video = getElement('discover-deck').querySelector('.discover-cat')
+  assert.equal(video.poster, './match-cat.webp')
+  assert.equal(video.src, undefined)
+  assert.ok(!calls.some(call => call.method === 'PLAY'))
 })
 
 test('стикер загружается только после успешного добавления блюда', async () => {
@@ -172,9 +192,9 @@ test('после сохранения появляется стикер для �
   for (const [score, sticker] of [
     [10, './low-rating.webp'], [12, './low-rating.webp'], [13, null],
     [27, null], [28, './mid-rating.webp'], [30, './mid-rating.webp'],
-    [32, './mid-rating.webp'], [33, null], [50, null],
+    [32, './mid-rating.webp'], [33, null], [49, null], [50, './top-rating.webp'],
   ]) {
-    const place = { id: 1, name: 'Шаурма' }
+    const place = { id: 1, name: 'Шаурма', my_score: score === 50 ? 40 : 0 }
     const { getElement, calls } = loadApp('?place=1&t=fixture', { placeDetail: { place, reviews: [], dishes: [] } })
     await settle()
     const rater = getElement('place-rate-slot').children.find(node => node.className === 'rater')

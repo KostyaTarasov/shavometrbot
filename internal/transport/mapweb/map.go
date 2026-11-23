@@ -260,6 +260,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.Handle("GET /dish-added.webp", http.FileServerFS(assets))
 	mux.Handle("GET /low-rating.webp", http.FileServerFS(assets))
 	mux.Handle("GET /mid-rating.webp", http.FileServerFS(assets))
+	mux.Handle("GET /top-rating.webp", http.FileServerFS(assets))
 	mux.Handle("GET /match-cat.webp", http.FileServerFS(assets))
 	mux.Handle("GET /match-cat.webm", http.FileServerFS(assets))
 	mux.HandleFunc("GET /privacy", func(w http.ResponseWriter, r *http.Request) {
