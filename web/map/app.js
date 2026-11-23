@@ -49,7 +49,7 @@
       saveWant: '☆ Хочу посетить', saveFav: '☆ В избранное', saved: '★ Избранное', savedWant: '★ Хочу посетить',
       ratePlace: 'Оценка заведения', rateDish: 'Оценка блюда',
       myRatingShort: 'Моя оценка', myRatingCompact: 'Моя: {score}',
-      draftHint: 'Потяни дугу или выбери звезду', wasScore: 'Было ★ {score}',
+      rateHintInside: 'Передвинь звездочку для оценки по пятибалльной шкале', wasScore: 'Было ★ {score}',
       saveScore: 'Сохранить', deleteScore: 'Удалить',
       saving: 'Сохраняю…', ratingSaved: '✓ Сохранено',
       deleting: 'Удаляю…', ratingDeleted: '✓ Оценка удалена',
@@ -108,7 +108,7 @@
       saveWant: '☆ Want to go', saveFav: '☆ Favorite', saved: '★ Favorite', savedWant: '★ Want to go',
       ratePlace: 'Rate this place', rateDish: 'Rate this dish',
       myRatingShort: 'My rating', myRatingCompact: 'Mine: {score}',
-      draftHint: 'Drag the arc or tap a star', wasScore: 'Was ★ {score}',
+      rateHintInside: 'Move the star to rate on a five-point scale', wasScore: 'Was ★ {score}',
       saveScore: 'Save', deleteScore: 'Delete',
       saving: 'Saving…', ratingSaved: '✓ Saved',
       deleting: 'Removing…', ratingDeleted: '✓ Rating removed',
@@ -167,7 +167,7 @@
       saveWant: '☆ წასვლა მინდა', saveFav: '☆ რჩეულებში', saved: '★ რჩეულები', savedWant: '★ წასვლა მინდა',
       ratePlace: 'ობიექტის შეფასება', rateDish: 'კერძის შეფასება',
       myRatingShort: 'ჩემი შეფასება', myRatingCompact: 'ჩემი: {score}',
-      draftHint: 'გაასრიალე რკალი ან აირჩიე ვარსკვლავი', wasScore: 'იყო ★ {score}',
+      rateHintInside: 'ვარსკვლავის გადანადგილება — შეფასება 5 ქულით', wasScore: 'იყო ★ {score}',
       saveScore: 'შენახვა', deleteScore: 'წაშლა',
       saving: 'ინახება…', ratingSaved: '✓ შენახულია',
       deleting: 'იშლება…', ratingDeleted: '✓ შეფასება წაიშალა',
@@ -943,7 +943,33 @@
     const thumb = svgEl('circle', { class: 'arc-thumb', cx: 0, cy: 0, r: 12 })
     const thumbStar = svgEl('path', { class: 'arc-thumb-star', d: THUMB_STAR_PATH })
     thumbGroup.append(thumb, thumbStar)
-    svg.append(hintGroup, thumbGroup)
+
+    const insideHint = svgEl('text', {
+      class: 'arc-inside-hint',
+      x: '50%',
+      y: '58%',
+      'text-anchor': 'middle',
+      'pointer-events': 'none',
+    })
+
+    const pulseDots = []
+    for (let step = 10; step <= 50; step += 10) {
+      const ratio = (step - 10) / 40
+      const angle = Math.PI * (1 - ratio)
+      const dot = svgEl('circle', {
+        class: 'arc-pulse-dot',
+        cx: (ARC_CX + ARC_R * Math.cos(angle)).toFixed(1),
+        cy: (ARC_CY - ARC_R * Math.sin(angle)).toFixed(1),
+        r: '3',
+        fill: 'var(--muted)',
+        opacity: '0.35',
+        'pointer-events': 'none',
+      })
+      svg.append(dot)
+      pulseDots.push({ step, dot })
+    }
+
+    svg.append(hintGroup, thumbGroup, insideHint)
 
     const readout = document.createElement('div')
     readout.className = 'arc-readout'
@@ -1020,6 +1046,32 @@
     wrap.append(gauge, statusEl, actionRow)
     container.append(head, wrap)
 
+    let pulseTimer = null
+    let pulseIndex = 0
+
+    function startPulse() {
+      if (pulseTimer || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return
+      pulseDots.forEach(d => { d.dot.style.opacity = '0.35' })
+      pulseIndex = 0
+      pulseTick()
+      pulseTimer = setInterval(pulseTick, 750)
+    }
+
+    function pulseTick() {
+      pulseDots.forEach(d => { d.dot.style.opacity = '0.35' })
+      const d = pulseDots[pulseIndex % pulseDots.length]
+      d.dot.style.opacity = '0.9'
+      pulseIndex++
+    }
+
+    function stopPulse() {
+      if (pulseTimer) {
+        clearInterval(pulseTimer)
+        pulseTimer = null
+      }
+      pulseDots.forEach(d => { d.dot.style.opacity = '0.35' })
+    }
+
     function render() {
       const clamped = Math.max(10, Math.min(50, draft))
       const ratio = (clamped - 10) / 40
@@ -1068,6 +1120,20 @@
         hintArrow.style.stroke = hintColor
       }
 
+      const unrated = confirmed === 0 && !interacted
+      if (unrated) {
+        insideHint.removeAttribute('hidden')
+        insideHint.textContent = text.rateHintInside
+        readout.hidden = true
+        starsRow.hidden = true
+        startPulse()
+      } else {
+        insideHint.setAttribute('hidden', 'true')
+        readout.hidden = false
+        starsRow.hidden = false
+        stopPulse()
+      }
+
       const scoreFloat = clamped / 10
       const formatted = scoreFmt.format(scoreFloat)
       numberEl.textContent = formatted
@@ -1094,12 +1160,12 @@
 
       if (flash?.msg) {
         setFeedback(statusEl, flash.msg, flash.state)
-      } else if (confirmed === 0) {
-        setFeedback(statusEl, text.draftHint)
-      } else if (clamped === confirmed) {
+      } else if (confirmed > 0 && clamped === confirmed) {
         setFeedback(statusEl, text.myRatingShort)
-      } else {
+      } else if (confirmed > 0) {
         setFeedback(statusEl, text.wasScore.replace('{score}', scoreFmt.format(confirmed / 10)))
+      } else {
+        setFeedback(statusEl, '')
       }
 
       if (confirmed === 0) {
@@ -1244,6 +1310,7 @@
         await onDelete()
         confirmed = 0
         draft = 10
+        interacted = false
         flash = { msg: text.ratingDeleted, state: 'saved' }
         haptic('notification', 'success')
       } catch (err) {

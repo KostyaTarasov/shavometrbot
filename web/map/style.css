@@ -552,6 +552,17 @@ button { cursor: pointer; }
   pointer-events: none;
   transition: fill 90ms ease;
 }
+.arc-inside-hint {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+  opacity: 0.85;
+}
+.arc-pulse-dot {
+  pointer-events: none;
+}
 .arc-svg:focus-visible .arc-thumb {
   stroke: var(--accent);
 }
