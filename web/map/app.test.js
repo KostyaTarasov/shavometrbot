@@ -60,10 +60,7 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
     documentElement: element('html'),
     body: element('body'),
     getElementById: getElement,
-    createElement: tag => tag === 'video' ? Object.assign(element(), {
-      play() { calls.push({ url: this.src, method: 'PLAY' }); return Promise.resolve() },
-      pause() { calls.push({ url: this.src, method: 'PAUSE' }) },
-    }) : element(),
+    createElement: () => element(),
     createElementNS: () => element(),
     querySelector: () => element(),
     querySelectorAll: () => [],
@@ -149,22 +146,18 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
-test('в пустой колоде Мэтча видео зациклено и ставится на паузу в фоне', async () => {
-  const { getElement, calls, document } = loadApp('?view=discover&t=fixture')
+test('в пустой колоде Мэтча анимация сменяется стоп-кадром в фоне', async () => {
+  const { getElement, document } = loadApp('?view=discover&t=fixture')
   await settle()
-  const video = getElement('discover-deck').querySelector('.discover-cat')
+  const cat = getElement('discover-deck').querySelector('.discover-cat')
   assert.equal(getElement('discover-deck').querySelector('.discover-empty-title').textContent, 'Пока нет карточек')
-  assert.equal(video.poster, './match-cat.webp')
-  assert.equal(video.muted, true)
-  assert.equal(video.loop, true)
-  assert.equal(video.src, './match-cat.webm')
-  assert.ok(calls.some(call => call.method === 'PLAY' && call.url === video.src))
+  assert.equal(cat.getAttribute('src'), './match-cat-loop.webp')
   document.hidden = true
   document.listeners.visibilitychange()
-  assert.equal(calls.at(-1).method, 'PAUSE')
+  assert.equal(cat.getAttribute('src'), './match-cat.webp')
   document.hidden = false
   document.listeners.visibilitychange()
-  assert.equal(calls.at(-1).method, 'PLAY')
+  assert.equal(cat.getAttribute('src'), './match-cat-loop.webp')
 })
 
 test('после последней карточки Мэтч сообщает, что колода пролистана', async () => {
@@ -182,12 +175,10 @@ test('после последней карточки Мэтч сообщает, 
 })
 
 test('при уменьшенном движении Мэтч показывает стоп-кадр', async () => {
-  const { getElement, calls } = loadApp('?view=discover&t=fixture', { reducedMotion: true })
+  const { getElement } = loadApp('?view=discover&t=fixture', { reducedMotion: true })
   await settle()
-  const video = getElement('discover-deck').querySelector('.discover-cat')
-  assert.equal(video.poster, './match-cat.webp')
-  assert.equal(video.src, undefined)
-  assert.ok(!calls.some(call => call.method === 'PLAY'))
+  const cat = getElement('discover-deck').querySelector('.discover-cat')
+  assert.equal(cat.getAttribute('src'), './match-cat.webp')
 })
 
 test('стикер загружается только после успешного добавления блюда', async () => {

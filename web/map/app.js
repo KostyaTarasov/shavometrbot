@@ -574,7 +574,7 @@
   function backFromDiscover() {
     document.removeEventListener('keydown', discoverKeyHandler)
     $('discover-view').hidden = true
-    syncDiscoverVideo()
+    syncDiscoverAnimation()
     $('places').hidden = false
     document.title = text.title
     syncTelegramBackButton()
@@ -2980,14 +2980,16 @@
     return card
   }
 
-  function syncDiscoverVideo() {
+  function syncDiscoverAnimation() {
     const cat = $('discover-deck').querySelector('.discover-cat')
-    if (!cat?.src) return
-    if (document.hidden || $('discover-view').hidden) cat.pause()
-    else cat.play().catch(() => {})
+    if (!cat) return
+    const still = document.hidden || $('discover-view').hidden
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const source = still ? './match-cat.webp' : './match-cat-loop.webp'
+    if (cat.getAttribute('src') !== source) cat.setAttribute('src', source)
   }
 
-  document.addEventListener('visibilitychange', syncDiscoverVideo)
+  document.addEventListener('visibilitychange', syncDiscoverAnimation)
 
   function renderDiscoverDeck() {
     const deck = $('discover-deck')
@@ -3007,16 +3009,11 @@
       const empty = document.createElement('p')
       empty.className = 'muted-note'
       empty.textContent = text.discoverMore
-      const cat = document.createElement('video')
+      const cat = document.createElement('img')
       cat.className = 'discover-cat'
-      cat.poster = './match-cat.webp'
-      cat.playsInline = true
-      cat.muted = true
-      cat.loop = true
-      cat.setAttribute('aria-hidden', 'true')
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) cat.src = './match-cat.webm'
+      cat.alt = ''
       deck.append(title, empty, cat)
-      syncDiscoverVideo()
+      syncDiscoverAnimation()
       return
     }
     const levels = [0, 1, 2]

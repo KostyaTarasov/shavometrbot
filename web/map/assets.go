@@ -2,5 +2,5 @@ package mapassets
 
 import "embed"
 
-//go:embed index.html style.css app.js privacy.html privacy.css dish-added.webp low-rating.webp mid-rating.webp top-rating.webp match-cat.webp match-cat.webm
+//go:embed index.html style.css app.js privacy.html privacy.css dish-added.webp low-rating.webp mid-rating.webp top-rating.webp match-cat.webp match-cat-loop.webp
 var FS embed.FS

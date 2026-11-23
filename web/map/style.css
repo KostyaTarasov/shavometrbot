@@ -1193,10 +1193,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 .discover-empty-title { margin: 0 0 0.4rem; font-size: 1.1rem; }
 .discover-cat {
   display: block;
-  width: 7rem;
+  width: min(100%, 32rem, 60dvh);
   aspect-ratio: 1;
   margin: 1rem auto 0;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 0.75rem;
 }
 .discover-card {
