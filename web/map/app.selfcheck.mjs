@@ -188,6 +188,6 @@ assert.doesNotMatch(source, /isSavedView|discover-restart|limit: '50'/)
 assert.match(source, /const rDot = ARC_R\n/)
 const pulseKeyframes = css.match(/@keyframes arcPulseDot \{([\s\S]*?)\n\}/)?.[1]
 assert.ok(pulseKeyframes, 'arcPulseDot keyframes not found')
-assert.match(pulseKeyframes, /r: 4\.5px/)
+assert.match(pulseKeyframes, /r: 5px/)
 assert.match(pulseKeyframes, /r: 5\.7px/)
 assert.doesNotMatch(pulseKeyframes, /transform/)
