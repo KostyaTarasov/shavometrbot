@@ -126,6 +126,7 @@ type Handler struct {
 	profilePhoto       []byte
 	profilePhotoMu     sync.RWMutex
 	profilePhotoFileID string
+	badgeStickerID     string
 	logger             *slog.Logger
 	albumMu            sync.Mutex
 	reviewAlbums       map[int64]string
@@ -181,6 +182,11 @@ func (h *Handler) WithMapURL(mapURL string) *Handler {
 
 func (h *Handler) WithMapToken(token func(int64) string) *Handler {
 	h.mapToken = token
+	return h
+}
+
+func (h *Handler) WithBadgeSticker(fileID string) *Handler {
+	h.badgeStickerID = fileID
 	return h
 }
 
@@ -1414,6 +1420,18 @@ func (h *Handler) notifyNewBadges(ctx context.Context, b *bot.Bot, userID int64,
 		return
 	}
 	h.logger.InfoContext(ctx, "открыт новый бейдж", "event", "badge_unlocked", "user_id", userID, "count", len(unlocked))
+	if h.badgeStickerID != "" {
+		stickerCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		_, err := b.SendSticker(stickerCtx, &bot.SendStickerParams{
+			ChatID:              userID,
+			Sticker:             &models.InputFileString{Data: h.badgeStickerID},
+			DisableNotification: true,
+		})
+		cancel()
+		if err != nil {
+			h.logger.WarnContext(ctx, "не удалось отправить стикер бейджа", "event", "badge_sticker_failed", "user_id", userID, "error_kind", ErrorKind(err))
+		}
+	}
 	h.send(ctx, b, userID, badgeUnlockedView(lang, unlocked))
 }
 

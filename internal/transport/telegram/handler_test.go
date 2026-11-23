@@ -2943,6 +2943,7 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		cat.placeScores = map[int64]domain.Score{}
 		prof = domain.AuthorProfile{}
+		h.WithBadgeSticker("sticker_file_id")
 
 		step := 0
 		users.profileFn = func() domain.AuthorProfile {
@@ -2963,6 +2964,10 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		if got := calls[len(calls)-1].body["message_effect_id"]; got != badgeCelebrationEffectID {
 			t.Fatalf("ожидался эффект поздравления: %v", got)
 		}
+		sticker := calls[len(calls)-2]
+		if sticker.method != "sendSticker" || sticker.body["sticker"] != "sticker_file_id" {
+			t.Fatalf("ожидался стикер перед поздравлением: %+v", sticker)
+		}
 
 		beforeRepeat := len(calls)
 		h.Handle(t.Context(), fb.bot, &models.Update{
@@ -2970,7 +2975,7 @@ func TestHandlerBadgeUnlockNotifications(t *testing.T) {
 		})
 		repeatCalls := fb.listCalls()[beforeRepeat:]
 		for _, c := range repeatCalls {
-			if txt, _ := c.body["text"].(string); strings.Contains(txt, "🎉") {
+			if txt, _ := c.body["text"].(string); c.method == "sendSticker" || strings.Contains(txt, "🎉") {
 				t.Fatalf("повторное сохранение без нового бейджа не должно отправлять поздравление: %+v", repeatCalls)
 			}
 		}
