@@ -24,6 +24,7 @@
   --text: #fff4e8;
   --muted: #c8b8b9;
   --border: #443a41;
+  --arc-thumb-idle-stroke: #fff;
   --map-fill: #302b32;
   --location: #6ea7ff;
   --pin-google: #7ca6e8;
@@ -41,6 +42,7 @@
     --text: #fff4e8;
     --muted: #c8b8b9;
     --border: #443a41;
+    --arc-thumb-idle-stroke: #fff;
     --map-fill: #302b32;
     --location: #6ea7ff;
     --pin-google: #7ca6e8;
@@ -504,8 +506,8 @@ button { cursor: pointer; }
   opacity: 0.55;
 }
 .arc-tick-major {
+  stroke: var(--border);
   stroke-width: 2;
-  opacity: 0.78;
 }
 .arc-tick[data-active="true"] {
   opacity: 0.95;
@@ -561,6 +563,7 @@ button { cursor: pointer; }
 }
 .arc-pulse-dot {
   pointer-events: none;
+  stroke: var(--border);
   opacity: 1;
   transition: opacity 200ms ease;
 }

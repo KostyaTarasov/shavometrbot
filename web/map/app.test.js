@@ -7,6 +7,7 @@ const vm = require('node:vm')
 const appPath = path.join(__dirname, 'app.js')
 
 function element(id = '') {
+  const attributes = new Map()
   const node = {
     id,
     textContent: '',
@@ -17,9 +18,10 @@ function element(id = '') {
     style: {},
     dataset: {},
     listeners: {},
-    classList: { add() {}, remove() {}, contains() { return false } },
-    setAttribute() {},
-    getAttribute() { return null },
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false } },
+    setAttribute(name, value) { attributes.set(name, String(value)) },
+    getAttribute(name) { return attributes.get(name) ?? null },
+    removeAttribute(name) { attributes.delete(name) },
     append(...nodes) { this.children.push(...nodes) },
     appendChild(node) { this.children.push(node); return node },
     remove() {},
@@ -221,4 +223,35 @@ test('в форме заведения без права удаления нет
   getElement('place-manage-actions').children[0].click()
   const form = getElement('place-edit-actions').children[0]
   assert.equal(form.children[4].children.length, 2)
+})
+
+test('обводка бегунка и отметки меняются при движении по шкале и обратно', async () => {
+  const place = { id: 1, name: 'Шаурма', city_name: 'Тбилиси' }
+  const { getElement } = loadApp('?place=1&t=fixture', { placeDetail: { place, reviews: [], dishes: [] } })
+  await settle()
+  const rater = getElement('place-rate-slot').children.find(node => node.className === 'rater')
+  const slider = rater.children.find(node => node.className === 'arc-gauge').children[0]
+  const svgClass = name => slider.children.filter(node => node.getAttribute('class')?.split(' ').includes(name))
+  const [thumb, star] = svgClass('arc-thumb-group')[0].children
+  const majorTicks = svgClass('arc-tick-major')
+  const dots = svgClass('arc-pulse-dot')
+  const gradient = svgClass('arc-fill')[0].style.stroke
+
+  assert.equal(thumb.style.stroke, `var(--arc-thumb-idle-stroke, ${star.style.fill})`)
+  assert.ok([...majorTicks.slice(1), ...dots.slice(1)].every(node => node.style.stroke === ''))
+
+  slider.getBoundingClientRect = () => ({ left: 0, top: 0, width: 260, height: 158 })
+  slider.listeners.pointerdown({ clientX: 123, clientY: 40, pointerId: 1, preventDefault() {} })
+  assert.equal(slider.getAttribute('aria-valuenow'), '2.9')
+  assert.equal(thumb.style.stroke, star.style.fill)
+  assert.equal(majorTicks[1].style.stroke, gradient)
+  assert.equal(dots[1].style.stroke, gradient)
+  assert.equal(majorTicks[2].style.stroke, '')
+  assert.equal(dots[2].style.stroke, '')
+
+  slider.listeners.pointermove({ clientX: 38, clientY: 132 })
+  slider.listeners.pointerup({ pointerId: 1 })
+  assert.equal(slider.getAttribute('aria-valuenow'), '1.0')
+  assert.equal(thumb.style.stroke, star.style.fill)
+  assert.ok([...majorTicks.slice(1), ...dots.slice(1)].every(node => node.style.stroke === ''))
 })

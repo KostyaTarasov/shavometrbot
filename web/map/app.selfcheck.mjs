@@ -187,12 +187,13 @@ assert.doesNotMatch(source, /isSavedView|discover-restart|limit: '50'/)
 
 assert.match(source, /const rDot = ARC_R\n/)
 assert.match(source, /const rIn = isMajor \|\| isHalf \? ARC_R \+ 6 : ARC_R \+ 7/)
-assert.match(source, /tick\.style\.stroke = step <= clamped \? 'url\(#' \+ gradID \+ '\)' : 'var\(--muted\)'/)
 assert.match(source, /hintArc\.style\.stroke = 'url\(#' \+ hintGradID \+ '\)'/)
 assert.match(source, /const ax1 = x2 - txDir \* 7 \+ nx \* 4/)
-assert.doesNotMatch(css, /\.arc-tick-major \{[^}]*stroke:/)
-assert.match(source, /const active = svg\.dataset\.dragging === 'true' && step === nearest/)
-assert.match(source, /dot\.style\.stroke = active \? 'var\(--star-gold\)' : \(step <= clamped \? 'url\(#' \+ gradID \+ '\)' : 'var\(--muted\)'/)
+const trackStroke = /\.arc-track \{[^}]*stroke: ([^;]+);/.exec(css)?.[1]
+assert.equal(trackStroke, 'var(--border)')
+for (const selector of ['arc-tick-major', 'arc-pulse-dot']) {
+  assert.equal(new RegExp(`\\.${selector} \\{[^}]*stroke: ([^;]+);`).exec(css)?.[1], trackStroke)
+}
 assert.match(source, /thumb\.setAttribute\('r', '17\.5'\)/)
 const pulseKeyframes = css.match(/@keyframes arcPulseDot \{([\s\S]*?)\n\}/)?.[1]
 assert.ok(pulseKeyframes, 'arcPulseDot keyframes not found')
@@ -200,4 +201,4 @@ assert.doesNotMatch(pulseKeyframes, /transform/)
 assert.match(css, /prefers-reduced-motion: reduce\) \{[\s\S]*?\.arc-pulse-dot \{\s*animation: none;/)
 assert.match(css, /\.arc-pulse-dot\[data-pulsing="false"\] \{[^}]*opacity: 1/)
 assert.match(source, /'stroke-width': '2\.5'/)
-assert.match(source, /stroke: 'url\(#' \+ gradID \+ '\)'/)
+assert.match(source, /stroke: arcGradient/)

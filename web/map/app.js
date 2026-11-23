@@ -848,6 +848,7 @@
     let flash = initialFeedback?.msg ? { msg: initialFeedback.msg, state: initialFeedback.state || '' } : null
     const raterID = ++raterSeq
     const gradID = 'arc-grad-' + raterID
+    const arcGradient = 'url(#' + gradID + ')'
 
     const head = document.createElement('div')
     head.className = 'rate-head'
@@ -908,11 +909,11 @@
     const fill = svgEl('path', {
       class: 'arc-fill',
       d: arcPathD,
-      stroke: 'url(#' + gradID + ')',
+      stroke: arcGradient,
       'stroke-dasharray': ARC_LEN.toFixed(2),
       'stroke-dashoffset': ARC_LEN.toFixed(2),
     })
-    fill.style.stroke = 'url(#' + gradID + ')'
+    fill.style.stroke = arcGradient
     svg.append(track, fill)
 
     const ticks = []
@@ -973,7 +974,6 @@
         cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
         r: '9',
         fill: 'var(--surface)',
-        stroke: 'url(#' + gradID + ')',
         'stroke-width': '2.5',
         'data-pulsing': 'false',
         'pointer-events': 'none',
@@ -1084,6 +1084,7 @@
       const tx = ARC_CX + ARC_R * Math.cos(angle)
       const ty = ARC_CY - ARC_R * Math.sin(angle)
       const tipColor = scoreColor(clamped)
+      const unrated = confirmed === 0 && !interacted
 
       grad.setAttribute('x1', (ARC_CX - ARC_R).toFixed(1))
       grad.setAttribute('y1', '0')
@@ -1096,7 +1097,7 @@
       fill.setAttribute('stroke-dashoffset', (ARC_LEN * (1 - ratio)).toFixed(2))
       thumbGroup.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)})`)
       thumbStar.style.fill = tipColor
-      thumb.style.stroke = tipColor
+      thumb.style.stroke = unrated ? `var(--arc-thumb-idle-stroke, ${tipColor})` : tipColor
       svg.setAttribute('aria-valuenow', (clamped / 10).toFixed(1))
 
       if (interacted || clamped >= 48) {
@@ -1131,7 +1132,6 @@
         hintArrow.style.stroke = scoreColor(Math.min(50, clamped + 6))
       }
 
-      const unrated = confirmed === 0 && !interacted
       if (unrated) {
         insideHint.removeAttribute('hidden')
         buildInsideHint()
@@ -1150,16 +1150,18 @@
       numberEl.textContent = formatted
 
       for (const { step, tick } of ticks) {
-        tick.style.stroke = step <= clamped ? 'url(#' + gradID + ')' : 'var(--muted)'
-        if (step <= clamped) tick.dataset.active = 'true'
+        const reached = step <= clamped
+        tick.style.stroke = reached ? arcGradient : ''
+        if (reached) tick.dataset.active = 'true'
         else delete tick.dataset.active
       }
 
       const nearest = Math.round(clamped / 10) * 10
       pulseDots.forEach((dot, idx) => {
         const step = 10 + idx * 10
-        const active = svg.dataset.dragging === 'true' && step === nearest
-        dot.style.stroke = active ? 'var(--star-gold)' : (step <= clamped ? 'url(#' + gradID + ')' : 'var(--muted)')
+        const reached = step <= clamped
+        const active = reached && svg.dataset.dragging === 'true' && step === nearest
+        dot.style.stroke = active ? 'var(--star-gold)' : (reached ? arcGradient : '')
         dot.style.opacity = active ? '1' : ''
       })
 
