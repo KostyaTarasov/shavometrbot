@@ -1320,7 +1320,8 @@
         } else {
           confirmed = draft
         }
-        if (confirmed === 10) showFeedbackSticker('./low-rating.webp')
+        if (confirmed >= 10 && confirmed <= 12) showFeedbackSticker('./low-rating.webp')
+        if (confirmed >= 28 && confirmed <= 32) showFeedbackSticker('./mid-rating.webp')
         flash = { msg: text.ratingSaved, state: 'saved' }
         haptic('notification', 'success')
       } catch (err) {

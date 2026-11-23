@@ -153,18 +153,25 @@ test('стикер загружается только после успешно
   }
 })
 
-test('после сохранения 1,0 появляется стикер', async () => {
-  for (const key of ['Home', 'End']) {
+test('после сохранения появляется стикер для диапазона оценки', async () => {
+  for (const [score, sticker] of [
+    [10, './low-rating.webp'], [12, './low-rating.webp'], [13, null],
+    [27, null], [28, './mid-rating.webp'], [30, './mid-rating.webp'],
+    [32, './mid-rating.webp'], [33, null], [50, null],
+  ]) {
     const place = { id: 1, name: 'Шаурма' }
     const { getElement, calls } = loadApp('?place=1&t=fixture', { placeDetail: { place, reviews: [], dishes: [] } })
     await settle()
     const rater = getElement('place-rate-slot').children.find(node => node.className === 'rater')
     const slider = rater.children.find(node => node.className === 'arc-gauge').children[0]
-    slider.listeners.keydown({ key, preventDefault() {} })
+    slider.listeners.keydown({ key: 'Home', preventDefault() {} })
+    for (let step = 10; step < score; step++) {
+      slider.listeners.keydown({ key: 'ArrowRight', preventDefault() {} })
+    }
     const save = rater.children.find(node => node.className === 'rater-actions').children[0]
     await save.click()
     assert.ok(calls.some(call => call.method === 'POST' && call.url.endsWith('/api/rate')))
-    assert.equal(calls.some(call => call.url === './low-rating.webp'), key === 'Home')
+    assert.deepEqual(calls.filter(call => call.url.endsWith('-rating.webp')).map(call => call.url), sticker ? [sticker] : [])
   }
 })
 
