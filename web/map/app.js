@@ -1098,7 +1098,7 @@
       } else {
         delete hintGroup.dataset.hidden
         const hintFrom = clamped + 3
-        const hintTo = Math.min(50, clamped + 9)
+        const hintTo = Math.min(50, clamped + 7)
         const a1 = Math.PI * (1 - (hintFrom - 10) / 40)
         const a2 = Math.PI * (1 - (hintTo - 10) / 40)
         const x1 = ARC_CX + ARC_R * Math.cos(a1)
