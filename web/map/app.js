@@ -49,7 +49,7 @@
       saveWant: '☆ Хочу посетить', saveFav: '☆ В избранное', saved: '★ Избранное', savedWant: '★ Хочу посетить',
       ratePlace: 'Оценка заведения', rateDish: 'Оценка блюда',
       myRatingShort: 'Моя оценка', myRatingCompact: 'Моя: {score}',
-      rateHintInside: 'Передвинь звездочку | для оценки по пятибалльной шкале', wasScore: 'Было ★ {score}',
+      rateHintInside: 'Передвинь звездочку | для оценки по | пятибалльной шкале', wasScore: 'Было ★ {score}',
       saveScore: 'Сохранить', deleteScore: 'Удалить',
       saving: 'Сохраняю…', ratingSaved: '✓ Сохранено',
       deleting: 'Удаляю…', ratingDeleted: '✓ Оценка удалена',
@@ -108,7 +108,7 @@
       saveWant: '☆ Want to go', saveFav: '☆ Favorite', saved: '★ Favorite', savedWant: '★ Want to go',
       ratePlace: 'Rate this place', rateDish: 'Rate this dish',
       myRatingShort: 'My rating', myRatingCompact: 'Mine: {score}',
-      rateHintInside: 'Move the star | to rate on a five-point scale', wasScore: 'Was ★ {score}',
+      rateHintInside: 'Move the star | to rate on a | five-point scale', wasScore: 'Was ★ {score}',
       saveScore: 'Save', deleteScore: 'Delete',
       saving: 'Saving…', ratingSaved: '✓ Saved',
       deleting: 'Removing…', ratingDeleted: '✓ Rating removed',
@@ -167,7 +167,7 @@
       saveWant: '☆ წასვლა მინდა', saveFav: '☆ რჩეულებში', saved: '★ რჩეულები', savedWant: '★ წასვლა მინდა',
       ratePlace: 'ობიექტის შეფასება', rateDish: 'კერძის შეფასება',
       myRatingShort: 'ჩემი შეფასება', myRatingCompact: 'ჩემი: {score}',
-      rateHintInside: 'ვარსკვლავის გადანადგილება | შეფასება 5 ქულით', wasScore: 'იყო ★ {score}',
+      rateHintInside: 'ვარსკვლავის | გადანადგილება | 5 ქულით შეფასება', wasScore: 'იყო ★ {score}',
       saveScore: 'შენახვა', deleteScore: 'წაშლა',
       saving: 'ინახება…', ratingSaved: '✓ შენახულია',
       deleting: 'იშლება…', ratingDeleted: '✓ შეფასება წაიშალა',
@@ -947,7 +947,7 @@
     const insideHint = svgEl('g', { class: 'arc-inside-hint' })
     const hintText = svgEl('text', {
       x: '50%',
-      y: '100',
+      y: '88',
       'text-anchor': 'middle',
       'pointer-events': 'none',
       'dominant-baseline': 'middle',
@@ -959,12 +959,12 @@
       const step = 10 + i * 10
       const ratio = (step - 10) / 40
       const angle = Math.PI * (1 - ratio)
-      const rDot = ARC_R + 9
+      const rDot = ARC_R - 9
       const dot = svgEl('circle', {
         class: `arc-pulse-dot arc-pulse-dot-${i + 1}`,
         cx: (ARC_CX + rDot * Math.cos(angle)).toFixed(1),
         cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
-        r: '3.5',
+        r: '3',
         fill: 'var(--muted)',
         'data-pulsing': 'false',
         'pointer-events': 'none',
