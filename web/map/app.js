@@ -918,8 +918,8 @@
       const sin = Math.sin(angle)
       const isMajor = step % 10 === 0
       const isHalf = !isMajor && step % 5 === 0
-      const rIn = isMajor || isHalf ? ARC_R + 6 : ARC_R + 7
-      const rOut = isMajor ? ARC_R + 15 : isHalf ? ARC_R + 12 : ARC_R + 10
+      const rIn = isMajor || isHalf ? ARC_R - 6 : ARC_R - 7
+      const rOut = isMajor ? ARC_R - 15 : isHalf ? ARC_R - 12 : ARC_R - 10
       const tick = svgEl('line', {
         class: 'arc-tick ' + (isMajor ? 'arc-tick-major' : isHalf ? 'arc-tick-half' : 'arc-tick-minor'),
         x1: (ARC_CX + rIn * cos).toFixed(1),
@@ -968,7 +968,7 @@
         cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
         r: '8',
         fill: 'var(--surface)',
-        stroke: 'var(--muted)',
+        stroke: 'var(--border)',
         'stroke-width': '0.8',
         'data-pulsing': 'false',
         'pointer-events': 'none',
