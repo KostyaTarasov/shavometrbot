@@ -552,16 +552,39 @@ button { cursor: pointer; }
   pointer-events: none;
   transition: fill 90ms ease;
 }
-.arc-inside-hint {
+.arc-inside-hint text {
   fill: var(--muted);
   font-size: 12px;
   font-weight: 600;
-  text-anchor: middle;
   pointer-events: none;
   opacity: 0.85;
 }
+.arc-inside-hint tspan {
+  fill: var(--muted);
+}
 .arc-pulse-dot {
   pointer-events: none;
+  opacity: 0.35;
+  transform-origin: center;
+}
+.arc-pulse-dot[data-pulsing="true"] {
+  animation: arcPulseDot 2s ease-in-out infinite;
+}
+.arc-pulse-dot[data-pulsing="true"].arc-pulse-dot-1 { animation-delay: 0s; }
+.arc-pulse-dot[data-pulsing="true"].arc-pulse-dot-2 { animation-delay: 0.4s; }
+.arc-pulse-dot[data-pulsing="true"].arc-pulse-dot-3 { animation-delay: 0.8s; }
+.arc-pulse-dot[data-pulsing="true"].arc-pulse-dot-4 { animation-delay: 1.2s; }
+.arc-pulse-dot[data-pulsing="true"].arc-pulse-dot-5 { animation-delay: 1.6s; }
+
+@keyframes arcPulseDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.7);
+    opacity: 0.95;
+  }
 }
 .arc-svg:focus-visible .arc-thumb {
   stroke: var(--accent);
