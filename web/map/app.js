@@ -1148,6 +1148,10 @@
         }
       }
 
+      pulseDots.forEach((dot, idx) => {
+        dot.style.stroke = 10 + idx * 10 <= clamped ? 'url(#' + gradID + ')' : ''
+      })
+
       for (const { index, btn, clipRect, sStop0, sStop1 } of stars) {
         const fillFrac = Math.max(0, Math.min(1, scoreFloat - (index - 1)))
         clipRect.setAttribute('width', (fillFrac * 24).toFixed(2))

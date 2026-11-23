@@ -188,6 +188,7 @@ assert.doesNotMatch(source, /isSavedView|discover-restart|limit: '50'/)
 assert.match(source, /const rDot = ARC_R\n/)
 assert.match(source, /const rIn = isMajor \|\| isHalf \? ARC_R - 6 : ARC_R - 7/)
 assert.match(css, /\.arc-tick-major \{[^}]*stroke: var\(--border\)/)
+assert.match(source, /dot\.style\.stroke = 10 \+ idx \* 10 <= clamped \? 'url\(#' \+ gradID \+ '\)' : ''/)
 const pulseKeyframes = css.match(/@keyframes arcPulseDot \{([\s\S]*?)\n\}/)?.[1]
 assert.ok(pulseKeyframes, 'arcPulseDot keyframes not found')
 assert.match(pulseKeyframes, /r: 8px/)
