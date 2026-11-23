@@ -3940,7 +3940,7 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 		WithMapURL("https://map.example.test/")
 	call := press(t, widget, fb)
 	markup := fmt.Sprint(call.body["reply_markup"])
-	if call.method != "sendMessage" || !strings.Contains(markup, "filter=rated") || !strings.Contains(markup, "lang=ru") ||
+	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") ||
 		!strings.Contains(markup, "city=1") || !strings.Contains(markup, "web_app") {
 		t.Fatalf("клиент с виджетами должен открывать панель сохранённого: %+v", call)
 	}
@@ -3949,7 +3949,7 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 	plain := New(&stubUsers{lang: domain.LangRU}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
 	call = press(t, plain, fb)
 	markup = fmt.Sprint(call.body["reply_markup"])
-	if call.method != "sendMessage" || !strings.Contains(markup, "filter=rated") || !strings.Contains(markup, "lang=ru") ||
+	if call.method != "sendMessage" || !strings.Contains(markup, "view=saved") || !strings.Contains(markup, "lang=ru") ||
 		!strings.Contains(markup, "city=1") || !strings.Contains(markup, "web_app") {
 		t.Fatalf("без виджета кнопка должна открывать панель сохранённого: %+v", call)
 	}

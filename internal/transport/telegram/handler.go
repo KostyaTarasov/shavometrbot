@@ -1045,16 +1045,19 @@ func (h *Handler) loadNearbyView(ctx context.Context, userID int64, lang domain.
 		v.markup = inline()
 	}
 	if len(places) > 0 {
-		h.addMapButton(&v, userID, lang, "nearby", ref, panelOnly)
+		h.addMapButton(&v, userID, lang, "nearby", ref, "", panelOnly)
 	}
 	return v, nil
 }
 
-func (h *Handler) addMapButton(v *view, userID int64, lang domain.Lang, key, value string, primary bool) {
+func (h *Handler) addMapButton(v *view, userID int64, lang domain.Lang, key, value, sort string, primary bool) {
 	if value == "" {
 		return
 	}
 	query := url.Values{key: {value}, "lang": {string(lang)}}
+	if sort != "" {
+		query.Set("sort", sort)
+	}
 	panelURL := h.mapLink(userID, query)
 	if panelURL == "" {
 		return
@@ -1746,7 +1749,7 @@ func (h *Handler) loadCityView(ctx context.Context, userID int64, lang domain.La
 		v.markup = inline()
 	}
 	if c.HasMapPlaces || panelOnly {
-		h.addMapButton(&v, userID, lang, "city", strconv.FormatInt(c.ID, 10), panelOnly)
+		h.addMapButton(&v, userID, lang, "city", strconv.FormatInt(c.ID, 10), "reviews", panelOnly)
 	}
 	if textOnly {
 		v.widget = nil
@@ -1969,7 +1972,7 @@ func (h *Handler) panelPlaceURL(userID int64, lang domain.Lang, placeID, dishID 
 }
 
 func (h *Handler) panelSavedCityURL(userID int64, lang domain.Lang, cityID int64) string {
-	query := url.Values{"filter": {"rated"}, "lang": {string(lang)}}
+	query := url.Values{"view": {"saved"}, "lang": {string(lang)}}
 	if cityID > 0 {
 		query.Set("city", strconv.FormatInt(cityID, 10))
 	}

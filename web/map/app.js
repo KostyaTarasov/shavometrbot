@@ -10,6 +10,7 @@
   const nearbyZoom = 12
   const city = query.get('city')
   const cityName = query.get('cityName') || ''
+  const sortParam = query.get('sort') || ''
   const placeParam = Number(query.get('place'))
   const dishParam = Number(query.get('dish'))
   const singlePlaceID = Number.isSafeInteger(placeParam) && placeParam > 0 ? placeParam : 0
@@ -369,8 +370,8 @@
   let hideUncertain = false
   const viewParam = query.get('view')
   const panelFilter = query.get('filter')
-  let filterMode = panelFilter === 'want' || panelFilter === 'fav' || panelFilter === 'rated' ? panelFilter : 'all'
-  if (viewParam === 'saved') filterMode = 'rated'
+  let filterMode = panelFilter === 'want' || panelFilter === 'fav' || panelFilter === 'rated' || panelFilter === 'saved' ? panelFilter : 'all'
+  if (viewParam === 'saved') filterMode = 'saved'
   let discoverPlaces = []
   let discoverShown = []
   let discoverIndex = 0
@@ -384,8 +385,8 @@
   let searchTokens = []
   let searchTimer = 0
   let searchRaf = 0
-  let sortIndex = 0
   let sortModes = isNearbyView ? ['distance', 'matches', 'reviews'] : ['matches', 'reviews']
+  let sortIndex = sortParam && sortModes.includes(sortParam) ? sortModes.indexOf(sortParam) : 0
   const sortLabels = { distance: text.sortDistance, matches: text.sortMatches, reviews: text.sortReviews }
   const countOf = place => place.count || 0
   const scoreOf = place => countOf(place) ? place.score : 0
@@ -2264,6 +2265,7 @@
     const rated = (place.my_score || 0) > 0
     if (filterMode === 'want') return saved && !rated
     if (filterMode === 'fav') return saved && rated
+    if (filterMode === 'saved') return saved
     if (filterMode === 'rated') return rated
     return true
   }
