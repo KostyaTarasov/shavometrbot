@@ -562,11 +562,11 @@ button { cursor: pointer; }
 }
 .arc-pulse-dot {
   pointer-events: none;
-  opacity: 0.8;
+  opacity: 1;
   transition: opacity 200ms ease;
 }
 .arc-pulse-dot[data-pulsing="false"] {
-  opacity: 0.5;
+  opacity: 1;
 }
 .arc-pulse-dot[data-pulsing="true"] {
   animation: arcPulseDot 2s ease-in-out infinite;

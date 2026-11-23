@@ -973,8 +973,8 @@
         cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
         r: '9',
         fill: 'var(--surface)',
-        stroke: 'var(--border)',
-        'stroke-width': '0.8',
+        stroke: 'url(#' + gradID + ')',
+        'stroke-width': '2.5',
         'data-pulsing': 'false',
         'pointer-events': 'none',
       })
