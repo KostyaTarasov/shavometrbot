@@ -896,7 +896,12 @@
       svgEl('stop', { offset: '100%', 'stop-color': scoreColor(40) }),
     ]
     grad.append(...gradStops)
-    defs.append(grad)
+    const hintGradID = 'arc-hint-grad-' + raterID
+    const hintGrad = svgEl('linearGradient', { id: hintGradID, gradientUnits: 'userSpaceOnUse' })
+    const hintStop0 = svgEl('stop', { offset: '0%', 'stop-opacity': '0.9' })
+    const hintStop1 = svgEl('stop', { offset: '100%', 'stop-opacity': '0' })
+    hintGrad.append(hintStop0, hintStop1)
+    defs.append(grad, hintGrad)
     svg.append(defs)
 
     const track = svgEl('path', { class: 'arc-track', d: arcPathD })
@@ -918,8 +923,8 @@
       const sin = Math.sin(angle)
       const isMajor = step % 10 === 0
       const isHalf = !isMajor && step % 5 === 0
-      const rIn = isMajor || isHalf ? ARC_R - 6 : ARC_R - 7
-      const rOut = isMajor ? ARC_R - 15 : isHalf ? ARC_R - 12 : ARC_R - 10
+      const rIn = isMajor || isHalf ? ARC_R + 6 : ARC_R + 7
+      const rOut = isMajor ? ARC_R + 15 : isHalf ? ARC_R + 12 : ARC_R + 10
       const tick = svgEl('line', {
         class: 'arc-tick ' + (isMajor ? 'arc-tick-major' : isHalf ? 'arc-tick-half' : 'arc-tick-minor'),
         x1: (ARC_CX + rIn * cos).toFixed(1),
@@ -1106,18 +1111,23 @@
         const x2 = ARC_CX + ARC_R * Math.cos(a2)
         const y2 = ARC_CY - ARC_R * Math.sin(a2)
         hintArc.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${ARC_R} ${ARC_R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`)
+        hintGrad.setAttribute('x1', x1.toFixed(1))
+        hintGrad.setAttribute('y1', y1.toFixed(1))
+        hintGrad.setAttribute('x2', x2.toFixed(1))
+        hintGrad.setAttribute('y2', y2.toFixed(1))
+        hintStop0.setAttribute('stop-color', scoreColor(clamped + 2))
+        hintStop1.setAttribute('stop-color', 'var(--muted)')
         const txDir = Math.sin(a2)
         const tyDir = Math.cos(a2)
         const nx = Math.cos(a2)
         const ny = -Math.sin(a2)
-        const ax1 = x2 - txDir * 5.5 + nx * 4
-        const ay1 = y2 - tyDir * 5.5 + ny * 4
-        const ax2 = x2 - txDir * 5.5 - nx * 4
-        const ay2 = y2 - tyDir * 5.5 - ny * 4
+        const ax1 = x2 - txDir * 7 + nx * 4
+        const ay1 = y2 - tyDir * 7 + ny * 4
+        const ax2 = x2 - txDir * 7 - nx * 4
+        const ay2 = y2 - tyDir * 7 - ny * 4
         hintArrow.setAttribute('d', `M ${ax1.toFixed(1)} ${ay1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${ax2.toFixed(1)} ${ay2.toFixed(1)}`)
-        const hintColor = scoreColor(Math.min(50, clamped + 6))
-        hintArc.style.stroke = hintColor
-        hintArrow.style.stroke = hintColor
+        hintArc.style.stroke = 'url(#' + hintGradID + ')'
+        hintArrow.style.stroke = scoreColor(Math.min(50, clamped + 6))
       }
 
       const unrated = confirmed === 0 && !interacted
@@ -1141,7 +1151,7 @@
       for (const { step, tick } of ticks) {
         if (step <= clamped) {
           tick.dataset.active = 'true'
-          tick.style.stroke = scoreColor(step)
+          tick.style.stroke = tipColor
         } else {
           delete tick.dataset.active
           tick.style.stroke = ''
