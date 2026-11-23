@@ -562,7 +562,6 @@ button { cursor: pointer; }
 .arc-pulse-dot {
   pointer-events: none;
   opacity: 0.4;
-  transform-origin: center;
 }
 .arc-pulse-dot[data-pulsing="true"] {
   animation: arcPulseDot 2s ease-in-out infinite;
@@ -575,11 +574,11 @@ button { cursor: pointer; }
 
 @keyframes arcPulseDot {
   0%, 100% {
-    transform: scale(1);
+    r: 3px;
     opacity: 0.4;
   }
   50% {
-    transform: scale(1.6);
+    r: 4.5px;
     opacity: 0.95;
   }
 }
