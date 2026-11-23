@@ -502,8 +502,8 @@ button { cursor: pointer; }
   opacity: 0.34;
 }
 .arc-tick-half {
+  stroke: var(--border);
   stroke-width: 1.4;
-  opacity: 0.55;
 }
 .arc-tick-major {
   stroke: var(--border);

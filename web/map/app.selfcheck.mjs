@@ -191,7 +191,7 @@ assert.match(source, /hintArc\.style\.stroke = 'url\(#' \+ hintGradID \+ '\)'/)
 assert.match(source, /const ax1 = x2 - txDir \* 7 \+ nx \* 4/)
 const trackStroke = /\.arc-track \{[^}]*stroke: ([^;]+);/.exec(css)?.[1]
 assert.equal(trackStroke, 'var(--border)')
-for (const selector of ['arc-tick-major', 'arc-pulse-dot']) {
+for (const selector of ['arc-tick-half', 'arc-tick-major', 'arc-pulse-dot']) {
   assert.equal(new RegExp(`\\.${selector} \\{[^}]*stroke: ([^;]+);`).exec(css)?.[1], trackStroke)
 }
 assert.match(source, /thumb\.setAttribute\('r', '17\.5'\)/)
