@@ -554,17 +554,14 @@ button { cursor: pointer; }
 }
 .arc-inside-hint text {
   fill: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   pointer-events: none;
-  opacity: 0.85;
-}
-.arc-inside-hint tspan {
-  fill: var(--muted);
+  opacity: 0.9;
 }
 .arc-pulse-dot {
   pointer-events: none;
-  opacity: 0.35;
+  opacity: 0.4;
   transform-origin: center;
 }
 .arc-pulse-dot[data-pulsing="true"] {
@@ -579,10 +576,10 @@ button { cursor: pointer; }
 @keyframes arcPulseDot {
   0%, 100% {
     transform: scale(1);
-    opacity: 0.35;
+    opacity: 0.4;
   }
   50% {
-    transform: scale(1.7);
+    transform: scale(1.6);
     opacity: 0.95;
   }
 }

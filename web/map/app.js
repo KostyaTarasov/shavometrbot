@@ -947,9 +947,10 @@
     const insideHint = svgEl('g', { class: 'arc-inside-hint' })
     const hintText = svgEl('text', {
       x: '50%',
-      y: '90',
+      y: '100',
       'text-anchor': 'middle',
       'pointer-events': 'none',
+      'dominant-baseline': 'middle',
     })
     insideHint.append(hintText)
 
@@ -958,11 +959,12 @@
       const step = 10 + i * 10
       const ratio = (step - 10) / 40
       const angle = Math.PI * (1 - ratio)
+      const rDot = ARC_R + 9
       const dot = svgEl('circle', {
         class: `arc-pulse-dot arc-pulse-dot-${i + 1}`,
-        cx: (ARC_CX + ARC_R * Math.cos(angle)).toFixed(1),
-        cy: (ARC_CY - ARC_R * Math.sin(angle)).toFixed(1),
-        r: '3',
+        cx: (ARC_CX + rDot * Math.cos(angle)).toFixed(1),
+        cy: (ARC_CY - rDot * Math.sin(angle)).toFixed(1),
+        r: '3.5',
         fill: 'var(--muted)',
         'data-pulsing': 'false',
         'pointer-events': 'none',
@@ -1055,17 +1057,15 @@
     function buildInsideHint() {
       hintText.textContent = ''
       const lines = String(text.rateHintInside).split(' | ')
-      let dy = 0
-      for (const line of lines) {
+      lines.forEach((line, index) => {
         const tspan = svgEl('tspan', {
           x: '50%',
-          dy: String(dy),
+          dy: index === 0 ? '0' : '1.5em',
           'text-anchor': 'middle',
         })
         tspan.textContent = line
         hintText.append(tspan)
-        dy = 1.3
-      }
+      })
     }
 
     function render() {
