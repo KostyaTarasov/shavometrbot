@@ -33,8 +33,8 @@ function element(id = '') {
     },
     closest() { return null },
     querySelector(selector) {
-      if (id === 'discover-deck' && selector === '.discover-cat') {
-        return this.children.find(node => node.className === 'discover-cat') ?? null
+      if (id === 'discover-deck') {
+        return this.children.find(node => node.className === selector.slice(1)) ?? null
       }
       return null
     },
@@ -46,7 +46,7 @@ function element(id = '') {
   return node
 }
 
-function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 200, reducedMotion = false } = {}) {
+function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [] } = {}) {
   const elements = new Map()
   const requests = []
   const calls = []
@@ -134,7 +134,7 @@ function loadApp(search = '?view=discover', { placeDetail = null, dishStatus = 2
       } else if (url.includes('/api/discover/likes')) {
         payload = [{ id: 1, name: 'Личный', city_name: 'Тбилиси', likes: 3, dislikes: 0 }]
       } else if (url.includes('/api/discover')) {
-        payload = { places: [] }
+        payload = { places: url.includes('exclude=') ? [] : discoverPlaces }
       } else {
         payload = { ok: true }
       }
@@ -153,6 +153,7 @@ test('в пустой колоде Мэтча видео зациклено и �
   const { getElement, calls, document } = loadApp('?view=discover&t=fixture')
   await settle()
   const video = getElement('discover-deck').querySelector('.discover-cat')
+  assert.equal(getElement('discover-deck').querySelector('.discover-empty-title').textContent, 'Пока нет карточек')
   assert.equal(video.poster, './match-cat.webp')
   assert.equal(video.muted, true)
   assert.equal(video.loop, true)
@@ -164,6 +165,20 @@ test('в пустой колоде Мэтча видео зациклено и �
   document.hidden = false
   document.listeners.visibilitychange()
   assert.equal(calls.at(-1).method, 'PLAY')
+})
+
+test('после последней карточки Мэтч сообщает, что колода пролистана', async () => {
+  const { getElement } = loadApp('?view=discover&t=fixture', {
+    discoverPlaces: [{ id: 1, name: 'Шаурма' }],
+    reducedMotion: true,
+  })
+  await settle()
+  const deck = getElement('discover-deck')
+  assert.equal(deck.querySelector('.discover-empty-title'), null)
+  getElement('discover-nope').click()
+  await new Promise(resolve => setTimeout(resolve, 220))
+  assert.equal(deck.querySelector('.discover-empty-title').textContent, 'Ты пролистал все карточки')
+  assert.ok(deck.querySelector('.discover-cat'))
 })
 
 test('при уменьшенном движении Мэтч показывает стоп-кадр', async () => {

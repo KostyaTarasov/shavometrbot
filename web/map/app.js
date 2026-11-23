@@ -72,7 +72,9 @@
       ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', openPhoto: 'Открыть фото', clearPhoto: 'Удалить фото', filterAll: 'Все', legendTitle: 'Фильтры', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
       discoverTitle: '💌 Мэтч', rankTitle: 'Сердца и приговоры:',
       discoverHint: 'Подборка посещенных мест',
-      discoverEmpty: 'Пока нет новых оцененных тобой мест. Оцени заведения — и они появятся здесь.',
+      discoverEmpty: 'Пока нет карточек',
+      discoverFinished: 'Ты пролистал все карточки',
+      discoverMore: 'Оцени ещё заведения, чтобы здесь появились новые карточки.',
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй еще раз.',
       discoverSaveError: 'Не удалось сохранить выбор.',
       discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
@@ -131,7 +133,9 @@
       ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', openPhoto: 'Open photo', clearPhoto: 'Remove photo', filterAll: 'All', legendTitle: 'Filter', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
       discoverTitle: '💌 Match', rankTitle: 'Hearts and verdicts:',
       discoverHint: 'A pick of places you have visited',
-      discoverEmpty: 'No new rated places yet. Rate more places and they will show up here.',
+      discoverEmpty: 'No cards yet',
+      discoverFinished: 'You’ve seen all the cards',
+      discoverMore: 'Rate more places to see new cards here.',
       discoverUnavailable: 'Could not load the deck. Try again.',
       discoverSaveError: 'Could not save your choice.',
       discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'Mine', rankAll: 'Everyone', rankFilterAria: 'Rating filter', rankCityAria: 'City',
@@ -190,7 +194,9 @@
       ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', openPhoto: 'ფოტოს გახსნა', clearPhoto: 'ფოტოს წაშლა', filterAll: 'ყველა', legendTitle: 'ფილტრი', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
       discoverTitle: '💌 სვაიპი', rankTitle: 'გულები და ვერდიქტები:',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
-      discoverEmpty: 'ახალი შეფასებული ობიექტები ჯერ არ არის. შეაფასე ობიექტები და ისინი აქ გამოჩნდება.',
+      discoverEmpty: 'ბარათები ჯერ არ არის',
+      discoverFinished: 'ყველა ბარათი ნახე',
+      discoverMore: 'შეაფასე მეტი ობიექტი, რომ აქ ახალი ბარათები გამოჩნდეს.',
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
       discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
       discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი', rankAll: 'ყველას', rankFilterAria: 'რეიტინგის ფილტრი', rankCityAria: 'ქალაქი',
@@ -2995,9 +3001,12 @@
       return
     }
     if (discoverIndex >= discoverPlaces.length) {
+      const title = document.createElement('h2')
+      title.className = 'discover-empty-title'
+      title.textContent = discoverIndex > 0 ? text.discoverFinished : text.discoverEmpty
       const empty = document.createElement('p')
       empty.className = 'muted-note'
-      empty.textContent = text.discoverEmpty
+      empty.textContent = text.discoverMore
       const cat = document.createElement('video')
       cat.className = 'discover-cat'
       cat.poster = './match-cat.webp'
@@ -3006,7 +3015,7 @@
       cat.loop = true
       cat.setAttribute('aria-hidden', 'true')
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) cat.src = './match-cat.webm'
-      deck.append(empty, cat)
+      deck.append(title, empty, cat)
       syncDiscoverVideo()
       return
     }
