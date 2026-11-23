@@ -1096,6 +1096,7 @@
       fill.setAttribute('stroke-dashoffset', (ARC_LEN * (1 - ratio)).toFixed(2))
       thumbGroup.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)})`)
       thumbStar.style.fill = tipColor
+      thumb.style.stroke = tipColor
       svg.setAttribute('aria-valuenow', (clamped / 10).toFixed(1))
 
       if (interacted || clamped >= 48) {
@@ -1149,7 +1150,7 @@
       numberEl.textContent = formatted
 
       for (const { step, tick } of ticks) {
-        tick.style.stroke = 'url(#' + gradID + ')'
+        tick.style.stroke = step <= clamped ? 'url(#' + gradID + ')' : 'var(--border)'
         if (step <= clamped) tick.dataset.active = 'true'
         else delete tick.dataset.active
       }
@@ -1158,7 +1159,7 @@
       pulseDots.forEach((dot, idx) => {
         const step = 10 + idx * 10
         const active = svg.dataset.dragging === 'true' && step === nearest
-        dot.style.stroke = active ? 'var(--star-gold)' : (step <= clamped ? 'url(#' + gradID + ')' : '')
+        dot.style.stroke = active ? 'var(--star-gold)' : (step <= clamped ? 'url(#' + gradID + ')' : 'var(--border)')
         dot.style.opacity = active ? '1' : ''
       })
 
