@@ -947,7 +947,7 @@
     const insideHint = svgEl('g', { class: 'arc-inside-hint' })
     const hintText = svgEl('text', {
       x: '50%',
-      y: '88',
+      y: '96',
       'text-anchor': 'middle',
       'pointer-events': 'none',
       'dominant-baseline': 'middle',
