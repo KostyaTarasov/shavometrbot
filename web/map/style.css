@@ -1044,6 +1044,9 @@ ul { margin: 0; padding: 0; list-style: none; }
   .arc-hint {
     animation: none;
   }
+  .arc-pulse-dot {
+    animation: none;
+  }
   .arc-star-btn:active {
     transform: none;
   }
