@@ -11,3 +11,4 @@ coverage.out
 /todo/
 .claude/settings.local.json
 .claude/skills/first-customer-finder/
+opencode.json
