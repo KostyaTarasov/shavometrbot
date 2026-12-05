@@ -264,6 +264,10 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux.Handle("GET /top-rating.webp", http.FileServerFS(assets))
 	mux.Handle("GET /match-cat.webp", http.FileServerFS(assets))
 	mux.Handle("GET /match-cat-loop.webp", http.FileServerFS(assets))
+	mux.HandleFunc("GET /landing", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets, "landing.html")
+	})
+	mux.Handle("GET /landing.css", http.FileServerFS(assets))
 	mux.HandleFunc("GET /privacy", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "privacy.html")
 	})

@@ -740,6 +740,21 @@ func TestPrivacyPageIsPublic(t *testing.T) {
 	}
 }
 
+func TestLandingPageIsPublic(t *testing.T) {
+	assets := fstest.MapFS{
+		"landing.html": {Data: []byte("<h1>landing</h1>")},
+		"landing.css":  {Data: []byte("body{}")},
+	}
+	handler := New(assets, &catalogFixture{}, nil, "shavometrbot", "123:fixture", nil)
+	for path, want := range map[string]string{"/landing": "<h1>landing</h1>", "/landing.css": "body{}"} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest("GET", path, nil))
+		if res.Code != http.StatusOK || res.Body.String() != want {
+			t.Fatalf("%s: status=%d body=%s", path, res.Code, res.Body)
+		}
+	}
+}
+
 func TestPlaceDetailAndPanelActions(t *testing.T) {
 	const token = "123:fixture"
 	assets := fstest.MapFS{"index.html": {Data: []byte("<main>map</main>")}}

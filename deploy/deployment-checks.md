@@ -24,9 +24,14 @@ MAP_PUBLIC_URL=https://example.org/shavometr/map/
 ```caddyfile
 @shavometr_privacy path /shavometr/privacy /shavometr/privacy.css
 uri @shavometr_privacy replace /shavometr/ /shavometr/map/
+@shavometr_landing path /shavometr /shavometr/
+handle @shavometr_landing {
+	rewrite * /shavometr/map/landing
+	reverse_proxy 127.0.0.1:8092
+}
 reverse_proxy /shavometr/map/* 127.0.0.1:8092
 ```
 
-Адреса Шавометра на общем домене: лендинг `/shavometr` (S54, статичная страница, маршрута пока нет), политика `/shavometr/privacy`, карта `/shavometr/map/`. Бот видит политику по префиксу `/shavometr/map`, поэтому `uri replace` добавляет его. Эти правила стоят в блоке домена перед общим `reverse_proxy` и затрагивают только пути `/shavometr/*`, маршруты ТратКота остаются как были.
+Адреса Шавометра на общем домене: лендинг `/shavometr` и `/shavometr/` (та же страница, что отдаётся ботом на `/landing` под префиксом карты), политика `/shavometr/privacy`, карта `/shavometr/map/`. Бот видит лендинг и политику по префиксу `/shavometr/map`, поэтому rewrite добавляет его. Лендинг ссылается на стили по абсолютному пути `/shavometr/map/landing.css`, поэтому работает и без завершающего слэша. Эти правила стоят в блоке домена перед общим `reverse_proxy` и затрагивают только пути `/shavometr/*`, маршруты ТратКота остаются как были.
 
 Caddy сохраняет префикс запроса. Перед применением проверь конфигурацию командой `sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, затем перечитай её через `sudo systemctl reload caddy`. Чтобы выключить карту, убери маршрут из Caddy и `compose.map.yml` из `COMPOSE_FILE`, перечитай конфигурацию Caddy и обнови контейнер бота. Базовая конфигурация скрывает кнопки карты и освобождает порт. После включения открой карту из «Рядом» и из города на телефоне. Проверь старт на ближайших местах, метки при перемещении в другой район, отказ в геопозиции, истечение поиска и ссылки на внешние карты. Проверь загрузку подложки OpenFreeMap в сетях, которыми пользуется аудитория.
