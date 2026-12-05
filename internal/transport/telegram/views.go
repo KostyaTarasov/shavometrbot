@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -888,10 +889,7 @@ func placeDishesView(lang domain.Lang, p domain.Place, dishes []domain.Dish, pag
 		page = pages - 1
 	}
 	start := page * maxCardDishes
-	end := start + maxCardDishes
-	if end > len(dishes) {
-		end = len(dishes)
-	}
+	end := min(start+maxCardDishes, len(dishes))
 	header := fmt.Sprintf(t.placeDishesTitle, html.EscapeString(displayName))
 	if pages > 1 {
 		header += fmt.Sprintf(pageHeaderSuffix, page+1, pages)
@@ -1079,7 +1077,7 @@ func cardTextAndPhoto(lang domain.Lang, baseLines []string, reviews []domain.Rev
 	if utf8.RuneCountInString(fullText) <= maxCaptionRunes {
 		return fullText, photoID, false
 	}
-	for keep := len(reviews) - 1; keep >= 0; keep-- {
+	for keep := range slices.Backward(reviews) {
 		candLines, _ := appendReviews(lang, append([]string(nil), baseLines...), reviews[:keep])
 		if footer != "" {
 			candLines = append(candLines, footer)

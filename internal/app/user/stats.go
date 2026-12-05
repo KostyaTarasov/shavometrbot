@@ -36,7 +36,7 @@ func ParseAdminIDs(raw string) ([]int64, error) {
 		return nil, nil
 	}
 	var ids []int64
-	for _, value := range strings.Split(raw, ",") {
+	for value := range strings.SplitSeq(raw, ",") {
 		id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 		if err != nil || id <= 0 {
 			return nil, fmt.Errorf("ADMIN_TELEGRAM_IDS: %w: ожидаются положительные Telegram ID через запятую", domain.ErrValidation)

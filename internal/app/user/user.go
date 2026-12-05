@@ -289,7 +289,7 @@ func (s *Service) ClaimBadgeNotifications(ctx context.Context, userID int64, bad
 		return nil, err
 	}
 	var out []domain.Badge
-	for badge := domain.Badge(0); badge < domain.BadgeCount; badge++ {
+	for badge := range domain.Badge(domain.BadgeCount) {
 		if claimed&(1<<badge) != 0 {
 			out = append(out, badge)
 		}

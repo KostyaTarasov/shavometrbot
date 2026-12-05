@@ -71,13 +71,11 @@ func TelegramError(err error) string {
 	if err == nil {
 		return ""
 	}
-	var rateErr *bot.TooManyRequestsError
-	if errors.As(err, &rateErr) {
+	if rateErr, ok := errors.AsType[*bot.TooManyRequestsError](err); ok {
 		desc := strings.TrimPrefix(rateErr.Message, bot.ErrorTooManyRequests.Error()+", ")
 		return sanitizeTelegramDesc(desc)
 	}
-	var migErr *bot.MigrateError
-	if errors.As(err, &migErr) {
+	if migErr, ok := errors.AsType[*bot.MigrateError](err); ok {
 		desc := strings.TrimPrefix(migErr.Message, bot.ErrorBadRequest.Error()+": ")
 		return sanitizeTelegramDesc(desc)
 	}

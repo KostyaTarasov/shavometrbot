@@ -46,15 +46,13 @@ func NewDispatcher(next bot.HandlerFunc, logger *slog.Logger) *Dispatcher {
 }
 
 func (d *Dispatcher) startWorker(ch <-chan queuedUpdate) {
-	d.wg.Add(1)
-	go func() {
-		defer d.wg.Done()
+	d.wg.Go(func() {
 		for item := range ch {
 			if d.next != nil {
 				d.next(item.ctx, item.bot, item.update)
 			}
 		}
-	}()
+	})
 }
 
 func (d *Dispatcher) Handle(ctx context.Context, b *bot.Bot, update *models.Update) {

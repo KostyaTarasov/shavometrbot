@@ -1,6 +1,7 @@
 package mapweb
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -16,7 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -521,7 +522,7 @@ func handleDiscover(catalog catalogSource, users userSource, botUsername string,
 		}
 		var exclude []int64
 		if raw := strings.TrimSpace(query.Get("exclude")); raw != "" {
-			for _, part := range strings.Split(raw, ",") {
+			for part := range strings.SplitSeq(raw, ",") {
 				part = strings.TrimSpace(part)
 				if part == "" {
 					http.Error(w, "Invalid exclude", http.StatusBadRequest)
@@ -821,8 +822,7 @@ func handlePhotoUpload(photos photoService, catalog catalogSource, users userSou
 			return
 		}
 		if err := r.ParseMultipartForm(maxPhotoUploadBytes); err != nil {
-			var maxErr *http.MaxBytesError
-			if errors.As(err, &maxErr) {
+			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 				http.Error(w, "Photo too large", http.StatusRequestEntityTooLarge)
 				return
 			}
@@ -1346,8 +1346,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		var maxErr *http.MaxBytesError
-		if errors.As(err, &maxErr) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			http.Error(w, "Request too large", http.StatusRequestEntityTooLarge)
 			return false
 		}
@@ -1542,9 +1541,17 @@ func cityMarkers(places []domain.Place, distances map[int64]int, myScores map[in
 		pinned = append(pinned, item)
 	}
 	if len(distances) != 0 {
-		sort.SliceStable(pinned, func(i, j int) bool {
-			first, second := pinned[i].Distance, pinned[j].Distance
-			return first != nil && (second == nil || *first < *second)
+		slices.SortStableFunc(pinned, func(a, b mapPlace) int {
+			switch {
+			case a.Distance == nil && b.Distance == nil:
+				return 0
+			case a.Distance == nil:
+				return 1
+			case b.Distance == nil:
+				return -1
+			default:
+				return cmp.Compare(*a.Distance, *b.Distance)
+			}
 		})
 	}
 	return append(pinned, unpinned...)
@@ -1575,7 +1582,7 @@ func telegramUser(raw string, key []byte, now time.Time) (domain.User, bool) {
 			fields = append(fields, name+"="+value[0])
 		}
 	}
-	sort.Strings(fields)
+	slices.Sort(fields)
 	mac := hmac.New(sha256.New, key)
 	_, _ = mac.Write([]byte(strings.Join(fields, "\n")))
 	if !hmac.Equal(mac.Sum(nil), hash) {
