@@ -357,12 +357,7 @@ func (s *stubUsers) IsAdmin(userID int64) bool {
 	if s.admin {
 		return true
 	}
-	for _, id := range s.adminIDs {
-		if id == userID {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.adminIDs, userID)
 }
 
 func (s *stubUsers) AdminIDs() []int64 {
@@ -674,7 +669,7 @@ func (c *stubCatalog) PrepareDish(_ context.Context, placeID int64, name string)
 }
 
 func (c *stubCatalog) CitiesPage(context.Context, int, int) ([]domain.CityStat, int, int, error) {
-	return []domain.CityStat{{City: domain.City{ID: 1, Name: "Тбилиси", CountryCode: "GE"}, Places: 3}}, 0, 1, nil
+	return []domain.CityStat{{ID: 1, Name: "Тбилиси", CountryCode: "GE", Places: 3}}, 0, 1, nil
 }
 
 func (c *stubCatalog) City(_ context.Context, id int64) (domain.City, error) {
@@ -703,7 +698,7 @@ func (c *stubCatalog) FindCities(_ context.Context, query string) ([]domain.City
 	if !strings.Contains(strings.ToLower("Батуми"), strings.ToLower(query)) {
 		return nil, nil
 	}
-	return []domain.CityStat{{City: domain.City{ID: 2, Name: "Батуми", CountryCode: "GE"}}}, nil
+	return []domain.CityStat{{ID: 2, Name: "Батуми", CountryCode: "GE"}}, nil
 }
 
 func (c *stubCatalog) Nearby(context.Context, domain.Point) ([]domain.Place, bool, error) {

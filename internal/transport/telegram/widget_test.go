@@ -292,7 +292,7 @@ func TestListWidgetGeorgianByteLimitGuard(t *testing.T) {
 
 	var geoCities []domain.CityStat
 	for i := 1; i <= 7; i++ {
-		geoCities = append(geoCities, domain.CityStat{City: domain.City{ID: int64(i), Name: longGeoName}, Places: 1000})
+		geoCities = append(geoCities, domain.CityStat{ID: int64(i), Name: longGeoName, Places: 1000})
 	}
 	if data := buildListChatData(*citiesListWidget(domain.LangKA, geoCities, 300).list, true); len(data) > maxWidgetDataBytes || !strings.Contains(data, `"m":"k"`) {
 		t.Fatalf("chat_data списка городов: %d байт", len(data))

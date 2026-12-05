@@ -297,7 +297,7 @@ func TestDispatcherDropsUpdateWhenLaneFull(t *testing.T) {
 	d.Handle(t.Context(), nil, upd)
 	<-workerStarted
 
-	for i := 0; i < laneQueueSize; i++ {
+	for range laneQueueSize {
 		d.Handle(t.Context(), nil, upd)
 	}
 

@@ -995,10 +995,7 @@ func slicePage[T any](items []T, offset, limit int) ([]T, int, error) {
 	if offset < 0 || offset >= len(items) {
 		return nil, 0, nil
 	}
-	end := offset + limit
-	if end > len(items) {
-		end = len(items)
-	}
+	end := min(offset+limit, len(items))
 	return items[offset:end], len(items), nil
 }
 
@@ -1011,7 +1008,7 @@ func (f *fakeRepo) CitiesPage(_ context.Context, _ string, offset, limit int) ([
 func TestCitiesPage(t *testing.T) {
 	repo := &fakeRepo{}
 	for i := 1; i <= 23; i++ {
-		repo.cities = append(repo.cities, domain.CityStat{City: domain.City{ID: int64(i)}})
+		repo.cities = append(repo.cities, domain.CityStat{ID: int64(i)})
 	}
 	svc := New(repo)
 	for _, tt := range []struct {

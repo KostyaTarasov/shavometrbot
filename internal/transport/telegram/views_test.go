@@ -153,9 +153,9 @@ func TestMergeViewExcludesSourcePlace(t *testing.T) {
 
 func TestCitiesViewShowsEmptyCities(t *testing.T) {
 	v := citiesView(domain.LangRU, []domain.CityStat{
-		{City: domain.City{ID: 1, Name: "Москва"}, Places: 12},
-		{City: domain.City{ID: 2, Name: "Тбилиси"}, Places: 3},
-		{City: domain.City{ID: 3, Name: "Ереван"}},
+		{ID: 1, Name: "Москва", Places: 12},
+		{ID: 2, Name: "Тбилиси", Places: 3},
+		{ID: 3, Name: "Ереван"},
 	}, 0, 3, false)
 	if strings.Contains(v.text, "скобках") || !strings.Contains(v.text, "На кнопке — число заведений") {
 		t.Fatalf("некорректная подпись списка городов: %s", v.text)
@@ -170,7 +170,7 @@ func TestCitiesViewShowsEmptyCities(t *testing.T) {
 }
 
 func TestCitiesViewPages(t *testing.T) {
-	cities := []domain.CityStat{{City: domain.City{ID: 1, Name: "Москва"}}}
+	cities := []domain.CityStat{{ID: 1, Name: "Москва"}}
 	for _, tt := range []struct {
 		name  string
 		page  int
