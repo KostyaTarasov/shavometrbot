@@ -4,7 +4,7 @@ Telegram-бот [@shavometrbot](https://t.me/shavometrbot): народный р�
 
 ## Стек
 
-Go 1.25, PostgreSQL 16, Docker Compose
+Go 1.27.4, PostgreSQL 16, Docker Compose
 
 ## Оформление
 

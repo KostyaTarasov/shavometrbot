@@ -1,6 +1,6 @@
 module github.com/KostyaTarasov/shavometrbot
 
-go 1.25.0
+go 1.27.4
 
 require (
 	github.com/go-telegram/bot v1.28.0
