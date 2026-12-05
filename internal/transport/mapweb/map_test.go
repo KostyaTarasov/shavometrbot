@@ -744,9 +744,10 @@ func TestLandingPageIsPublic(t *testing.T) {
 	assets := fstest.MapFS{
 		"landing.html": {Data: []byte("<h1>landing</h1>")},
 		"landing.css":  {Data: []byte("body{}")},
+		"logo.jpg":     {Data: []byte("logo")},
 	}
 	handler := New(assets, &catalogFixture{}, nil, "shavometrbot", "123:fixture", nil)
-	for path, want := range map[string]string{"/landing": "<h1>landing</h1>", "/landing.css": "body{}"} {
+	for path, want := range map[string]string{"/landing": "<h1>landing</h1>", "/landing.css": "body{}", "/logo.jpg": "logo"} {
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, httptest.NewRequest("GET", path, nil))
 		if res.Code != http.StatusOK || res.Body.String() != want {
