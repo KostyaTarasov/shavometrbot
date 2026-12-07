@@ -737,6 +737,21 @@ func (c *stubCatalog) CityDishesPage(_ context.Context, _ int64, _ bool, page in
 	return c.dishes, page, len(c.dishes), nil
 }
 
+func TestEnglishLandingStartSwitchesLanguageAndShowsEnglishMenu(t *testing.T) {
+	fb := newFakeBotServer(t)
+	users := &stubUsers{lang: domain.LangRU}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+		Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+		From: &models.User{ID: 10, LanguageCode: "ru"},
+		Text: "/start src_site_en",
+	}})
+	calls := fb.listCalls()
+	if users.payload != "src_site_en" || users.lang != domain.LangEN || len(calls) != 1 || calls[0].body["text"] != tr(domain.LangEN).welcomeText || calls[0].body["reply_markup"] == nil {
+		t.Fatalf("expected English welcome and menu, got payload=%q lang=%q calls=%+v", users.payload, users.lang, calls)
+	}
+}
+
 func TestHandlerDeepLinkStart(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU}

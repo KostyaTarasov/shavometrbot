@@ -334,6 +334,14 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	if !ok {
 		return
 	}
+	if payload == "src_site_en" {
+		next, err := h.users.SetLang(ctx, userID, string(domain.LangEN))
+		if err != nil {
+			h.fail(ctx, b, userID, lang, err)
+			return
+		}
+		lang = next
+	}
 	if msg.MediaGroupID == "" {
 		h.clearReviewAlbum(userID)
 	}
