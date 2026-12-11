@@ -1863,13 +1863,14 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 	if h.mapURL == "" {
 		return menu
 	}
-	menu.Keyboard[0] = menu.Keyboard[0][1:]
+	search, actions := menu.Keyboard[0], menu.Keyboard[1]
+	menu.Keyboard = [][]models.KeyboardButton{{actions[0], search[1], actions[1]}}
 	if h.inlineCardStars(ctx, userID) {
 		city, err := h.catalog.PreferredCity(ctx, userID)
 		if err != nil {
 			h.logger.WarnContext(ctx, "не удалось прочитать город для мэтча", ErrorAttrs(err, "event", "discover_city_read_failed", "user_id", userID)...)
 		}
-		menu.Keyboard[0][0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
+		menu.Keyboard[0][1].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
 	}
 	return menu
 }

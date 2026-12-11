@@ -3562,6 +3562,26 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	}
 }
 
+func TestUserMainMenuCompact(t *testing.T) {
+	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
+		for _, useWidget := range []bool{true, false} {
+			users := &stubUsers{lang: lang, useWidget: useWidget}
+			h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+			menu := h.userMainMenu(t.Context(), 10, lang)
+			if len(menu.Keyboard) != 1 || len(menu.Keyboard[0]) != 3 {
+				t.Fatalf("%s, widget=%t: ожидался один ряд из трёх кнопок: %+v", lang, useWidget, menu.Keyboard)
+			}
+			msg := tr(lang)
+			row := menu.Keyboard[0]
+			if row[0].Text != msg.btnAdd || row[1].Text != msg.btnRandomPlace || row[2].Text != msg.btnProfile ||
+				row[0].WebApp != nil || row[2].WebApp != nil || (row[1].WebApp != nil) == useWidget ||
+				row[0].RequestLocation || row[1].RequestLocation || row[2].RequestLocation {
+				t.Fatalf("%s, widget=%t: неожиданные кнопки: %+v", lang, useWidget, row)
+			}
+		}
+	}
+}
+
 func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU, useWidget: true, admin: true}
@@ -4121,10 +4141,10 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		if len(menu.Keyboard[0]) != 1 {
-			t.Fatalf("первая строка должна содержать только Мэтч: %+v", menu.Keyboard[0])
+		if len(menu.Keyboard) != 1 || len(menu.Keyboard[0]) != 3 {
+			t.Fatalf("ожидался один ряд с Мэтчем посередине: %+v", menu.Keyboard)
 		}
-		match := menu.Keyboard[0][0]
+		match := menu.Keyboard[0][1]
 		if match.Text != "💌 Мэтч" {
 			t.Fatalf("кнопка должна называться «Мэтч» у клиента useWidget=%v: %+v", useWidget, match)
 		}
