@@ -615,7 +615,6 @@
       backButtonBound = true
     }
     app.ready?.()
-    app.expand?.()
     syncTelegramBackButton()
     if (chosen && viewMode === 'place') renderSelectedCard()
   }

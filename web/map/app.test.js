@@ -6,6 +6,31 @@ const vm = require('node:vm')
 
 const appPath = path.join(__dirname, 'app.js')
 
+const expandScript = fs.readFileSync(path.join(__dirname, 'telegram-expand.js'), 'utf8')
+
+test('map requests Telegram expansion before loading its main script', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
+  assert.deepEqual([...html.matchAll(/<script src="([^"]+)" defer><\/script>/g)].map(match => match[1]), [
+    'https://telegram.org/js/telegram-web-app.js?65', './telegram-expand.js', './app.js',
+  ])
+
+  let expands = 0
+  const expand = () => { expands++ }
+  for (const [app, expected] of [
+    [{ platform: 'ios', expand }, 1],
+    [{ initData: 'fixture', expand }, 1],
+    [{ platform: 'web', isExpanded: true, expand }, 1],
+    [{ platform: 'unknown', expand }, 0],
+    [undefined, 0],
+    [{ platform: 'android' }, 0],
+    [{ platform: 'android', expand() { throw new Error('Unavailable') } }, 0],
+  ]) {
+    expands = 0
+    vm.runInNewContext(expandScript, { window: app ? { Telegram: { WebApp: app } } : {} })
+    assert.equal(expands, expected)
+  }
+})
+
 function element(id = '') {
   const attributes = new Map()
   const node = {

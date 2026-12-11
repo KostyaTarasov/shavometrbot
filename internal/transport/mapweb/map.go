@@ -257,6 +257,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", http.FileServerFS(assets))
 	mux.Handle("GET /app.js", http.FileServerFS(assets))
+	mux.Handle("GET /telegram-expand.js", http.FileServerFS(assets))
 	mux.Handle("GET /style.css", http.FileServerFS(assets))
 	mux.Handle("GET /dish-added.webp", http.FileServerFS(assets))
 	mux.Handle("GET /low-rating.webp", http.FileServerFS(assets))
