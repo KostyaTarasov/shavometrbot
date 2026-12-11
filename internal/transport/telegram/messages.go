@@ -367,7 +367,7 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Город для поиска и добавления — <b>%s</b>.",
 		welcomeText: "👋 Привет! Я <b>Шавометр</b> 🌯\n" +
 			"Покажу, где шаурма вкуснее\n\n" +
-			"🔍 Нажми <b>Найти</b> снизу — найду места рядом по геопозиции\n" +
+			"🔍 Открой <b>«Найти рядом»</b> или отправь /nearby, чтобы найти места по геопозиции\n" +
 			"✍️ Или напиши название заведения",
 		deepLinkMenuHint: "Меню снизу — поиск рядом или по названию 🌯",
 		helpText:         "Выбери действие в меню снизу, напиши название заведения или отправь геопозицию 📍",
@@ -635,7 +635,7 @@ var locales = map[domain.Lang]texts{
 		noPlaceCityMatchesText: "Город не найден. Попробуй другое название.",
 		placeLocationStepText:  "Чтобы добавить точку, сначала выбери город и открой шаг с адресом.",
 		placeDraftExpiredText:  "Черновик истёк. Начни добавление заново.",
-		nearbyExpiredText:      "Поиск истёк. Нажми «🔍 Найти» внизу.",
+		nearbyExpiredText:      "Поиск истёк. Открой «Найти рядом» или отправь /nearby.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nНапишите адрес для добавления нового места\nлибо нажмите 📎 скрепку внизу → «Отправить геопозицию».",
 		publishPlaceText:       "Опубликовать «%s» в городе <b>%s</b>? Адрес и точка заведения будут видны всем.",
 		askNearbyText:          "Нажми внизу <b>«📍 Отправить геопозицию»</b>.\n\nБот найдёт заведения рядом. Для повторного поиска точка хранится в памяти сервера до 10 минут.\n\nБез геопозиции можно выбрать город.",
@@ -644,7 +644,7 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Your city for search and new places is <b>%s</b>.",
 		welcomeText: "👋 Hi! I'm <b>Shavometr</b> 🌯\n" +
 			"I'll show you where shawarma is best\n\n" +
-			"🔍 Tap <b>Find</b> below to search nearby by location\n" +
+			"🔍 Open <b>Find nearby</b> or send /nearby to search by location\n" +
 			"✍️ Or type a place name",
 		deepLinkMenuHint: "Menu below — search nearby or by name 🌯",
 		helpText:         "Choose an action below, type a place name, or send your location 📍",
@@ -913,7 +913,7 @@ var locales = map[domain.Lang]texts{
 		noPlaceCityMatchesText: "City not found. Try another name.",
 		placeLocationStepText:  "To add a pin, select the city first and open the address step.",
 		placeDraftExpiredText:  "The draft expired. Start adding the place again.",
-		nearbyExpiredText:      "The search expired. Tap “🔍 Find” below.",
+		nearbyExpiredText:      "The search expired. Open Find nearby or send /nearby.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nType the address to add a new place\nor tap 📎 the attachment button at the bottom → “Share location”.",
 		publishPlaceText:       "Publish “%s” in <b>%s</b>? The place’s address and pin will be visible to everyone.",
 		askNearbyText:          "Tap <b>“📍 Share location”</b> below.\n\nThe bot will find places nearby. It keeps your location in server memory for up to 10 minutes for repeat searches.\n\nYou can also choose a city without sharing your location.",
@@ -922,7 +922,7 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "ძიებისა და დამატებისთვის არჩეული ქალაქია <b>%s</b>.",
 		welcomeText: "👋 გამარჯობა! მე ვარ <b>შავომეტრი</b> 🌯\n" +
 			"გაჩვენებ, სად არის უკეთესი შაურმა\n\n" +
-			"🔍 დააჭირე <b>იპოვე</b> ქვემოთ — ვიპოვი ახლოს მდებარეობით\n" +
+			"🔍 გახსენი <b>„იპოვე ახლოს“</b> ან გაგზავნე /nearby მდებარეობით ძებნისთვის\n" +
 			"✍️ ან მომწერე ობიექტის სახელი",
 		deepLinkMenuHint: "ქვედა მენიუ — ძებნა ახლოს ან სახელით 🌯",
 		helpText:         "აირჩიე მოქმედება ქვედა მენიუში, მომწერე სახელი ან გააგზავნე მდებარეობა 📍",
@@ -1191,7 +1191,7 @@ var locales = map[domain.Lang]texts{
 		noPlaceCityMatchesText: "ქალაქი ვერ მოიძებნა. სცადე სხვა სახელი.",
 		placeLocationStepText:  "წერტილის დასამატებლად ჯერ აირჩიე ქალაქი და გადადი მისამართის ეტაპზე.",
 		placeDraftExpiredText:  "მონახაზის ვადა ამოიწურა. თავიდან დაიწყე დამატება.",
-		nearbyExpiredText:      "ძიების ვადა ამოიწურა. დააჭირე „🔍 იპოვე“ ქვემოთ.",
+		nearbyExpiredText:      "ძიების ვადა ამოიწურა. გახსენი „იპოვე ახლოს“ ან გაგზავნე /nearby.",
 		askPlaceWhereText:      "📍 <b>%s</b>\nახალი ობიექტის მისამართი დაწერეთ\nან დააჭირე 📎 ქვემოთ → «მდებარეობის გაგზავნა».",
 		publishPlaceText:       "გამოვაქვეყნოთ «%s» ქალაქში <b>%s</b>? ობიექტის მისამართი და მდებარეობა ყველასთვის ხილული იქნება.",
 		askNearbyText:          "ქვემოთ დააჭირე <b>„📍 მდებარეობის გაგზავნა“</b>.\n\nბოტი ახლომდებარე ობიექტებს იპოვის. განმეორებითი ძიებისთვის მდებარეობა სერვერის მეხსიერებაში მაქსიმუმ 10 წუთით ინახება.\n\nმდებარეობის გაგზავნის გარეშე შეგიძლია ქალაქი აირჩიო.",

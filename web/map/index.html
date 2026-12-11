@@ -13,7 +13,10 @@
 <body>
   <main>
     <p id="status" class="status" role="status"></p>
-    <button id="retry-location" class="chip-action status-action" type="button" hidden></button>
+    <div id="nearby-actions" class="status-action" hidden>
+      <button id="retry-location" class="chip-action is-active" type="button"></button>
+      <a id="nearby-city" class="chip-action" href="https://t.me/shavometrbot?start=map_cities"></a>
+    </div>
     <section id="discover-view" hidden>
       <div class="discover-head">
         <h1 id="discover-title"></h1>

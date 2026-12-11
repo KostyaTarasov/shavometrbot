@@ -6,6 +6,7 @@
   const query = new URLSearchParams(location.search)
   const nearby = query.get('nearby')
   const nearbyMode = query.get('mode') === 'nearby'
+    || ['mode', 'city', 'nearby', 'place', 'dish', 'view'].every(key => !query.has(key))
   const isNearbyView = Boolean(nearby) || nearbyMode
   const nearbyZoom = 12
   const city = query.get('city')
@@ -30,6 +31,8 @@
       unpinnedHeading: 'Без точки на карте',
       noPinNote: 'Точка на карте не указана.',
       loading: 'Загружаю…', mapLoading: 'Загружаю карту…',
+      locationIntro: 'Геопозиция нужна, чтобы найти шаурму рядом. Мы её не сохраняем.',
+      shareLocation: 'Найти по геопозиции', chooseCity: 'Выбрать город без геопозиции',
       locating: 'Определяю геопозицию…',
       locationDenied: 'Не удалось получить геопозицию. Разреши доступ к геолокации, выбери город или отправь /nearby в боте.',
       retryLocation: 'Повторить',
@@ -91,6 +94,8 @@
       unpinnedHeading: 'Not on the map',
       noPinNote: 'No map pin set yet.',
       loading: 'Loading…', mapLoading: 'Loading the map…',
+      locationIntro: 'We only use your location to find shawarma nearby. It isn’t stored.',
+      shareLocation: 'Find using my location', chooseCity: 'Choose a city without location',
       locating: 'Getting your location…',
       locationDenied: 'Could not get your location. Allow location access, choose a city, or send /nearby in the bot.',
       retryLocation: 'Retry',
@@ -152,6 +157,8 @@
       unpinnedHeading: 'რუკაზე წერტილის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
       loading: 'იტვირთება…', mapLoading: 'რუკა იტვირთება…',
+      locationIntro: 'მდებარეობას მხოლოდ ახლოს შაურმის საპოვნელად ვიყენებთ და არ ვინახავთ.',
+      shareLocation: 'ძებნა ჩემი მდებარეობით', chooseCity: 'ქალაქის არჩევა მდებარეობის გარეშე',
       locating: 'მდებარეობის დადგენა…',
       locationDenied: 'მდებარეობის მიღება ვერ მოხერხდა. დაუშვი წვდომა, აირჩიე ქალაქი ან გაგზავნე /nearby ბოტში.',
       retryLocation: 'თავიდან',
@@ -247,7 +254,9 @@
   }
 
   const status = $('status')
+  const nearbyActions = $('nearby-actions')
   const retryLocationBtn = $('retry-location')
+  const nearbyCityLink = $('nearby-city')
   const stage = $('stage')
   const controlsRow = $('controls-row')
   const searchWrap = $('search-wrap')
@@ -432,10 +441,16 @@
   $('dish-price-input').placeholder = text.dishPricePh
   $('dish-add-submit').textContent = text.dishAddSubmit
   $('dish-add-cancel').textContent = text.cancel
-  retryLocationBtn.textContent = text.retryLocation
+  nearbyCityLink.textContent = text.chooseCity
+  nearbyCityLink.addEventListener('click', event => {
+    const app = telegram()
+    if (!getInitData() || typeof app?.openTelegramLink !== 'function') return
+    event.preventDefault()
+    app.openTelegramLink(nearbyCityLink.href)
+  })
   retryLocationBtn.addEventListener('click', () => {
     locationPromise = null
-    loadPlaces()
+    return loadPlaces(true)
   })
   searchInput.placeholder = text.searchPh
   searchInput.setAttribute('aria-label', text.searchPh)
@@ -3367,18 +3382,28 @@
     }
   }
 
-  async function loadPlaces() {
-    retryLocationBtn.hidden = true
+  function showNearbyActions(message, retry = false) {
+    setStatus(message)
+    retryLocationBtn.textContent = retry ? text.retryLocation : text.shareLocation
+    retryLocationBtn.hidden = !canInteract
+    nearbyActions.hidden = false
+  }
+
+  async function loadPlaces(requestLocation = false) {
+    nearbyActions.hidden = true
     if (singlePlaceID) {
       await bootSinglePlace()
       return
     }
     if (nearbyMode) {
+      if (!canInteract || !requestLocation) {
+        showNearbyActions(canInteract ? text.locationIntro : text.unauthorized)
+        return
+      }
       setStatus(text.locating)
       const coords = await requestUserLocationOnce()
       if (!coords) {
-        setStatus(text.locationDenied)
-        retryLocationBtn.hidden = false
+        showNearbyActions(text.locationDenied, true)
         return
       }
       userCoords = coords
@@ -3388,9 +3413,10 @@
           method: 'POST',
           body: { lat: coords.latitude, lon: coords.longitude },
         })
-        renderPlacesData(data)
+        if (!Array.isArray(data.places) || !data.places.length) showNearbyActions(text.empty, true)
+        else renderPlacesData(data)
       } catch (err) {
-        setStatus(errorMessage(err, text.unavailable))
+        showNearbyActions(errorMessage(err, text.unavailable), true)
       }
       return
     }
@@ -3398,7 +3424,7 @@
       setStatus(text.missing)
       return
     }
-    if (isNearbyView) {
+    if (isNearbyView && canInteract) {
       requestUserLocationOnce().then(coords => {
         if (!coords) return
         applyUserLocation(coords)

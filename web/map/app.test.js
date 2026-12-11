@@ -22,8 +22,14 @@ function element(id = '') {
     setAttribute(name, value) { attributes.set(name, String(value)) },
     getAttribute(name) { return attributes.get(name) ?? null },
     removeAttribute(name) { attributes.delete(name) },
-    append(...nodes) { this.children.push(...nodes) },
-    appendChild(node) { this.children.push(node); return node },
+    append(...nodes) {
+      for (const child of nodes) {
+        if (child.parentElement) child.parentElement.children = child.parentElement.children.filter(item => item !== child)
+        child.parentElement = this
+        this.children.push(child)
+      }
+    },
+    appendChild(node) { this.append(node); return node },
     remove() {},
     addEventListener(type, fn) { this.listeners[type] = fn },
     removeEventListener() {},
@@ -31,7 +37,10 @@ function element(id = '') {
       if (typeof this.onclick === 'function') this.onclick()
       if (typeof this.listeners.click === 'function') return this.listeners.click()
     },
-    closest() { return null },
+    closest(selector) {
+      if (selector === this.tagName?.toLowerCase()) return this
+      return this.parentElement?.closest(selector) ?? null
+    },
     querySelector(selector) {
       if (id === 'discover-deck') {
         return this.children.find(node => node.className === selector.slice(1)) ?? null
@@ -49,6 +58,7 @@ function element(id = '') {
 function loadApp(search = '?view=discover', {
   placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [],
   saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(),
+  initData = '', geolocation, nearbyPlaces = [],
 } = {}) {
   const elements = new Map()
   const requests = []
@@ -63,7 +73,7 @@ function loadApp(search = '?view=discover', {
     documentElement: element('html'),
     body: element('body'),
     getElementById: getElement,
-    createElement: () => element(),
+    createElement: tag => Object.assign(element(), { tagName: tag.toUpperCase() }),
     createElementNS: () => element(),
     querySelector: () => element(),
     querySelectorAll: () => [],
@@ -72,7 +82,7 @@ function loadApp(search = '?view=discover', {
     removeEventListener() {},
   }
   const app = {
-    initData: '',
+    initData,
     initDataUnsafe: { user: { language_code: 'ru' } },
     version: '7.0',
     platform: 'android',
@@ -109,7 +119,7 @@ function loadApp(search = '?view=discover', {
       hash: '',
     },
     history: { replaceState() {}, pushState() {} },
-    navigator: { language: 'ru' },
+    navigator: { language: 'ru', geolocation },
     window: {
       Telegram: { WebApp: app },
       addEventListener() {},
@@ -124,11 +134,13 @@ function loadApp(search = '?view=discover', {
     fetch: async (endpoint, options = {}) => {
       const url = String(endpoint)
       requests.push(url)
-      calls.push({ url, method: options.method || 'GET' })
+      calls.push({ url, method: options.method || 'GET', body: options.body, headers: options.headers })
       let payload
       if (url.endsWith('/api/place-like')) await saveDiscoverVote
       if (placeDetail && url.includes('/api/place?')) {
         payload = placeDetail
+      } else if (url.endsWith('/api/nearby')) {
+        payload = { places: nearbyPlaces }
       } else if (url.endsWith('/api/dishes')) {
         return { ok: dishStatus === 200, status: dishStatus, json: async () => ({ dish_id: 7, dishes: [] }) }
       } else if (url.includes('/api/discover/likes/top')) {
@@ -150,6 +162,55 @@ function loadApp(search = '?view=discover', {
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+test('основная кнопка объясняет цель запроса и запускает геопоиск только после нажатия', async () => {
+  let prompted = 0
+  const geolocation = { getCurrentPosition(resolve) {
+    prompted++
+    resolve({ coords: { latitude: 41.7, longitude: 44.8 } })
+  } }
+  const { getElement, calls } = loadApp('', { initData: 'signed-by-telegram', geolocation,
+    nearbyPlaces: [{ id: 10, name: 'Тестовая шаурма', lat: null, lon: null }] })
+  assert.equal(prompted, 0)
+  assert.equal(getElement('nearby-actions').hidden, false)
+  assert.match(getElement('status').textContent, /Геопозиция нужна.*не сохраняем/)
+  assert.equal(getElement('retry-location').textContent, 'Найти по геопозиции')
+  assert.ok(!calls.some(x => x.url.endsWith('/api/nearby')))
+  await getElement('retry-location').click()
+  assert.equal(prompted, 1)
+  const search = calls.find(x => x.url.endsWith('/api/nearby'))
+  assert.equal(search.method, 'POST')
+  assert.equal(search.headers['X-Telegram-Init-Data'], 'signed-by-telegram')
+  assert.deepEqual(JSON.parse(search.body), { lat: 41.7, lon: 44.8 })
+  assert.equal(getElement('places').hidden, false)
+  assert.equal(getElement('nearby-actions').hidden, true)
+})
+
+test('без разрешения или без сессии можно выбрать город, координаты не отправляются', async () => {
+  let prompted = 0
+  const geolocation = { getCurrentPosition(_resolve, reject) { prompted++; reject() } }
+  const outside = loadApp('', { geolocation })
+  assert.equal(outside.getElement('retry-location').hidden, true)
+  assert.match(outside.getElement('status').textContent, /Открой панель из Telegram/)
+  assert.equal(prompted, 0)
+  const oldLink = loadApp('?mode=nearby&t=fixture', { geolocation })
+  await oldLink.getElement('retry-location').click()
+  assert.equal(prompted, 1)
+  assert.ok(!oldLink.calls.some(x => x.url.endsWith('/api/nearby')))
+  assert.match(oldLink.getElement('nearby-city').textContent, /Выбрать город/)
+  assert.equal(oldLink.getElement('nearby-actions').hidden, false)
+})
+
+test('прямая ссылка города не подменяется геопоиском', async () => {
+  let prompted = 0
+  const geolocation = { getCurrentPosition() { prompted++ } }
+  const { requests, getElement } = loadApp('?city=1', { initData: 'signed-by-telegram', geolocation })
+  await settle()
+  assert.ok(requests.some(x => x.endsWith('/api/places?city=1')))
+  assert.equal(getElement('nearby-actions').hidden, true)
+  assert.equal(prompted, 0)
+})
+
 
 test('в пустой колоде Мэтча анимация сменяется стоп-кадром в фоне', async () => {
   const { getElement, document } = loadApp('?view=discover&t=fixture')

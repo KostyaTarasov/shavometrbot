@@ -77,7 +77,8 @@ h1, h2, h3, p { margin: 0; }
 h2 { font-size: 1.2rem; line-height: 1.25; letter-spacing: -0.015em; }
 .status, .place-address { color: var(--muted); font-size: 0.9rem; }
 .status { margin-top: 0.65rem; }
-.status-action { margin-top: 0.65rem; }
+.status-action { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.65rem; }
+.status-action a { text-decoration: none; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--location); outline-offset: 2px; }

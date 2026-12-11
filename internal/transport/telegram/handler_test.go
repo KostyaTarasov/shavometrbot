@@ -3585,8 +3585,9 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	if len(widgetCalls) != 2 || widgetCalls[0].method != "setChatMenuButton" ||
 		!strings.Contains(fmt.Sprint(widgetCalls[0].body["menu_button"]), `"type":"default"`) ||
 		widgetCalls[1].method != "sendMessage" ||
-		!strings.Contains(widgetMarkup, "mode=nearby") || strings.Contains(widgetMarkup, `"request_location":true`) {
-		t.Fatalf("синяя кнопка меню должна сбрасываться, а кнопка рядом — открывать панель: %+v", widgetCalls)
+		strings.Contains(widgetMarkup, "mode=nearby") || strings.Contains(widgetMarkup, tr(domain.LangRU).btnNearby) ||
+		strings.Contains(widgetMarkup, `"request_location":true`) || !strings.Contains(widgetMarkup, tr(domain.LangRU).btnRandomPlace) {
+		t.Fatalf("сохраняется основная кнопка Telegram, дублирующего поиска снизу нет: %+v", widgetCalls)
 	}
 
 	users.useWidget = false
@@ -3594,12 +3595,13 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	ruMsg := tr(domain.LangRU)
 	oldMarkup := fmt.Sprint(oldCalls[0].body["reply_markup"])
 	if len(oldCalls) != 1 || oldCalls[0].method != "sendMessage" ||
-		!strings.Contains(oldMarkup, ruMsg.btnNearby) ||
-		!strings.Contains(oldMarkup, "mode=nearby") ||
+		strings.Contains(oldMarkup, ruMsg.btnNearby) ||
+		strings.Contains(oldMarkup, "mode=nearby") ||
 		strings.Contains(oldMarkup, `"request_location":true`) ||
 		!strings.Contains(oldMarkup, ruMsg.btnAdd) ||
-		!strings.Contains(oldMarkup, ruMsg.btnProfile) {
-		t.Fatalf("клиент без виджетов должен получить кнопку рядом в меню: %+v", oldCalls)
+		!strings.Contains(oldMarkup, ruMsg.btnProfile) ||
+		!strings.Contains(oldMarkup, "view=discover") {
+		t.Fatalf("клиент без виджетов сохраняет Мэтч, добавление и профиль без дублирования поиска: %+v", oldCalls)
 	}
 
 	repeatCalls := sendBack()
@@ -3631,20 +3633,20 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	langCalls := fb.listCalls()[beforeLang:]
 	enMsg := tr(domain.LangEN)
 	hasMenuCall := false
-	hasEnReplyWithNearby := false
+	hasEnReplyWithoutNearby := false
 	for _, c := range langCalls {
 		if c.method == "setChatMenuButton" {
 			hasMenuCall = true
 		}
 		if c.method == "sendMessage" {
 			markup := fmt.Sprint(c.body["reply_markup"])
-			if strings.Contains(markup, enMsg.btnNearby) && strings.Contains(markup, "lang=en") {
-				hasEnReplyWithNearby = true
+			if !strings.Contains(markup, enMsg.btnNearby) && strings.Contains(markup, "lang=en") {
+				hasEnReplyWithoutNearby = true
 			}
 		}
 	}
-	if hasMenuCall || !hasEnReplyWithNearby {
-		t.Fatalf("смена языка должна обновить кнопку рядом на lang=en и не трогать MenuButton: %+v", langCalls)
+	if hasMenuCall || !hasEnReplyWithoutNearby {
+		t.Fatalf("смена языка должна обновить Мэтч на lang=en, не возвращая дубликат поиска: %+v", langCalls)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -3698,6 +3700,26 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		!strings.Contains(fmt.Sprint(noMapCalls[0].body["reply_markup"]), ruMsg.btnNearby) ||
 		!strings.Contains(fmt.Sprint(noMapCalls[0].body["reply_markup"]), `"request_location":true`) {
 		t.Fatalf("без MAP_PUBLIC_URL клиент без виджетов должен сохранять кнопку рядом в меню: %+v", noMapCalls)
+	}
+}
+
+func TestHandlerMapCityFallbackOpensCityList(t *testing.T) {
+	fb := newFakeBotServer(t)
+	h := New(&stubUsers{lang: domain.LangRU}, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).
+		WithMapURL("https://map.example.test/")
+	h.Handle(t.Context(), fb.bot, &models.Update{
+		Message: &models.Message{
+			Chat:     models.Chat{ID: 10, Type: models.ChatTypePrivate},
+			From:     &models.User{ID: 10},
+			Text:     "/start map_cities",
+			Entities: []models.MessageEntity{{Type: models.MessageEntityTypeBotCommand, Offset: 0, Length: 6}},
+		},
+	})
+	calls := fb.listCalls()
+	last := calls[len(calls)-1]
+	if last.method != "sendMessage" || !strings.Contains(fmt.Sprint(last.body["reply_markup"]), "Тбилиси") ||
+		strings.Contains(fmt.Sprint(last.body["reply_markup"]), `"request_location":true`) {
+		t.Fatalf("ссылка выбора города должна открыть список без запроса геопозиции: %+v", calls)
 	}
 }
 
@@ -4099,7 +4121,10 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
 			WithMapURL("https://map.example.test/")
 		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		match := menu.Keyboard[0][1]
+		if len(menu.Keyboard[0]) != 1 {
+			t.Fatalf("первая строка должна содержать только Мэтч: %+v", menu.Keyboard[0])
+		}
+		match := menu.Keyboard[0][0]
 		if match.Text != "💌 Мэтч" {
 			t.Fatalf("кнопка должна называться «Мэтч» у клиента useWidget=%v: %+v", useWidget, match)
 		}

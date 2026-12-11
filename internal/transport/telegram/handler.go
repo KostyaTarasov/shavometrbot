@@ -377,6 +377,10 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		}
 		h.resetWidgetProbe(ctx, userID)
 		h.syncChatMenuButton(ctx, b, userID, lang)
+		if payload == "map_cities" {
+			h.cities(ctx, b, userID, lang)
+			return
+		}
 		h.send(ctx, b, userID, view{text: t.welcomeText, markup: h.userMainMenu(ctx, userID, lang)})
 		return
 	}
@@ -1859,14 +1863,13 @@ func (h *Handler) userMainMenu(ctx context.Context, userID int64, lang domain.La
 	if h.mapURL == "" {
 		return menu
 	}
-	menu.Keyboard[0][0].RequestLocation = false
-	menu.Keyboard[0][0].WebApp = &models.WebAppInfo{URL: h.mapLink(userID, url.Values{"mode": {"nearby"}, "lang": {string(lang)}})}
-	city, err := h.catalog.PreferredCity(ctx, userID)
-	if err != nil {
-		h.logger.WarnContext(ctx, "не удалось прочитать город для сохранённого", ErrorAttrs(err, "event", "saved_city_read_failed", "user_id", userID)...)
-	}
+	menu.Keyboard[0] = menu.Keyboard[0][1:]
 	if h.inlineCardStars(ctx, userID) {
-		menu.Keyboard[0][1].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
+		city, err := h.catalog.PreferredCity(ctx, userID)
+		if err != nil {
+			h.logger.WarnContext(ctx, "не удалось прочитать город для мэтча", ErrorAttrs(err, "event", "discover_city_read_failed", "user_id", userID)...)
+		}
+		menu.Keyboard[0][0].WebApp = &models.WebAppInfo{URL: h.panelDiscoverURL(userID, lang, city)}
 	}
 	return menu
 }
