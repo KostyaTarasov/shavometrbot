@@ -32,7 +32,7 @@
       noPinNote: 'Точка на карте не указана.',
       loading: 'Загружаю…', mapLoading: 'Загружаю карту…',
       locationIntro: 'Геопозиция нужна, чтобы найти шаурму рядом. Мы её не сохраняем.',
-      shareLocation: 'Найти по геопозиции', chooseCity: 'Выбрать город без геопозиции',
+      chooseCity: 'Выбрать город без геопозиции',
       locating: 'Определяю геопозицию…',
       locationDenied: 'Не удалось получить геопозицию. Разреши доступ к геолокации, выбери город или отправь /nearby в боте.',
       retryLocation: 'Повторить',
@@ -95,7 +95,7 @@
       noPinNote: 'No map pin set yet.',
       loading: 'Loading…', mapLoading: 'Loading the map…',
       locationIntro: 'We only use your location to find shawarma nearby. It isn’t stored.',
-      shareLocation: 'Find using my location', chooseCity: 'Choose a city without location',
+      chooseCity: 'Choose a city without location',
       locating: 'Getting your location…',
       locationDenied: 'Could not get your location. Allow location access, choose a city, or send /nearby in the bot.',
       retryLocation: 'Retry',
@@ -158,7 +158,7 @@
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
       loading: 'იტვირთება…', mapLoading: 'რუკა იტვირთება…',
       locationIntro: 'მდებარეობას მხოლოდ ახლოს შაურმის საპოვნელად ვიყენებთ და არ ვინახავთ.',
-      shareLocation: 'ძებნა ჩემი მდებარეობით', chooseCity: 'ქალაქის არჩევა მდებარეობის გარეშე',
+      chooseCity: 'ქალაქის არჩევა მდებარეობის გარეშე',
       locating: 'მდებარეობის დადგენა…',
       locationDenied: 'მდებარეობის მიღება ვერ მოხერხდა. დაუშვი წვდომა, აირჩიე ქალაქი ან გაგზავნე /nearby ბოტში.',
       retryLocation: 'თავიდან',
@@ -450,7 +450,7 @@
   })
   retryLocationBtn.addEventListener('click', () => {
     locationPromise = null
-    return loadPlaces(true)
+    return loadPlaces()
   })
   searchInput.placeholder = text.searchPh
   searchInput.setAttribute('aria-label', text.searchPh)
@@ -3382,28 +3382,29 @@
     }
   }
 
-  function showNearbyActions(message, retry = false) {
+  function showNearbyActions(message) {
     setStatus(message)
-    retryLocationBtn.textContent = retry ? text.retryLocation : text.shareLocation
+    retryLocationBtn.textContent = text.retryLocation
     retryLocationBtn.hidden = !canInteract
     nearbyActions.hidden = false
   }
 
-  async function loadPlaces(requestLocation = false) {
+  async function loadPlaces() {
     nearbyActions.hidden = true
     if (singlePlaceID) {
       await bootSinglePlace()
       return
     }
     if (nearbyMode) {
-      if (!canInteract || !requestLocation) {
-        showNearbyActions(canInteract ? text.locationIntro : text.unauthorized)
+      if (!canInteract) {
+        showNearbyActions(text.unauthorized)
         return
       }
-      setStatus(text.locating)
+      setStatus(text.locationIntro + ' ' + text.locating)
+      await new Promise(resolve => nextFrame(() => nextFrame(resolve)))
       const coords = await requestUserLocationOnce()
       if (!coords) {
-        showNearbyActions(text.locationDenied, true)
+        showNearbyActions(text.locationDenied)
         return
       }
       userCoords = coords
@@ -3413,10 +3414,10 @@
           method: 'POST',
           body: { lat: coords.latitude, lon: coords.longitude },
         })
-        if (!Array.isArray(data.places) || !data.places.length) showNearbyActions(text.empty, true)
+        if (!Array.isArray(data.places) || !data.places.length) showNearbyActions(text.empty)
         else renderPlacesData(data)
       } catch (err) {
-        showNearbyActions(errorMessage(err, text.unavailable), true)
+        showNearbyActions(errorMessage(err, text.unavailable))
       }
       return
     }

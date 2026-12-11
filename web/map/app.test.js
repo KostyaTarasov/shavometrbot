@@ -163,7 +163,7 @@ function loadApp(search = '?view=discover', {
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
-test('основная кнопка объясняет цель запроса и запускает геопоиск только после нажатия', async () => {
+test('основная кнопка объясняет цель запроса и запускает геопоиск без промежуточного нажатия', async () => {
   let prompted = 0
   const geolocation = { getCurrentPosition(resolve) {
     prompted++
@@ -172,11 +172,11 @@ test('основная кнопка объясняет цель запроса �
   const { getElement, calls } = loadApp('', { initData: 'signed-by-telegram', geolocation,
     nearbyPlaces: [{ id: 10, name: 'Тестовая шаурма', lat: null, lon: null }] })
   assert.equal(prompted, 0)
-  assert.equal(getElement('nearby-actions').hidden, false)
+  assert.equal(getElement('nearby-actions').hidden, true)
   assert.match(getElement('status').textContent, /Геопозиция нужна.*не сохраняем/)
-  assert.equal(getElement('retry-location').textContent, 'Найти по геопозиции')
   assert.ok(!calls.some(x => x.url.endsWith('/api/nearby')))
-  await getElement('retry-location').click()
+  await settle()
+  await settle()
   assert.equal(prompted, 1)
   const search = calls.find(x => x.url.endsWith('/api/nearby'))
   assert.equal(search.method, 'POST')
@@ -194,8 +194,12 @@ test('без разрешения или без сессии можно выбр
   assert.match(outside.getElement('status').textContent, /Открой панель из Telegram/)
   assert.equal(prompted, 0)
   const oldLink = loadApp('?mode=nearby&t=fixture', { geolocation })
-  await oldLink.getElement('retry-location').click()
+  await settle()
+  await settle()
   assert.equal(prompted, 1)
+  assert.equal(oldLink.getElement('retry-location').textContent, 'Повторить')
+  await oldLink.getElement('retry-location').click()
+  assert.equal(prompted, 2)
   assert.ok(!oldLink.calls.some(x => x.url.endsWith('/api/nearby')))
   assert.match(oldLink.getElement('nearby-city').textContent, /Выбрать город/)
   assert.equal(oldLink.getElement('nearby-actions').hidden, false)
