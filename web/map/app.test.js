@@ -507,3 +507,15 @@ test('обводка бегунка и отметки меняются при д
   assert.equal(thumb.style.stroke, star.style.fill)
   assert.ok([...majorTicks.slice(1), ...dots.slice(1)].every(node => node.style.stroke === ''))
 })
+
+test('добавление места открывает карту отдельной кнопкой и не просит координаты или город вручную', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
+  const add = html.match(/<section id="add-view"[\s\S]*?<\/section>/)[0]
+  assert.match(add, /<button id="workspace-open-point"[^>]+type="button"[^>]+aria-controls="workspace-point-panel"/)
+  assert.match(add, /<div id="workspace-point-panel" hidden>/)
+  assert.match(add, /<button id="workspace-confirm-point"[^>]+type="button"[^>]+disabled/)
+  assert.doesNotMatch(add, /workspace-add-(?:lat|lon)|type="number"/)
+  const workspace = fs.readFileSync(path.join(__dirname, 'workspace.js'), 'utf8')
+  assert.doesNotMatch(workspace, /input\.type = 'search'|geo(?:location|position)|(?:local|session)Storage/i)
+  assert.match(workspace, /if \(selectedPoint\) Object\.assign\(body, selectedPoint, \{ confirmed_point: true \}\)/)
+})

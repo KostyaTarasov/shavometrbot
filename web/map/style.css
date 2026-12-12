@@ -100,7 +100,7 @@ button { cursor: pointer; }
   pointer-events: none;
 }
 .stage .map { position: absolute; inset: 0; touch-action: none; }
-#map, #map canvas, #map .maplibregl-canvas { touch-action: none !important; user-select: none; -webkit-user-drag: none; }
+#map, #map canvas, #map .maplibregl-canvas, .workspace-point-map, .workspace-point-map canvas { touch-action: none !important; user-select: none; -webkit-user-drag: none; }
   .map-city {
     position: absolute;
     top: 0.5rem;
@@ -1439,8 +1439,13 @@ body.workspace-keyboard .workspace-dock { visibility: hidden; }
 .workspace-card .workspace-check { display: flex; align-items: center; gap: .45rem; min-height: 42px; }
 .workspace-check input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 .workspace-cities { display: grid; gap: .4rem; }
-.workspace-city-search, .workspace-coordinates { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem; }
-.workspace-coordinates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.workspace-point, #workspace-point-panel { display: grid; gap: .5rem; }
+.workspace-point-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.workspace-point-actions button { min-height: 44px; }
+.workspace-point-stage { position: relative; height: clamp(220px, 38vh, 320px); overflow: hidden; border-radius: .75rem; background: var(--background); border: 1px solid var(--border); }
+#workspace-point-map { position: absolute; inset: 0; touch-action: none; }
+.workspace-point-pin { position: absolute; top: 50%; left: 50%; width: 28px; height: 36px; transform: translate(-50%, -100%); pointer-events: none; fill: var(--accent); stroke: white; stroke-width: 2; filter: drop-shadow(0 2px 4px #0006); }
+.workspace-point-pin circle { fill: white; stroke: none; }
 .workspace-city-pages { display: flex; gap: .45rem; align-items: center; }
 .workspace-card button:disabled { opacity: .55; cursor: default; }
 .workspace-publish { min-height: 44px; }

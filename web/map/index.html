@@ -173,14 +173,27 @@
         <div class="workspace-cities" id="workspace-add-cities"></div>
         <label><span data-copy="name"></span><input id="workspace-add-name" required maxlength="100"></label>
         <label><span data-copy="address"></span><input id="workspace-add-address" maxlength="200"></label>
-        <details class="workspace-point">
-          <summary data-copy="point"></summary>
-          <div class="workspace-coordinates">
-            <label><span data-copy="lat"></span><input id="workspace-add-lat" type="number" min="-90" max="90" step="any" inputmode="decimal"></label>
-            <label><span data-copy="lon"></span><input id="workspace-add-lon" type="number" min="-180" max="180" step="any" inputmode="decimal"></label>
+        <div class="workspace-point">
+          <div class="workspace-point-actions">
+            <button id="workspace-open-point" class="chip-action" type="button" aria-expanded="false" aria-controls="workspace-point-panel" data-copy="point" disabled></button>
+            <button id="workspace-remove-point" class="chip-action" type="button" data-copy="removePoint" hidden></button>
           </div>
-          <label class="workspace-check"><input id="workspace-confirm-point" type="checkbox"><span data-copy="confirmPoint"></span></label>
-        </details>
+          <div id="workspace-point-panel" hidden>
+            <p class="muted-note" data-copy="moveMap"></p>
+            <div class="workspace-point-stage">
+              <div id="workspace-point-map" class="workspace-point-map" role="region"></div>
+              <svg class="workspace-point-pin" viewBox="0 0 28 36" aria-hidden="true">
+                <path d="M14 1.5A12.5 12.5 0 0 0 1.5 14C1.5 23 14 34.5 14 34.5S26.5 23 26.5 14A12.5 12.5 0 0 0 14 1.5Z"/><circle cx="14" cy="14" r="4"/>
+              </svg>
+            </div>
+            <p id="workspace-point-status" class="form-feedback" role="status"></p>
+            <div class="workspace-point-actions">
+              <button id="workspace-confirm-point" class="btn-save" type="button" data-copy="confirmPoint" disabled></button>
+              <button id="workspace-retry-point" class="chip-action" type="button" data-copy="retry" hidden></button>
+            </div>
+          </div>
+          <p id="workspace-point-hint" class="muted-note" data-copy="pointPublic" hidden></p>
+        </div>
         <button type="submit" class="btn-save workspace-publish" data-copy="publish"></button>
         <p id="workspace-add-status" class="form-feedback" role="status"></p>
         <button id="workspace-open-added" type="button" class="chip-action" data-copy="openPlace" hidden></button>

@@ -2581,6 +2581,36 @@
     })
   }
 
+  let mapLibrary
+
+  function loadMapLibrary() {
+    if (!mapLibrary) {
+      const base = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/'
+      const script = document.createElement('script')
+      script.src = base + 'maplibre-gl.js'
+      script.integrity = 'sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL'
+      const css = document.createElement('link')
+      css.rel = 'stylesheet'
+      css.href = base + 'maplibre-gl.css'
+      css.integrity = 'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK'
+      mapLibrary = Promise.all([loadResource(script), loadResource(css)])
+        .then(() => window.maplibregl)
+        .catch(error => {
+          script.remove()
+          css.remove()
+          mapLibrary = null
+          throw error
+        })
+    }
+    return mapLibrary
+  }
+
+  function mapStyle() {
+    const theme = document.documentElement.dataset.theme
+    const dark = theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches)
+    return 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron')
+  }
+
   function fitNearbyBounds() {
     if (!map || !isNearbyView || nearbyBoundsFitted || !userCoords) return
     nearbyBoundsFitted = true
@@ -2663,20 +2693,8 @@
     timer = setTimeout(failMap, 12000)
 
     try {
-      const base = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/'
-      const script = document.createElement('script')
-      script.src = base + 'maplibre-gl.js'
-      script.integrity = 'sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL'
-      const css = document.createElement('link')
-      css.rel = 'stylesheet'
-      css.href = base + 'maplibre-gl.css'
-      css.integrity = 'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK'
-      await Promise.all([loadResource(script), loadResource(css)])
+      const gl = await loadMapLibrary()
       if (stopped) return
-
-      const gl = window.maplibregl
-      const dark = document.documentElement.dataset.theme === 'dark' ||
-        (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
       stage.hidden = false
       const bounds = new gl.LngLatBounds()
       const nearbyPlaces = isNearbyView ? places.filter(place => Number.isFinite(place.distance_m)) : []
@@ -2687,7 +2705,7 @@
       }
       map = new gl.Map({
         container: 'map',
-        style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'),
+        style: mapStyle(),
         ...((isNearbyView && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: nearbyZoom } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 13 } }),
         dragRotate: false,
         pitchWithRotate: false,
@@ -3542,7 +3560,7 @@
   if (canInteract && $('workspace-dock') && typeof window.createShavWorkspace === 'function') {
     workspaceDock = window.createShavWorkspace({
       $, lang, text, api: apiRequest, haptic, feedback: setFeedback, error: errorMessage,
-      selectView: showWorkspace,
+      selectView: showWorkspace, loadMapLibrary, mapStyle,
       openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
       reloadLanguage: language => location.assign(workspaceURL('profile', { lang: language })),
     })
