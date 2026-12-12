@@ -349,8 +349,7 @@ test('после смены города Рядом показывает его 
   assert.equal(calls.some(call => call.url.endsWith('/api/city')), false)
 })
 
-test('кнопка сортировки в Рядом перебирает режимы и запрашивает геопозицию только для расстояния', async () => {
-  let allowLocation = false
+test('кнопка сортировки в Рядом переключает мэтчи и оценки без запроса геопозиции', async () => {
   let locationCalls = 0
   const hapticTrace = []
   const { getElement, calls } = loadApp('?mode=nearby', {
@@ -361,12 +360,7 @@ test('кнопка сортировки в Рядом перебирает ре�
       { id: 2, name: 'Дальняя', lat: 41.12, lon: 44.12, likes: 8, count: 1 },
       { id: 3, name: 'Ближняя', lat: 41.01, lon: 44.01, likes: 1, count: 9 },
     ] },
-    geolocation: { getCurrentPosition(resolve, reject) {
-      locationCalls++
-      assert.match(getElement('sort-status').textContent, /ближайшие места первыми/)
-      if (allowLocation) resolve({ coords: { latitude: 41, longitude: 44 } })
-      else reject()
-    } },
+    geolocation: { getCurrentPosition() { locationCalls++ } },
   })
   await settle()
   const button = getElement('sort-order')
@@ -375,27 +369,15 @@ test('кнопка сортировки в Рядом перебирает ре�
   assert.equal(label(), 'Мэтчи')
   assert.deepEqual(names(), ['Дальняя', 'Ближняя'])
   assert.equal(locationCalls, 0)
-  await button.click()
+  button.click()
   assert.equal(label(), 'Оценки')
   assert.equal(locationCalls, 0)
   assert.deepEqual(names(), ['Ближняя', 'Дальняя'])
-  await button.click()
-  assert.equal(label(), 'Мэтчи')
-  assert.match(getElement('sort-status').textContent, /геопозиция недоступна/i)
-  allowLocation = true
-  await button.click()
-  assert.equal(label(), 'Оценки')
-  await button.click()
-  assert.equal(label(), 'Расстояние')
-  assert.deepEqual(names(), ['Ближняя', 'Дальняя'])
-  await button.click()
+  button.click()
   assert.equal(label(), 'Мэтчи')
   assert.deepEqual(names(), ['Дальняя', 'Ближняя'])
-  await button.click()
-  await button.click()
-  assert.equal(label(), 'Расстояние')
-  assert.equal(locationCalls, 2)
-  assert.equal(hapticTrace.length, 7)
+  assert.equal(locationCalls, 0)
+  assert.equal(hapticTrace.length, 2)
   assert.equal(calls.some(call => call.url.endsWith('/api/nearby') || call.url.endsWith('/api/city')), false)
 })
 
@@ -411,6 +393,10 @@ test('Рядом по умолчанию показывает ближайшие
   await settle()
   assert.equal(getElement('sort-label').textContent, 'Расстояние')
   assert.equal(getElement('pinned-list').querySelector('.list-name').textContent, 'Ближняя')
+  for (const label of ['Мэтчи', 'Оценки', 'Расстояние']) {
+    getElement('sort-order').click()
+    assert.equal(getElement('sort-label').textContent, label)
+  }
 })
 
 test('смена языка сохраняет открытую вкладку и не теряет выбранный город', async () => {

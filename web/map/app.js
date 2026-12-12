@@ -28,8 +28,6 @@
       searchPh: 'Поиск', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
       sortBy: 'Переключить сортировку', sortDistance: 'Расстояние', sortMatches: 'Мэтчи', sortReviews: 'Оценки',
-      sortLocationIntro: 'Разреши доступ к геопозиции, чтобы увидеть ближайшие места первыми.',
-      sortLocationDenied: 'Геопозиция недоступна. Можно сортировать по мэтчам или оценкам.',
       onlyConfirmed: 'С шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
       unpinnedHeading: 'Без точки на карте',
       noPinNote: 'Точка на карте не указана.',
@@ -94,8 +92,6 @@
       searchPh: 'Search places', searchClear: 'Clear search',
       searchEmpty: 'Nothing found', searchReset: 'Reset search',
       sortBy: 'Switch sort order', sortDistance: 'Distance', sortMatches: 'Matches', sortReviews: 'Ratings',
-      sortLocationIntro: 'Allow location access to show the closest places first.',
-      sortLocationDenied: 'Location is unavailable. You can sort by matches or ratings.',
       onlyConfirmed: 'With shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
       unpinnedHeading: 'Not on the map',
       noPinNote: 'No map pin set yet.',
@@ -160,8 +156,6 @@
       searchPh: 'შაურმის ძებნა', searchClear: 'ძებნის გასუფთავება',
       searchEmpty: 'ვერაფერი მოიძებნა', searchReset: 'ძებნის განულება',
       sortBy: 'დალაგების შეცვლა', sortDistance: 'მანძილი', sortMatches: 'მატჩები', sortReviews: 'შეფასებები',
-      sortLocationIntro: 'დაუშვით მდებარეობაზე წვდომა, რომ უახლოესი ობიექტები პირველ რიგში გამოჩნდეს.',
-      sortLocationDenied: 'მდებარეობა მიუწვდომელია. შეგიძლიათ დაალაგოთ მატჩებით ან შეფასებებით.',
       onlyConfirmed: 'შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       unpinnedHeading: 'რუკაზე წერტილის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
@@ -277,7 +271,6 @@
   const filter = $('filter')
   const sortButton = $('sort-order')
   const sortLabel = $('sort-label')
-  const sortStatus = $('sort-status')
   const placeRefs = new Map()
   const searchIndex = new Map()
   const launchInitData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''
@@ -669,7 +662,6 @@
     placeRefs.clear()
     searchIndex.clear()
     clearSearch()
-    sortStatus.textContent = ''
     nearbyMode = isNearbyView = geolocation
     keepCityOnNearby = geolocation
     sortMode = 'distance'
@@ -2676,7 +2668,6 @@
   }
 
   const hasDistances = () => pinnedPlaces.some(place => Number.isFinite(place.distance_m))
-  const canLocateForSort = () => canInteract && pinnedPlaces.length > 0 && viewParam !== 'saved'
 
   function sortList() {
     sortLabel.textContent = sortLabels[sortMode]
@@ -2685,37 +2676,11 @@
     sortContainer($('unpinned-list'), unpinnedPlaces)
   }
 
-  sortButton.addEventListener('click', async () => {
-    const modes = hasDistances() || canLocateForSort() ? sortModes : ['matches', 'reviews']
-    const mode = modes[(modes.indexOf(sortMode) + 1) % modes.length]
-    sortStatus.textContent = ''
+  sortButton.addEventListener('click', () => {
+    const modes = hasDistances() ? sortModes : ['matches', 'reviews']
+    sortMode = modes[(modes.indexOf(sortMode) + 1) % modes.length]
     haptic('selection')
-    if (mode !== 'distance' || hasDistances()) {
-      sortMode = mode
-      sortList()
-      return
-    }
-    const request = catalogRequest
-    const current = () => request === catalogRequest && workspaceView === 'nearby' && viewMode === 'overview'
-    sortStatus.textContent = text.sortLocationIntro
-    sortButton.disabled = true
-    try {
-      await new Promise(resolve => nextFrame(() => nextFrame(resolve)))
-      if (!current()) return
-      const coords = await requestUserLocation()
-      if (!current()) return
-      if (!coords) {
-        sortStatus.textContent = text.sortLocationDenied
-        sortMode = 'matches'
-        sortList()
-        return
-      }
-      sortMode = mode
-      applyUserLocation(coords)
-    } finally {
-      if (sortStatus.textContent === text.sortLocationIntro) sortStatus.textContent = ''
-      sortButton.disabled = false
-    }
+    sortList()
   })
 
   filter.addEventListener('click', () => {
