@@ -204,28 +204,36 @@
       <p id="workspace-profile-status" class="form-feedback" role="status"></p>
       <button id="workspace-profile-retry" type="button" class="chip-action" data-copy="retry" hidden></button>
       <div id="workspace-profile-content" hidden>
-        <div class="workspace-card">
+        <div class="workspace-card workspace-profile-overview">
           <div class="workspace-rank-heading">
             <svg class="workspace-rank-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.2.9-4.5 4.4 1.1 6.2-5.5-2.9-5.5 2.9 1.1-6.2-4.5-4.4 6.2-.9z"/></svg>
             <div><p id="workspace-profile-level" class="muted-note"></p><h2 id="workspace-profile-rank"></h2></div>
           </div>
-          <progress id="workspace-profile-progress" class="workspace-rank-progress" aria-labelledby="workspace-profile-next" hidden></progress>
-          <p id="workspace-profile-next" class="muted-note" hidden></p>
+          <div class="workspace-rank-progress-row">
+            <progress id="workspace-profile-progress" class="workspace-rank-progress" aria-labelledby="workspace-profile-next" hidden></progress>
+            <p id="workspace-profile-next" class="muted-note" hidden></p>
+          </div>
           <dl class="workspace-metrics">
             <div><dt data-copy="ratings"></dt><dd id="workspace-rating-count"></dd></div>
             <div><dt data-copy="added"></dt><dd id="workspace-added-count"></dd></div>
             <div><dt data-copy="pioneer"></dt><dd id="workspace-pioneer-count"></dd></div>
           </dl>
+          <div class="workspace-achievements">
+            <h3 data-copy="achievements"></h3>
+            <ul id="workspace-profile-badges" class="workspace-badges" hidden></ul>
+            <p id="workspace-no-badges" class="muted-note" data-copy="noBadges" hidden></p>
+          </div>
         </div>
-        <div class="workspace-card">
-          <h2 data-copy="achievements"></h2>
-          <ul id="workspace-profile-badges" class="workspace-badges" hidden></ul>
-          <p id="workspace-no-badges" class="muted-note" data-copy="noBadges" hidden></p>
-        </div>
-        <div class="workspace-card">
+        <div class="workspace-card workspace-profile-settings">
           <h2 data-copy="settings"></h2>
-          <label class="workspace-check"><input id="workspace-public-name" type="checkbox"><span data-copy="publicName"></span></label>
-          <label><span data-copy="language"></span><select id="workspace-language"><option value="ru">Русский</option><option value="en">English</option><option value="ka">ქართული</option></select></label>
+          <label class="workspace-switch">
+            <span data-copy="publicName"></span>
+            <span class="workspace-switch-control">
+              <input id="workspace-public-name" type="checkbox" role="switch">
+              <span class="workspace-switch-rail" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label><span data-copy="language"></span><select id="workspace-language"><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="ka" lang="ka">ქართული</option></select></label>
           <div class="workspace-cities" id="workspace-profile-cities"></div>
           <p id="workspace-profile-save-status" class="form-feedback" role="status"></p>
         </div>

@@ -10,7 +10,7 @@
       pointPublic: 'Точка заведения станет видна на карте после публикации', pointError: 'Карта не загрузилась. Можно добавить место без точки.', publish: 'Опубликовать',
       addedPlace: 'Заведение добавлено', openPlace: 'Открыть заведение',
       retry: 'Повторить', settings: 'Настройки', publicName: 'Показывать моё имя в отзывах', language: 'Язык интерфейса',
-      achievements: 'Достижения', noBadges: 'Первая отметка появится, когда первым оценишь заведение или добавишь фото к отзыву', level: 'Уровень', ratings: 'Оценок', added: 'Мест добавлено',
+      achievements: 'Достижения', noBadges: 'Оцени новое место первым или добавь фото к отзыву', level: 'Уровень', ratings: 'Оценок', added: 'Мест добавлено',
       pioneer: 'Первым оценено', city: 'Город', chooseCity: 'Выбери город',
       previous: 'Предыдущая страница', next: 'Следующая страница', noCities: 'Города не найдены',
       savedSettings: 'Сохранено', nextRank: 'Следующий уровень с {n} оценок',
@@ -25,7 +25,7 @@
       pointPublic: 'The venue pin will be public after publishing', pointError: 'The map didn’t load. You can add the place without a pin.', publish: 'Publish',
       addedPlace: 'Place added', openPlace: 'Open place',
       retry: 'Try again', settings: 'Settings', publicName: 'Show my name in reviews', language: 'Interface language',
-      achievements: 'Achievements', noBadges: 'Earn your first badge by rating a place first or adding a photo to a review', level: 'Level', ratings: 'Ratings', added: 'Places added',
+      achievements: 'Achievements', noBadges: 'Be first to rate a place or add a photo to a review', level: 'Level', ratings: 'Ratings', added: 'Places added',
       pioneer: 'First ratings', city: 'City', chooseCity: 'Choose a city',
       previous: 'Previous page', next: 'Next page', noCities: 'No cities found',
       savedSettings: 'Saved', nextRank: 'Next rank at {n} ratings',
@@ -40,7 +40,7 @@
       pointPublic: 'გამოქვეყნების შემდეგ ადგილის წერტილი საჯარო იქნება', pointError: 'რუკა ვერ ჩაიტვირთა. შეგიძლია ადგილი წერტილის გარეშეც დაამატო.', publish: 'გამოქვეყნება',
       addedPlace: 'ადგილი დაემატა', openPlace: 'ადგილის გახსნა',
       retry: 'სცადე ხელახლა', settings: 'პარამეტრები', publicName: 'აჩვენე ჩემი სახელი მიმოხილვებში', language: 'ინტერფეისის ენა',
-      achievements: 'მიღწევები', noBadges: 'პირველი სამკერდე ნიშნისთვის პირველმა შეაფასე ადგილი ან მიმოხილვას ფოტო დაურთე', level: 'დონე', ratings: 'შეფასებები', added: 'დამატებული ადგილები',
+      achievements: 'მიღწევები', noBadges: 'პირველმა შეაფასე ადგილი ან მიმოხილვას დაურთე ფოტო', level: 'დონე', ratings: 'შეფასებები', added: 'დამატებული ადგილები',
       pioneer: 'პირველი შეფასება', city: 'ქალაქი', chooseCity: 'აირჩიე ქალაქი',
       previous: 'წინა გვერდი', next: 'შემდეგი გვერდი', noCities: 'ქალაქები არ მოიძებნა',
       savedSettings: 'შენახულია', nextRank: 'შემდეგი დონე: {n} შეფასება',
@@ -49,7 +49,7 @@
     },
   }
 
-  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle }) => {
+  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, onCitySaved = () => {} }) => {
     const copy = labels[lang]
     const nav = $('workspace-dock')
     const buttons = [...nav.querySelectorAll('button[data-view]')]
@@ -79,34 +79,77 @@
       let firstLoad = true
       let requestID = 0
       let data = { cities: [], page: 1, pages: 1 }
-      const title = element('label', copy.city)
-      const select = element('select')
-      select.required = !saveOnChange
-      title.append(select)
+      const title = element('span', copy.city, 'workspace-city-label')
+      title.id = root.id + '-label'
+      const trigger = element('button', undefined, 'workspace-city-trigger')
+      trigger.type = 'button'
+      trigger.id = root.id + '-trigger'
+      const value = element('span')
+      value.id = root.id + '-value'
+      trigger.append(value)
+      const panel = element('div', undefined, 'workspace-city-panel')
+      panel.id = root.id + '-list'
+      panel.hidden = true
+      trigger.setAttribute('aria-labelledby', title.id + ' ' + value.id)
+      trigger.setAttribute('aria-controls', panel.id)
+      trigger.setAttribute('aria-expanded', 'false')
+      const items = element('ul', undefined, 'workspace-city-options')
       const pages = element('div', undefined, 'workspace-city-pages')
-      const previous = button('‹', () => load(data.page - 1))
+      const previous = button('‹', () => load(data.page - 1, true))
       previous.setAttribute('aria-label', copy.previous)
-      const next = button('›', () => load(data.page + 1))
+      const next = button('›', () => load(data.page + 1, true))
       next.setAttribute('aria-label', copy.next)
       const page = element('span', '', 'muted-note')
       pages.append(previous, page, next)
       const status = element('p', '', 'form-feedback')
       status.setAttribute('role', 'status')
-      root.append(title, pages, status)
+      let retryPage = 1
+      const retry = button(copy.retry, () => load(retryPage, true))
+      retry.hidden = true
+      panel.append(items, pages, retry)
+      root.append(title, trigger, panel, status)
+      function toggle(open, focus = false) {
+        panel.hidden = !open
+        trigger.setAttribute('aria-expanded', String(open))
+        if (focus) trigger.focus()
+      }
+      trigger.addEventListener('click', () => toggle(panel.hidden))
+      document.addEventListener('click', event => {
+        if (!panel.hidden && !root.contains(event.target)) toggle(false)
+      })
+      root.addEventListener('keydown', event => {
+        if (panel.hidden) return
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          toggle(false, true)
+        } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+          const options = [...items.querySelectorAll('button')]
+          if (!options.length || (event.target !== trigger && !items.contains(event.target))) return
+          event.preventDefault()
+          event.stopPropagation()
+          const index = options.indexOf(document.activeElement)
+          const target = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+            : event.key === 'ArrowDown' ? Math.min(options.length - 1, index + 1) : index < 0 ? options.length - 1 : Math.max(0, index - 1)
+          options[target].focus()
+        }
+      })
       const draw = () => {
         const available = new Map()
-        if (preferred?.id && preferred.name) available.set(preferred.id, preferred)
-        if (selected?.id) available.set(selected.id, selected)
         for (const entry of data.cities) available.set(entry.id, entry)
-        const placeholder = element('option', copy.chooseCity)
-        placeholder.value = ''
-        select.replaceChildren(placeholder)
+        if (selected?.id && !available.has(selected.id)) available.set(selected.id, selected)
+        if (preferred?.id && !available.has(preferred.id)) available.set(preferred.id, preferred)
+        value.textContent = selected?.name || copy.chooseCity
+        items.replaceChildren()
         for (const city of available.values()) {
-          const option = element('option', city.name)
-          option.value = String(city.id)
-          select.append(option)
+          const row = element('li')
+          const option = element('button', city.name, 'workspace-city-option')
+          option.type = 'button'
+          if (city.id === selected?.id) option.setAttribute('aria-current', 'true')
+          option.addEventListener('click', () => choose(city))
+          row.append(option)
+          items.append(row)
         }
-        select.value = selected?.id ? String(selected.id) : ''
         onChange(selected?.id || 0)
         pages.hidden = data.pages < 2
         page.textContent = data.page + ' / ' + data.pages
@@ -115,48 +158,64 @@
       }
       draw()
       subscribers.add(draw)
-      async function load(pageNumber = 1) {
+      async function load(pageNumber = 1, focus = false) {
         const id = ++requestID
+        retryPage = pageNumber
+        retry.hidden = true
         try {
           feedback(status, text.loading)
-          data = await api('./api/cities', { search: { page: String(pageNumber) } }).then(result => id === requestID ? result : data)
+          const result = await api('./api/cities', { search: { page: String(pageNumber) } })
           if (id !== requestID) return
+          data = result
           if (firstLoad) {
             firstLoad = false
             if (!preferred && data.preferred) setPreferred(data.preferred)
             if (!selected) selected = preferred
           }
           draw()
-          feedback(status, data.cities.length ? '' : copy.noCities)
+          feedback(status, items.childElementCount ? '' : copy.noCities)
+          if (focus && !panel.hidden) items.querySelector('button')?.focus()
         } catch (cause) {
-          if (id === requestID) feedback(status, error(cause, text.unavailable), 'error')
+          if (id !== requestID) return
+          feedback(status, error(cause, text.unavailable), 'error')
+          retry.hidden = false
+          if (focus && !panel.hidden) retry.focus()
         }
       }
-      select.addEventListener('change', async () => {
-        const option = select.selectedOptions[0]
-        const city = option?.value ? { id: Number(option.value), name: option.textContent } : null
+      async function choose(city) {
+        toggle(false)
+        if (city.id === selected?.id) { trigger.focus(); return }
         if (!saveOnChange) {
           selected = city
-          onChange(selected?.id || 0)
+          draw()
+          trigger.focus()
+          haptic('selection')
           return
         }
-        if (!city) { draw(); return }
         const old = selected
         selected = city
-        select.disabled = true
+        draw()
+        trigger.disabled = true
+        feedback(status, text.loading)
         try {
           await api('./api/city', { method: 'POST', body: { city_id: city.id } })
-          setPreferred(city)
-          feedback(status, copy.savedSettings, 'ok')
         } catch (cause) {
           selected = old
           draw()
           feedback(status, error(cause, text.unavailable), 'error')
-        } finally { select.disabled = false }
-      })
+          return
+        } finally {
+          trigger.disabled = false
+          if (document.activeElement === document.body && !root.closest('[hidden]')) trigger.focus()
+        }
+        setPreferred(city)
+        feedback(status, copy.savedSettings, 'ok')
+        onCitySaved(city)
+        haptic('selection')
+      }
       return {
         load,
-        value: () => Number(select.value),
+        value: () => selected?.id || 0,
         sync: city => { selected = city || null; draw() },
       }
     }
@@ -339,6 +398,7 @@
         const count = p.ratings_count ?? 0
         $('workspace-profile-level').textContent = copy.level + ' ' + (rank + 1)
         $('workspace-profile-rank').textContent = copy.ranks[rank]
+        $('workspace-profile-content').dataset.rank = String(rank)
         const next = $('workspace-profile-next')
         const progress = $('workspace-profile-progress')
         next.textContent = p.next_rank ? copy.nextRank.replace('{n}', p.next_rank) : ''
@@ -351,13 +411,26 @@
         $('workspace-added-count').textContent = p.places_added ?? 0
         $('workspace-pioneer-count').textContent = p.pioneered_count ?? 0
         const badges = $('workspace-profile-badges')
-        const icons = ['🧭', '📷', '✍️', '🍴', '🌍', '📍']
+        const icons = [
+          'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19ZM15.7 8.3l-2 5.4-5.4 2 2-5.4 5.4-2Z',
+          'M3.5 7.5h4l1.6-2.3h5.8l1.6 2.3h4v11.3h-17V7.5Zm11.7 5.5a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0Z',
+          'M12 19h8M4 19l1-4L15 5a2.1 2.1 0 1 1 3 3L8 18l-4 1Zm9-12 4 4',
+          'M5 4v5a3 3 0 0 0 6 0V4M8 4v16M18 4c-2 1.8-3 4.4-3 7h3m0-7v16',
+          'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c2 2.4 3 5.7 3 9s-1 6.6-3 9c-2-2.4-3-5.7-3-9s1-6.6 3-9Z',
+          'M18.8 9.8c0 4.9-6.8 10.2-6.8 10.2S5.2 14.7 5.2 9.8a6.8 6.8 0 1 1 13.6 0ZM14.4 10a2.4 2.4 0 1 1-4.8 0 2.4 2.4 0 0 1 4.8 0Z',
+        ]
         badges.replaceChildren()
         for (const id of new Set(Array.isArray(p.badges) ? p.badges : [])) {
           if (!copy.badges[id]) continue
           const item = element('li', undefined, 'workspace-badge')
-          const icon = element('span', icons[id], 'workspace-badge-icon')
+          const svgNS = 'http://www.w3.org/2000/svg'
+          const icon = document.createElementNS(svgNS, 'svg')
+          icon.classList.add('workspace-badge-icon')
+          icon.setAttribute('viewBox', '0 0 24 24')
           icon.setAttribute('aria-hidden', 'true')
+          const path = document.createElementNS(svgNS, 'path')
+          path.setAttribute('d', icons[id])
+          icon.append(path)
           item.append(icon, element('span', copy.badges[id]))
           badges.append(item)
         }
