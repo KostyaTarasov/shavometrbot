@@ -158,7 +158,7 @@ type texts struct {
 	nearbyLoadingText      string
 	btnAdd                 string
 	btnAddMenu             string
-	addPanelText           string
+	panelRefreshText       string
 	panelActionsText       string
 	btnLang                string
 	btnMyCity              string
@@ -421,8 +421,8 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "Ищу заведения рядом…",
 		btnAdd:                 "🌯 Добавить",
 		btnAddMenu:             "Добавить",
-		addPanelText:           "Добавь заведение в панели. Если она не открывается, используй /add",
-		panelActionsText:       "Открой нужный раздел Шавометра",
+		panelRefreshText:       "Чтобы убрать старую клавиатуру, нажми /start",
+		panelActionsText:       "Разделы Шавометра",
 		btnLang:                "🌐 Язык",
 		btnMyCity:              "🏙 Город",
 		pickMyCityText:         "🏙 <b>Мой город</b>\n\nБот ищет и добавляет заведения в этом городе. Выбери его из списка.",
@@ -701,8 +701,8 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "Looking for places nearby…",
 		btnAdd:                 "🌯 Add",
 		btnAddMenu:             "Add",
-		addPanelText:           "Add a place in the panel. If it won’t open, use /add",
-		panelActionsText:       "Open a section in Shavometr",
+		panelRefreshText:       "To remove the old keyboard, tap /start",
+		panelActionsText:       "Shavometr sections",
 		btnLang:                "🌐 Language",
 		btnMyCity:              "🏙 City",
 		pickMyCityText:         "🏙 <b>My city</b>\n\nThe bot searches and adds places in this city. Choose it from the list.",
@@ -981,8 +981,8 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "ვეძებ ობიექტებს ახლომახლო…",
 		btnAdd:                 "🌯 დამატება",
 		btnAddMenu:             "დამატება",
-		addPanelText:           "დაამატე ობიექტი პანელში. თუ პანელი არ იხსნება, გამოიყენე /add",
-		panelActionsText:       "გახსენი შავომეტრის სექცია",
+		panelRefreshText:       "ძველი კლავიატურის მოსაშორებლად დააჭირე /start",
+		panelActionsText:       "შავომეტრის სექციები",
 		btnLang:                "🌐 ენა",
 		btnMyCity:              "🏙 ქალაქი",
 		pickMyCityText:         "🏙 <b>ჩემი ქალაქი</b>\n\nბოტი ამ ქალაქში ეძებს და ამატებს ობიექტებს. აირჩიე სიიდან.",

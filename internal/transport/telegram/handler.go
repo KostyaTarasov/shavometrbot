@@ -354,7 +354,11 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	if location == nil && (command == "/me" || isProfileButton(text)) {
 		h.reset(ctx, userID)
 		if panelURL := h.panelSectionURL(lang, "profile"); panelURL != "" {
-			h.send(ctx, b, userID, chatPanelView(t.panelActionsText, panelButton(t.btnProfile, panelURL)))
+			if command == "/me" {
+				h.send(ctx, b, userID, chatPanelView(t.panelActionsText, panelButton(t.btnProfile, panelURL)))
+			} else {
+				h.send(ctx, b, userID, h.chatPanelActions(lang, t.panelRefreshText))
+			}
 			return
 		}
 		h.showProfile(ctx, b, userID, lang)
@@ -392,9 +396,8 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			return
 		}
 		h.send(ctx, b, userID, view{text: t.welcomeText, markup: h.userMainMenu(lang)})
-		if addURL := h.panelSectionURL(lang, "add"); addURL != "" {
-			h.send(ctx, b, userID, chatPanelView(t.panelActionsText,
-				panelButton(t.btnAdd, addURL), panelButton(t.btnProfile, h.panelSectionURL(lang, "profile"))))
+		if h.panelSectionURL(lang, "add") != "" {
+			h.send(ctx, b, userID, h.chatPanelActions(lang, t.panelActionsText))
 		}
 		return
 	}
@@ -443,7 +446,7 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.send(ctx, b, userID, langView(lang, false))
 		return
 	case h.panelSectionURL(lang, "profile") != "" && (isLangButton(text) || isMyCityButton(text) || isPublicNameButton(text)):
-		h.send(ctx, b, userID, chatPanelView(t.panelActionsText, panelButton(t.btnProfile, h.panelSectionURL(lang, "profile"))))
+		h.send(ctx, b, userID, h.chatPanelActions(lang, t.panelRefreshText))
 		return
 	case isLangButton(text):
 		h.reset(ctx, userID)
@@ -487,8 +490,8 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.startPlace(ctx, b, userID, lang)
 		return
 	case isAddButton(text):
-		if panelURL := h.panelSectionURL(lang, "add"); panelURL != "" {
-			h.send(ctx, b, userID, chatPanelView(t.addPanelText, panelButton(t.btnAdd, panelURL)))
+		if h.panelSectionURL(lang, "add") != "" {
+			h.send(ctx, b, userID, h.chatPanelActions(lang, t.panelRefreshText))
 			return
 		}
 		h.startPlace(ctx, b, userID, lang)
@@ -2018,6 +2021,12 @@ func (h *Handler) panelSavedCityURL(userID int64, lang domain.Lang, cityID int64
 		query.Set("city", strconv.FormatInt(cityID, 10))
 	}
 	return h.mapLink(userID, query)
+}
+
+func (h *Handler) chatPanelActions(lang domain.Lang, text string) view {
+	t := tr(lang)
+	return chatPanelView(text, panelButton(t.btnAdd, h.panelSectionURL(lang, "add")),
+		panelButton(t.btnProfile, h.panelSectionURL(lang, "profile")))
 }
 
 func (h *Handler) panelSectionURL(lang domain.Lang, section string) string {

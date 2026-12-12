@@ -4198,17 +4198,20 @@ func TestHandlerAddButtonOpensPanelWithChatFallback(t *testing.T) {
 			if len(keyboard.InlineKeyboard) != 1 {
 				t.Fatalf("ожидался один ряд: %s", markup)
 			}
-			wantSections := []string{"add"}
+			wantSections := []string{"add", "profile"}
 			switch tc.name {
 			case "start":
-				wantSections = []string{"add", "profile"}
 				previous := calls[len(calls)-2]
 				if previous.body["text"] != tr(tc.lang).welcomeText ||
 					!strings.Contains(fmt.Sprint(previous.body["reply_markup"]), `"remove_keyboard":true`) {
 					t.Fatalf("приветствие должно скрывать старую клавиатуру: %+v", calls)
 				}
-			case "profile", "old profile", "old profile settings":
+			case "profile":
 				wantSections = []string{"profile"}
+			default:
+				if !strings.Contains(fmt.Sprint(last.body["text"]), "/start") {
+					t.Fatalf("старая клавиатура должна получить подсказку /start: %+v", calls)
+				}
 			}
 			row := keyboard.InlineKeyboard[0]
 			if len(row) != len(wantSections) || users.dialog.Step != domain.StepNone {
