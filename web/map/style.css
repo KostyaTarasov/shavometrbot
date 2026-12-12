@@ -1732,6 +1732,40 @@ body.has-workspace-dock.workspace-keyboard main {
 .workspace-city-pages { display: flex; justify-content: center; gap: .5rem; align-items: center; }
 .workspace-city-pages button, .workspace-city-panel > button { min-width: 44px; min-height: 44px; }
 .workspace-card button:disabled { opacity: .55; cursor: default; }
+.workspace-name-field { display: grid; gap: .3rem; }
+.workspace-name-row { position: relative; min-width: 0; }
+.workspace-name-row #workspace-add-name { padding-inline-end: 47px; }
+.workspace-name-done {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: .65rem;
+  color: var(--text);
+  background: transparent;
+  visibility: hidden;
+  touch-action: manipulation;
+}
+.workspace-name-row:focus-within .workspace-name-done { visibility: visible; }
+.workspace-name-done svg {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 7px;
+  color: var(--accent-text);
+  background: var(--accent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.workspace-name-done:focus-visible { outline-offset: -3px; }
 .workspace-publish { min-height: 44px; }
 .workspace-profile-overview { gap: .7rem; }
 .workspace-profile-overview h2, .workspace-profile-settings h2 { font-size: 1.1rem; }

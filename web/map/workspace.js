@@ -4,7 +4,7 @@
   const labels = {
     ru: {
       nav: 'Основные разделы', nearby: 'Рядом', discover: 'Мэтч', add: 'Добавить', profile: 'Профиль',
-      addTitle: 'Добавить заведение', name: 'Название', point: 'Точка заведения на карте',
+      addTitle: 'Добавить заведение', name: 'Название', done: 'Готово', point: 'Точка заведения на карте',
       setCity: 'Выбери город в профиле или нажми кнопку геолокации', locationCityMissing: 'Не удалось определить город по геопозиции', locationDenied: 'Не удалось получить геопозицию',
       zoomIn: 'Приблизь карту, чтобы поставить точку', pointError: 'Карта не загрузилась. Можно опубликовать без точки', publish: 'Опубликовать',
       addedPlace: 'Заведение добавлено', openPlace: 'Открыть заведение',
@@ -18,7 +18,7 @@
     },
     en: {
       nav: 'Main sections', nearby: 'Nearby', discover: 'Match', add: 'Add', profile: 'Profile',
-      addTitle: 'Add a place', name: 'Name', point: 'Venue location on the map',
+      addTitle: 'Add a place', name: 'Name', done: 'Done', point: 'Venue location on the map',
       setCity: 'Choose a city in Profile or tap the location button', locationCityMissing: 'Could not find a city near your location', locationDenied: 'Could not get your location',
       zoomIn: 'Zoom in to place the pin', pointError: 'The map didn’t load. You can publish without a pin', publish: 'Publish',
       addedPlace: 'Place added', openPlace: 'Open place',
@@ -32,7 +32,7 @@
     },
     ka: {
       nav: 'მთავარი სექციები', nearby: 'ახლოს', discover: 'სვაიპი', add: 'დამატება', profile: 'პროფილი',
-      addTitle: 'ადგილის დამატება', name: 'სახელი', point: 'ადგილის მდებარეობა რუკაზე',
+      addTitle: 'ადგილის დამატება', name: 'სახელი', done: 'მზადაა', point: 'ადგილის მდებარეობა რუკაზე',
       setCity: 'აირჩიე ქალაქი პროფილში ან დააჭირე მდებარეობის ღილაკს', locationCityMissing: 'მდებარეობით ქალაქი ვერ განისაზღვრა', locationDenied: 'მდებარეობის მიღება ვერ მოხერხდა',
       zoomIn: 'გაადიდე რუკა წერტილის დასასმელად', pointError: 'რუკა ვერ ჩაიტვირთა. შეგიძლია წერტილის გარეშეც გამოაქვეყნო', publish: 'გამოქვეყნება',
       addedPlace: 'ადგილი დაემატა', openPlace: 'ადგილის გახსნა',
@@ -414,11 +414,27 @@
     }
 
     retryPoint.addEventListener('click', () => { closePoint(); showPoint() })
+    const addName = $('workspace-add-name')
+    const nameDone = $('workspace-name-done')
+    nameDone.setAttribute('aria-label', copy.done)
+    nameDone.addEventListener('pointerdown', event => {
+      if (document.activeElement === addName) event.preventDefault()
+    })
+    nameDone.addEventListener('click', () => {
+      addName.blur()
+      nameDone.blur()
+    })
+    addName.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return
+      event.preventDefault()
+      addName.blur()
+    })
+
     addForm.addEventListener('submit', async event => {
       event.preventDefault()
       if (publish.disabled) return
       const cityID = formCity?.id
-      const name = $('workspace-add-name').value.trim()
+      const name = addName.value.trim()
       if (!cityID) {
         if (pointPanel.hidden) feedback(addStatus, copy.setCity, 'error')
         else pointFeedback(copy.setCity, 'error')
@@ -436,7 +452,7 @@
       try {
         const result = await api('./api/places', { method: 'POST', body })
         addedID = Number(result.id)
-        $('workspace-add-name').value = ''
+        addName.value = ''
         selectedPoint = null
         if (pointMap) syncPoint()
         $('workspace-open-added').hidden = !addedID

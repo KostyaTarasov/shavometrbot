@@ -182,7 +182,15 @@
     <section id="add-view" class="workspace-view" hidden>
       <h1 class="workspace-title" tabindex="-1" data-copy="addTitle"></h1>
       <form id="workspace-add-form" class="workspace-card">
-        <label><span data-copy="name"></span><input id="workspace-add-name" required maxlength="100"></label>
+        <div class="workspace-name-field">
+          <label for="workspace-add-name" data-copy="name"></label>
+          <div class="workspace-name-row">
+            <input id="workspace-add-name" type="text" enterkeyhint="done" required maxlength="100">
+            <button id="workspace-name-done" class="workspace-name-done" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.4 4.4L19 7"/></svg>
+            </button>
+          </div>
+        </div>
         <div id="workspace-point-panel" class="workspace-point" hidden>
           <div class="workspace-point-stage">
             <div id="workspace-point-map" class="workspace-point-map" role="region"></div>
