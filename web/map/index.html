@@ -76,12 +76,8 @@
               </svg>
             </button>
           </div>
-          <button id="sort-by-distance" class="chip-action" type="button" hidden>
-            <svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 3v10M5 3 2.75 5.25M5 3l2.25 2.25M11 13V3M11 13l-2.25-2.25M11 13l2.25-2.25"/>
-            </svg>
-            <span id="sort-label"></span>
-          </button>
+          <select id="sort-order" class="chip-action" aria-describedby="sort-status" hidden></select>
+          <p id="sort-status" class="muted-note" role="status"></p>
         </div>
         <div id="filter-chips" class="filter-chips" hidden>
           <button id="filter" class="chip filter-chip" type="button" aria-pressed="false" hidden>

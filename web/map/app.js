@@ -27,7 +27,9 @@
       allDishes: '← Все блюда',
       searchPh: 'Поиск', searchClear: 'Очистить поиск',
       searchEmpty: 'Ничего не найдено', searchReset: 'Сбросить поиск',
-      sortDistance: 'По расстоянию', sortMatches: 'По мэтчам', sortReviews: 'По оценкам',
+      sortBy: 'Сортировка заведений', sortDistance: 'Расстояние', sortMatches: 'Мэтчи', sortReviews: 'Оценки',
+      sortLocationIntro: 'Геопозиция нужна, чтобы посчитать расстояния до заведений на устройстве.',
+      sortLocationDenied: 'Для сортировки по расстоянию разреши доступ к геопозиции.',
       onlyConfirmed: 'С шаурмой', onlyConfirmedFull: 'Только с шаурмой в меню', list: 'Список заведений',
       unpinnedHeading: 'Без точки на карте',
       noPinNote: 'Точка на карте не указана.',
@@ -91,7 +93,9 @@
       allDishes: '← All dishes',
       searchPh: 'Search places', searchClear: 'Clear search',
       searchEmpty: 'Nothing found', searchReset: 'Reset search',
-      sortDistance: 'By distance', sortMatches: 'By matches', sortReviews: 'By ratings',
+      sortBy: 'Sort places', sortDistance: 'Distance', sortMatches: 'Matches', sortReviews: 'Ratings',
+      sortLocationIntro: 'Your location is used to calculate distances to places on your device.',
+      sortLocationDenied: 'Allow location access to sort by distance.',
       onlyConfirmed: 'With shawarma', onlyConfirmedFull: 'Only with shawarma on the menu', list: 'List of places',
       unpinnedHeading: 'Not on the map',
       noPinNote: 'No map pin set yet.',
@@ -155,7 +159,9 @@
       allDishes: '← ყველა კერძი',
       searchPh: 'შაურმის ძებნა', searchClear: 'ძებნის გასუფთავება',
       searchEmpty: 'ვერაფერი მოიძებნა', searchReset: 'ძებნის განულება',
-      sortDistance: 'მანძილით', sortMatches: 'მატჩებით', sortReviews: 'შეფასებებით',
+      sortBy: 'ობიექტების დალაგება', sortDistance: 'მანძილი', sortMatches: 'მატჩები', sortReviews: 'შეფასებები',
+      sortLocationIntro: 'მდებარეობა საჭიროა თქვენს მოწყობილობაზე ობიექტებამდე მანძილის გამოსათვლელად.',
+      sortLocationDenied: 'მანძილით დასალაგებლად დაუშვით მდებარეობაზე წვდომა.',
       onlyConfirmed: 'შაურმით', onlyConfirmedFull: 'მხოლოდ მენიუში შაურმით', list: 'ობიექტების სია',
       unpinnedHeading: 'რუკაზე წერტილის გარეშე',
       noPinNote: 'რუკაზე წერტილი მითითებული არ არის.',
@@ -269,7 +275,8 @@
   const searchEmpty = $('search-empty')
   const searchReset = $('search-reset')
   const filter = $('filter')
-  const sortButton = $('sort-by-distance')
+  const sortSelect = $('sort-order')
+  const sortStatus = $('sort-status')
   const placeRefs = new Map()
   const searchIndex = new Map()
   const launchInitData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''
@@ -424,9 +431,18 @@
   let searchTokens = []
   let searchTimer = 0
   let searchRaf = 0
-  let sortModes = isNearbyView ? ['distance', 'matches', 'reviews'] : ['matches', 'reviews']
-  let sortIndex = sortParam && sortModes.includes(sortParam) ? sortModes.indexOf(sortParam) : 0
   const sortLabels = { distance: text.sortDistance, matches: text.sortMatches, reviews: text.sortReviews }
+  sortSelect.setAttribute('aria-label', text.sortBy)
+  const sortOptions = new Map()
+  for (const [mode, label] of Object.entries(sortLabels)) {
+    const option = document.createElement('option')
+    option.value = mode
+    option.textContent = label
+    sortOptions.set(mode, option)
+    sortSelect.append(option)
+  }
+  let sortMode = isNearbyView ? 'distance' : 'matches'
+  if (sortOptions.has(sortParam) && (sortParam !== 'distance' || isNearbyView)) sortMode = sortParam
   const countOf = place => place.count || 0
   const scoreOf = place => countOf(place) ? place.score : 0
   const matchOf = place => ({ likes: Number(place.likes) || 0, dislikes: Number(place.dislikes) || 0 })
@@ -626,8 +642,7 @@
         if (previous && !singlePlaceID && !nearby && viewParam !== 'saved') {
           nearbyMode = true
           isNearbyView = true
-          sortModes = ['distance', 'matches', 'reviews']
-          sortIndex = 0
+          sortMode = 'distance'
         }
         loadPlaces()
       } else {
@@ -663,10 +678,10 @@
     placeRefs.clear()
     searchIndex.clear()
     clearSearch()
+    sortStatus.textContent = ''
     nearbyMode = isNearbyView = geolocation
     keepCityOnNearby = geolocation
-    sortModes = geolocation ? ['distance', 'matches', 'reviews'] : ['matches', 'reviews']
-    sortIndex = 0
+    sortMode = geolocation ? 'distance' : 'matches'
     syncMapCity('')
   }
 
@@ -2662,23 +2677,57 @@
   searchReset.addEventListener('click', () => clearSearch(true))
 
   function sortContainer(container, places) {
-    const sorted = [...places].sort(comparators[sortModes[sortIndex]])
+    const sorted = [...places].sort(comparators[sortMode])
     for (const place of sorted) {
       const li = placeRefs.get(place.id)?.listButton.closest('li')
       if (li) container.append(li)
     }
   }
 
+  const hasDistances = () => pinnedPlaces.some(place => Number.isFinite(place.distance_m))
+  const canLocateForSort = () => canInteract && pinnedPlaces.length > 0 && viewParam !== 'saved'
+
   function sortList() {
-    $('sort-label').textContent = sortLabels[sortModes[sortIndex]]
+    sortSelect.value = sortMode
+    sortOptions.get('distance').disabled = !hasDistances() && !canLocateForSort()
     sortContainer($('pinned-list'), pinnedPlaces)
     sortContainer($('unpinned-list'), unpinnedPlaces)
   }
 
-  sortButton.addEventListener('click', () => {
-    sortIndex = (sortIndex + 1) % sortModes.length
+  sortSelect.addEventListener('change', async () => {
+    const mode = sortSelect.value
+    if (!sortOptions.has(mode)) return
+    sortStatus.textContent = ''
     haptic('selection')
-    sortList()
+    if (mode !== 'distance' || hasDistances()) {
+      sortMode = mode
+      sortList()
+      return
+    }
+    if (!canLocateForSort()) {
+      sortSelect.value = sortMode
+      return
+    }
+    const request = catalogRequest
+    const current = () => request === catalogRequest && workspaceView === 'nearby' && viewMode === 'overview'
+    sortStatus.textContent = text.sortLocationIntro
+    sortSelect.disabled = true
+    try {
+      await new Promise(resolve => nextFrame(() => nextFrame(resolve)))
+      if (!current()) return
+      const coords = await requestUserLocation()
+      if (!current()) return
+      if (!coords) {
+        sortStatus.textContent = text.sortLocationDenied
+        return
+      }
+      sortMode = mode
+      applyUserLocation(coords)
+    } finally {
+      if (sortStatus.textContent === text.sortLocationIntro) sortStatus.textContent = ''
+      sortSelect.disabled = false
+      sortSelect.value = sortMode
+    }
   })
 
   filter.addEventListener('click', () => {
@@ -2964,13 +3013,6 @@
       const ref = placeRefs.get(place.id)
       if (ref) renderRange(ref.listRange, place, true)
     }
-    if (!sortModes.includes('distance')) {
-      const currentMode = sortModes[sortIndex]
-      sortModes = ['matches', 'distance', 'reviews']
-      sortIndex = Math.max(0, sortModes.indexOf(currentMode))
-    }
-    const sortByDistance = $('sort-by-distance')
-    if (sortByDistance) sortByDistance.hidden = Boolean(singlePlaceID) || sortModes.length < 2
     sortList()
     if (updatedDistance && chosen && viewMode === 'place' && hasCoordinates(chosen)) renderSelectedCard()
   }
@@ -3188,16 +3230,14 @@
       searchIndex.set(place.id, buildSearchEntry(place))
     }
     if (isNearbyView && userCoords) applyUserLocation(userCoords)
+    if (sortMode === 'distance' && !hasDistances()) sortMode = 'matches'
     visibleList(pinned, unpinned)
     sortList()
     renderFilterChips()
     applyFilter()
     searchWrap.hidden = Boolean(singlePlaceID)
     syncControlsRow()
-    const sortByDistance = $('sort-by-distance')
-    if (sortByDistance) {
-      sortByDistance.hidden = Boolean(singlePlaceID) || sortModes.length < 2
-    }
+    sortSelect.hidden = Boolean(singlePlaceID)
     viewMode = 'overview'
     chosen = null
     chosenDetail = null

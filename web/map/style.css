@@ -121,16 +121,14 @@ body[data-workspace="nearby"] main:has(#overview:not([hidden]) .stage.ready):has
   }
   .map-city[hidden] { display: none; }
 .controls-row {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: nowrap;
-  gap: .5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(8rem, 44%);
+  column-gap: .5rem;
 }
 .search-wrap {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 11rem;
   min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1213,11 +1211,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .legend-filter[data-filter="all"].is-active::before { color: var(--text); }
 .legend-sort { color: var(--text); align-self: flex-end; }
 .legend-sort .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
-#sort-by-distance { gap: 0.35rem; min-width: 8.5rem; justify-content: flex-start; }
-#sort-by-distance .sort-icon { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
 .attrib-collapsed .maplibregl-ctrl-attrib-inner { display: none; }
 #filter[hidden] { display: inline-flex; visibility: hidden; }
-#sort-by-distance, #filter, #retry-location, #search-reset, .discover-rank-actions .chip-action {
+#sort-order, #filter, #retry-location, #search-reset, .discover-rank-actions .chip-action {
   width: auto;
   min-height: 2.5rem;
   padding: 0.35rem 0.5rem;
@@ -1234,9 +1230,10 @@ ul { margin: 0; padding: 0; list-style: none; }
   text-overflow: ellipsis;
   cursor: pointer;
 }
-#sort-by-distance, #filter, #retry-location, #search-reset { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
-#sort-by-distance { width: min(10rem, 44%); min-width: 0; min-height: 2.75rem; justify-content: flex-start; gap: .35rem; }
-#sort-label { overflow: hidden; text-overflow: ellipsis; }
+#filter, #retry-location, #search-reset { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
+#sort-order { width: 100%; min-width: 0; min-height: 2.75rem; }
+#sort-status { grid-column: 1 / -1; margin: .35rem 0 0; }
+#sort-status:empty { margin: 0; }
 .list-rating { padding-left: 0.2rem; }
 #filter[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 
