@@ -92,6 +92,7 @@ function element(id = '') {
     },
     querySelectorAll() { return [] },
     focus() {},
+    setPointerCapture() {},
     scrollIntoView() {},
     getBoundingClientRect() { return { top: 0, left: 0, width: 0, height: 0 } },
   }
@@ -100,7 +101,7 @@ function element(id = '') {
 
 function loadApp(search = '?view=discover', {
   placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [],
-  saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(),
+  saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(), swipeStorage, userID,
   initData = '', geolocation, nearbyPlaces = [], cityPlaces = {}, preferred, workspaceFactory, backTrace,
 } = {}) {
   const elements = new Map()
@@ -127,7 +128,7 @@ function loadApp(search = '?view=discover', {
   }
   const app = {
     initData,
-    initDataUnsafe: { user: { language_code: 'ru' } },
+    initDataUnsafe: { user: { language_code: 'ru', id: userID } },
     version: '7.0',
     platform: 'android',
     ready() {},
@@ -174,6 +175,7 @@ function loadApp(search = '?view=discover', {
       scrollY: 0,
       matchMedia: () => ({ matches: reducedMotion }),
       visualViewport: null,
+      localStorage: swipeStorage,
     },
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: fn => setTimeout(fn, 0),
@@ -452,6 +454,40 @@ test('после последней карточки кот появляется
   decoded()
   await settle()
   assert.equal(cat.getAttribute('src'), './match-cat-loop.webp')
+})
+
+test('подсказку Мэтча выключает только успешно сохранённый свайп этого пользователя', async () => {
+  const state = new Map()
+  const swipeStorage = { getItem: key => state.get(key), setItem: (key, value) => state.set(key, value) }
+  const deck = { discoverPlaces: [{ id: 11, name: 'Шаурма' }, { id: 12, name: 'Вторая' }], reducedMotion: true, swipeStorage, userID: 42 }
+  const buttonApp = loadApp('?view=discover&t=fixture', deck)
+  await settle()
+  assert.equal(buttonApp.getElement('discover-swipe-hint').hidden, false)
+  buttonApp.getElement('discover-like').click()
+  await settle()
+  assert.equal(buttonApp.getElement('discover-swipe-hint').hidden, false)
+  assert.equal(state.size, 0)
+
+  const gestureApp = loadApp('?view=discover&t=fixture', deck)
+  await settle()
+  const card = gestureApp.getElement('discover-deck').querySelector('.discover-card')
+  card.offsetWidth = 300
+  const swipe = (clientX, clientY) => {
+    card.listeners.pointerdown({ pointerId: 1, clientX: 0, clientY: 0 })
+    card.listeners.pointerup({ pointerId: 1, clientX, clientY })
+  }
+  swipe(110, 140)
+  swipe(5, 1)
+  assert.equal(gestureApp.calls.some(call => call.url.endsWith('/place-like')), false)
+  swipe(135, 10)
+  await settle()
+  assert.equal(gestureApp.getElement('discover-swipe-hint').hidden, true)
+  assert.equal(state.get('shavometr:discover-swipe:v1:42'), '1')
+  const reopened = loadApp('?view=discover&t=fixture', deck)
+  const other = loadApp('?view=discover&t=fixture', { ...deck, userID: 43 })
+  await settle()
+  assert.equal(reopened.getElement('discover-swipe-hint').hidden, true)
+  assert.equal(other.getElement('discover-swipe-hint').hidden, false)
 })
 
 test('при уменьшенном движении Мэтч показывает стоп-кадр', async () => {

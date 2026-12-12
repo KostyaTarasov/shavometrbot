@@ -1318,6 +1318,25 @@ ul { margin: 0; padding: 0; list-style: none; }
   border-color: color-mix(in srgb, var(--danger) 24%, var(--border));
 }
 .discover-like svg { fill: currentColor; }
+.discover-swipe-hint {
+  margin: .65rem auto 0;
+  max-width: 24rem;
+  padding: .5rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .8rem;
+  text-align: center;
+}
+.discover-swipe-hint p { font-weight: 650; color: var(--text); }
+.discover-swipe-directions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .2rem .7rem;
+  margin-top: .15rem;
+}
 .discover-counts { margin-top: .4rem; text-align: center; }
 .discover-rank-title { margin-top: .8rem; font-size: 1rem; }
 .discover-rank-actions { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: .5rem; margin-top: .4rem; }

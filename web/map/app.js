@@ -76,6 +76,7 @@
       ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', openPhoto: 'Открыть фото', clearPhoto: 'Удалить фото', filterAll: 'Все', legendTitle: 'Фильтры', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
       discoverTitle: 'Мэтч', rankTitle: 'Сердца и приговоры:',
       discoverHint: 'Подборка посещенных мест',
+      swipeCaption: 'Свайпни карточку', swipeLeft: 'Влево — пропустить', swipeRight: 'Вправо — нравится',
       discoverEmpty: 'Пока нет карточек',
       discoverFinished: 'Ты пролистал все карточки',
       discoverMore: 'Оцени ещё заведения, чтобы здесь появились новые карточки.',
@@ -139,6 +140,7 @@
       ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', openPhoto: 'Open photo', clearPhoto: 'Remove photo', filterAll: 'All', legendTitle: 'Filter', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
       discoverTitle: 'Match', rankTitle: 'Hearts and verdicts:',
       discoverHint: 'A pick of places you have visited',
+      swipeCaption: 'Swipe the card', swipeLeft: 'Left to pass', swipeRight: 'Right to like',
       discoverEmpty: 'No cards yet',
       discoverFinished: 'You’ve seen all the cards',
       discoverMore: 'Rate more places to see new cards here.',
@@ -202,6 +204,7 @@
       ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', openPhoto: 'ფოტოს გახსნა', clearPhoto: 'ფოტოს წაშლა', filterAll: 'ყველა', legendTitle: 'ფილტრი', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
       discoverTitle: 'სვაიპი', rankTitle: 'გულები და ვერდიქტები:',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
+      swipeCaption: 'გადააცურე ბარათი', swipeLeft: 'მარცხნივ — გამოტოვება', swipeRight: 'მარჯვნივ — მომწონს',
       discoverEmpty: 'ბარათები ჯერ არ არის',
       discoverFinished: 'ყველა ბარათი ნახე',
       discoverMore: 'შეაფასე მეტი ობიექტი, რომ აქ ახალი ბარათები გამოჩნდეს.',
@@ -411,6 +414,10 @@
   let discoverDislikes = 0
   let discoverLast = null
   let discoverError = ''
+  const swipeHintAccount = telegram()?.initDataUnsafe?.user?.id
+  const swipeHintKey = 'shavometr:discover-swipe:v1:' + (Number.isSafeInteger(swipeHintAccount) ? swipeHintAccount : 'device')
+  let discoverSwipeLearned = false
+  try { discoverSwipeLearned = window.localStorage.getItem(swipeHintKey) === '1' } catch {}
   let discoverCity = cityName || catalogCity || ''
   let discoverCityID = Number.isSafeInteger(Number(city)) && Number(city) > 0 ? Number(city) : 0
   let searchQuery = ''
@@ -3272,10 +3279,22 @@
 
   document.addEventListener('visibilitychange', syncDiscoverAnimation)
 
+  function updateDiscoverSwipeHint(show) {
+    $('discover-swipe-hint').hidden = !show || discoverSwipeLearned
+  }
+
+  function markDiscoverSwipeLearned() {
+    if (discoverSwipeLearned) return
+    discoverSwipeLearned = true
+    updateDiscoverSwipeHint(false)
+    try { window.localStorage.setItem(swipeHintKey, '1') } catch {}
+  }
+
   function renderDiscoverDeck() {
     const deck = $('discover-deck')
     if (!deck) return
     deck.textContent = ''
+    updateDiscoverSwipeHint(!discoverError && discoverIndex < discoverPlaces.length)
     if (discoverError) {
       const error = document.createElement('p')
       error.className = 'muted-note'
@@ -3361,9 +3380,10 @@
       const dx = event.clientX - startX
       const elapsed = Math.max(1, Date.now() - startTime)
       const velocity = Math.abs(dx) / elapsed
-      const shouldAdvance = Math.abs(dx) >= threshold() || (Math.abs(dx) >= 24 && velocity > 0.5)
+      const horizontal = Math.abs(dx) > Math.abs(event.clientY - startY)
+      const shouldAdvance = horizontal && (Math.abs(dx) >= threshold() || (Math.abs(dx) >= 24 && velocity > 0.5))
       if (shouldAdvance) {
-        discoverAdvance(dx > 0)
+        discoverAdvance(dx > 0, true)
       } else {
         card.style.transition = 'transform 300ms ease, background 200ms ease'
         card.style.transform = 'scale(1) translateY(0)'
@@ -3384,7 +3404,7 @@
     })
   }
 
-  function discoverAdvance(like) {
+  function discoverAdvance(like, fromSwipe = false) {
     const deck = $('discover-deck')
     const card = deck?.querySelector('.discover-card')
     if (!card || card.dataset.advancing) return
@@ -3393,6 +3413,7 @@
     let saveRequest = Promise.resolve()
     if (place) {
       saveRequest = apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: like ? 1 : -1 } })
+        .then(() => { if (fromSwipe) markDiscoverSwipeLearned() })
         .catch(err => setStatus(errorMessage(err, text.discoverSaveError), 'discover'))
       discoverLast = { place, like }
     }
@@ -3449,6 +3470,10 @@
     $('discover-rank').setAttribute('aria-label', text.rankFilterAria)
     $('discover-city').setAttribute('aria-label', text.rankCityAria)
     $('discover-hint').textContent = text.discoverHint
+    $('discover-swipe-caption').textContent = text.swipeCaption
+    $('discover-swipe-left').textContent = text.swipeLeft
+    $('discover-swipe-right').textContent = text.swipeRight
+    updateDiscoverSwipeHint(false)
     $('discover-nope').setAttribute('aria-label', text.discoverPass)
     $('discover-like').setAttribute('aria-label', text.discoverLike)
     $('discover-undo').setAttribute('aria-label', text.discoverUndo)
