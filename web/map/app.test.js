@@ -255,6 +255,43 @@ test('переход из Мэтча в Рядом запрашивает гео
 })
 
 
+test('стартовый кадр не растягивается из-за далёкой точки и не меняет каталог', () => {
+  let frame
+  loadApp('?view=add', { initData: 'signed', workspaceFactory: options => { frame = options.cityMapFrame; return { show() {} } } })
+  class Bounds {
+    points = []
+    extend(point) { this.points.push(point) }
+  }
+  const gl = { LngLatBounds: Bounds }
+  const places = [
+    { lat: 55.75, lon: 37.62 }, { lat: 55.74, lon: 37.63 }, { lat: 55.76, lon: 37.61 },
+    { lat: 55.73, lon: 37.64 }, { lat: 55.383, lon: 37.41 }, { lat: null, lon: null },
+  ]
+  const city = frame(gl, places)
+  assert.deepEqual([...city.options.center], [37.62, 55.74])
+  assert.equal(city.options.zoom, 10.25)
+  let cameraZoom = 9
+  let jumps = 0
+  const map = {
+    getContainer: () => ({ clientWidth: 320, clientHeight: 300 }),
+    cameraForBounds(bounds, { padding, maxZoom }) {
+      assert.equal(padding, 30)
+      assert.equal(maxZoom, 13)
+      assert.equal(bounds.points.length, 4)
+      assert.ok(bounds.points.every(([, lat]) => lat > 55.7))
+      return { zoom: cameraZoom }
+    },
+    jumpTo() { jumps++ },
+  }
+  city.fit(map)
+  assert.equal(jumps, 0)
+  cameraZoom = 12
+  city.fit(map)
+  assert.equal(jumps, 1)
+  assert.equal(places.length, 6)
+  assert.equal(frame(gl, [{ lat: null, lon: null }, { lat: 91, lon: 40 }]), null)
+})
+
 test('Рядом при открытии и переходе из другой вкладки отдаёт приоритет сохранённому городу', async () => {
   for (const entry of ['', '?mode=nearby', '?view=add']) {
     let choose

@@ -46,7 +46,7 @@
     },
   }
 
-  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity, onCitySaved = () => {} }) => {
+  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, cityMapFrame, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity, onCitySaved = () => {} }) => {
     const copy = labels[lang]
     const nav = $('workspace-dock')
     const buttons = [...nav.querySelectorAll('button[data-view]')]
@@ -317,17 +317,13 @@
           !selectedPoint && cityID && cityID === preferred?.id ? knownLocationForCity(formCity) : null,
         ])
         if (attempt !== mapAttempt) return
-        const bounds = new gl.LngLatBounds()
-        for (const p of places || []) {
-          if (Number.isFinite(p.lat) && Number.isFinite(p.lon)) bounds.extend([p.lon, p.lat])
-        }
+        const frame = !selectedPoint && !known ? cityMapFrame(gl, places || []) : null
         const map = new gl.Map({
           container: pointMapNode,
           style: mapStyle(),
           ...(selectedPoint ? { center: [selectedPoint.lon, selectedPoint.lat], zoom: 16 }
             : known ? { center: [known.longitude, known.latitude], zoom: nearbyZoom }
-              : !bounds.isEmpty() ? { bounds, fitBoundsOptions: { padding: 44, maxZoom: 13 } }
-                : { center: [10, 40], zoom: 2 }),
+              : frame?.options || { center: [10, 40], zoom: 2 }),
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,
@@ -335,6 +331,7 @@
           attributionControl: false,
         })
         pointMap = map
+        frame?.fit(map)
         map.touchZoomRotate.disableRotation()
         map.addControl(createLocateControl(async button => {
           if (!ready || locationBusy || publishing) return

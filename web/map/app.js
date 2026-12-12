@@ -2701,6 +2701,35 @@
     return 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron')
   }
 
+  function cityMapFrame(gl, places) {
+    const points = places.filter(({ lat, lon }) => coordinate(lat, lon))
+    if (!points.length) return null
+    const median = key => {
+      const values = points.map(point => point[key]).sort((a, b) => a - b)
+      const middle = Math.floor(values.length / 2)
+      return (values[middle] + values[Math.floor((values.length - 1) / 2)]) / 2
+    }
+    const center = [median('lon'), median('lat')]
+    const ranked = points.map(({ lat, lon }) => ({
+      lat, lon, distance: distanceMetres(center[1], center[0], lat, lon),
+    })).sort((a, b) => a.distance - b.distance)
+    const radius = Math.max(12000, ranked[Math.floor((ranked.length - 1) * .9)].distance * 1.6)
+    const bounds = new gl.LngLatBounds()
+    for (const { lat, lon, distance } of ranked) {
+      if (distance <= radius) bounds.extend([lon, lat])
+    }
+    const zoom = 10.25
+    return {
+      options: { center, zoom },
+      fit(map) {
+        const { clientWidth, clientHeight } = map.getContainer()
+        const padding = Math.min(32, Math.floor(Math.min(clientWidth, clientHeight) * .1))
+        const camera = map.cameraForBounds(bounds, { padding, maxZoom: 13 })
+        if (camera?.zoom >= zoom) map.jumpTo(camera)
+      },
+    }
+  }
+
   function fitNearbyBounds() {
     if (!map || !isNearbyView || nearbyBoundsFitted || !userCoords) return
     nearbyBoundsFitted = true
@@ -2802,19 +2831,22 @@
       const bounds = new gl.LngLatBounds()
       const nearbyPlaces = isNearbyView ? places.filter(place => Number.isFinite(place.distance_m)) : []
       const boundPlaces = nearbyPlaces.length ? nearbyPlaces : places
+      const frame = !isNearbyView && !singlePlaceID ? cityMapFrame(gl, places) : null
       nearbyBoundsFitted = false
-      for (const place of boundPlaces) {
-        bounds.extend([place.lon, place.lat])
+      if (!frame) {
+        for (const place of boundPlaces) bounds.extend([place.lon, place.lat])
       }
       map = new gl.Map({
         container: 'map',
         style: mapStyle(),
-        ...((isNearbyView && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: nearbyZoom } : { bounds, fitBoundsOptions: { padding: 56, maxZoom: 13 } }),
+        ...((isNearbyView && userCoords) ? { center: [userCoords.longitude, userCoords.latitude], zoom: nearbyZoom }
+          : frame?.options || { bounds, fitBoundsOptions: { padding: 56, maxZoom: 13 } }),
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
         attributionControl: false,
       })
+      frame?.fit(map)
       map.touchZoomRotate.disableRotation()
       map.addControl(createLocateControl(), 'bottom-right')
       map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
@@ -3699,7 +3731,7 @@
   if (canInteract && $('workspace-dock') && typeof window.createShavWorkspace === 'function') {
     workspaceDock = window.createShavWorkspace({
       $, lang, text, api: apiRequest, haptic, feedback: setFeedback, error: errorMessage,
-      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity,
+      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle, cityMapFrame, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity,
       openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
       reloadLanguage: changeWorkspaceLanguage,
     })
