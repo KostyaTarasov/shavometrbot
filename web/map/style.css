@@ -1586,12 +1586,12 @@ body.workspace-keyboard .workspace-dock { visibility: hidden; }
   transform: rotate(-45deg);
 }
 .workspace-point { display: grid; gap: .35rem; }
-#workspace-point-hint { margin: 0; }
 .workspace-point-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .workspace-point-actions .form-feedback { margin: 0 auto 0 0; }
 .workspace-point-actions button { min-height: 44px; }
 .workspace-point-stage { position: relative; height: clamp(220px, 38vh, 320px); overflow: hidden; border-radius: .75rem; background: var(--background); border: 1px solid var(--border); }
 #workspace-point-map { position: absolute; z-index: 0; inset: 0; touch-action: none; }
+#workspace-point-city { z-index: 2; max-width: 65%; text-align: right; }
 #workspace-point-map .maplibregl-ctrl-attrib { color: var(--text); background: color-mix(in srgb, var(--surface) 88%, transparent) !important; padding: 0 .35rem !important; border-radius: .3rem !important; font-size: .68rem; }
 #workspace-point-map .maplibregl-ctrl-attrib a { color: inherit; }
 .workspace-point-pin { position: absolute; z-index: 1; top: 50%; left: 50%; width: 28px; height: 36px; transform: translate(-50%, -100%); pointer-events: none; fill: var(--accent); stroke: white; stroke-width: 2; filter: drop-shadow(0 2px 4px #0006); }

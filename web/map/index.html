@@ -171,15 +171,14 @@
       <h1 tabindex="-1" data-copy="addTitle"></h1>
       <form id="workspace-add-form" class="workspace-card">
         <label><span data-copy="name"></span><input id="workspace-add-name" required maxlength="100"></label>
-        <div class="workspace-cities" id="workspace-add-cities"></div>
         <div id="workspace-point-panel" class="workspace-point" hidden>
           <div class="workspace-point-stage">
             <div id="workspace-point-map" class="workspace-point-map" role="region"></div>
+            <span id="workspace-point-city" class="map-city" hidden></span>
             <svg id="workspace-point-pin" class="workspace-point-pin" viewBox="0 0 28 36" aria-hidden="true" hidden>
               <path d="M14 1.5A12.5 12.5 0 0 0 1.5 14C1.5 23 14 34.5 14 34.5S26.5 23 26.5 14A12.5 12.5 0 0 0 14 1.5Z"/><circle cx="14" cy="14" r="4"/>
             </svg>
           </div>
-          <p id="workspace-point-hint" class="muted-note" data-copy="moveMap"></p>
           <div id="workspace-point-actions" class="workspace-point-actions" hidden>
             <p id="workspace-point-status" class="form-feedback" role="status"></p>
             <button id="workspace-retry-point" class="chip-action" type="button" data-copy="retry" hidden></button>

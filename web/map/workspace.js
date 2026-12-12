@@ -5,7 +5,7 @@
     ru: {
       nav: 'Основные разделы', nearby: 'Рядом', discover: 'Мэтч', add: 'Добавить', profile: 'Профиль',
       addTitle: 'Добавить заведение', name: 'Название', point: 'Точка заведения на карте',
-      moveMap: 'Передвинь карту или нажми на нужное место',
+      setCity: 'Выбери город в профиле или нажми кнопку геолокации', locationCityMissing: 'Не удалось определить город по геопозиции', locationDenied: 'Не удалось получить геопозицию',
       zoomIn: 'Приблизь карту, чтобы поставить точку', pointError: 'Карта не загрузилась. Можно опубликовать без точки', publish: 'Опубликовать',
       addedPlace: 'Заведение добавлено', openPlace: 'Открыть заведение',
       retry: 'Повторить', settings: 'Настройки', publicName: 'Показывать моё имя в отзывах', language: 'Язык интерфейса', languageError: 'Не удалось изменить язык. Попробуй ещё раз',
@@ -19,7 +19,7 @@
     en: {
       nav: 'Main sections', nearby: 'Nearby', discover: 'Match', add: 'Add', profile: 'Profile',
       addTitle: 'Add a place', name: 'Name', point: 'Venue location on the map',
-      moveMap: 'Move the map or tap the right spot',
+      setCity: 'Choose a city in Profile or tap the location button', locationCityMissing: 'Could not find a city near your location', locationDenied: 'Could not get your location',
       zoomIn: 'Zoom in to place the pin', pointError: 'The map didn’t load. You can publish without a pin', publish: 'Publish',
       addedPlace: 'Place added', openPlace: 'Open place',
       retry: 'Try again', settings: 'Settings', publicName: 'Show my name in reviews', language: 'Interface language', languageError: 'Couldn’t change the language. Try again',
@@ -33,7 +33,7 @@
     ka: {
       nav: 'მთავარი სექციები', nearby: 'ახლოს', discover: 'სვაიპი', add: 'დამატება', profile: 'პროფილი',
       addTitle: 'ადგილის დამატება', name: 'სახელი', point: 'ადგილის მდებარეობა რუკაზე',
-      moveMap: 'გადაადგილე რუკა ან შეეხე სასურველ ადგილს',
+      setCity: 'აირჩიე ქალაქი პროფილში ან დააჭირე მდებარეობის ღილაკს', locationCityMissing: 'მდებარეობით ქალაქი ვერ განისაზღვრა', locationDenied: 'მდებარეობის მიღება ვერ მოხერხდა',
       zoomIn: 'გაადიდე რუკა წერტილის დასასმელად', pointError: 'რუკა ვერ ჩაიტვირთა. შეგიძლია წერტილის გარეშეც გამოაქვეყნო', publish: 'გამოქვეყნება',
       addedPlace: 'ადგილი დაემატა', openPlace: 'ადგილის გახსნა',
       retry: 'სცადე ხელახლა', settings: 'პარამეტრები', publicName: 'აჩვენე ჩემი სახელი მიმოხილვებში', language: 'ინტერფეისის ენა', languageError: 'ენა ვერ შეიცვალა. სცადე ხელახლა',
@@ -46,7 +46,7 @@
     },
   }
 
-  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, onCitySaved = () => {} }) => {
+  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, createLocateControl, requestUserLocation, onCitySaved = () => {} }) => {
     const copy = labels[lang]
     const nav = $('workspace-dock')
     const buttons = [...nav.querySelectorAll('button[data-view]')]
@@ -67,11 +67,12 @@
     const subscribers = new Set()
     let preferred = null
     const setPreferred = value => {
+      if (value?.id === preferred?.id && value?.name === preferred?.name) return
       preferred = value
       for (const refresh of subscribers) refresh()
     }
 
-    function cityPicker(root, { saveOnChange = false, onChange = () => {} } = {}) {
+    function cityPicker(root) {
       let selected = null
       let firstLoad = true
       let requestID = 0
@@ -147,7 +148,6 @@
           row.append(option)
           items.append(row)
         }
-        onChange(selected?.id || 0)
         pages.hidden = data.pages < 2
         page.textContent = data.page + ' / ' + data.pages
         previous.disabled = data.page <= 1
@@ -182,13 +182,6 @@
       async function choose(city) {
         toggle(false)
         if (city.id === selected?.id) { trigger.focus(); return }
-        if (!saveOnChange) {
-          selected = city
-          draw()
-          trigger.focus()
-          haptic('selection')
-          return
-        }
         const old = selected
         selected = city
         draw()
@@ -212,13 +205,13 @@
       }
       return {
         load,
-        value: () => selected?.id || 0,
         sync: city => { selected = city || null; draw() },
       }
     }
 
-    const profileCity = cityPicker($('workspace-profile-cities'), { saveOnChange: true })
-    let addOpened = false
+    const profileCity = cityPicker($('workspace-profile-cities'))
+    let addReady = false
+    let addLoading = false
     let profileLoaded = false
     let profileRequest
     let addedID = 0
@@ -232,21 +225,48 @@
     const pointActions = $('workspace-point-actions')
     const retryPoint = $('workspace-retry-point')
     pointMapNode.setAttribute('aria-label', copy.point)
-    pointMapNode.setAttribute('aria-describedby', 'workspace-point-hint')
-    let pointCity = 0
+    const cityLabel = $('workspace-point-city')
+    let formCity = null
+    let locationBusy = false
     let selectedPoint = null
     let pointMap = null
     let mapAttempt = 0
     let mapTimer
     let publishing = false
 
-    const addCity = cityPicker($('workspace-add-cities'), { onChange(id) {
-      if (pointCity === id) return
-      pointCity = id
+    function showFormCity(city) {
+      formCity = city
+      cityLabel.textContent = city?.name || ''
+      cityLabel.hidden = !city
+    }
+
+    subscribers.add(() => {
+      if (preferred?.id === formCity?.id) return
+      showFormCity(preferred)
       selectedPoint = null
-      closePoint()
-      if (id && !$('add-view').hidden) showPoint()
-    } })
+      if (!$('add-view').hidden) {
+        closePoint()
+        showPoint()
+      }
+    })
+
+    async function openAdd() {
+      if (addReady || preferred) { showPoint(); return }
+      if (addLoading) return
+      addLoading = true
+      feedback(addStatus, text.loading)
+      try {
+        const result = await api('./api/cities')
+        if (!preferred && result.preferred) setPreferred(result.preferred)
+        addReady = true
+        feedback(addStatus, '')
+      } catch {
+        feedback(addStatus, text.unavailable, 'error')
+      } finally {
+        addLoading = false
+        if (!$('add-view').hidden) showPoint()
+      }
+    }
 
     function pointFeedback(message, state) {
       feedback(pointStatus, message, state)
@@ -255,7 +275,7 @@
 
     function syncPoint() {
       pointPin.classList.toggle('is-selected', Boolean(selectedPoint))
-      pointFeedback(pointMap?.getZoom() < 13 ? copy.zoomIn : '')
+      pointFeedback(!formCity ? copy.setCity : pointMap?.getZoom() < 13 ? copy.zoomIn : '')
     }
 
     function closePoint() {
@@ -263,13 +283,15 @@
       clearTimeout(mapTimer)
       pointMap?.remove()
       pointMap = null
+      locationBusy = false
+      if (!publishing) publish.disabled = false
       pointPanel.hidden = true
     }
 
     async function showPoint() {
-      if (!pointCity || pointMap || !pointPanel.hidden || !loadMapLibrary) return
+      if (pointMap || !pointPanel.hidden || !loadMapLibrary) return
       const attempt = ++mapAttempt
-      const cityID = pointCity
+      const cityID = formCity?.id
       pointPanel.hidden = false
       retryPoint.hidden = true
       pointPin.setAttribute('hidden', '')
@@ -280,6 +302,8 @@
         pointMap?.remove()
         pointMap = null
         selectedPoint = null
+        locationBusy = false
+        if (!publishing) publish.disabled = false
         pointPin.setAttribute('hidden', '')
         retryPoint.hidden = false
         pointFeedback(copy.pointError, 'error')
@@ -289,7 +313,7 @@
       try {
         const [gl, { places }] = await Promise.all([
           loadMapLibrary(),
-          selectedPoint ? { places: [] } : api('./api/places', { search: { city: String(cityID) } }).catch(() => ({ places: [] })),
+          selectedPoint || !cityID ? { places: [] } : api('./api/places', { search: { city: String(cityID) } }).catch(() => ({ places: [] })),
         ])
         if (attempt !== mapAttempt) return
         const bounds = new gl.LngLatBounds()
@@ -310,17 +334,54 @@
         })
         pointMap = map
         map.touchZoomRotate.disableRotation()
-        map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right')
-        map.addControl(new gl.AttributionControl({ compact: false }), 'bottom-left')
+        map.addControl(createLocateControl(async button => {
+          if (!ready || locationBusy || publishing) return
+          locationBusy = true
+          publish.disabled = true
+          button.classList.add('is-busy')
+          button.setAttribute('aria-busy', 'true')
+          haptic('selection')
+          const current = () => attempt === mapAttempt
+          try {
+            const coords = await requestUserLocation()
+            if (!current()) return
+            if (!coords) { pointFeedback(copy.locationDenied, 'error'); return }
+            const { latitude: lat, longitude: lon } = coords
+            const nearby = await api('./api/nearby', { method: 'POST', body: { lat, lon, keep_city: true } })
+            if (!current()) return
+            const place = (nearby.places || []).find(p => Number.isFinite(p.distance_m))
+            if (!place) { pointFeedback(copy.locationCityMissing, 'error'); return }
+            const city = await api('./api/place', { search: { id: String(place.id) } })
+            if (!current()) return
+            if (!city.city_id || !city.city) { pointFeedback(copy.locationCityMissing, 'error'); return }
+            feedback(addStatus, '')
+            showFormCity({ id: city.city_id, name: city.city })
+            map.stop()
+            choosing = false
+            selectedPoint = null
+            map.jumpTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 15) })
+            syncPoint()
+          } catch (cause) {
+            if (current()) pointFeedback(error(cause, text.unavailable), 'error')
+          } finally {
+            if (current()) {
+              locationBusy = false
+              publish.disabled = false
+              button.classList.remove('is-busy')
+              button.removeAttribute('aria-busy')
+            }
+          }
+        }), 'bottom-right')
+        map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
+        map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
         const canvas = map.getCanvas()
         canvas.setAttribute('aria-label', copy.point)
-        canvas.setAttribute('aria-describedby', 'workspace-point-hint')
         let ready = false
         let choosing = false
         const selectCenter = () => {
           if (!ready || attempt !== mapAttempt) return
           if (publishing) { choosing = false; return }
-          if (map.getZoom() >= 13 && (choosing || selectedPoint)) {
+          if (formCity && map.getZoom() >= 13 && (choosing || selectedPoint)) {
             const { lat, lng } = map.getCenter().wrap()
             selectedPoint = { lat, lon: lng }
           } else if (map.getZoom() < 13) {
@@ -357,12 +418,12 @@
     addForm.addEventListener('submit', async event => {
       event.preventDefault()
       if (publish.disabled) return
-      const cityID = addCity.value()
+      const cityID = formCity?.id
       const name = $('workspace-add-name').value.trim()
       if (!cityID) {
-        feedback(addStatus, copy.chooseCity, 'error')
-        const cityControl = $('workspace-add-cities-trigger') || $('workspace-add-cities').querySelector('select')
-        cityControl?.focus()
+        if (pointPanel.hidden) feedback(addStatus, copy.setCity, 'error')
+        else pointFeedback(copy.setCity, 'error')
+        pointMapNode.querySelector('.map-locate')?.focus()
         return
       }
       if (!name) return
@@ -632,10 +693,7 @@
         if (languageMenu.hidden) languageMenu.open = false
         if (view === 'profile' && !profileLoaded) loadProfile()
         if (view !== 'add' && !pointPanel.hidden) closePoint()
-        if (view === 'add') {
-          if (!addOpened) { addOpened = true; addCity.load() }
-          else showPoint()
-        }
+        if (view === 'add') openAdd()
       },
     }
   }

@@ -2713,7 +2713,7 @@
     return icon
   }
 
-  function createLocateControl() {
+  function createLocateControl(onLocate = locateCurrentPosition) {
     return {
       onAdd() {
         const container = document.createElement('div')
@@ -2724,7 +2724,7 @@
         button.title = text.myLocation
         button.setAttribute('aria-label', text.myLocation)
         button.append(locateIcon())
-        button.addEventListener('click', () => locateCurrentPosition())
+        button.addEventListener('click', () => onLocate(button))
         container.append(button)
         return container
       },
@@ -3671,7 +3671,7 @@
   if (canInteract && $('workspace-dock') && typeof window.createShavWorkspace === 'function') {
     workspaceDock = window.createShavWorkspace({
       $, lang, text, api: apiRequest, haptic, feedback: setFeedback, error: errorMessage,
-      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle,
+      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle, createLocateControl, requestUserLocation,
       openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
       reloadLanguage: changeWorkspaceLanguage,
     })
