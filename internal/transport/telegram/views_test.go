@@ -212,10 +212,9 @@ func TestLangViewAndMenu(t *testing.T) {
 	}
 	menu := mainMenu(domain.LangEN)
 	msg := tr(domain.LangEN)
-	pmenu := profileView(domain.LangEN, domain.AuthorProfile{}, false).markup.(*models.ReplyKeyboardMarkup)
-	if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 2 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation ||
-		menu.Keyboard[0][1].Text != msg.btnRandomPlace ||
-		len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAddMenu || menu.Keyboard[1][1].Text != msg.btnProfile ||
+	pmenu := profileView(domain.LangEN, domain.AuthorProfile{}).markup.(*models.ReplyKeyboardMarkup)
+	if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 1 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation ||
+		len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAdd || menu.Keyboard[1][1].Text != msg.btnProfile ||
 		!menu.ResizeKeyboard || !menu.IsPersistent || menu.InputFieldPlaceholder == "" {
 		t.Fatalf("нет входа в профиль, выбора языка в профиле или подсказки поиска: %+v / %+v", menu, pmenu)
 	}
@@ -225,10 +224,9 @@ func TestMainMenuFor(t *testing.T) {
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
 		msg := tr(lang)
 		menu := mainMenuFor(lang)
-		if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 2 ||
+		if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 1 ||
 			menu.Keyboard[0][0].Text != msg.btnNearby || !menu.Keyboard[0][0].RequestLocation ||
-			menu.Keyboard[0][1].Text != msg.btnRandomPlace ||
-			len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAddMenu || menu.Keyboard[1][1].Text != msg.btnProfile ||
+			len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAdd || menu.Keyboard[1][1].Text != msg.btnProfile ||
 			!menu.ResizeKeyboard || !menu.IsPersistent || menu.InputFieldPlaceholder == "" {
 			t.Fatalf("%s: неожиданное меню с кнопкой рядом: %+v", lang, menu)
 		}
@@ -466,7 +464,7 @@ func TestProfileViewRank(t *testing.T) {
 		{ratings: 70, want: "🏅 <b>Гуру шаурмы</b>\n"},
 	}
 	for _, tt := range tests {
-		if v := profileView(domain.LangRU, domain.AuthorProfile{RatingsCount: tt.ratings}, false); !strings.Contains(v.text, tt.want) {
+		if v := profileView(domain.LangRU, domain.AuthorProfile{RatingsCount: tt.ratings}); !strings.Contains(v.text, tt.want) {
 			t.Errorf("%d оценок: нет строки %q в профиле: %s", tt.ratings, tt.want, v.text)
 		}
 	}
@@ -560,40 +558,9 @@ func TestSearchViewsKeepsOnlyButtons(t *testing.T) {
 	}
 }
 
-func TestProfileWidgetsButtonOnlyForAdmin(t *testing.T) {
-	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
-		for _, admin := range []bool{false, true} {
-			kbd := profileMenu(lang, false, admin)
-			found := false
-			for _, row := range kbd.Keyboard {
-				for _, btn := range row {
-					if btn.Text == tr(lang).btnWidgets {
-						found = true
-					}
-				}
-			}
-			if found != admin {
-				t.Fatalf("%s admin=%v: кнопка виджетов = %v", lang, admin, found)
-			}
-			backRow := 1
-			if admin {
-				backRow = 2
-				if len(kbd.Keyboard) != 3 || len(kbd.Keyboard[1]) != 1 || kbd.Keyboard[1][0].Text != tr(lang).btnWidgets {
-					t.Fatalf("%s: кнопка виджетов должна стоять над «Назад»: %+v", lang, kbd.Keyboard)
-				}
-			} else if len(kbd.Keyboard) != 2 {
-				t.Fatalf("%s: без админских прав в профиле должно быть два ряда: %+v", lang, kbd.Keyboard)
-			}
-			if kbd.Keyboard[backRow][0].Text != tr(lang).btnBackMain {
-				t.Fatalf("%s: «Назад» должен быть последним рядом профиля: %+v", lang, kbd.Keyboard)
-			}
-		}
-	}
-}
-
 func TestProfileAndPublicBadgesViews(t *testing.T) {
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
-		empty := profileView(lang, domain.AuthorProfile{}, false)
+		empty := profileView(lang, domain.AuthorProfile{})
 		if !strings.Contains(empty.text, tr(lang).profileBadgesEmpty) {
 			t.Fatalf("%s: ожидалась подсказка о первом бейдже в пустом профиле: %s", lang, empty.text)
 		}
@@ -603,7 +570,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 			len(kbd.Keyboard[1]) != 1 || kbd.Keyboard[1][0].Text != tr(lang).btnBackMain {
 			t.Fatalf("%s: неожиданная нижняя клавиатура профиля: %+v", lang, kbd.Keyboard)
 		}
-		onKbd := profileView(lang, domain.AuthorProfile{PublicName: true}, false).markup.(*models.ReplyKeyboardMarkup)
+		onKbd := profileView(lang, domain.AuthorProfile{PublicName: true}).markup.(*models.ReplyKeyboardMarkup)
 		if onKbd.Keyboard[0][0].Text != tr(lang).btnPublicNameOn {
 			t.Fatalf("%s: при включённом имени ожидалась подпись %q, получено %q", lang, tr(lang).btnPublicNameOn, onKbd.Keyboard[0][0].Text)
 		}
@@ -616,7 +583,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 			public bool
 			want   string
 		}{{false, wantNames[1]}, {true, wantNames[0]}} {
-			text := profileView(lang, domain.AuthorProfile{PublicName: tc.public}, false).text
+			text := profileView(lang, domain.AuthorProfile{PublicName: tc.public}).text
 			if !strings.Contains(text, "👁 <b>"+tc.want+"</b>") {
 				t.Fatalf("%s: ожидалась короткая подпись %q в профиле: %s", lang, tc.want, text)
 			}
@@ -634,7 +601,7 @@ func TestProfileAndPublicBadgesViews(t *testing.T) {
 		DishRatingsCount:  5,
 		CitiesRatedCount:  2,
 		PlacesAdded:       3,
-	}, false)
+	})
 	wantProfile := "🎁 <b>Бейджи:</b>\n🧭 Первооткрыватель\n📸 Фотоохотник\n✍️ Автор отзывов\n🍽 Знаток меню\n🗺 Путешественник\n📍 Картограф\n\nОценок: <b>7</b>\n"
 	if !strings.Contains(full.text, wantProfile) || strings.Contains(full.text, "Первым") {
 		t.Fatalf("неожиданная строка бейджей профиля: %s", full.text)

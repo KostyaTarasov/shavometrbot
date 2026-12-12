@@ -146,8 +146,8 @@ func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
 func mainMenuFor(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
 	rows := [][]models.KeyboardButton{
-		{{Text: t.btnNearby, RequestLocation: true}, {Text: t.btnRandomPlace}},
-		{{Text: t.btnAddMenu}, {Text: t.btnProfile}},
+		{{Text: t.btnNearby, RequestLocation: true}},
+		{{Text: t.btnAdd}, {Text: t.btnProfile}},
 	}
 	return &models.ReplyKeyboardMarkup{
 		Keyboard:              rows,
@@ -157,7 +157,7 @@ func mainMenuFor(lang domain.Lang) *models.ReplyKeyboardMarkup {
 	}
 }
 
-func profileMenu(lang domain.Lang, publicName, admin bool) *models.ReplyKeyboardMarkup {
+func profileMenu(lang domain.Lang, publicName bool) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
 	pubBtn := t.btnPublicNameOff
 	if publicName {
@@ -165,9 +165,6 @@ func profileMenu(lang domain.Lang, publicName, admin bool) *models.ReplyKeyboard
 	}
 	keyboard := [][]models.KeyboardButton{
 		{{Text: pubBtn}, {Text: t.btnLang}, {Text: t.btnMyCity}},
-	}
-	if admin {
-		keyboard = append(keyboard, []models.KeyboardButton{{Text: t.btnWidgets}})
 	}
 	keyboard = append(keyboard, []models.KeyboardButton{{Text: t.btnBackMain}})
 	return &models.ReplyKeyboardMarkup{
@@ -555,12 +552,12 @@ func savedSectionsView(lang domain.Lang, items []domain.UserRating, places []dom
 	return view{text: ratings.text + "\n\n" + marks.text, markup: inline(rows...)}
 }
 
-func addPanelView(lang domain.Lang, panelURL, caption string) view {
-	t := tr(lang)
-	return view{
-		text:   t.addPanelText,
-		markup: inline([]models.InlineKeyboardButton{{Text: caption, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
-	}
+func panelButton(caption, panelURL string) models.InlineKeyboardButton {
+	return models.InlineKeyboardButton{Text: caption, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}
+}
+
+func chatPanelView(text string, buttons ...models.InlineKeyboardButton) view {
+	return view{text: text, markup: inline(buttons)}
 }
 
 func savedPanelView(lang domain.Lang, panelURL string) view {
@@ -571,7 +568,7 @@ func savedPanelView(lang domain.Lang, panelURL string) view {
 	}
 }
 
-func profileView(lang domain.Lang, prof domain.AuthorProfile, admin bool) view {
+func profileView(lang domain.Lang, prof domain.AuthorProfile) view {
 	t := tr(lang)
 	pubState := t.pubNameOff
 	if prof.PublicName {
@@ -585,7 +582,7 @@ func profileView(lang domain.Lang, prof domain.AuthorProfile, admin bool) view {
 	text := fmt.Sprintf(t.profileText, t.rankNames[level], nextRank, formatBadges(lang, prof.Badges(), "\n"), prof.RatingsCount, pubState)
 	return view{
 		text:   text,
-		markup: profileMenu(lang, prof.PublicName, admin),
+		markup: profileMenu(lang, prof.PublicName),
 	}
 }
 

@@ -1544,14 +1544,13 @@ func TestHandlerProfileAndUserRatings(t *testing.T) {
 	}
 }
 
-func TestHandlerWidgetsButtonOnlyForAdminInProfile(t *testing.T) {
+func TestHandlerNoWidgetsButtonInProfile(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
 		adminIDs []int64
-		want     bool
 	}{
-		{"админ", []int64{10}, true},
-		{"обычный пользователь", nil, false},
+		{"админ", []int64{10}},
+		{"обычный пользователь", nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			fb := newFakeBotServer(t)
@@ -1568,8 +1567,8 @@ func TestHandlerWidgetsButtonOnlyForAdminInProfile(t *testing.T) {
 			if len(calls) != 1 {
 				t.Fatalf("ожидался один ответ на /me: %+v", calls)
 			}
-			if got := strings.Contains(fmt.Sprint(calls[0].body["reply_markup"]), tr(domain.LangRU).btnWidgets); got != tt.want {
-				t.Fatalf("кнопка виджетов в профиле = %v, ожидалось %v", got, tt.want)
+			if strings.Contains(fmt.Sprint(calls[0].body["reply_markup"]), "Живые карточки") {
+				t.Fatalf("кнопка виджетов осталась в профиле: %+v", calls)
 			}
 
 			fbMain := newFakeBotServer(t)
@@ -1581,7 +1580,7 @@ func TestHandlerWidgetsButtonOnlyForAdminInProfile(t *testing.T) {
 				},
 			})
 			mainCalls := fbMain.listCalls()
-			if len(mainCalls) != 1 || strings.Contains(fmt.Sprint(mainCalls[0].body["reply_markup"]), tr(domain.LangRU).btnWidgets) {
+			if len(mainCalls) != 1 || strings.Contains(fmt.Sprint(mainCalls[0].body["reply_markup"]), "Живые карточки") {
 				t.Fatalf("кнопка виджетов не должна оставаться в главном меню: %+v", mainCalls)
 			}
 		})
@@ -3483,7 +3482,7 @@ func TestColdProfileUsesTextWhenPhotoRequestIsSlow(t *testing.T) {
 	fb.sendPhotoWait = true
 	users := &stubUsers{lang: domain.LangRU, dialog: domain.Dialog{Step: domain.StepPlaceName}}
 	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).
-		WithMapURL("https://map.example.test/").WithProfilePhoto([]byte("jpeg"))
+		WithProfilePhoto([]byte("jpeg"))
 	h.cacheProfilePhotoID("cached_photo")
 
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
@@ -3595,26 +3594,6 @@ func TestHandlerProfilePhoto(t *testing.T) {
 	}
 }
 
-func TestUserMainMenuCompact(t *testing.T) {
-	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
-		for _, useWidget := range []bool{true, false} {
-			users := &stubUsers{lang: lang, useWidget: useWidget}
-			h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
-			menu := h.userMainMenu(t.Context(), 10, lang)
-			if len(menu.Keyboard) != 1 || len(menu.Keyboard[0]) != 3 {
-				t.Fatalf("%s, widget=%t: ожидался один ряд из трёх кнопок: %+v", lang, useWidget, menu.Keyboard)
-			}
-			msg := tr(lang)
-			row := menu.Keyboard[0]
-			if row[0].Text != msg.btnAddMenu || row[1].Text != msg.btnRandomPlace || row[2].Text != msg.btnProfile ||
-				row[0].WebApp != nil || row[2].WebApp != nil || (row[1].WebApp != nil) == useWidget ||
-				row[0].RequestLocation || row[1].RequestLocation || row[2].RequestLocation {
-				t.Fatalf("%s, widget=%t: неожиданные кнопки: %+v", lang, useWidget, row)
-			}
-		}
-	}
-}
-
 func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU, useWidget: true, admin: true}
@@ -3639,7 +3618,7 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		!strings.Contains(fmt.Sprint(widgetCalls[0].body["menu_button"]), `"type":"default"`) ||
 		widgetCalls[1].method != "sendMessage" ||
 		strings.Contains(widgetMarkup, "mode=nearby") || strings.Contains(widgetMarkup, tr(domain.LangRU).btnNearby) ||
-		strings.Contains(widgetMarkup, `"request_location":true`) || !strings.Contains(widgetMarkup, tr(domain.LangRU).btnRandomPlace) {
+		strings.Contains(widgetMarkup, `"request_location":true`) || !strings.Contains(widgetMarkup, `"remove_keyboard":true`) {
 		t.Fatalf("сохраняется основная кнопка Telegram, дублирующего поиска снизу нет: %+v", widgetCalls)
 	}
 
@@ -3651,10 +3630,8 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		strings.Contains(oldMarkup, ruMsg.btnNearby) ||
 		strings.Contains(oldMarkup, "mode=nearby") ||
 		strings.Contains(oldMarkup, `"request_location":true`) ||
-		!strings.Contains(oldMarkup, ruMsg.btnAddMenu) ||
-		!strings.Contains(oldMarkup, ruMsg.btnProfile) ||
-		!strings.Contains(oldMarkup, "view=discover") {
-		t.Fatalf("клиент без виджетов сохраняет Мэтч, добавление и профиль без дублирования поиска: %+v", oldCalls)
+		strings.Contains(oldMarkup, ruMsg.btnRandomPlace) || !strings.Contains(oldMarkup, `"remove_keyboard":true`) {
+		t.Fatalf("клиент без виджетов также не получает старую нижнюю клавиатуру: %+v", oldCalls)
 	}
 
 	repeatCalls := sendBack()
@@ -3693,13 +3670,13 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		}
 		if c.method == "sendMessage" {
 			markup := fmt.Sprint(c.body["reply_markup"])
-			if !strings.Contains(markup, enMsg.btnNearby) && strings.Contains(markup, "lang=en") {
+			if !strings.Contains(markup, enMsg.btnNearby) && strings.Contains(markup, `"remove_keyboard":true`) {
 				hasEnReplyWithoutNearby = true
 			}
 		}
 	}
 	if hasMenuCall || !hasEnReplyWithoutNearby {
-		t.Fatalf("смена языка должна обновить Мэтч на lang=en, не возвращая дубликат поиска: %+v", langCalls)
+		t.Fatalf("смена языка не должна возвращать прежнюю нижнюю клавиатуру: %+v", langCalls)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -4168,38 +4145,6 @@ func TestHandlerRandomPlacePanelForTextClient(t *testing.T) {
 	}
 }
 
-func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
-	for _, useWidget := range []bool{false, true} {
-		cat := &stubCatalog{preferred: 1}
-		h := New(&stubUsers{lang: domain.LangRU, useWidget: useWidget}, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).
-			WithMapURL("https://map.example.test/")
-		menu := h.userMainMenu(t.Context(), 10, domain.LangRU)
-		if len(menu.Keyboard) != 1 || len(menu.Keyboard[0]) != 3 {
-			t.Fatalf("ожидался один ряд с Мэтчем посередине: %+v", menu.Keyboard)
-		}
-		match := menu.Keyboard[0][1]
-		if match.Text != "💌 Мэтч" {
-			t.Fatalf("кнопка должна называться «Мэтч» у клиента useWidget=%v: %+v", useWidget, match)
-		}
-		if useWidget {
-			if match.WebApp != nil {
-				t.Fatalf("для клиентов с виджетами Мэтч должен остаться виджетом: %+v", match)
-			}
-		} else if match.WebApp == nil || !strings.Contains(match.WebApp.URL, "view=discover") ||
-			!strings.Contains(match.WebApp.URL, "lang=ru") || !strings.Contains(match.WebApp.URL, "city=1") ||
-			!strings.Contains(match.WebApp.URL, "cityName=") {
-			t.Fatalf("Мэтч должен открывать панель у клиента useWidget=%v: %+v", useWidget, match)
-		}
-		for _, row := range menu.Keyboard {
-			for _, btn := range row {
-				if isSavedButton(btn.Text) {
-					t.Fatalf("Сохранённые не должны дублировать фильтр в панели у клиента useWidget=%v: %+v", useWidget, btn)
-				}
-			}
-		}
-	}
-}
-
 func TestHandlerAddButtonOpensPanelWithChatFallback(t *testing.T) {
 	const mapURL = "https://map.example.test/map/"
 	for _, tc := range []struct {
@@ -4212,6 +4157,9 @@ func TestHandlerAddButtonOpensPanelWithChatFallback(t *testing.T) {
 		{"old menu", mapURL, tr(domain.LangEN).btnAdd, models.ChatTypePrivate, domain.LangEN, true},
 		{"georgian menu", mapURL, tr(domain.LangKA).btnAddMenu, models.ChatTypePrivate, domain.LangKA, true},
 		{"start", mapURL, "/start", models.ChatTypePrivate, domain.LangRU, true},
+		{"profile", mapURL, "/me", models.ChatTypePrivate, domain.LangRU, true},
+		{"old profile", mapURL, tr(domain.LangRU).btnProfile, models.ChatTypePrivate, domain.LangRU, true},
+		{"old profile settings", mapURL, tr(domain.LangRU).btnMyCity, models.ChatTypePrivate, domain.LangRU, true},
 		{"command", mapURL, "/add", models.ChatTypePrivate, domain.LangRU, false},
 		{"unconfigured", "", tr(domain.LangRU).btnAddMenu, models.ChatTypePrivate, domain.LangRU, false},
 		{"insecure URL", "http://map.example.test/map/", tr(domain.LangRU).btnAddMenu, models.ChatTypePrivate, domain.LangRU, false},
@@ -4247,21 +4195,34 @@ func TestHandlerAddButtonOpensPanelWithChatFallback(t *testing.T) {
 			if err := json.Unmarshal([]byte(markup), &keyboard); err != nil {
 				t.Fatalf("некорректная клавиатура: %v", err)
 			}
-			if len(keyboard.InlineKeyboard) != 1 || len(keyboard.InlineKeyboard[0]) != 1 {
-				t.Fatalf("ожидалась одна inline-кнопка: %s", markup)
+			if len(keyboard.InlineKeyboard) != 1 {
+				t.Fatalf("ожидался один ряд: %s", markup)
 			}
-			btn := keyboard.InlineKeyboard[0][0]
-			want := mapURL + "?lang=" + string(tc.lang) + "&view=add"
-			caption := tr(tc.lang).btnOpenAdd
-			if tc.text == "/start" {
-				caption = tr(tc.lang).btnAddMenu
-				if len(calls) < 2 || calls[len(calls)-2].body["text"] != tr(tc.lang).welcomeText {
-					t.Fatalf("потеряно приветствие с основным меню: %+v", calls)
+			wantSections := []string{"add"}
+			switch tc.name {
+			case "start":
+				wantSections = []string{"add", "profile"}
+				previous := calls[len(calls)-2]
+				if previous.body["text"] != tr(tc.lang).welcomeText ||
+					!strings.Contains(fmt.Sprint(previous.body["reply_markup"]), `"remove_keyboard":true`) {
+					t.Fatalf("приветствие должно скрывать старую клавиатуру: %+v", calls)
 				}
+			case "profile", "old profile", "old profile settings":
+				wantSections = []string{"profile"}
 			}
-			if btn.WebApp == nil || btn.WebApp.URL != want || btn.Text != caption ||
-				!strings.Contains(fmt.Sprint(last.body["text"]), "/add") || users.dialog.Step != domain.StepNone {
-				t.Fatalf("не открыта форма из авторизованной inline-кнопки: %+v, %s", users.dialog, markup)
+			row := keyboard.InlineKeyboard[0]
+			if len(row) != len(wantSections) || users.dialog.Step != domain.StepNone {
+				t.Fatalf("неожиданные кнопки/диалог: %+v, %s", users.dialog, markup)
+			}
+			for i, section := range wantSections {
+				want := mapURL + "?lang=" + string(tc.lang) + "&view=" + section
+				caption := tr(tc.lang).btnAdd
+				if section == "profile" {
+					caption = tr(tc.lang).btnProfile
+				}
+				if btn := row[i]; btn.WebApp == nil || btn.WebApp.URL != want || btn.Text != caption {
+					t.Fatalf("ожидалась авторизованная кнопка %s: %s", section, markup)
+				}
 			}
 		})
 	}

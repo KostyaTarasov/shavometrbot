@@ -159,7 +159,7 @@ type texts struct {
 	btnAdd                 string
 	btnAddMenu             string
 	addPanelText           string
-	btnOpenAdd             string
+	panelActionsText       string
 	btnLang                string
 	btnMyCity              string
 	pickMyCityText         string
@@ -196,7 +196,6 @@ type texts struct {
 	backToMainText         string
 	btnMap                 string
 	btnPlacesMap           string
-	btnWidgets             string
 	btnOpenPanel           string
 	btnGoogleReviews       string
 	btnYandexReviews       string
@@ -423,7 +422,7 @@ var locales = map[domain.Lang]texts{
 		btnAdd:                 "🌯 Добавить",
 		btnAddMenu:             "Добавить",
 		addPanelText:           "Добавь заведение в панели. Если она не открывается, используй /add",
-		btnOpenAdd:             "Открыть форму",
+		panelActionsText:       "Открой нужный раздел Шавометра",
 		btnLang:                "🌐 Язык",
 		btnMyCity:              "🏙 Город",
 		pickMyCityText:         "🏙 <b>Мой город</b>\n\nБот ищет и добавляет заведения в этом городе. Выбери его из списка.",
@@ -460,7 +459,6 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "Главное меню",
 		btnMap:                 "🗺 На карте",
 		btnPlacesMap:           "🗺 Карта мест",
-		btnWidgets:             "🧩 Живые карточки",
 		btnOpenPanel:           "🗺 Открыть в панели",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Яндекс Карты",
@@ -704,7 +702,7 @@ var locales = map[domain.Lang]texts{
 		btnAdd:                 "🌯 Add",
 		btnAddMenu:             "Add",
 		addPanelText:           "Add a place in the panel. If it won’t open, use /add",
-		btnOpenAdd:             "Open form",
+		panelActionsText:       "Open a section in Shavometr",
 		btnLang:                "🌐 Language",
 		btnMyCity:              "🏙 City",
 		pickMyCityText:         "🏙 <b>My city</b>\n\nThe bot searches and adds places in this city. Choose it from the list.",
@@ -741,7 +739,6 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "Main menu",
 		btnMap:                 "🗺 On map",
 		btnPlacesMap:           "🗺 Map of places",
-		btnWidgets:             "🧩 Live cards",
 		btnOpenPanel:           "🗺 Open panel",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Yandex Maps",
@@ -985,7 +982,7 @@ var locales = map[domain.Lang]texts{
 		btnAdd:                 "🌯 დამატება",
 		btnAddMenu:             "დამატება",
 		addPanelText:           "დაამატე ობიექტი პანელში. თუ პანელი არ იხსნება, გამოიყენე /add",
-		btnOpenAdd:             "ფორმის გახსნა",
+		panelActionsText:       "გახსენი შავომეტრის სექცია",
 		btnLang:                "🌐 ენა",
 		btnMyCity:              "🏙 ქალაქი",
 		pickMyCityText:         "🏙 <b>ჩემი ქალაქი</b>\n\nბოტი ამ ქალაქში ეძებს და ამატებს ობიექტებს. აირჩიე სიიდან.",
@@ -1022,7 +1019,6 @@ var locales = map[domain.Lang]texts{
 		backToMainText:         "მთავარი მენიუ",
 		btnMap:                 "🗺 რუკაზე",
 		btnPlacesMap:           "🗺 ობიექტები რუკაზე",
-		btnWidgets:             "🧩 ცოცხალი ბარათები",
 		btnOpenPanel:           "🗺 პანელში გახსნა",
 		btnGoogleReviews:       "⭐ Google Maps",
 		btnYandexReviews:       "⭐ Yandex Maps",
@@ -1270,10 +1266,6 @@ func isBackMainButton(text string) bool {
 
 func isNearbyButton(text string) bool {
 	return isLocaleButton(text, func(t texts) string { return t.btnNearby })
-}
-
-func isWidgetsButton(text string) bool {
-	return isLocaleButton(text, func(t texts) string { return t.btnWidgets })
 }
 
 func isCancelButton(text string) bool {
