@@ -1546,7 +1546,8 @@ body.workspace-keyboard .workspace-dock { visibility: hidden; }
 #workspace-point-map .maplibregl-ctrl-attrib { color: var(--text); background: color-mix(in srgb, var(--surface) 88%, transparent) !important; padding: 0 .35rem !important; border-radius: .3rem !important; font-size: .68rem; }
 #workspace-point-map .maplibregl-ctrl-attrib a { color: inherit; }
 .workspace-point-pin { position: absolute; z-index: 1; top: 50%; left: 50%; width: 28px; height: 36px; transform: translate(-50%, -100%); pointer-events: none; fill: var(--accent); stroke: white; stroke-width: 2; filter: drop-shadow(0 2px 4px #0006); }
-.workspace-point-pin:not(.is-selected) { opacity: .68; }
+.workspace-point-pin:not(.is-selected) { fill: var(--surface); stroke: var(--muted); stroke-dasharray: 2 2; }
+.workspace-point-pin:not(.is-selected) circle { fill: var(--muted); }
 .workspace-point-pin circle { fill: white; stroke: none; }
 .workspace-city-pages { display: flex; justify-content: center; gap: .5rem; align-items: center; }
 .workspace-city-pages button, .workspace-city-panel > button { min-width: 44px; min-height: 44px; }
@@ -1565,7 +1566,10 @@ body.workspace-keyboard .workspace-dock { visibility: hidden; }
 #workspace-profile-content[data-rank="3"] .workspace-rank-mark { background: #f5a936; }
 .workspace-rank-progress-row { display: grid; gap: .15rem; }
 .workspace-rank-progress-row:has(.workspace-rank-progress[hidden]) { display: none; }
-.workspace-rank-progress { width: 100%; height: .45rem; accent-color: var(--star-gold); }
+.workspace-rank-progress { appearance: none; -webkit-appearance: none; width: 100%; height: .45rem; overflow: hidden; border: 0; border-radius: 999px; background: var(--star-track); }
+.workspace-rank-progress::-webkit-progress-bar { background: var(--star-track); }
+.workspace-rank-progress::-webkit-progress-value { background: var(--star-gold); border-radius: 999px; }
+.workspace-rank-progress::-moz-progress-bar { background: var(--star-gold); border-radius: 999px; }
 .workspace-achievements { display: grid; gap: .35rem; border-top: 1px solid var(--border); padding-top: .6rem; }
 .workspace-achievements h3 { font-size: .94rem; }
 .workspace-badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .35rem; list-style: none; padding: 0; margin: 0; }
