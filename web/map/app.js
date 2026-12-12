@@ -3555,7 +3555,6 @@
       selectView: showWorkspace,
       openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
       reloadLanguage: language => location.assign(workspaceURL('profile', { lang: language })),
-      botLink: 'https://t.me/shavometrbot',
     })
     $('workspace-dock').hidden = false
     document.body.classList.add('has-workspace-dock')

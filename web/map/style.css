@@ -1396,7 +1396,6 @@ body.workspace-keyboard .workspace-dock { visibility: hidden; }
 .workspace-card :is(input:not([type="checkbox"]), select) { min-width: 0; width: 100%; min-height: 44px; padding: .5rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--background); color: var(--text); font: 400 16px system-ui, sans-serif; }
 .workspace-card .workspace-check { display: flex; align-items: center; gap: .45rem; min-height: 42px; }
 .workspace-check input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
-.workspace-card summary { cursor: pointer; font-weight: 650; min-height: 42px; padding-block: .55rem; }
 .workspace-cities { display: grid; gap: .4rem; }
 .workspace-city-search, .workspace-coordinates { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem; }
 .workspace-coordinates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1407,10 +1406,12 @@ body.workspace-keyboard .workspace-dock { visibility: hidden; }
 .workspace-metrics div { display: flex; flex-direction: column-reverse; gap: .2rem; }
 .workspace-metrics dt { color: var(--muted); font-size: .77rem; overflow-wrap: anywhere; }
 .workspace-metrics dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
-.workspace-link-list { display: grid; gap: .25rem; list-style: none; padding: 0; margin: 0; }
-.workspace-link-list button { display: flex; align-items: center; justify-content: space-between; gap: .55rem; width: 100%; min-height: 44px; white-space: normal; text-align: left; }
-.workspace-link-list button span { min-width: 0; overflow-wrap: anywhere; }
-.workspace-chat-link { color: var(--text); text-underline-offset: .16em; }
+.workspace-rank-heading { display: flex; align-items: center; gap: .75rem; }
+.workspace-rank-mark { flex: none; width: 3rem; height: 3rem; padding: .65rem; border-radius: .85rem; background: var(--accent); fill: var(--accent-text); }
+.workspace-rank-progress { width: 100%; height: .45rem; accent-color: var(--star-gold); }
+.workspace-badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .45rem; list-style: none; padding: 0; margin: 0; }
+.workspace-badge { display: flex; align-items: center; gap: .45rem; padding: .4rem; min-width: 0; border-radius: .65rem; background: var(--background); font-size: .82rem; font-weight: 650; overflow-wrap: anywhere; }
+.workspace-badge-icon { flex: none; display: grid; place-items: center; width: 1.85rem; height: 1.85rem; border-radius: .5rem; background: var(--surface); font-size: 1rem; }
 @media (prefers-reduced-motion: reduce) {
   .workspace-glass-indicator, .workspace-glass-bubble, .workspace-dock svg { transition: none; }
 }

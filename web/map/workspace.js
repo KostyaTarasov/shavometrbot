@@ -8,7 +8,7 @@
       lat: 'Широта', lon: 'Долгота', confirmPoint: 'Это публичная точка заведения', publish: 'Опубликовать',
       invalidPoint: 'Укажи обе координаты и подтверди, что это точка заведения.', addedPlace: 'Заведение добавлено', openPlace: 'Открыть заведение',
       retry: 'Повторить', settings: 'Настройки', publicName: 'Показывать моё имя в отзывах', language: 'Язык интерфейса',
-      myRatings: 'Мои оценки', saved: 'Мои сохранённые', toBot: 'Открыть чат с ботом', ratings: 'Оценок', added: 'Мест добавлено',
+      achievements: 'Достижения', noBadges: 'Первая отметка появится, когда первым оценишь заведение или добавишь фото к отзыву', level: 'Уровень', ratings: 'Оценок', added: 'Мест добавлено',
       pioneer: 'Первым оценено', city: 'Город', chooseCity: 'Выбери город', searchCity: 'Название города', search: 'Найти',
       previous: 'Предыдущая страница', next: 'Следующая страница', noCities: 'Города не найдены', empty: 'Пока ничего нет',
       savedSettings: 'Сохранено', nextRank: 'Следующий уровень с {n} оценок',
@@ -21,7 +21,7 @@
       lat: 'Latitude', lon: 'Longitude', confirmPoint: 'This is the public location of the place', publish: 'Publish',
       invalidPoint: 'Enter both coordinates and confirm the public location.', addedPlace: 'Place added', openPlace: 'Open place',
       retry: 'Try again', settings: 'Settings', publicName: 'Show my name in reviews', language: 'Interface language',
-      myRatings: 'My ratings', saved: 'Saved places', toBot: 'Open the bot chat', ratings: 'Ratings', added: 'Places added',
+      achievements: 'Achievements', noBadges: 'Earn your first badge by rating a place first or adding a photo to a review', level: 'Level', ratings: 'Ratings', added: 'Places added',
       pioneer: 'First ratings', city: 'City', chooseCity: 'Choose a city', searchCity: 'City name', search: 'Find',
       previous: 'Previous page', next: 'Next page', noCities: 'No cities found', empty: 'Nothing here yet',
       savedSettings: 'Saved', nextRank: 'Next rank at {n} ratings',
@@ -34,7 +34,7 @@
       lat: 'განედი', lon: 'გრძედი', confirmPoint: 'ეს ადგილის საჯარო მდებარეობაა', publish: 'გამოქვეყნება',
       invalidPoint: 'მიუთითე ორივე კოორდინატი და დაადასტურე საჯარო მდებარეობა.', addedPlace: 'ადგილი დაემატა', openPlace: 'ადგილის გახსნა',
       retry: 'სცადე ხელახლა', settings: 'პარამეტრები', publicName: 'აჩვენე ჩემი სახელი მიმოხილვებში', language: 'ინტერფეისის ენა',
-      myRatings: 'ჩემი შეფასებები', saved: 'შენახული ადგილები', toBot: 'ბოტის ჩატის გახსნა', ratings: 'შეფასებები', added: 'დამატებული ადგილები',
+      achievements: 'მიღწევები', noBadges: 'პირველი სამკერდე ნიშნისთვის პირველმა შეაფასე ადგილი ან მიმოხილვას ფოტო დაურთე', level: 'დონე', ratings: 'შეფასებები', added: 'დამატებული ადგილები',
       pioneer: 'პირველი შეფასება', city: 'ქალაქი', chooseCity: 'აირჩიე ქალაქი', searchCity: 'ქალაქის სახელი', search: 'ძიება',
       previous: 'წინა გვერდი', next: 'შემდეგი გვერდი', noCities: 'ქალაქები არ მოიძებნა', empty: 'ჯერ ცარიელია',
       savedSettings: 'შენახულია', nextRank: 'შემდეგი დონე: {n} შეფასება',
@@ -43,13 +43,12 @@
     },
   }
 
-  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, botLink }) => {
+  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView }) => {
     const copy = labels[lang]
     const nav = $('workspace-dock')
     const buttons = [...nav.querySelectorAll('button[data-view]')]
     document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy[node.dataset.copy] })
     nav.setAttribute('aria-label', copy.nav)
-    $('workspace-chat-link').href = botLink
     const element = (tag, value, className) => {
       const node = document.createElement(tag)
       if (value !== undefined) node.textContent = value
@@ -211,22 +210,6 @@
     })
     $('workspace-open-added').addEventListener('click', () => openPlace(addedID))
 
-    function renderList(node, items, action, detail) {
-      node.replaceChildren()
-      if (!items?.length) {
-        node.append(element('li', copy.empty, 'muted-note'))
-        return
-      }
-      for (const item of items) {
-        const control = button('', () => action(item))
-        control.append(element('span', item.name))
-        const description = detail(item)
-        if (description) control.append(element('span', description, 'muted-note'))
-        const li = element('li')
-        li.append(control)
-        node.append(li)
-      }
-    }
     const profileStatus = $('workspace-profile-status')
     const profileRetry = $('workspace-profile-retry')
     const publicName = $('workspace-public-name')
@@ -237,22 +220,40 @@
       profileRetry.hidden = true
       feedback(profileStatus, text.loading)
       profileRequest = api('./api/profile').then(p => {
-        $('workspace-profile-rank').textContent = copy.ranks[p.rank] || copy.ranks[0]
-        $('workspace-profile-next').textContent = p.next_rank ? copy.nextRank.replace('{n}', p.next_rank) : ''
-        $('workspace-rating-count').textContent = p.ratings_count ?? 0
+        const rank = copy.ranks[p.rank] ? p.rank : 0
+        const count = p.ratings_count ?? 0
+        $('workspace-profile-level').textContent = copy.level + ' ' + (rank + 1)
+        $('workspace-profile-rank').textContent = copy.ranks[rank]
+        const next = $('workspace-profile-next')
+        const progress = $('workspace-profile-progress')
+        next.textContent = p.next_rank ? copy.nextRank.replace('{n}', p.next_rank) : ''
+        next.hidden = progress.hidden = !p.next_rank
+        if (p.next_rank) {
+          progress.max = p.next_rank
+          progress.value = count
+        }
+        $('workspace-rating-count').textContent = count
         $('workspace-added-count').textContent = p.places_added ?? 0
         $('workspace-pioneer-count').textContent = p.pioneered_count ?? 0
-        const badges = Array.isArray(p.badges) ? p.badges.map(id => copy.badges[id]).filter(Boolean) : []
-        $('workspace-profile-badges').textContent = badges.join(' · ')
+        const badges = $('workspace-profile-badges')
+        const icons = ['🧭', '📷', '✍️', '🍴', '🌍', '📍']
+        badges.replaceChildren()
+        for (const id of new Set(Array.isArray(p.badges) ? p.badges : [])) {
+          if (!copy.badges[id]) continue
+          const item = element('li', undefined, 'workspace-badge')
+          const icon = element('span', icons[id], 'workspace-badge-icon')
+          icon.setAttribute('aria-hidden', 'true')
+          item.append(icon, element('span', copy.badges[id]))
+          badges.append(item)
+        }
+        $('workspace-no-badges').hidden = badges.childElementCount > 0
+        badges.hidden = badges.childElementCount === 0
         publicName.checked = p.public_name === true
         oldLanguage = labels[p.language] ? p.language : lang
         language.value = oldLanguage
         if (p.preferred) setPreferred(p.preferred)
         profileCity.sync(p.preferred || preferred)
         profileCity.load()
-        renderList($('workspace-profile-ratings'), p.ratings, item => openPlace(item.place_id || item.id, item.kind === 'dish' ? item.id : 0),
-          item => [item.context, Number.isFinite(item.score) ? '★ ' + (item.score / 10).toLocaleString(lang) : ''].filter(Boolean).join(' · '))
-        renderList($('workspace-profile-saved'), p.saved, item => openPlace(item.id), item => item.address)
         $('workspace-profile-content').hidden = false
         feedback(profileStatus, '')
         profileLoaded = true

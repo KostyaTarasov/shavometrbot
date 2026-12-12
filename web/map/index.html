@@ -192,14 +192,22 @@
       <button id="workspace-profile-retry" type="button" class="chip-action" data-copy="retry" hidden></button>
       <div id="workspace-profile-content" hidden>
         <div class="workspace-card">
-          <h2 id="workspace-profile-rank"></h2>
-          <p id="workspace-profile-next" class="muted-note"></p>
+          <div class="workspace-rank-heading">
+            <svg class="workspace-rank-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.2.9-4.5 4.4 1.1 6.2-5.5-2.9-5.5 2.9 1.1-6.2-4.5-4.4 6.2-.9z"/></svg>
+            <div><p id="workspace-profile-level" class="muted-note"></p><h2 id="workspace-profile-rank"></h2></div>
+          </div>
+          <progress id="workspace-profile-progress" class="workspace-rank-progress" aria-labelledby="workspace-profile-next" hidden></progress>
+          <p id="workspace-profile-next" class="muted-note" hidden></p>
           <dl class="workspace-metrics">
             <div><dt data-copy="ratings"></dt><dd id="workspace-rating-count"></dd></div>
             <div><dt data-copy="added"></dt><dd id="workspace-added-count"></dd></div>
             <div><dt data-copy="pioneer"></dt><dd id="workspace-pioneer-count"></dd></div>
           </dl>
-          <p id="workspace-profile-badges" class="muted-note"></p>
+        </div>
+        <div class="workspace-card">
+          <h2 data-copy="achievements"></h2>
+          <ul id="workspace-profile-badges" class="workspace-badges" hidden></ul>
+          <p id="workspace-no-badges" class="muted-note" data-copy="noBadges" hidden></p>
         </div>
         <div class="workspace-card">
           <h2 data-copy="settings"></h2>
@@ -207,11 +215,6 @@
           <label><span data-copy="language"></span><select id="workspace-language"><option value="ru">Русский</option><option value="en">English</option><option value="ka">ქართული</option></select></label>
           <div class="workspace-cities" id="workspace-profile-cities"></div>
           <p id="workspace-profile-save-status" class="form-feedback" role="status"></p>
-        </div>
-        <div class="workspace-card">
-          <details><summary data-copy="myRatings"></summary><ul id="workspace-profile-ratings" class="workspace-link-list"></ul></details>
-          <details><summary data-copy="saved"></summary><ul id="workspace-profile-saved" class="workspace-link-list"></ul></details>
-          <a id="workspace-chat-link" class="workspace-chat-link" href="https://t.me/shavometrbot" data-copy="toBot"></a>
         </div>
       </div>
     </section>
