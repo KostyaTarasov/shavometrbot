@@ -288,13 +288,13 @@
     })
 
     let current = 0
-    let pointer = null
+    let gesture = null
+    let holdTimer
     let ignoreClickUntil = 0
-    let preview = -1
-    const mark = (index, visual = index) => {
-      nav.style.setProperty('--dock-index', String(index))
+    const mark = (visual = current) => {
+      nav.style.setProperty('--dock-index', String(current))
       buttons.forEach((node, i) => {
-        if (i === index) node.setAttribute('aria-current', 'page')
+        if (i === current) node.setAttribute('aria-current', 'page')
         else node.removeAttribute('aria-current')
         node.dataset.active = String(i === visual)
       })
@@ -304,63 +304,107 @@
       haptic('selection')
       selectView(buttons[i].dataset.view)
     }
+    function stopGesture() {
+      clearTimeout(holdTimer)
+      if (!gesture) return
+      const pointer = gesture.id
+      gesture = null
+      ignoreClickUntil = performance.now() + 300
+      nav.dataset.dragging = 'false'
+      mark()
+      if (nav.hasPointerCapture?.(pointer)) nav.releasePointerCapture(pointer)
+    }
+    function moveBubble(active) {
+      const { rect, centers } = active
+      const first = centers[0]
+      const last = centers[centers.length - 1]
+      const x = Math.max(first, Math.min(last, active.x - rect.left))
+      const index = centers.reduce((best, center, i) => Math.abs(center - x) < Math.abs(centers[best] - x) ? i : best, 0)
+      const y = Math.max(-5, Math.min(5, (active.y - rect.top - rect.height / 2) * .14))
+      const stretch = 1 + Math.min(Math.abs(x - centers[index]) / (centers[1] - first), .5) * .24
+      nav.style.setProperty('--dock-x', x + 'px')
+      nav.style.setProperty('--dock-y', y + 'px')
+      nav.style.setProperty('--dock-stretch', String(stretch))
+      if (active.dragging && active.index !== index) {
+        mark(index)
+        haptic('selection')
+      }
+      active.index = index
+    }
+    function startDragging(active) {
+      if (gesture !== active || active.dragging) return
+      clearTimeout(holdTimer)
+      moveBubble(active)
+      active.dragging = true
+      nav.dataset.dragging = 'true'
+      mark(active.index)
+      haptic('selection')
+    }
     buttons.forEach((node, i) => node.addEventListener('click', event => {
       if (event.detail && performance.now() < ignoreClickUntil) return
       choose(i)
     }))
     nav.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && gesture) {
+        event.preventDefault()
+        event.stopPropagation()
+        stopGesture()
+        return
+      }
       const index = buttons.indexOf(document.activeElement)
       if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
       event.stopPropagation()
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? 3 : (index + (event.key === 'ArrowRight' ? 1 : 3)) % 4
+      const count = buttons.length
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : (index + (event.key === 'ArrowRight' ? 1 : count - 1)) % count
       buttons[next].focus()
       choose(next)
     })
     nav.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0) return
+      if (!event.isPrimary || event.button !== 0 || gesture) return
       ignoreClickUntil = 0
-      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      const rect = nav.getBoundingClientRect()
+      const centers = buttons.map(button => {
+        const bounds = button.getBoundingClientRect()
+        return bounds.left + bounds.width / 2 - rect.left
+      })
+      const active = { id: event.pointerId, rect, centers, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, index: 0, dragging: false }
+      gesture = active
+      moveBubble(active)
+      try { nav.setPointerCapture?.(event.pointerId) } catch {}
+      holdTimer = setTimeout(() => startDragging(active), 180)
     })
     nav.addEventListener('pointermove', event => {
-      if (pointer?.id !== event.pointerId) return
-      const dx = Math.abs(event.clientX - pointer.x)
-      const dy = Math.abs(event.clientY - pointer.y)
-      if (preview === -1) {
-        if (dy > 12 && dy > dx) { pointer = null; return }
-        if (dx < 9 || dx <= dy) return
-        nav.setPointerCapture(event.pointerId)
-        nav.dataset.dragging = 'true'
-      }
-      const bounds = nav.getBoundingClientRect()
-      const x = Math.max(0, Math.min(bounds.width - 1, event.clientX - bounds.left))
-      const next = Math.min(3, Math.floor(4 * x / bounds.width))
-      if (next !== preview) {
-        if (preview !== -1) haptic('selection')
-        preview = next
-        mark(current, preview)
-      }
-      nav.style.setProperty('--dock-x', x + 'px')
+      const active = gesture
+      if (active?.id !== event.pointerId) return
+      active.x = event.clientX
+      active.y = event.clientY
+      if (Math.hypot(active.x - active.startX, active.y - active.startY) >= 7) startDragging(active)
+      if (active.dragging) moveBubble(active)
     })
-    function endPointer(event, save) {
-      if (pointer?.id !== event.pointerId) return
-      pointer = null
-      if (preview < 0) return
-      const target = preview
-      preview = -1
-      ignoreClickUntil = performance.now() + 300
-      nav.dataset.dragging = 'false'
-      mark(current)
-      if (save) choose(target)
-    }
-    nav.addEventListener('pointerup', event => endPointer(event, true))
-    nav.addEventListener('pointercancel', event => endPointer(event, false))
-    nav.addEventListener('lostpointercapture', event => endPointer(event, false))
+    nav.addEventListener('pointerup', event => {
+      const active = gesture
+      if (active?.id !== event.pointerId) return
+      active.x = event.clientX
+      active.y = event.clientY
+      moveBubble(active)
+      const { left, right, top, bottom } = active.rect
+      const inside = active.x >= left - 24 && active.x <= right + 24 && active.y >= top - 32 && active.y <= bottom + 24
+      stopGesture()
+      if (inside) choose(active.index)
+    })
+    const cancelPointer = event => { if (gesture?.id === event.pointerId) stopGesture() }
+    nav.addEventListener('pointercancel', cancelPointer)
+    nav.addEventListener('lostpointercapture', cancelPointer)
     nav.addEventListener('contextmenu', event => event.preventDefault())
+    window.addEventListener('blur', stopGesture)
+    window.addEventListener('resize', stopGesture)
+    document.addEventListener('visibilitychange', stopGesture)
     return {
       show(view) {
+        stopGesture()
         current = Math.max(0, buttons.findIndex(node => node.dataset.view === view))
-        mark(current)
+        mark()
         if (view === 'profile' && !profileLoaded) loadProfile()
         if (view === 'add' && !addOpened) { addOpened = true; addCity.load() }
       },

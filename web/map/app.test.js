@@ -31,6 +31,24 @@ test('map requests Telegram expansion before loading its main script', () => {
   }
 })
 
+test('map disables Telegram sheet swipes early when supported', () => {
+  for (const [platform, supported, expected] of [
+    ['ios', true, ['expand', '7.7', 'disable']],
+    ['android', false, ['expand', '7.7']],
+    ['unknown', true, []],
+  ]) {
+    const calls = []
+    const app = {
+      platform,
+      expand() { calls.push('expand') },
+      isVersionAtLeast(version) { calls.push(version); return supported },
+      disableVerticalSwipes() { calls.push('disable') },
+    }
+    vm.runInNewContext(expandScript, { window: { Telegram: { WebApp: app } } })
+    assert.deepEqual(calls, expected)
+  }
+})
+
 function element(id = '') {
   const attributes = new Map()
   const node = {

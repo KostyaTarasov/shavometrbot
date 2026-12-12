@@ -671,14 +671,6 @@
     } catch {}
   }
 
-  function lockVerticalSwipes() {
-    try { telegram()?.disableVerticalSwipes?.() } catch {}
-  }
-
-  function unlockVerticalSwipes() {
-    try { telegram()?.enableVerticalSwipes?.() } catch {}
-  }
-
   function setStatus(value, scope = 'nearby') {
     workspaceStatus.set(scope, value)
     if (!workspaceView || workspaceView === scope) updateStatus()
@@ -1318,7 +1310,6 @@
       dragging = false
       delete svg.dataset.dragging
       thumb.setAttribute('r', '16')
-      unlockVerticalSwipes()
       window.removeEventListener('blur', onWindowBlur)
       if (event?.pointerId !== undefined) {
         try { svg.releasePointerCapture?.(event.pointerId) } catch {}
@@ -1331,7 +1322,6 @@
     svg.addEventListener('pointerdown', event => {
       if (busy) return
       event.preventDefault()
-      lockVerticalSwipes()
       dragging = true
       interacted = true
       svg.dataset.dragging = 'true'
