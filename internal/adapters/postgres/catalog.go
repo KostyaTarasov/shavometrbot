@@ -1165,15 +1165,15 @@ func (s *Store) PlacePioneer(ctx context.Context, placeID int64) (string, []doma
 }
 
 func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]domain.UserRating, error) {
-	rows, err := s.pool.Query(ctx, `SELECT is_place, id, name, aliases, ctx_name, city_name, score
+	rows, err := s.pool.Query(ctx, `SELECT is_place, id, place_id, name, aliases, ctx_name, city_name, score
 		FROM (
-			SELECT TRUE AS is_place, p.id AS id, p.name AS name, coalesce(p.osm_aliases, '{}') AS aliases, c.name AS ctx_name, c.name AS city_name, pr.score AS score, pr.updated_at AS updated_at
+			SELECT TRUE AS is_place, p.id AS id, p.id AS place_id, p.name AS name, coalesce(p.osm_aliases, '{}') AS aliases, c.name AS ctx_name, c.name AS city_name, pr.score AS score, pr.updated_at AS updated_at
 			FROM place_ratings pr
 			JOIN places p ON p.id = pr.place_id
 			JOIN cities c ON c.id = p.city_id
 			WHERE pr.user_id = $1 AND p.hidden_at IS NULL
 			UNION ALL
-			SELECT FALSE AS is_place, d.id AS id, d.name AS name, coalesce(p.osm_aliases, '{}') AS aliases, p.name AS ctx_name, c.name AS city_name, dr.score AS score, dr.updated_at AS updated_at
+			SELECT FALSE AS is_place, d.id AS id, p.id AS place_id, d.name AS name, coalesce(p.osm_aliases, '{}') AS aliases, p.name AS ctx_name, c.name AS city_name, dr.score AS score, dr.updated_at AS updated_at
 			FROM dish_ratings dr
 			JOIN dishes d ON d.id = dr.dish_id
 			JOIN places p ON p.id = d.place_id
@@ -1189,7 +1189,7 @@ func (s *Store) UserRatings(ctx context.Context, userID int64, limit int) ([]dom
 	var out []domain.UserRating
 	for rows.Next() {
 		var r domain.UserRating
-		if err := rows.Scan(&r.Place, &r.ID, &r.Name, &r.Aliases, &r.Context, &r.City, &r.Score); err != nil {
+		if err := rows.Scan(&r.Place, &r.ID, &r.PlaceID, &r.Name, &r.Aliases, &r.Context, &r.City, &r.Score); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

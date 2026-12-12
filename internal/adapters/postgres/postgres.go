@@ -269,6 +269,17 @@ func (s *Store) TogglePublicName(ctx context.Context, userID int64) (bool, error
 	return enabled, notFound(err)
 }
 
+func (s *Store) SetPublicName(ctx context.Context, userID int64, enabled bool) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE users SET public_name = $2 WHERE telegram_id = $1`, userID, enabled)
+	if err != nil {
+		return fmt.Errorf("сохранение публичности имени: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) ClaimBadgeNotifications(ctx context.Context, userID int64, mask int16) (int16, error) {
 	var claimed int16
 	err := s.pool.QueryRow(ctx, `WITH previous AS (

@@ -27,6 +27,13 @@ import (
 )
 
 type catalogSource interface {
+	City(context.Context, int64) (domain.City, error)
+	CitiesPage(context.Context, int, int) ([]domain.CityStat, int, int, error)
+	FindCities(context.Context, string) ([]domain.CityStat, error)
+	PreferredCity(context.Context, int64) (domain.City, error)
+	AddPlace(context.Context, int64, int64, string, string, *domain.Point) (int64, error)
+	UserRatings(context.Context, int64) ([]domain.UserRating, error)
+	SavedPlaces(context.Context, int64) ([]domain.Place, error)
 	CityMap(context.Context, int64) (domain.City, []domain.Place, error)
 	Nearby(context.Context, domain.Point) ([]domain.Place, bool, error)
 	SetPreferredCity(ctx context.Context, userID, cityID int64) error
@@ -69,6 +76,10 @@ type photoService interface {
 }
 
 type userSource interface {
+	Profile(context.Context, int64) (domain.AuthorProfile, error)
+	ResolveLang(context.Context, int64, string) domain.Lang
+	SetLang(context.Context, int64, string) (domain.Lang, error)
+	SetPublicName(context.Context, int64, bool) error
 	User(ctx context.Context, userID int64) (domain.User, bool, error)
 	NearbyPoint(userID int64, ref string) (domain.Point, bool)
 	Register(ctx context.Context, u domain.User, payload string) (domain.Lang, bool, error)
@@ -257,6 +268,7 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", http.FileServerFS(assets))
 	mux.Handle("GET /app.js", http.FileServerFS(assets))
+	mux.Handle("GET /workspace.js", http.FileServerFS(assets))
 	mux.Handle("GET /telegram-expand.js", http.FileServerFS(assets))
 	mux.Handle("GET /style.css", http.FileServerFS(assets))
 	mux.Handle("GET /dish-added.webp", http.FileServerFS(assets))
@@ -278,6 +290,11 @@ func New(assets fs.FS, catalog catalogSource, users userSource, botUsername, tok
 	})
 	mux.Handle("GET /privacy.css", http.FileServerFS(assets))
 	mux.HandleFunc("GET /api/places", handlePlaces(catalog, users, botUsername, key))
+	mux.HandleFunc("GET /api/cities", handleWorkspaceCities(catalog, users, key))
+	mux.HandleFunc("POST /api/city", handleWorkspaceCity(catalog, users, key))
+	mux.HandleFunc("POST /api/places", handleWorkspaceAddPlace(catalog, users, key))
+	mux.HandleFunc("GET /api/profile", handleWorkspaceProfile(catalog, users, key))
+	mux.HandleFunc("POST /api/profile", handleWorkspaceProfileUpdate(users, key))
 	mux.HandleFunc("POST /api/nearby", handleNearbyPlaces(catalog, users, botUsername, key))
 	mux.HandleFunc("POST /api/client", handleClientInfo(users, key))
 	mux.HandleFunc("GET /api/place", handlePlaceDetail(catalog, users, botUsername, key))

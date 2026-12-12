@@ -147,6 +147,7 @@ type RatingReminder struct {
 type UserRating struct {
 	Place     bool
 	ID        int64
+	PlaceID   int64
 	Name      string
 	Aliases   []string
 	Context   string

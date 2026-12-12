@@ -72,6 +72,7 @@ type Repository interface {
 	AuthorProfile(ctx context.Context, userID int64) (domain.AuthorProfile, error)
 	ClaimBadgeNotifications(ctx context.Context, userID int64, mask int16) (int16, error)
 	TogglePublicName(ctx context.Context, userID int64) (bool, error)
+	SetPublicName(ctx context.Context, userID int64, enabled bool) error
 	RecordEvent(ctx context.Context, userID int64, event, detail string, flag bool, now time.Time) error
 	DeleteHistoryBefore(ctx context.Context, before time.Time) error
 	Stats(ctx context.Context, today, weekStart, previousWeekStart time.Time) (domain.UserStats, error)
@@ -269,6 +270,16 @@ func (s *Service) TogglePublicName(ctx context.Context, userID int64) (bool, err
 		return false, fmt.Errorf("переключение публичного имени: %w", err)
 	}
 	return enabled, nil
+}
+
+func (s *Service) SetPublicName(ctx context.Context, userID int64, enabled bool) error {
+	if userID <= 0 {
+		return fmt.Errorf("%w: пустой Telegram ID", domain.ErrValidation)
+	}
+	if err := s.repo.SetPublicName(ctx, userID, enabled); err != nil {
+		return fmt.Errorf("сохранение публичности имени: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) ClaimBadgeNotifications(ctx context.Context, userID int64, badges []domain.Badge) ([]domain.Badge, error) {

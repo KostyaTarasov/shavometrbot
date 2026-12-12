@@ -24,58 +24,63 @@ import (
 )
 
 type catalogFixture struct {
-	nearbyCalls     int
-	preferredUser   int64
-	preferredCity   int64
-	setCityErr      error
-	scores          map[int64]domain.Score
-	dishScores      map[int64]domain.Score
-	scoresErr       error
-	rateErr         error
-	deleteErr       error
-	placeErr        error
-	dishErr         error
-	actionErr       error
-	place           domain.Place
-	dishes          []domain.Dish
-	dish            domain.Dish
-	saved           bool
-	ratedUserID     int64
-	ratedPlaceID    int64
-	ratedDishID     int64
-	ratedScore      domain.Score
-	rateCalls       int
-	deletedUserID   int64
-	deletedPlace    int64
-	deletedDish     int64
-	deleteCalls     int
-	hiddenUserID    int64
-	hiddenPlace     int64
-	hiddenDish      int64
-	hideCalls       int
-	hideErr         error
-	addedDishName   string
-	addedPrice      string
-	reviewText      string
-	savedPhoto      string
-	savedClearPhoto bool
-	savedIDs        map[int64]bool
-	savedIDsErr     error
-	randomPlaces    []domain.Place
-	randomErr       error
-	randomExclude   []int64
-	randomLimit     int
-	foreign         bool
-	foreignErr      error
-	updatedPlace    int64
-	updatedBy       int64
-	updatedName     *string
-	updatedAddress  *string
-	updatedCityID   *int64
-	updatedPoint    *domain.Point
-	updateErr       error
-	placeDeleteErr  error
-	likeCounts      map[int64]domain.PlaceLikeCounts
+	workspaceActor    int64
+	addedPlaceCity    int64
+	addedPlaceName    string
+	addedPlaceAddress string
+	addedPoint        *domain.Point
+	nearbyCalls       int
+	preferredUser     int64
+	preferredCity     int64
+	setCityErr        error
+	scores            map[int64]domain.Score
+	dishScores        map[int64]domain.Score
+	scoresErr         error
+	rateErr           error
+	deleteErr         error
+	placeErr          error
+	dishErr           error
+	actionErr         error
+	place             domain.Place
+	dishes            []domain.Dish
+	dish              domain.Dish
+	saved             bool
+	ratedUserID       int64
+	ratedPlaceID      int64
+	ratedDishID       int64
+	ratedScore        domain.Score
+	rateCalls         int
+	deletedUserID     int64
+	deletedPlace      int64
+	deletedDish       int64
+	deleteCalls       int
+	hiddenUserID      int64
+	hiddenPlace       int64
+	hiddenDish        int64
+	hideCalls         int
+	hideErr           error
+	addedDishName     string
+	addedPrice        string
+	reviewText        string
+	savedPhoto        string
+	savedClearPhoto   bool
+	savedIDs          map[int64]bool
+	savedIDsErr       error
+	randomPlaces      []domain.Place
+	randomErr         error
+	randomExclude     []int64
+	randomLimit       int
+	foreign           bool
+	foreignErr        error
+	updatedPlace      int64
+	updatedBy         int64
+	updatedName       *string
+	updatedAddress    *string
+	updatedCityID     *int64
+	updatedPoint      *domain.Point
+	updateErr         error
+	placeDeleteErr    error
+	likeCounts        map[int64]domain.PlaceLikeCounts
 }
 
 func (c *catalogFixture) CityMap(_ context.Context, id int64) (domain.City, []domain.Place, error) {
@@ -375,14 +380,17 @@ func (p *photoFixture) Bytes(_ context.Context, fileID string) ([]byte, string, 
 }
 
 type userFixture struct {
-	point         func(int64, string) (domain.Point, bool)
-	registerErr   error
-	registered    []domain.User
-	payloads      []string
-	events        []string
-	eventDetail   string
-	eventFlag     bool
-	miniAppOpened []struct {
+	workspaceActor      int64
+	workspacePublicName bool
+	workspaceLanguage   domain.Lang
+	point               func(int64, string) (domain.Point, bool)
+	registerErr         error
+	registered          []domain.User
+	payloads            []string
+	events              []string
+	eventDetail         string
+	eventFlag           bool
+	miniAppOpened       []struct {
 		userID  int64
 		version string
 	}

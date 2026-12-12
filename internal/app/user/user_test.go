@@ -151,6 +151,11 @@ func (f *fakeRepo) AuthorProfile(context.Context, int64) (domain.AuthorProfile, 
 	return domain.AuthorProfile{RatingsCount: 4, PioneeredCount: 2, PublicName: f.publicName}, nil
 }
 
+func (f *fakeRepo) SetPublicName(_ context.Context, _ int64, enabled bool) error {
+	f.publicName = enabled
+	return nil
+}
+
 func (f *fakeRepo) TogglePublicName(context.Context, int64) (bool, error) {
 	f.publicName = !f.publicName
 	return f.publicName, nil
