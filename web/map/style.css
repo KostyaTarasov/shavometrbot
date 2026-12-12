@@ -1001,6 +1001,10 @@ button.row-rated { border-left: 3px solid var(--danger); }
   border-bottom: 1px solid var(--border);
 }
 #selected .dish-price-text { color: var(--muted); }
+#selected :is(#toggle-add-dish, .dish-price-bar button)[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 19%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+}
 #add-dish-form {
   margin: .65rem 0 .75rem;
   padding: .65rem;

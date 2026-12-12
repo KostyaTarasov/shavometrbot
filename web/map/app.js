@@ -1848,6 +1848,7 @@
     })
     const title = document.createElement('h3')
     title.className = 'dish-subview-title'
+    title.tabIndex = -1
     title.textContent = dish.name
     const titleRow = document.createElement('div')
     titleRow.className = 'dish-title-row'
@@ -1895,10 +1896,13 @@
       editPriceBtn.type = 'button'
       editPriceBtn.className = 'chip-action'
       editPriceBtn.textContent = dish.price ? text.editPrice : text.setPrice
+      editPriceBtn.setAttribute('aria-controls', 'dish-price-form')
+      editPriceBtn.setAttribute('aria-expanded', 'false')
       priceBar.append(editPriceBtn)
 
       priceForm = document.createElement('form')
       priceForm.className = 'inline-form'
+      priceForm.id = 'dish-price-form'
       priceForm.hidden = true
       const priceInput = document.createElement('input')
       priceInput.type = 'text'
@@ -1924,14 +1928,24 @@
 
       editPriceBtn.addEventListener('click', () => {
         priceForm.hidden = !priceForm.hidden
+        editPriceBtn.setAttribute('aria-expanded', String(!priceForm.hidden))
         if (!priceForm.hidden) {
           priceInput.value = (dish.price || '').match(/^\d+(?:[.,]\d+)?/)?.[0] || ''
           setFeedback(pfFeedback, '')
           priceInput.focus()
         }
       })
-      pfCancel.addEventListener('click', () => {
+      const closePrice = () => {
         priceForm.hidden = true
+        editPriceBtn.setAttribute('aria-expanded', 'false')
+        editPriceBtn.focus({ preventScroll: true })
+      }
+      pfCancel.addEventListener('click', closePrice)
+      priceForm.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.isComposing) return
+        event.preventDefault()
+        event.stopPropagation()
+        closePrice()
       })
       priceForm.addEventListener('submit', async event => {
         event.preventDefault()
@@ -2061,7 +2075,7 @@
     const activeDish = activeDishID ? dishes.find(d => d.id === activeDishID) : null
     if (activeDish) {
       listView.hidden = true
-      $('add-dish-form').hidden = true
+      showAddDishForm(false)
       subview.hidden = false
       syncTelegramBackButton()
       renderDishSubview(activeDish, canRate)
@@ -2376,7 +2390,7 @@
       chosenDetail = null
       activeDishID = initialDishID && singlePlaceID === place.id ? initialDishID : 0
       activeTab = activeDishID > 0 ? 'dishes' : 'overview'
-      $('add-dish-form').hidden = true
+      showAddDishForm(false)
     }
     $('overview').hidden = !singlePlaceID
     setActiveTab(activeTab)
@@ -2407,44 +2421,61 @@
     }
   })
 
-  $('toggle-add-dish').addEventListener('click', () => {
-    const form = $('add-dish-form')
-    form.hidden = !form.hidden
-    if (!form.hidden) {
+  function showAddDishForm(open, restoreFocus = false) {
+    $('add-dish-form').hidden = !open
+    const toggle = $('toggle-add-dish')
+    toggle.setAttribute('aria-expanded', String(open))
+    if (open) {
       setFeedback($('add-dish-feedback'), '')
       $('dish-name-input').focus()
-    }
-  })
+    } else if (restoreFocus) toggle.focus({ preventScroll: true })
+  }
 
-  $('dish-add-cancel').addEventListener('click', () => {
-    $('add-dish-form').hidden = true
+  $('toggle-add-dish').addEventListener('click', () => showAddDishForm($('add-dish-form').hidden))
+  $('dish-add-cancel').addEventListener('click', () => showAddDishForm(false, true))
+  $('add-dish-form').addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    showAddDishForm(false, true)
   })
 
   $('add-dish-form').addEventListener('submit', async event => {
     event.preventDefault()
-    if (!chosen) return
+    const placeID = chosen?.id
+    if (!placeID) return
     const name = $('dish-name-input').value.trim()
     const price = $('dish-price-input').value.trim()
-    if (!name) return
-    const submitBtn = $('dish-add-submit')
     const feedback = $('add-dish-feedback')
+    if (!name) {
+      setFeedback(feedback, text.rateInvalid, 'error')
+      $('dish-name-input').focus()
+      return
+    }
+    const submitBtn = $('dish-add-submit')
+    if (submitBtn.disabled) return
     submitBtn.disabled = true
     setFeedback(feedback, text.saving)
     try {
       const resp = await apiRequest('./api/dishes', {
         method: 'POST',
-        body: { place_id: chosen.id, name, price },
+        body: { place_id: placeID, name, price },
       })
+      if (chosen?.id !== placeID) return
       if (!chosenDetail) chosenDetail = {}
       if (Array.isArray(resp?.dishes)) chosenDetail.dishes = resp.dishes
       activeDishID = Number.isInteger(resp?.dish_id) ? resp.dish_id : 0
       $('dish-name-input').value = ''
       $('dish-price-input').value = ''
-      $('add-dish-form').hidden = true
+      showAddDishForm(false)
       renderDishes()
+      if (workspaceView === 'nearby' && viewMode === 'place' && activeTab === 'dishes') {
+        const focusTarget = $('dish-subview').querySelector('.dish-subview-title') || $('toggle-add-dish')
+        focusTarget.focus()
+      }
       showFeedbackSticker('./dish-added.webp')
     } catch (err) {
-      setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
+      if (chosen?.id === placeID) setFeedback(feedback, errorMessage(err, text.rateUnavailable), 'error')
     } finally {
       submitBtn.disabled = false
     }
