@@ -106,6 +106,7 @@ function loadApp(search = '?view=discover', {
   const elements = new Map()
   const requests = []
   const calls = []
+  const navigation = []
   const getElement = id => {
     if (!elements.has(id)) elements.set(id, element(id))
     return elements.get(id)
@@ -160,6 +161,7 @@ function loadApp(search = '?view=discover', {
       href: 'https://example.test/shavometr/map/' + search,
       search,
       hash: '',
+      assign(url) { navigation.push(url) },
     },
     history: { replaceState() {}, pushState() {} },
     navigator: { language: 'ru', geolocation },
@@ -204,7 +206,7 @@ function loadApp(search = '?view=discover', {
   context.window.window = context.window
   context.globalThis = context
   vm.runInNewContext(fs.readFileSync(appPath, 'utf8'), context, { filename: appPath })
-  return { elements, getElement, requests, calls, document }
+  return { elements, getElement, requests, calls, document, navigation }
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
@@ -272,6 +274,26 @@ test('после смены города Рядом показывает его 
   const nearby = calls.find(call => call.url.endsWith('/api/nearby'))
   assert.deepEqual(JSON.parse(nearby.body), { lat: 41, lon: 44, keep_city: true })
   assert.equal(calls.some(call => call.url.endsWith('/api/city')), false)
+})
+
+test('смена языка сохраняет открытую вкладку и не теряет выбранный город', async () => {
+  let workspace
+  const { navigation } = loadApp('?view=add&lang=ru', {
+    initData: 'signed',
+    workspaceFactory: options => { workspace = options; return { show() {} } },
+  })
+  workspace.reloadLanguage('en')
+  let url = new URL(navigation.at(-1))
+  assert.equal(url.searchParams.get('view'), 'add')
+  assert.equal(url.searchParams.get('lang'), 'en')
+  workspace.onCitySaved({ id: 10, name: 'Батуми' })
+  workspace.selectView('nearby')
+  await settle()
+  workspace.reloadLanguage('ka')
+  url = new URL(navigation.at(-1))
+  assert.equal(url.searchParams.get('view'), null)
+  assert.equal(url.searchParams.get('city'), '10')
+  assert.equal(url.searchParams.get('lang'), 'ka')
 })
 
 test('основная кнопка объясняет цель запроса и запускает геопоиск без промежуточного нажатия', async () => {

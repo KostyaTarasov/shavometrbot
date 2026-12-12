@@ -689,6 +689,24 @@
     return loadPlaces()
   }
 
+  function changeWorkspaceLanguage(language) {
+    const url = new URL(location.href)
+    url.searchParams.set('lang', language)
+    if (workspaceView !== 'nearby') {
+      url.searchParams.set('view', workspaceView)
+    } else {
+      if (url.searchParams.get('view') !== 'saved') url.searchParams.delete('view')
+      if (workspaceCity && !nearbyMode) {
+        for (const key of ['mode', 'nearby', 'place', 'dish', 'cityName']) url.searchParams.delete(key)
+        url.searchParams.set('city', String(workspaceCity.id))
+      } else if (nearbyMode && !singlePlaceID) {
+        for (const key of ['nearby', 'place', 'dish', 'city', 'cityName']) url.searchParams.delete(key)
+        url.searchParams.set('mode', 'nearby')
+      }
+    }
+    location.assign(url.toString())
+  }
+
   function workspaceURL(view, changes) {
     const url = new URL(location.href)
     for (const key of ['mode', 'view', 'place', 'dish', 'nearby', 'city', 'cityName', 'filter', 'sort']) url.searchParams.delete(key)
@@ -3655,7 +3673,7 @@
       $, lang, text, api: apiRequest, haptic, feedback: setFeedback, error: errorMessage,
       selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle,
       openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
-      reloadLanguage: language => location.assign(workspaceURL('profile', { lang: language })),
+      reloadLanguage: changeWorkspaceLanguage,
     })
     $('workspace-dock').hidden = false
     document.body.classList.add('has-workspace-dock')

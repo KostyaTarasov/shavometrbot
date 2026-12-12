@@ -14,6 +14,18 @@
 </head>
 <body>
   <main>
+    <details id="workspace-language-menu" class="workspace-language-menu" hidden>
+      <summary id="workspace-language-trigger" class="workspace-language-trigger">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2 2.4 3 5.7 3 9s-1 6.6-3 9c-2-2.4-3-5.7-3-9s1-6.6 3-9Z"/></svg>
+        <span id="workspace-language-value"></span>
+      </summary>
+      <div class="workspace-language-panel">
+        <button type="button" data-language="ru" lang="ru">Русский</button>
+        <button type="button" data-language="en" lang="en">English</button>
+        <button type="button" data-language="ka" lang="ka">ქართული</button>
+        <p id="workspace-language-status" class="form-feedback" role="status"></p>
+      </div>
+    </details>
     <p id="status" class="status" role="status"></p>
     <div id="nearby-actions" class="status-action" hidden>
       <button id="retry-location" class="chip-action is-active" type="button"></button>
@@ -225,7 +237,6 @@
               <span class="workspace-switch-rail" aria-hidden="true"></span>
             </span>
           </label>
-          <label><span data-copy="language"></span><select id="workspace-language"><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="ka" lang="ka">ქართული</option></select></label>
           <div class="workspace-cities" id="workspace-profile-cities"></div>
           <p id="workspace-profile-save-status" class="form-feedback" role="status"></p>
         </div>

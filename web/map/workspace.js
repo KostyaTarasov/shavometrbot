@@ -9,7 +9,7 @@
       moveMap: 'Передвинь карту или нажми на место. Выбранная точка будет видна всем',
       zoomIn: 'Приблизь карту, чтобы поставить точку', pointError: 'Карта не загрузилась. Можно опубликовать без точки', publish: 'Опубликовать',
       addedPlace: 'Заведение добавлено', openPlace: 'Открыть заведение',
-      retry: 'Повторить', settings: 'Настройки', publicName: 'Показывать моё имя в отзывах', language: 'Язык интерфейса',
+      retry: 'Повторить', settings: 'Настройки', publicName: 'Показывать моё имя в отзывах', language: 'Язык интерфейса', languageError: 'Не удалось изменить язык. Попробуй ещё раз',
       achievements: 'Достижения', noBadges: 'Оцени новое место первым или добавь фото к отзыву', level: 'Уровень', ratings: 'Оценок', added: 'Мест добавлено',
       pioneer: 'Первым оценено', city: 'Город', chooseCity: 'Выбери город',
       previous: 'Предыдущая страница', next: 'Следующая страница', noCities: 'Города не найдены',
@@ -24,7 +24,7 @@
       moveMap: 'Move the map or tap the location. The selected pin will be public',
       zoomIn: 'Zoom in to place the pin', pointError: 'The map didn’t load. You can publish without a pin', publish: 'Publish',
       addedPlace: 'Place added', openPlace: 'Open place',
-      retry: 'Try again', settings: 'Settings', publicName: 'Show my name in reviews', language: 'Interface language',
+      retry: 'Try again', settings: 'Settings', publicName: 'Show my name in reviews', language: 'Interface language', languageError: 'Couldn’t change the language. Try again',
       achievements: 'Achievements', noBadges: 'Be first to rate a place or add a photo to a review', level: 'Level', ratings: 'Ratings', added: 'Places added',
       pioneer: 'First ratings', city: 'City', chooseCity: 'Choose a city',
       previous: 'Previous page', next: 'Next page', noCities: 'No cities found',
@@ -39,7 +39,7 @@
       moveMap: 'გადაადგილე რუკა ან შეეხე ადგილს. არჩეული წერტილი საჯარო იქნება',
       zoomIn: 'გაადიდე რუკა წერტილის დასასმელად', pointError: 'რუკა ვერ ჩაიტვირთა. შეგიძლია წერტილის გარეშეც გამოაქვეყნო', publish: 'გამოქვეყნება',
       addedPlace: 'ადგილი დაემატა', openPlace: 'ადგილის გახსნა',
-      retry: 'სცადე ხელახლა', settings: 'პარამეტრები', publicName: 'აჩვენე ჩემი სახელი მიმოხილვებში', language: 'ინტერფეისის ენა',
+      retry: 'სცადე ხელახლა', settings: 'პარამეტრები', publicName: 'აჩვენე ჩემი სახელი მიმოხილვებში', language: 'ინტერფეისის ენა', languageError: 'ენა ვერ შეიცვალა. სცადე ხელახლა',
       achievements: 'მიღწევები', noBadges: 'პირველმა შეაფასე ადგილი ან მიმოხილვას დაურთე ფოტო', level: 'დონე', ratings: 'შეფასებები', added: 'დამატებული ადგილები',
       pioneer: 'პირველი შეფასება', city: 'ქალაქი', chooseCity: 'აირჩიე ქალაქი',
       previous: 'წინა გვერდი', next: 'შემდეგი გვერდი', noCities: 'ქალაქები არ მოიძებნა',
@@ -397,8 +397,6 @@
     const profileStatus = $('workspace-profile-status')
     const profileRetry = $('workspace-profile-retry')
     const publicName = $('workspace-public-name')
-    const language = $('workspace-language')
-    let oldLanguage = lang
     function loadProfile() {
       if (profileRequest) return profileRequest
       profileRetry.hidden = true
@@ -447,8 +445,6 @@
         $('workspace-no-badges').hidden = badges.childElementCount > 0
         badges.hidden = badges.childElementCount === 0
         publicName.checked = p.public_name === true
-        oldLanguage = labels[p.language] ? p.language : lang
-        language.value = oldLanguage
         if (p.preferred) setPreferred(p.preferred)
         profileCity.sync(p.preferred || preferred)
         profileCity.load()
@@ -462,7 +458,7 @@
       return profileRequest
     }
     profileRetry.addEventListener('click', loadProfile)
-    async function saveProfile(control, body, revert, saved) {
+    async function saveProfile(control, body, revert) {
       const status = $('workspace-profile-save-status')
       control.disabled = true
       feedback(status, text.loading)
@@ -470,7 +466,6 @@
         await api('./api/profile', { method: 'POST', body })
         feedback(status, copy.savedSettings, 'ok')
         haptic('selection')
-        saved?.()
       } catch (cause) {
         revert()
         feedback(status, error(cause, text.unavailable), 'error')
@@ -480,9 +475,46 @@
       const value = publicName.checked
       saveProfile(publicName, { public_name: value }, () => { publicName.checked = !value })
     })
-    language.addEventListener('change', () => {
-      const value = language.value
-      saveProfile(language, { language: value }, () => { language.value = oldLanguage }, () => reloadLanguage(value))
+    const languageMenu = $('workspace-language-menu')
+    const languageTrigger = $('workspace-language-trigger')
+    const languageStatus = $('workspace-language-status')
+    const languageOptions = [...languageMenu.querySelectorAll('button[data-language]')]
+    $('workspace-language-value').textContent = lang.toUpperCase()
+    for (const option of languageOptions) {
+      if (option.dataset.language === lang) {
+        languageTrigger.setAttribute('aria-label', copy.language + ': ' + option.textContent)
+        option.setAttribute('aria-current', 'true')
+      }
+      option.addEventListener('click', async () => {
+        const value = option.dataset.language
+        if (value === lang) {
+          languageMenu.open = false
+          languageTrigger.focus()
+          return
+        }
+        languageOptions.forEach(choice => { choice.disabled = true })
+        feedback(languageStatus, text.loading)
+        try {
+          await api('./api/profile', { method: 'POST', body: { language: value } })
+          haptic('selection')
+          reloadLanguage(value)
+        } catch (cause) {
+          feedback(languageStatus, error(cause, copy.languageError), 'error')
+        } finally {
+          languageOptions.forEach(choice => { choice.disabled = false })
+        }
+      })
+    }
+    languageMenu.hidden = false
+    document.addEventListener('click', event => {
+      if (languageMenu.open && !languageMenu.contains(event.target)) languageMenu.open = false
+    })
+    languageMenu.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !languageMenu.open) return
+      event.preventDefault()
+      event.stopPropagation()
+      languageMenu.open = false
+      languageTrigger.focus()
     })
 
     let current = 0
