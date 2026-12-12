@@ -2841,8 +2841,8 @@
       button?.removeAttribute('aria-busy')
     }
   }
-  function addMapAttribution(gl, activeMap, position = 'top-left') {
-    activeMap.addControl(new gl.AttributionControl({ compact: true }), position)
+  function addMapAttribution(gl, activeMap) {
+    activeMap.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
     const mapEl = activeMap.getContainer()
     let attribExpanded = false
     const syncAttribution = () => {

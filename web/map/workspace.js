@@ -372,7 +372,7 @@
           }
         }), 'bottom-right')
         map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
-        addMapAttribution(gl, map, 'bottom-left')
+        addMapAttribution(gl, map)
         const canvas = map.getCanvas()
         canvas.setAttribute('aria-label', copy.point)
         let ready = false
