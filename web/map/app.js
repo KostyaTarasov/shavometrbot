@@ -14,7 +14,7 @@
   const sortParam = query.get('sort') || ''
   const placeParam = Number(query.get('place'))
   const dishParam = Number(query.get('dish'))
-  const singlePlaceID = Number.isSafeInteger(placeParam) && placeParam > 0 ? placeParam : 0
+  let singlePlaceID = Number.isSafeInteger(placeParam) && placeParam > 0 ? placeParam : 0
   const initialDishID = Number.isSafeInteger(dishParam) && dishParam > 0 ? dishParam : 0
   const language = (query.get('lang') || telegram()?.initDataUnsafe?.user?.language_code || navigator.language).split('-')[0]
   const lang = ['ru', 'en', 'ka'].includes(language) ? language : 'en'
@@ -364,7 +364,10 @@
   let userCoords = null
   let locationPromise = null
   let locateBusy = false
-  let mapBoundPlaces = []
+  let cancelMap
+  let catalogRequest = 0
+  let workspaceCity = null
+  let cityRefreshPending = false
   let nearbyBoundsFitted = false
   let catalogCity = ''
   let singlePlaceCityID = 0
@@ -455,6 +458,7 @@
     app.openTelegramLink(nearbyCityLink.href)
   })
   retryLocationBtn.addEventListener('click', () => {
+    if (workspaceCity && !isNearbyView) return switchToCurrentLocation()
     locationPromise = null
     return loadPlaces()
   })
@@ -602,7 +606,9 @@
     }
     if (next === 'nearby') {
       document.title = singlePlaceID ? text.placeTitle : text.title
-      if (!mapStarted) {
+      if (cityRefreshPending) {
+        showSelectedCity()
+      } else if (!mapStarted) {
         mapStarted = true
         if (previous && !singlePlaceID && !nearby && viewParam !== 'saved') {
           nearbyMode = true
@@ -623,6 +629,62 @@
     if (typeof window.scrollTo === 'function') window.scrollTo(0, workspaceScroll.get(next) || 0)
     syncDiscoverAnimation()
     syncTelegramBackButton()
+  }
+
+  function resetCatalog(geolocation) {
+    ++catalogRequest
+    cancelMap?.()
+    cancelMap = null
+    position?.remove()
+    position = null
+    map?.remove()
+    map = undefined
+    stage.classList.remove('ready')
+    stage.hidden = true
+    $('places').hidden = true
+    $('selected').hidden = true
+    detailSeq++
+    chosen = chosenDetail = null
+    pinnedPlaces = []
+    unpinnedPlaces = []
+    placeRefs.clear()
+    searchIndex.clear()
+    clearSearch()
+    nearbyMode = isNearbyView = geolocation
+    sortModes = geolocation ? ['distance', 'matches', 'reviews'] : ['matches', 'reviews']
+    sortIndex = 0
+    syncMapCity('')
+  }
+
+  function showSelectedCity() {
+    cityRefreshPending = false
+    mapStarted = true
+    singlePlaceID = 0
+    document.title = text.title
+    resetCatalog(false)
+    userCoords = null
+    locationPromise = null
+    return loadPlaces()
+  }
+
+  function onCitySaved(selected) {
+    if (!selected?.id || !selected.name) return
+    workspaceCity = selected
+    cityRefreshPending = true
+    if (workspaceView === 'nearby') showSelectedCity()
+  }
+
+  async function switchToCurrentLocation() {
+    const before = catalogRequest
+    const coords = await requestUserLocation()
+    if (catalogRequest !== before || cityRefreshPending || workspaceView !== 'nearby') return
+    if (!coords) {
+      setStatus(text.locationDenied)
+      return
+    }
+    resetCatalog(true)
+    locationPromise = Promise.resolve(coords)
+    return loadPlaces()
   }
 
   function workspaceURL(view, changes) {
@@ -2658,7 +2720,13 @@
     button?.setAttribute('aria-busy', 'true')
     haptic('selection')
     try {
+      if (!isNearbyView && !singlePlaceID) {
+        await switchToCurrentLocation()
+        return
+      }
+      const currentMap = map
       const fresh = await requestUserLocation()
+      if (currentMap !== map || cityRefreshPending || workspaceView !== 'nearby') return
       const value = fresh || userCoords
       if (!value || !map) {
         setStatus(text.locationDenied)
@@ -2681,10 +2749,17 @@
   async function loadMap(places) {
     let stopped = false
     let timer
-    const failMap = () => {
-      if (stopped) return
+    let mapEl
+    let onAttributionClick
+    const stop = () => {
       stopped = true
       clearTimeout(timer)
+      if (onAttributionClick) mapEl.removeEventListener('click', onAttributionClick)
+    }
+    cancelMap = stop
+    const failMap = () => {
+      if (stopped) return
+      stop()
       map?.remove()
       map = undefined
       stage.hidden = true
@@ -2719,7 +2794,7 @@
         zoomBtn.addEventListener('click', () => haptic('selection'))
       }
       map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
-      const mapEl = map.getContainer()
+      mapEl = map.getContainer()
       let attribExpanded = false
       const syncAttribution = () => {
         const attrib = mapEl.querySelector('.maplibregl-ctrl-attrib')
@@ -2731,11 +2806,12 @@
       map.on('styledata', syncAttribution)
       map.on('sourcedata', syncAttribution)
       map.on('resize', syncAttribution)
-      mapEl.addEventListener('click', event => {
+      onAttributionClick = event => {
         if (!event.target.closest('.maplibregl-ctrl-attrib-button')) return
         attribExpanded = !attribExpanded
         syncAttribution()
-      })
+      }
+      mapEl.addEventListener('click', onAttributionClick)
       map.on('webglcontextlost', failMap)
 
       for (const place of places) {
@@ -2877,12 +2953,7 @@
   }
 
   function requestUserLocationOnce() {
-    if (!locationPromise) {
-      locationPromise = requestUserLocation().then(coords => {
-        if (coords) userCoords = coords
-        return coords
-      })
-    }
+    if (!locationPromise) locationPromise = requestUserLocation()
     return locationPromise
   }
 
@@ -2908,13 +2979,14 @@
       done(userCoords)
       return
     }
-    requestUserLocationOnce().then(done)
+    if (isNearbyView) requestUserLocationOnce().then(done)
   }
 
-  async function bootSinglePlace() {
+  async function bootSinglePlace(request) {
     setStatus(text.loading)
     try {
       const data = await apiRequest('./api/place', { search: { id: String(singlePlaceID) } })
+      if (request !== catalogRequest) return
       const place = data?.place
       if (!place || !place.id) {
         setStatus(text.rateMissing)
@@ -2952,7 +3024,7 @@
         setStatus('')
       }
     } catch (err) {
-      setStatus(errorMessage(err, text.unavailable))
+      if (request === catalogRequest) setStatus(errorMessage(err, text.unavailable))
     }
   }
 
@@ -2979,7 +3051,7 @@
     for (const place of pinned.concat(unpinned)) {
       searchIndex.set(place.id, buildSearchEntry(place))
     }
-    if (userCoords) applyUserLocation(userCoords)
+    if (isNearbyView && userCoords) applyUserLocation(userCoords)
     visibleList(pinned, unpinned)
     sortList()
     renderFilterChips()
@@ -2998,7 +3070,8 @@
     $('places').hidden = false
     if (!pinned.length) {
       stage.hidden = true
-      setStatus('')
+      if (workspaceCity && !isNearbyView) showNearbyActions('')
+      else setStatus('')
       return
     }
     setStatus(text.mapLoading)
@@ -3431,15 +3504,29 @@
 
   function showNearbyActions(message) {
     setStatus(message)
-    retryLocationBtn.textContent = text.retryLocation
+    retryLocationBtn.textContent = workspaceCity && !isNearbyView ? text.myLocation : text.retryLocation
     retryLocationBtn.hidden = !canInteract
     nearbyActions.hidden = false
   }
 
   async function loadPlaces() {
+    const request = ++catalogRequest
     nearbyActions.hidden = true
     if (singlePlaceID) {
-      await bootSinglePlace()
+      await bootSinglePlace(request)
+      return
+    }
+    if (workspaceCity && !nearbyMode) {
+      const selected = workspaceCity
+      setStatus(text.loading)
+      try {
+        const data = await apiRequest('./api/places', { search: { city: String(selected.id) } })
+        if (request !== catalogRequest) return
+        if (!Array.isArray(data.places) || !data.places.length) showNearbyActions(selected.name + ': ' + text.empty)
+        else renderPlacesData({ ...data, city: data.city || selected.name })
+      } catch (err) {
+        if (request === catalogRequest) showNearbyActions(errorMessage(err, text.unavailable))
+      }
       return
     }
     if (nearbyMode) {
@@ -3449,7 +3536,9 @@
       }
       setStatus(text.locationIntro + ' ' + text.locating)
       await new Promise(resolve => nextFrame(() => nextFrame(resolve)))
+      if (request !== catalogRequest) return
       const coords = await requestUserLocationOnce()
+      if (request !== catalogRequest) return
       if (!coords) {
         showNearbyActions(text.locationDenied)
         return
@@ -3461,10 +3550,11 @@
           method: 'POST',
           body: { lat: coords.latitude, lon: coords.longitude },
         })
+        if (request !== catalogRequest) return
         if (!Array.isArray(data.places) || !data.places.length) showNearbyActions(text.empty)
         else renderPlacesData(data)
       } catch (err) {
-        showNearbyActions(errorMessage(err, text.unavailable))
+        if (request === catalogRequest) showNearbyActions(errorMessage(err, text.unavailable))
       }
       return
     }
@@ -3474,7 +3564,8 @@
     }
     if (isNearbyView && canInteract) {
       requestUserLocationOnce().then(coords => {
-        if (!coords) return
+        if (!coords || request !== catalogRequest) return
+        userCoords = coords
         applyUserLocation(coords)
         if (map && stage.classList.contains('ready')) {
           fitNearbyBounds()
@@ -3487,9 +3578,9 @@
       const data = await apiRequest('./api/places', {
         search: nearby ? { nearby } : { city },
       })
-      renderPlacesData(data)
+      if (request === catalogRequest) renderPlacesData(data)
     } catch (err) {
-      setStatus(errorMessage(err, text.unavailable))
+      if (request === catalogRequest) setStatus(errorMessage(err, text.unavailable))
     }
   }
 
@@ -3560,7 +3651,7 @@
   if (canInteract && $('workspace-dock') && typeof window.createShavWorkspace === 'function') {
     workspaceDock = window.createShavWorkspace({
       $, lang, text, api: apiRequest, haptic, feedback: setFeedback, error: errorMessage,
-      selectView: showWorkspace, loadMapLibrary, mapStyle,
+      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle,
       openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
       reloadLanguage: language => location.assign(workspaceURL('profile', { lang: language })),
     })

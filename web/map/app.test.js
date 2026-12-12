@@ -101,7 +101,7 @@ function element(id = '') {
 function loadApp(search = '?view=discover', {
   placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [],
   saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(),
-  initData = '', geolocation, nearbyPlaces = [], workspaceFactory, backTrace,
+  initData = '', geolocation, nearbyPlaces = [], cityPlaces = {}, workspaceFactory, backTrace,
 } = {}) {
   const elements = new Map()
   const requests = []
@@ -185,6 +185,8 @@ function loadApp(search = '?view=discover', {
         payload = placeDetail
       } else if (url.endsWith('/api/nearby')) {
         payload = { places: nearbyPlaces }
+      } else if (url.includes('/api/places?city=')) {
+        payload = { places: cityPlaces[new URL(url).searchParams.get('city')] || [] }
       } else if (url.endsWith('/api/dishes')) {
         return { ok: dishStatus === 200, status: dishStatus, json: async () => ({ dish_id: 7, dishes: [] }) }
       } else if (url.includes('/api/discover/likes/top')) {
@@ -248,6 +250,29 @@ test('переход из Мэтча в Рядом запрашивает гео
   assert.equal(calls.filter(call => call.url.includes('/api/discover?')).length, 1)
 })
 
+
+test('после смены города Рядом показывает его без GPS, а кнопка геопоиска возвращает местную выдачу', async () => {
+  let workspace
+  let geoCalls = 0
+  const { getElement, calls } = loadApp('?view=profile', {
+    initData: 'signed',
+    geolocation: { getCurrentPosition(resolve) { geoCalls++; resolve({ coords: { latitude: 41, longitude: 44 } }) } },
+    workspaceFactory: options => { workspace = options; return { show() {} } },
+    nearbyPlaces: [{ id: 2, name: 'Рядом со мной' }],
+  })
+  workspace.onCitySaved({ id: 10, name: 'Батуми' })
+  assert.equal(calls.some(call => call.url.includes('/api/places?')), false)
+  workspace.selectView('nearby')
+  await settle()
+  assert.equal(calls.filter(call => call.url.includes('/api/places?city=10')).length, 1)
+  assert.match(getElement('status').textContent, /Батуми/)
+  assert.equal(geoCalls, 0)
+  await getElement('retry-location').click()
+  assert.equal(geoCalls, 1)
+  const nearby = calls.find(call => call.url.endsWith('/api/nearby'))
+  assert.deepEqual(JSON.parse(nearby.body), { lat: 41, lon: 44 })
+  assert.equal(calls.some(call => call.url.endsWith('/api/city')), false)
+})
 
 test('основная кнопка объясняет цель запроса и запускает геопоиск без промежуточного нажатия', async () => {
   let prompted = 0
