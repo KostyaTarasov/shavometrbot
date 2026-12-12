@@ -388,6 +388,9 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 			return
 		}
 		h.send(ctx, b, userID, view{text: t.welcomeText, markup: h.userMainMenu(ctx, userID, lang)})
+		if panelURL := h.panelAddURL(lang); panelURL != "" {
+			h.send(ctx, b, userID, addPanelView(lang, panelURL, t.btnAddMenu))
+		}
 		return
 	}
 	h.syncChatMenuButton(ctx, b, userID, lang)
@@ -472,7 +475,14 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.reset(ctx, userID)
 		h.send(ctx, b, userID, view{text: t.backToMainText, markup: h.userMainMenu(ctx, userID, lang)})
 		return
-	case command == "/add" || isAddButton(text):
+	case command == "/add":
+		h.startPlace(ctx, b, userID, lang)
+		return
+	case isAddButton(text):
+		if panelURL := h.panelAddURL(lang); panelURL != "" {
+			h.send(ctx, b, userID, addPanelView(lang, panelURL, t.btnOpenAdd))
+			return
+		}
 		h.startPlace(ctx, b, userID, lang)
 		return
 	}
@@ -2010,6 +2020,18 @@ func (h *Handler) panelSavedCityURL(userID int64, lang domain.Lang, cityID int64
 		query.Set("city", strconv.FormatInt(cityID, 10))
 	}
 	return h.mapLink(userID, query)
+}
+
+func (h *Handler) panelAddURL(lang domain.Lang) string {
+	u, err := url.Parse(h.mapURL)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+		return ""
+	}
+	query := u.Query()
+	query.Set("view", "add")
+	query.Set("lang", string(lang))
+	u.RawQuery = query.Encode()
+	return u.String()
 }
 
 func (h *Handler) panelDiscoverURL(userID int64, lang domain.Lang, city domain.City) string {

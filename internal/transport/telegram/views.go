@@ -555,6 +555,14 @@ func savedSectionsView(lang domain.Lang, items []domain.UserRating, places []dom
 	return view{text: ratings.text + "\n\n" + marks.text, markup: inline(rows...)}
 }
 
+func addPanelView(lang domain.Lang, panelURL, caption string) view {
+	t := tr(lang)
+	return view{
+		text:   t.addPanelText,
+		markup: inline([]models.InlineKeyboardButton{{Text: caption, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}}),
+	}
+}
+
 func savedPanelView(lang domain.Lang, panelURL string) view {
 	t := tr(lang)
 	return view{

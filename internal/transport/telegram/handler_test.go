@@ -4199,3 +4199,70 @@ func TestHandlerMenuSavedPanelAndMatchRouting(t *testing.T) {
 		}
 	}
 }
+
+func TestHandlerAddButtonOpensPanelWithChatFallback(t *testing.T) {
+	const mapURL = "https://map.example.test/map/"
+	for _, tc := range []struct {
+		name, url, text string
+		chatType        models.ChatType
+		lang            domain.Lang
+		panel           bool
+	}{
+		{"menu", mapURL, tr(domain.LangRU).btnAddMenu, models.ChatTypePrivate, domain.LangRU, true},
+		{"old menu", mapURL, tr(domain.LangEN).btnAdd, models.ChatTypePrivate, domain.LangEN, true},
+		{"georgian menu", mapURL, tr(domain.LangKA).btnAddMenu, models.ChatTypePrivate, domain.LangKA, true},
+		{"start", mapURL, "/start", models.ChatTypePrivate, domain.LangRU, true},
+		{"command", mapURL, "/add", models.ChatTypePrivate, domain.LangRU, false},
+		{"unconfigured", "", tr(domain.LangRU).btnAddMenu, models.ChatTypePrivate, domain.LangRU, false},
+		{"insecure URL", "http://map.example.test/map/", tr(domain.LangRU).btnAddMenu, models.ChatTypePrivate, domain.LangRU, false},
+		{"group", mapURL, tr(domain.LangRU).btnAddMenu, models.ChatTypeGroup, domain.LangRU, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fb := newFakeBotServer(t)
+			users := &stubUsers{lang: tc.lang}
+			h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).
+				WithMapURL(tc.url)
+			h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+				Chat: models.Chat{ID: 10, Type: tc.chatType}, From: &models.User{ID: 10}, Text: tc.text,
+			}})
+			calls := fb.listCalls()
+			if tc.chatType != models.ChatTypePrivate {
+				if len(calls) != 0 {
+					t.Fatalf("не должен отвечать в группе: %+v", calls)
+				}
+				return
+			}
+			if len(calls) == 0 || calls[len(calls)-1].method != "sendMessage" {
+				t.Fatalf("не отправлено сообщение: %+v", calls)
+			}
+			last := calls[len(calls)-1]
+			markup, _ := last.body["reply_markup"].(string)
+			if !tc.panel {
+				if strings.Contains(markup, "web_app") || users.dialog.Step != domain.StepPlaceCity {
+					t.Fatalf("не запущен чатовый сценарий: %+v, %s", users.dialog, markup)
+				}
+				return
+			}
+			var keyboard models.InlineKeyboardMarkup
+			if err := json.Unmarshal([]byte(markup), &keyboard); err != nil {
+				t.Fatalf("некорректная клавиатура: %v", err)
+			}
+			if len(keyboard.InlineKeyboard) != 1 || len(keyboard.InlineKeyboard[0]) != 1 {
+				t.Fatalf("ожидалась одна inline-кнопка: %s", markup)
+			}
+			btn := keyboard.InlineKeyboard[0][0]
+			want := mapURL + "?lang=" + string(tc.lang) + "&view=add"
+			caption := tr(tc.lang).btnOpenAdd
+			if tc.text == "/start" {
+				caption = tr(tc.lang).btnAddMenu
+				if len(calls) < 2 || calls[len(calls)-2].body["text"] != tr(tc.lang).welcomeText {
+					t.Fatalf("потеряно приветствие с основным меню: %+v", calls)
+				}
+			}
+			if btn.WebApp == nil || btn.WebApp.URL != want || btn.Text != caption ||
+				!strings.Contains(fmt.Sprint(last.body["text"]), "/add") || users.dialog.Step != domain.StepNone {
+				t.Fatalf("не открыта форма из авторизованной inline-кнопки: %+v, %s", users.dialog, markup)
+			}
+		})
+	}
+}
