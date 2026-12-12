@@ -105,7 +105,7 @@ function element(id = '') {
 function loadApp(search = '?view=discover', {
   placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [],
   saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(), swipeStorage, userID,
-  initData = '', geolocation, nearbyPlaces = [], cityPlaces = {}, preferred, workspaceFactory, backTrace,
+  initData = '', geolocation, nearbyPlaces = [], cityPlaces = {}, preferred, workspaceFactory, backTrace, hapticTrace,
 } = {}) {
   const elements = new Map()
   const requests = []
@@ -141,7 +141,7 @@ function loadApp(search = '?view=discover', {
     sendData() {},
     close() {},
     BackButton: { show() { backTrace?.push(true) }, hide() { backTrace?.push(false) }, onClick() {}, offClick() {} },
-    HapticFeedback: { impactOccurred() {}, selectionChanged() {} },
+    HapticFeedback: { impactOccurred() {}, selectionChanged() { hapticTrace?.push('selection') } },
   }
   const context = {
     console,
@@ -349,11 +349,13 @@ test('после смены города Рядом показывает его 
   assert.equal(calls.some(call => call.url.endsWith('/api/city')), false)
 })
 
-test('Рядом сортирует сохранённый город по расстоянию только после выбора и согласия', async () => {
+test('кнопка сортировки в Рядом перебирает режимы и запрашивает геопозицию только для расстояния', async () => {
   let allowLocation = false
   let locationCalls = 0
+  const hapticTrace = []
   const { getElement, calls } = loadApp('?mode=nearby', {
     initData: 'signed',
+    hapticTrace,
     preferred: { id: 10, name: 'Батуми' },
     cityPlaces: { 10: [
       { id: 2, name: 'Дальняя', lat: 41.12, lon: 44.12, likes: 8, count: 1 },
@@ -361,32 +363,54 @@ test('Рядом сортирует сохранённый город по ра�
     ] },
     geolocation: { getCurrentPosition(resolve, reject) {
       locationCalls++
-      assert.match(getElement('sort-status').textContent, /расстояния до заведений на устройстве/)
+      assert.match(getElement('sort-status').textContent, /ближайшие места первыми/)
       if (allowLocation) resolve({ coords: { latitude: 41, longitude: 44 } })
       else reject()
     } },
   })
   await settle()
-  const select = getElement('sort-order')
+  const button = getElement('sort-order')
+  const label = () => getElement('sort-label').textContent
   const names = () => getElement('pinned-list').children.map(item => item.querySelector('.list-name').textContent)
-  const choose = async mode => { select.value = mode; await select.listeners.change() }
-  assert.deepEqual(select.children.map(option => option.textContent), ['Расстояние', 'Мэтчи', 'Оценки'])
+  assert.equal(label(), 'Мэтчи')
   assert.deepEqual(names(), ['Дальняя', 'Ближняя'])
   assert.equal(locationCalls, 0)
-  await choose('distance')
-  assert.equal(select.value, 'matches')
-  assert.match(getElement('sort-status').textContent, /разреши доступ/)
+  await button.click()
+  assert.equal(label(), 'Оценки')
+  assert.equal(locationCalls, 0)
+  assert.deepEqual(names(), ['Ближняя', 'Дальняя'])
+  await button.click()
+  assert.equal(label(), 'Мэтчи')
+  assert.match(getElement('sort-status').textContent, /геопозиция недоступна/i)
   allowLocation = true
-  await choose('distance')
-  assert.equal(select.value, 'distance')
+  await button.click()
+  assert.equal(label(), 'Оценки')
+  await button.click()
+  assert.equal(label(), 'Расстояние')
   assert.deepEqual(names(), ['Ближняя', 'Дальняя'])
-  await choose('reviews')
-  assert.deepEqual(names(), ['Ближняя', 'Дальняя'])
-  await choose('matches')
+  await button.click()
+  assert.equal(label(), 'Мэтчи')
   assert.deepEqual(names(), ['Дальняя', 'Ближняя'])
-  await choose('distance')
+  await button.click()
+  await button.click()
+  assert.equal(label(), 'Расстояние')
   assert.equal(locationCalls, 2)
+  assert.equal(hapticTrace.length, 7)
   assert.equal(calls.some(call => call.url.endsWith('/api/nearby') || call.url.endsWith('/api/city')), false)
+})
+
+test('Рядом по умолчанию показывает ближайшие места, если расстояния уже доступны', async () => {
+  const { getElement } = loadApp('?mode=nearby', {
+    initData: 'signed',
+    preferred: { id: 10, name: 'Батуми' },
+    cityPlaces: { 10: [
+      { id: 2, name: 'Дальняя', lat: 41.12, lon: 44.12, distance_m: 800, likes: 8 },
+      { id: 3, name: 'Ближняя', lat: 41.01, lon: 44.01, distance_m: 300, likes: 1 },
+    ] },
+  })
+  await settle()
+  assert.equal(getElement('sort-label').textContent, 'Расстояние')
+  assert.equal(getElement('pinned-list').querySelector('.list-name').textContent, 'Ближняя')
 })
 
 test('смена языка сохраняет открытую вкладку и не теряет выбранный город', async () => {

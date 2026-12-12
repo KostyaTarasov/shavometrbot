@@ -102,7 +102,7 @@ assert.match(filterRow, /id="filter" class="chip filter-chip"/)
 assert.doesNotMatch(filterRow, /id="sort"|discover-entry/)
 const controlsRow = markup.match(/<div id="controls-row" class="controls-row" hidden>([\s\S]*?)\n        <\/div>/)?.[1]
 assert.ok(controlsRow, 'controls row not found')
-assert.match(controlsRow, /<select id="sort-order" class="chip-action"/)
+assert.match(controlsRow, /<button id="sort-order" class="chip-action" type="button"/)
 assert.doesNotMatch(controlsRow, /discover-entry/)
 assert.doesNotMatch(controlsRow, /id="filter" class="chip filter-chip"/)
 assert.doesNotMatch(markup, /discover-restart|top-actions/)
