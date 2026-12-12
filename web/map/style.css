@@ -261,7 +261,6 @@ body[data-workspace="nearby"] main:has(#overview:not([hidden]) .stage.ready):has
   border: 2px solid #fff;
   box-shadow: 0 0 0 3px #225bd133;
 }
-.maplibregl-ctrl,
 .maplibregl-ctrl-group,
 .map-locate-control {
   background: transparent !important;
@@ -1708,23 +1707,17 @@ body.has-workspace-dock.workspace-keyboard main {
 .workspace-point-stage { position: relative; height: clamp(220px, 38vh, 320px); overflow: hidden; border-radius: .75rem; background: var(--background); border: 1px solid var(--border); }
 #workspace-point-map { position: absolute; z-index: 0; inset: 0; touch-action: none; }
 #workspace-point-city { z-index: 2; max-width: 65%; text-align: right; }
-#workspace-point-map .maplibregl-ctrl-attrib { color: var(--text); background: color-mix(in srgb, var(--surface) 88%, transparent) !important; padding: 0 .35rem !important; border-radius: .3rem !important; font-size: .68rem; }
-#workspace-point-map .maplibregl-ctrl-attrib a { color: inherit; }
-.workspace-map-credit {
-  display: none;
-  position: absolute;
-  inset-inline-start: .4rem;
-  inset-block-end: .4rem;
-  z-index: 1;
-  align-items: center;
-  min-height: 24px;
-  padding-inline: .35rem;
-  border-radius: .3rem;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
+#workspace-point-map .maplibregl-ctrl-bottom-left { max-width: calc(100% - 3.25rem); }
+#workspace-point-map .maplibregl-ctrl-attrib {
+  box-sizing: border-box;
+  max-width: calc(100% - 20px);
   color: var(--text);
-  font-size: .68rem;
+  background: var(--surface);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
 }
-.workspace-point-stage:has(.attrib-collapsed) .workspace-map-credit { display: inline-flex; }
+#workspace-point-map .maplibregl-ctrl-attrib-button { background-color: color-mix(in srgb, white 86%, var(--surface)); }
+#workspace-point-map .maplibregl-ctrl-attrib a { color: inherit; }
 .workspace-point-pin { position: absolute; z-index: 1; top: 50%; left: 50%; width: 28px; height: 36px; transform: translate(-50%, -100%); pointer-events: none; fill: var(--accent); stroke: white; stroke-width: 2; filter: drop-shadow(0 2px 4px #0006); }
 .workspace-point-pin:not(.is-selected) { fill: var(--surface); stroke: var(--muted); stroke-dasharray: 2 2; }
 .workspace-point-pin:not(.is-selected) circle { fill: var(--muted); }
