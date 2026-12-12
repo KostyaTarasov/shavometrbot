@@ -14,18 +14,6 @@
 </head>
 <body>
   <main>
-    <details id="workspace-language-menu" class="workspace-language-menu" hidden>
-      <summary id="workspace-language-trigger" class="workspace-language-trigger">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2 2.4 3 5.7 3 9s-1 6.6-3 9c-2-2.4-3-5.7-3-9s1-6.6 3-9Z"/></svg>
-        <span id="workspace-language-value"></span>
-      </summary>
-      <div class="workspace-language-panel">
-        <button type="button" data-language="ru" lang="ru">Русский</button>
-        <button type="button" data-language="en" lang="en">English</button>
-        <button type="button" data-language="ka" lang="ka">ქართული</button>
-        <p id="workspace-language-status" class="form-feedback" role="status"></p>
-      </div>
-    </details>
     <p id="status" class="status" role="status"></p>
     <div id="nearby-actions" class="status-action" hidden>
       <button id="retry-location" class="chip-action is-active" type="button"></button>
@@ -185,16 +173,15 @@
         <label><span data-copy="name"></span><input id="workspace-add-name" required maxlength="100"></label>
         <div class="workspace-cities" id="workspace-add-cities"></div>
         <div id="workspace-point-panel" class="workspace-point" hidden>
-          <p class="muted-note" data-copy="moveMap"></p>
           <div class="workspace-point-stage">
             <div id="workspace-point-map" class="workspace-point-map" role="region"></div>
             <svg id="workspace-point-pin" class="workspace-point-pin" viewBox="0 0 28 36" aria-hidden="true" hidden>
               <path d="M14 1.5A12.5 12.5 0 0 0 1.5 14C1.5 23 14 34.5 14 34.5S26.5 23 26.5 14A12.5 12.5 0 0 0 14 1.5Z"/><circle cx="14" cy="14" r="4"/>
             </svg>
           </div>
-          <div class="workspace-point-actions">
+          <p id="workspace-point-hint" class="muted-note" data-copy="moveMap"></p>
+          <div id="workspace-point-actions" class="workspace-point-actions" hidden>
             <p id="workspace-point-status" class="form-feedback" role="status"></p>
-            <button id="workspace-remove-point" class="chip-action" type="button" data-copy="removePoint" hidden></button>
             <button id="workspace-retry-point" class="chip-action" type="button" data-copy="retry" hidden></button>
           </div>
         </div>
@@ -204,7 +191,21 @@
       </form>
     </section>
     <section id="profile-view" class="workspace-view" hidden>
-      <h1 tabindex="-1" data-copy="profile"></h1>
+      <div class="workspace-profile-header">
+        <h1 tabindex="-1" data-copy="profile"></h1>
+        <details id="workspace-language-menu" class="workspace-language-menu" hidden>
+          <summary id="workspace-language-trigger" class="workspace-language-trigger">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2 2.4 3 5.7 3 9s-1 6.6-3 9c-2-2.4-3-5.7-3-9s1-6.6 3-9Z"/></svg>
+            <span id="workspace-language-value"></span>
+          </summary>
+          <div class="workspace-language-panel">
+            <button type="button" data-language="ru" lang="ru">Русский</button>
+            <button type="button" data-language="en" lang="en">English</button>
+            <button type="button" data-language="ka" lang="ka">ქართული</button>
+            <p id="workspace-language-status" class="form-feedback" role="status"></p>
+          </div>
+        </details>
+      </div>
       <p id="workspace-profile-status" class="form-feedback" role="status"></p>
       <button id="workspace-profile-retry" type="button" class="chip-action" data-copy="retry" hidden></button>
       <div id="workspace-profile-content" hidden>

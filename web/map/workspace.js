@@ -5,8 +5,7 @@
     ru: {
       nav: 'Основные разделы', nearby: 'Рядом', discover: 'Мэтч', add: 'Добавить', profile: 'Профиль',
       addTitle: 'Добавить заведение', name: 'Название', point: 'Точка заведения на карте',
-      pointSet: 'Точка выбрана', removePoint: 'Убрать точку', noPoint: 'Публикация без точки',
-      moveMap: 'Передвинь карту или нажми на место. Выбранная точка будет видна всем',
+      moveMap: 'Передвинь карту или нажми на нужное место',
       zoomIn: 'Приблизь карту, чтобы поставить точку', pointError: 'Карта не загрузилась. Можно опубликовать без точки', publish: 'Опубликовать',
       addedPlace: 'Заведение добавлено', openPlace: 'Открыть заведение',
       retry: 'Повторить', settings: 'Настройки', publicName: 'Показывать моё имя в отзывах', language: 'Язык интерфейса', languageError: 'Не удалось изменить язык. Попробуй ещё раз',
@@ -20,8 +19,7 @@
     en: {
       nav: 'Main sections', nearby: 'Nearby', discover: 'Match', add: 'Add', profile: 'Profile',
       addTitle: 'Add a place', name: 'Name', point: 'Venue location on the map',
-      pointSet: 'Pin selected', removePoint: 'Remove pin', noPoint: 'Publishing without a pin',
-      moveMap: 'Move the map or tap the location. The selected pin will be public',
+      moveMap: 'Move the map or tap the right spot',
       zoomIn: 'Zoom in to place the pin', pointError: 'The map didn’t load. You can publish without a pin', publish: 'Publish',
       addedPlace: 'Place added', openPlace: 'Open place',
       retry: 'Try again', settings: 'Settings', publicName: 'Show my name in reviews', language: 'Interface language', languageError: 'Couldn’t change the language. Try again',
@@ -35,8 +33,7 @@
     ka: {
       nav: 'მთავარი სექციები', nearby: 'ახლოს', discover: 'სვაიპი', add: 'დამატება', profile: 'პროფილი',
       addTitle: 'ადგილის დამატება', name: 'სახელი', point: 'ადგილის მდებარეობა რუკაზე',
-      pointSet: 'წერტილი არჩეულია', removePoint: 'წერტილის წაშლა', noPoint: 'გამოქვეყნება წერტილის გარეშე',
-      moveMap: 'გადაადგილე რუკა ან შეეხე ადგილს. არჩეული წერტილი საჯარო იქნება',
+      moveMap: 'გადაადგილე რუკა ან შეეხე სასურველ ადგილს',
       zoomIn: 'გაადიდე რუკა წერტილის დასასმელად', pointError: 'რუკა ვერ ჩაიტვირთა. შეგიძლია წერტილის გარეშეც გამოაქვეყნო', publish: 'გამოქვეყნება',
       addedPlace: 'ადგილი დაემატა', openPlace: 'ადგილის გახსნა',
       retry: 'სცადე ხელახლა', settings: 'პარამეტრები', publicName: 'აჩვენე ჩემი სახელი მიმოხილვებში', language: 'ინტერფეისის ენა', languageError: 'ენა ვერ შეიცვალა. სცადე ხელახლა',
@@ -232,9 +229,10 @@
     const pointMapNode = $('workspace-point-map')
     const pointStatus = $('workspace-point-status')
     const pointPin = $('workspace-point-pin')
-    const removePoint = $('workspace-remove-point')
+    const pointActions = $('workspace-point-actions')
     const retryPoint = $('workspace-retry-point')
     pointMapNode.setAttribute('aria-label', copy.point)
+    pointMapNode.setAttribute('aria-describedby', 'workspace-point-hint')
     let pointCity = 0
     let selectedPoint = null
     let pointMap = null
@@ -250,10 +248,14 @@
       if (id && !$('add-view').hidden) showPoint()
     } })
 
+    function pointFeedback(message, state) {
+      feedback(pointStatus, message, state)
+      pointActions.hidden = !message
+    }
+
     function syncPoint() {
       pointPin.classList.toggle('is-selected', Boolean(selectedPoint))
-      removePoint.hidden = !selectedPoint
-      feedback(pointStatus, selectedPoint ? copy.pointSet : pointMap?.getZoom() < 13 ? copy.zoomIn : copy.noPoint)
+      pointFeedback(pointMap?.getZoom() < 13 ? copy.zoomIn : '')
     }
 
     function closePoint() {
@@ -271,7 +273,6 @@
       pointPanel.hidden = false
       retryPoint.hidden = true
       pointPin.setAttribute('hidden', '')
-      removePoint.hidden = true
       const fail = () => {
         if (attempt !== mapAttempt) return
         mapAttempt++
@@ -280,11 +281,10 @@
         pointMap = null
         selectedPoint = null
         pointPin.setAttribute('hidden', '')
-        removePoint.hidden = true
         retryPoint.hidden = false
-        feedback(pointStatus, copy.pointError, 'error')
+        pointFeedback(copy.pointError, 'error')
       }
-      feedback(pointStatus, text.loading)
+      pointFeedback(text.loading)
       mapTimer = setTimeout(fail, 12000)
       try {
         const [gl, { places }] = await Promise.all([
@@ -314,6 +314,7 @@
         map.addControl(new gl.AttributionControl({ compact: false }), 'bottom-left')
         const canvas = map.getCanvas()
         canvas.setAttribute('aria-label', copy.point)
+        canvas.setAttribute('aria-describedby', 'workspace-point-hint')
         let ready = false
         let choosing = false
         const selectCenter = () => {
@@ -353,13 +354,6 @@
     }
 
     retryPoint.addEventListener('click', () => { closePoint(); showPoint() })
-    removePoint.addEventListener('click', () => {
-      pointMap?.stop()
-      selectedPoint = null
-      syncPoint()
-      pointMap?.getCanvas().focus()
-    })
-
     addForm.addEventListener('submit', async event => {
       event.preventDefault()
       if (publish.disabled) return
@@ -505,7 +499,6 @@
         }
       })
     }
-    languageMenu.hidden = false
     document.addEventListener('click', event => {
       if (languageMenu.open && !languageMenu.contains(event.target)) languageMenu.open = false
     })
@@ -635,6 +628,8 @@
         stopGesture()
         current = Math.max(0, buttons.findIndex(node => node.dataset.view === view))
         mark()
+        languageMenu.hidden = view !== 'profile'
+        if (languageMenu.hidden) languageMenu.open = false
         if (view === 'profile' && !profileLoaded) loadProfile()
         if (view !== 'add' && !pointPanel.hidden) closePoint()
         if (view === 'add') {

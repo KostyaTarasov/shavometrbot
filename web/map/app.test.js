@@ -558,8 +558,10 @@ test('обводка бегунка и отметки меняются при д
 test('форма места показывает карту после выбора города без адреса и ручных координат', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
   const add = html.match(/<section id="add-view"[\s\S]*?<\/section>/)[0]
-  assert.match(add, /workspace-add-name[\s\S]+workspace-add-cities[\s\S]+workspace-point-map/)
-  assert.doesNotMatch(add, /workspace-add-(?:lat|lon|address)|workspace-(?:open|confirm)-point|type="number"/)
+  assert.match(add, /workspace-add-name[\s\S]+workspace-add-cities[\s\S]+workspace-point-map[\s\S]+workspace-point-hint[\s\S]+workspace-publish/)
+  assert.match(html, /<section id="profile-view"[\s\S]+<details id="workspace-language-menu"/)
+  assert.ok(html.indexOf('id="workspace-language-menu"') > html.indexOf('id="profile-view"'))
+  assert.doesNotMatch(add, /workspace-add-(?:lat|lon|address)|workspace-(?:open|confirm|remove)-point|type="number"/)
   const workspace = fs.readFileSync(path.join(__dirname, 'workspace.js'), 'utf8')
   assert.doesNotMatch(workspace, /input\.type = 'search'|geo(?:location|position)|(?:local|session)Storage/i)
   assert.match(workspace, /if \(selectedPoint\) Object\.assign\(body, selectedPoint, \{ confirmed_point: true \}\)/)
