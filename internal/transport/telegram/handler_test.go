@@ -973,7 +973,7 @@ func TestPlaceAddressAndMap(t *testing.T) {
 	})
 	calls := fb.listCalls()
 	markupRaw, _ := json.Marshal(calls[0].body["reply_markup"])
-	if !strings.Contains(string(markupRaw), tr(domain.LangRU).btnAdd) || strings.Contains(string(markupRaw), tr(domain.LangRU).btnCancel) {
+	if !strings.Contains(string(markupRaw), tr(domain.LangRU).btnAddMenu) || strings.Contains(string(markupRaw), tr(domain.LangRU).btnCancel) {
 		t.Fatalf("при вводе названия должно быть главное меню без «Отмены»: %s", string(markupRaw))
 	}
 
@@ -1051,7 +1051,7 @@ func TestHandlerDuplicateCheckWhenAddingPlace(t *testing.T) {
 		}
 		nameStepFound = true
 		markup := fmt.Sprint(c.body["reply_markup"])
-		if !strings.Contains(markup, tr(domain.LangRU).btnAdd) || strings.Contains(markup, tr(domain.LangRU).btnCancel) {
+		if !strings.Contains(markup, tr(domain.LangRU).btnAddMenu) || strings.Contains(markup, tr(domain.LangRU).btnCancel) {
 			t.Fatalf("при вводе названия должно быть главное меню без «Отмены»: %s", markup)
 		}
 	}
@@ -1220,7 +1220,7 @@ func TestYandexReviewsErrorRestoresMenu(t *testing.T) {
 	if last.body["text"] != msg.internalErrorText {
 		t.Fatalf("ожидалась ошибка: %+v", last)
 	}
-	if markup, _ := last.body["reply_markup"].(string); !strings.Contains(markup, msg.btnAdd) {
+	if markup, _ := last.body["reply_markup"].(string); !strings.Contains(markup, msg.btnAddMenu) {
 		t.Fatalf("нижняя панель не восстановлена после ошибки: %s", markup)
 	}
 }
@@ -1246,7 +1246,7 @@ func TestExpiredPlaceDraftRestoresMenu(t *testing.T) {
 	if last.body["text"] != msg.placeDraftExpiredText {
 		t.Fatalf("ожидалось сообщение о черновике: %+v", last)
 	}
-	if markup, _ := last.body["reply_markup"].(string); !strings.Contains(markup, msg.btnAdd) {
+	if markup, _ := last.body["reply_markup"].(string); !strings.Contains(markup, msg.btnAddMenu) {
 		t.Fatalf("нижняя панель не восстановлена после просрочки: %s", markup)
 	}
 }
@@ -1265,7 +1265,7 @@ func TestChooseCityAfterResetRestoresMenu(t *testing.T) {
 		if call.body["text"] != msg.chooseCityText {
 			continue
 		}
-		if markup, _ := call.body["reply_markup"].(string); strings.Contains(markup, msg.btnAdd) {
+		if markup, _ := call.body["reply_markup"].(string); strings.Contains(markup, msg.btnAddMenu) {
 			return
 		}
 		t.Fatalf("нижняя панель не восстановлена: %s", call.body["reply_markup"])
@@ -2607,7 +2607,7 @@ func TestHandlerLocationConsentAndCityReuse(t *testing.T) {
 		t.Fatalf("команда без точки должна открыть запрос геопозиции: %+v", users.dialog)
 	}
 	if keyboard := fmt.Sprint(fb.listCalls()[0].body["reply_markup"]); !strings.Contains(keyboard, tr(domain.LangRU).btnChooseCity) ||
-		!strings.Contains(keyboard, "request_location") || strings.Contains(keyboard, tr(domain.LangRU).btnAdd) {
+		!strings.Contains(keyboard, "request_location") || strings.Contains(keyboard, tr(domain.LangRU).btnAddMenu) {
 		t.Fatalf("ожидалась короткая клавиатура геопозиции: %s", keyboard)
 	}
 	send(tr(domain.LangRU).btnChooseCity, nil)
@@ -3573,7 +3573,7 @@ func TestUserMainMenuCompact(t *testing.T) {
 			}
 			msg := tr(lang)
 			row := menu.Keyboard[0]
-			if row[0].Text != msg.btnAdd || row[1].Text != msg.btnRandomPlace || row[2].Text != msg.btnProfile ||
+			if row[0].Text != msg.btnAddMenu || row[1].Text != msg.btnRandomPlace || row[2].Text != msg.btnProfile ||
 				row[0].WebApp != nil || row[2].WebApp != nil || (row[1].WebApp != nil) == useWidget ||
 				row[0].RequestLocation || row[1].RequestLocation || row[2].RequestLocation {
 				t.Fatalf("%s, widget=%t: неожиданные кнопки: %+v", lang, useWidget, row)
@@ -3618,7 +3618,7 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		strings.Contains(oldMarkup, ruMsg.btnNearby) ||
 		strings.Contains(oldMarkup, "mode=nearby") ||
 		strings.Contains(oldMarkup, `"request_location":true`) ||
-		!strings.Contains(oldMarkup, ruMsg.btnAdd) ||
+		!strings.Contains(oldMarkup, ruMsg.btnAddMenu) ||
 		!strings.Contains(oldMarkup, ruMsg.btnProfile) ||
 		!strings.Contains(oldMarkup, "view=discover") {
 		t.Fatalf("клиент без виджетов сохраняет Мэтч, добавление и профиль без дублирования поиска: %+v", oldCalls)

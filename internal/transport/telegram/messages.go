@@ -157,6 +157,7 @@ type texts struct {
 	chooseCityText         string
 	nearbyLoadingText      string
 	btnAdd                 string
+	btnAddMenu             string
 	btnLang                string
 	btnMyCity              string
 	pickMyCityText         string
@@ -418,6 +419,7 @@ var locales = map[domain.Lang]texts{
 		chooseCityText:         "Выбери город из списка ниже.",
 		nearbyLoadingText:      "Ищу заведения рядом…",
 		btnAdd:                 "🌯 Добавить",
+		btnAddMenu:             "Добавить",
 		btnLang:                "🌐 Язык",
 		btnMyCity:              "🏙 Город",
 		pickMyCityText:         "🏙 <b>Мой город</b>\n\nБот ищет и добавляет заведения в этом городе. Выбери его из списка.",
@@ -696,6 +698,7 @@ var locales = map[domain.Lang]texts{
 		chooseCityText:         "Choose a city from the list below.",
 		nearbyLoadingText:      "Looking for places nearby…",
 		btnAdd:                 "🌯 Add",
+		btnAddMenu:             "Add",
 		btnLang:                "🌐 Language",
 		btnMyCity:              "🏙 City",
 		pickMyCityText:         "🏙 <b>My city</b>\n\nThe bot searches and adds places in this city. Choose it from the list.",
@@ -974,6 +977,7 @@ var locales = map[domain.Lang]texts{
 		chooseCityText:         "აირჩიე ქალაქი ქვემოთ მოცემული სიიდან.",
 		nearbyLoadingText:      "ვეძებ ობიექტებს ახლომახლო…",
 		btnAdd:                 "🌯 დამატება",
+		btnAddMenu:             "დამატება",
 		btnLang:                "🌐 ენა",
 		btnMyCity:              "🏙 ქალაქი",
 		pickMyCityText:         "🏙 <b>ჩემი ქალაქი</b>\n\nბოტი ამ ქალაქში ეძებს და ამატებს ობიექტებს. აირჩიე სიიდან.",
@@ -1223,7 +1227,8 @@ func isTopButton(text string) bool {
 }
 
 func isAddButton(text string) bool {
-	return isLocaleButton(text, func(t texts) string { return t.btnAdd })
+	return isLocaleButton(text, func(t texts) string { return t.btnAdd }) ||
+		isLocaleButton(text, func(t texts) string { return t.btnAddMenu })
 }
 
 func isLangButton(text string) bool {
