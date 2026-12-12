@@ -198,8 +198,9 @@ type reviewResponse struct {
 }
 
 type nearbyRequest struct {
-	Lat *float64 `json:"lat"`
-	Lon *float64 `json:"lon"`
+	Lat      *float64 `json:"lat"`
+	Lon      *float64 `json:"lon"`
+	KeepCity bool     `json:"keep_city,omitempty"`
 }
 
 type clientInfoRequest struct {
@@ -363,7 +364,7 @@ func handlePlaces(catalog catalogSource, users userSource, botUsername string, k
 				http.Error(w, "Nearby search expired", http.StatusGone)
 				return
 			}
-			writeNearbyPlaces(ctx, w, catalog, botUsername, tgUser.ID, point)
+			writeNearbyPlaces(ctx, w, catalog, botUsername, tgUser.ID, point, false)
 		default:
 			http.Error(w, "Invalid map request", http.StatusBadRequest)
 		}
@@ -390,7 +391,7 @@ func handleNearbyPlaces(catalog catalogSource, users userSource, botUsername str
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
 		syncMiniAppHeader(ctx, r, users, tgUser.ID)
-		writeNearbyPlaces(ctx, w, catalog, botUsername, tgUser.ID, domain.Point{Lat: *req.Lat, Lon: *req.Lon})
+		writeNearbyPlaces(ctx, w, catalog, botUsername, tgUser.ID, domain.Point{Lat: *req.Lat, Lon: *req.Lon}, req.KeepCity)
 	}
 }
 
@@ -422,7 +423,7 @@ func handleClientInfo(users userSource, key []byte) http.HandlerFunc {
 	}
 }
 
-func writeNearbyPlaces(ctx context.Context, w http.ResponseWriter, catalog catalogSource, botUsername string, viewerID int64, point domain.Point) {
+func writeNearbyPlaces(ctx context.Context, w http.ResponseWriter, catalog catalogSource, botUsername string, viewerID int64, point domain.Point, keepCity bool) {
 	nearby, _, nearbyErr := catalog.Nearby(ctx, point)
 	if nearbyErr != nil {
 		if errors.Is(nearbyErr, domain.ErrValidation) {
@@ -437,8 +438,10 @@ func writeNearbyPlaces(ctx context.Context, w http.ResponseWriter, catalog catal
 		return
 	}
 	cityID := nearby[0].CityID
-	if err := catalog.SetPreferredCity(ctx, viewerID, cityID); err != nil {
-		slog.Error("set preferred city", "error", err, "user_id", viewerID)
+	if !keepCity {
+		if err := catalog.SetPreferredCity(ctx, viewerID, cityID); err != nil {
+			slog.Error("set preferred city", "error", err, "user_id", viewerID)
+		}
 	}
 	distances := make(map[int64]int, len(nearby))
 	for _, place := range nearby {

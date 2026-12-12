@@ -368,6 +368,7 @@
   let catalogRequest = 0
   let workspaceCity = null
   let cityRefreshPending = false
+  let keepCityOnNearby = false
   let nearbyBoundsFitted = false
   let catalogCity = ''
   let singlePlaceCityID = 0
@@ -651,6 +652,7 @@
     searchIndex.clear()
     clearSearch()
     nearbyMode = isNearbyView = geolocation
+    keepCityOnNearby = geolocation
     sortModes = geolocation ? ['distance', 'matches', 'reviews'] : ['matches', 'reviews']
     sortIndex = 0
     syncMapCity('')
@@ -3548,7 +3550,7 @@
       try {
         const data = await apiRequest('./api/nearby', {
           method: 'POST',
-          body: { lat: coords.latitude, lon: coords.longitude },
+          body: { lat: coords.latitude, lon: coords.longitude, ...(keepCityOnNearby ? { keep_city: true } : {}) },
         })
         if (request !== catalogRequest) return
         if (!Array.isArray(data.places) || !data.places.length) showNearbyActions(text.empty)

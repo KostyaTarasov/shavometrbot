@@ -270,7 +270,7 @@ test('после смены города Рядом показывает его 
   await getElement('retry-location').click()
   assert.equal(geoCalls, 1)
   const nearby = calls.find(call => call.url.endsWith('/api/nearby'))
-  assert.deepEqual(JSON.parse(nearby.body), { lat: 41, lon: 44 })
+  assert.deepEqual(JSON.parse(nearby.body), { lat: 41, lon: 44, keep_city: true })
   assert.equal(calls.some(call => call.url.endsWith('/api/city')), false)
 })
 

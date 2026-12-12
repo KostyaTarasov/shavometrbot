@@ -907,6 +907,19 @@ func TestNearbyPlacesEndpoint(t *testing.T) {
 	if cat.preferredUser != 42 || cat.preferredCity != 2 {
 		t.Fatalf("сохранённый город: user=%d city=%d, хотим 42 и 2", cat.preferredUser, cat.preferredCity)
 	}
+
+	cat.preferredCity = 4
+	req = httptest.NewRequest("POST", "/api/nearby", strings.NewReader(`{"lat":40.001,"lon":45.002,"keep_city":true}`))
+	req.Header.Set("X-Telegram-Init-Data", valid)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || cat.preferredCity != 4 {
+		t.Fatalf("геопоиск не должен менять выбранный город: status=%d city=%d", rec.Code, cat.preferredCity)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || resp.City != "Тбилиси" {
+		t.Fatalf("геопоиск должен вернуть фактический город: city=%q err=%v", resp.City, err)
+	}
+
 }
 
 func assertReviewMineJSON(t *testing.T, reviews []map[string]any, wantMine []bool) {
