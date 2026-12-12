@@ -12,6 +12,7 @@
   --pin-google: #3d68a8;
   --pin-yandex: #b84a3e;
   --danger: #b42318;
+  --swipe-pass: #87512d;
   --star-gold: #e59819;
   --star-track: #ded4ca;
   --fav: #3f7d58;
@@ -30,6 +31,7 @@
   --pin-google: #7ca6e8;
   --pin-yandex: #e0877d;
   --danger: #ff8e86;
+  --swipe-pass: #efb17d;
   --star-gold: #f5b82e;
   --star-track: #3e3a38;
   --fav: #5fa373;
@@ -48,6 +50,7 @@
     --pin-google: #7ca6e8;
     --pin-yandex: #e0877d;
     --danger: #ff8e86;
+    --swipe-pass: #efb17d;
     --star-gold: #f5b82e;
     --star-track: #3e3a38;
     --fav: #5fa373;
@@ -1348,12 +1351,18 @@ ul { margin: 0; padding: 0; list-style: none; }
   width: 1.75rem;
   height: 1.5rem;
   fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
+  stroke: var(--swipe-pass);
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.swipe-directions > span:last-child svg { transform: scaleX(-1); }
+.swipe-directions > span:last-child svg { stroke: var(--danger); transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-directions path { animation: swipe-nudge .9s ease-in-out 2; }
+}
+@keyframes swipe-nudge {
+  45% { transform: translate(-3px, -1px); }
+}
 .discover-counts { margin-top: .4rem; text-align: center; }
 .discover-rank-title { margin-top: .8rem; font-size: 1rem; }
 .discover-rank-actions { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: .5rem; margin-top: .4rem; }

@@ -3246,7 +3246,7 @@
       direction.setAttribute('role', 'img')
       direction.setAttribute('aria-label', description)
       const icon = svgEl('svg', { viewBox: '0 0 28 24', 'aria-hidden': 'true' })
-      icon.append(svgEl('path', { d: 'M25 18C23 10 15 7 4 10m5-6-5 6 7 4' }))
+      icon.append(svgEl('path', { d: 'M25 19C23 11 15 7 5 10m5-6-5 6 7 4' }))
       const name = document.createElement('span')
       name.textContent = label
       direction.append(icon, name)
