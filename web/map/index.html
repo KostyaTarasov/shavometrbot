@@ -20,21 +20,20 @@
       <a id="nearby-city" class="chip-action" href="https://t.me/shavometrbot?start=map_cities"></a>
     </div>
     <section id="discover-view" hidden>
-      <div class="discover-head">
-        <h1 id="discover-title"></h1>
-      </div>
+      <h1 id="discover-title" class="workspace-title"></h1>
       <p id="discover-hint" class="muted-note discover-hint"></p>
       <div id="discover-deck" class="discover-deck"></div>
       <div id="discover-actions" class="discover-actions">
-        <button id="discover-nope" class="discover-btn discover-nope" type="button">✖️</button>
-        <button id="discover-undo" class="discover-btn discover-undo" type="button" hidden>↩️</button>
-        <button id="discover-like" class="discover-btn discover-like" type="button">❤️</button>
+        <button id="discover-nope" class="discover-btn discover-nope" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button id="discover-undo" class="discover-btn discover-undo" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h9a6 6 0 0 1 6 6v2"/></svg></button>
+        <button id="discover-like" class="discover-btn discover-like" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4.2-8.8 9.6-8.8 9.6S3.2 12.8 3.2 8.6a4.8 4.8 0 0 1 8.8-2.4 4.8 4.8 0 0 1 8.8 2.4Z"/></svg></button>
       </div>
       <p id="discover-counts" class="muted-note discover-counts"></p>
       <h2 id="discover-rank-title" class="discover-rank-title"></h2>
       <div class="discover-rank-actions">
         <label class="select-wrap">
-          <select id="discover-rank" class="chip-action is-active" aria-label="Фильтр рейтинга"></select>
+          <svg class="rank-filter-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 15v-4m5 4V5m5 10V8"/></svg>
+          <select id="discover-rank" class="chip-action" aria-label="Фильтр рейтинга"></select>
         </label>
         <label class="select-wrap">
           <select id="discover-city" class="chip-action" aria-label="Город"></select>
@@ -168,7 +167,7 @@
 
     </section>
     <section id="add-view" class="workspace-view" hidden>
-      <h1 tabindex="-1" data-copy="addTitle"></h1>
+      <h1 class="workspace-title" tabindex="-1" data-copy="addTitle"></h1>
       <form id="workspace-add-form" class="workspace-card">
         <label><span data-copy="name"></span><input id="workspace-add-name" required maxlength="100"></label>
         <div id="workspace-point-panel" class="workspace-point" hidden>
@@ -191,7 +190,7 @@
     </section>
     <section id="profile-view" class="workspace-view" hidden>
       <div class="workspace-profile-header">
-        <h1 tabindex="-1" data-copy="profile"></h1>
+        <h1 class="workspace-title" tabindex="-1" data-copy="profile"></h1>
         <details id="workspace-language-menu" class="workspace-language-menu" hidden>
           <summary id="workspace-language-trigger" class="workspace-language-trigger">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2 2.4 3 5.7 3 9s-1 6.6-3 9c-2-2.4-3-5.7-3-9s1-6.6 3-9Z"/></svg>

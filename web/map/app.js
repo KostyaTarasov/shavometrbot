@@ -74,7 +74,7 @@
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
       ariaSlider: 'Шкала оценки от 1.0 до 5.0', addPhoto: 'Добавить фото', photoUploading: 'Загружаю…', openPhoto: 'Открыть фото', clearPhoto: 'Удалить фото', filterAll: 'Все', legendTitle: 'Фильтры', filterRated: 'Оцененные', filterWant: 'Хочу посетить', filterFav: 'Избранное', editPlace: 'Редактировать', deletePlace: 'Удалить место', placeDeleted: '✓ Место удалено',
-      discoverTitle: '💌 Мэтч', rankTitle: 'Сердца и приговоры:',
+      discoverTitle: 'Мэтч', rankTitle: 'Сердца и приговоры:',
       discoverHint: 'Подборка посещенных мест',
       discoverEmpty: 'Пока нет карточек',
       discoverFinished: 'Ты пролистал все карточки',
@@ -82,7 +82,7 @@
       discoverUnavailable: 'Не удалось загрузить подборку. Попробуй еще раз.',
       discoverSaveError: 'Не удалось сохранить выбор.',
       discoverLike: 'Нравится', discoverPass: 'Пропустить', discoverUndo: 'Отменить последний выбор',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Мэтч', rankMine: 'Мои', rankAll: 'Всех', rankFilterAria: 'Фильтр рейтинга', rankCityAria: 'Город',
+      discoverCounts: '❤️ {likes} · × {dislikes}', discoverEntry: '💌 Мэтч', rankLikes: 'Лайки', rankPasses: 'Пропуски', rankMine: 'Мои реакции', rankAll: 'Общий топ', rankFilterAria: 'Фильтр рейтинга', rankCityAria: 'Город',
     },
     en: {
       title: 'Shawarma map', placeTitle: 'Place card',
@@ -137,15 +137,15 @@
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
       ariaSlider: 'Rating slider from 1.0 to 5.0', addPhoto: 'Add photo', photoUploading: 'Uploading…', openPhoto: 'Open photo', clearPhoto: 'Remove photo', filterAll: 'All', legendTitle: 'Filter', filterRated: 'Rated', filterWant: 'Want to go', filterFav: 'Favorites', editPlace: 'Edit', deletePlace: 'Delete place', placeDeleted: '✓ Place deleted',
-      discoverTitle: '💌 Match', rankTitle: 'Hearts and verdicts:',
+      discoverTitle: 'Match', rankTitle: 'Hearts and verdicts:',
       discoverHint: 'A pick of places you have visited',
       discoverEmpty: 'No cards yet',
       discoverFinished: 'You’ve seen all the cards',
       discoverMore: 'Rate more places to see new cards here.',
       discoverUnavailable: 'Could not load the deck. Try again.',
       discoverSaveError: 'Could not save your choice.',
-      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'Mine', rankAll: 'Everyone', rankFilterAria: 'Rating filter', rankCityAria: 'City',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 Match',
+      discoverLike: 'Like', discoverPass: 'Pass', discoverUndo: 'Undo last choice', rankMine: 'My reactions', rankAll: 'Top overall', rankFilterAria: 'Rating filter', rankCityAria: 'City',
+      discoverCounts: '❤️ {likes} · × {dislikes}', discoverEntry: '💌 Match', rankLikes: 'Likes', rankPasses: 'Passes',
     },
     ka: {
       title: 'შაურმა რუკაზე', placeTitle: 'ობიექტის ბარათი',
@@ -200,15 +200,15 @@
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
       ariaSlider: 'შეფასების შკალა 1.0-დან 5.0-მდე', addPhoto: 'ფოტოს დამატება', photoUploading: 'იტვირთება…', openPhoto: 'ფოტოს გახსნა', clearPhoto: 'ფოტოს წაშლა', filterAll: 'ყველა', legendTitle: 'ფილტრი', filterRated: 'შეფასებული', filterWant: 'წასვლა მინდა', filterFav: 'რჩეულები', editPlace: 'რედაქტირება', deletePlace: 'ობიექტის წაშლა', placeDeleted: '✓ ობიექტი წაიშალა',
-      discoverTitle: '💌 სვაიპი', rankTitle: 'გულები და ვერდიქტები:',
+      discoverTitle: 'სვაიპი', rankTitle: 'გულები და ვერდიქტები:',
       discoverHint: 'მონახულებული ადგილების შერჩევა',
       discoverEmpty: 'ბარათები ჯერ არ არის',
       discoverFinished: 'ყველა ბარათი ნახე',
       discoverMore: 'შეაფასე მეტი ობიექტი, რომ აქ ახალი ბარათები გამოჩნდეს.',
       discoverUnavailable: 'ბარათების ჩატვირთვა ვერ მოხერხდა. სცადე თავიდან.',
       discoverSaveError: 'არჩევანის შენახვა ვერ მოხერხდა.',
-      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი', rankAll: 'ყველას', rankFilterAria: 'რეიტინგის ფილტრი', rankCityAria: 'ქალაქი',
-      discoverCounts: '❤️ {likes} · ✖️ {dislikes}', discoverEntry: '💌 სვაიპი',
+      discoverLike: 'მომწონს', discoverPass: 'გამოტოვება', discoverUndo: 'ბოლო არჩევანის გაუქმება', rankMine: 'ჩემი რეაქციები', rankAll: 'საერთო ტოპი', rankFilterAria: 'რეიტინგის ფილტრი', rankCityAria: 'ქალაქი',
+      discoverCounts: '❤️ {likes} · × {dislikes}', discoverEntry: '💌 სვაიპი', rankLikes: 'მოწონებები', rankPasses: 'გამოტოვებები',
     },
   }[lang]
 
@@ -3141,6 +3141,8 @@
     const node = $('discover-counts')
     if (!node) return
     node.textContent = text.discoverCounts.replace('{likes}', String(discoverLikes)).replace('{dislikes}', String(discoverDislikes))
+    node.setAttribute('role', 'img')
+    node.setAttribute('aria-label', text.rankLikes + ': ' + discoverLikes + ', ' + text.rankPasses + ': ' + discoverDislikes)
   }
 
   function renderDiscoverCard(place, level) {
@@ -3423,9 +3425,13 @@
           return !c || String(c).toLowerCase() === discoverCity.toLowerCase()
         })
       : items
-    const renderRankCell = (icon, value) => {
+    const renderRankCell = (icon, value, label) => {
       const cell = document.createElement('span')
       cell.className = 'rank-count'
+      if (value) {
+        cell.setAttribute('role', 'img')
+        cell.setAttribute('aria-label', label + ': ' + value)
+      }
       const iconEl = document.createElement('span')
       iconEl.className = 'rank-count-icon'
       iconEl.textContent = value ? icon : ''
@@ -3450,7 +3456,7 @@
         const name = document.createElement('span')
         name.className = 'rank-name'
         name.textContent = item?.name || ''
-        row.append(name, renderRankCell('❤️', item?.likes), renderRankCell('✖️', item?.dislikes))
+        row.append(name, renderRankCell('❤️', item?.likes, text.rankLikes), renderRankCell('×', item?.dislikes, text.rankPasses))
         list.append(row)
       }
       return list
