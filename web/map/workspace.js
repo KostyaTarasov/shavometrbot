@@ -4,10 +4,10 @@
   const labels = {
     ru: {
       nav: 'Основные разделы', nearby: 'Рядом', discover: 'Мэтч', add: 'Добавить', profile: 'Профиль',
-      addTitle: 'Добавить заведение', name: 'Название', address: 'Публичный адрес', point: 'Точка на карте (необязательно)',
-      pointSet: 'Точка выбрана · изменить', removePoint: 'Убрать', closePoint: 'Закрыть карту',
-      moveMap: 'Передвинь карту, чтобы метка оказалась над входом', confirmPoint: 'Подтвердить точку', zoomIn: 'Приблизь карту, чтобы точнее поставить метку',
-      pointPublic: 'Точка заведения станет видна на карте после публикации', pointError: 'Карта не загрузилась. Можно добавить место без точки.', publish: 'Опубликовать',
+      addTitle: 'Добавить заведение', name: 'Название', point: 'Точка заведения на карте',
+      pointSet: 'Точка выбрана', removePoint: 'Убрать точку', noPoint: 'Публикация без точки',
+      moveMap: 'Передвинь карту или нажми на место. Выбранная точка будет видна всем',
+      zoomIn: 'Приблизь карту, чтобы поставить точку', pointError: 'Карта не загрузилась. Можно опубликовать без точки', publish: 'Опубликовать',
       addedPlace: 'Заведение добавлено', openPlace: 'Открыть заведение',
       retry: 'Повторить', settings: 'Настройки', publicName: 'Показывать моё имя в отзывах', language: 'Язык интерфейса',
       achievements: 'Достижения', noBadges: 'Оцени новое место первым или добавь фото к отзыву', level: 'Уровень', ratings: 'Оценок', added: 'Мест добавлено',
@@ -19,10 +19,10 @@
     },
     en: {
       nav: 'Main sections', nearby: 'Nearby', discover: 'Match', add: 'Add', profile: 'Profile',
-      addTitle: 'Add a place', name: 'Name', address: 'Public address', point: 'Map point (optional)',
-      pointSet: 'Pin selected · edit', removePoint: 'Remove', closePoint: 'Close map',
-      moveMap: 'Move the map to place the pin over the entrance', confirmPoint: 'Confirm pin', zoomIn: 'Zoom in to place the pin more precisely',
-      pointPublic: 'The venue pin will be public after publishing', pointError: 'The map didn’t load. You can add the place without a pin.', publish: 'Publish',
+      addTitle: 'Add a place', name: 'Name', point: 'Venue location on the map',
+      pointSet: 'Pin selected', removePoint: 'Remove pin', noPoint: 'Publishing without a pin',
+      moveMap: 'Move the map or tap the location. The selected pin will be public',
+      zoomIn: 'Zoom in to place the pin', pointError: 'The map didn’t load. You can publish without a pin', publish: 'Publish',
       addedPlace: 'Place added', openPlace: 'Open place',
       retry: 'Try again', settings: 'Settings', publicName: 'Show my name in reviews', language: 'Interface language',
       achievements: 'Achievements', noBadges: 'Be first to rate a place or add a photo to a review', level: 'Level', ratings: 'Ratings', added: 'Places added',
@@ -34,10 +34,10 @@
     },
     ka: {
       nav: 'მთავარი სექციები', nearby: 'ახლოს', discover: 'სვაიპი', add: 'დამატება', profile: 'პროფილი',
-      addTitle: 'ადგილის დამატება', name: 'სახელი', address: 'საჯარო მისამართი', point: 'წერტილი რუკაზე (არასავალდებულო)',
-      pointSet: 'წერტილი არჩეულია · შეცვლა', removePoint: 'წაშლა', closePoint: 'რუკის დახურვა',
-      moveMap: 'გადაადგილე რუკა და ნიშნული შესასვლელთან მიიტანე', confirmPoint: 'წერტილის დადასტურება', zoomIn: 'გაადიდე რუკა, რომ ნიშნული ზუსტად დასვა',
-      pointPublic: 'გამოქვეყნების შემდეგ ადგილის წერტილი საჯარო იქნება', pointError: 'რუკა ვერ ჩაიტვირთა. შეგიძლია ადგილი წერტილის გარეშეც დაამატო.', publish: 'გამოქვეყნება',
+      addTitle: 'ადგილის დამატება', name: 'სახელი', point: 'ადგილის მდებარეობა რუკაზე',
+      pointSet: 'წერტილი არჩეულია', removePoint: 'წერტილის წაშლა', noPoint: 'გამოქვეყნება წერტილის გარეშე',
+      moveMap: 'გადაადგილე რუკა ან შეეხე ადგილს. არჩეული წერტილი საჯარო იქნება',
+      zoomIn: 'გაადიდე რუკა წერტილის დასასმელად', pointError: 'რუკა ვერ ჩაიტვირთა. შეგიძლია წერტილის გარეშეც გამოაქვეყნო', publish: 'გამოქვეყნება',
       addedPlace: 'ადგილი დაემატა', openPlace: 'ადგილის გახსნა',
       retry: 'სცადე ხელახლა', settings: 'პარამეტრები', publicName: 'აჩვენე ჩემი სახელი მიმოხილვებში', language: 'ინტერფეისის ენა',
       achievements: 'მიღწევები', noBadges: 'პირველმა შეაფასე ადგილი ან მიმოხილვას დაურთე ფოტო', level: 'დონე', ratings: 'შეფასებები', added: 'დამატებული ადგილები',
@@ -231,9 +231,8 @@
     const pointPanel = $('workspace-point-panel')
     const pointMapNode = $('workspace-point-map')
     const pointStatus = $('workspace-point-status')
-    const openPoint = $('workspace-open-point')
+    const pointPin = $('workspace-point-pin')
     const removePoint = $('workspace-remove-point')
-    const confirmPoint = $('workspace-confirm-point')
     const retryPoint = $('workspace-retry-point')
     pointMapNode.setAttribute('aria-label', copy.point)
     let pointCity = 0
@@ -248,16 +247,13 @@
       pointCity = id
       selectedPoint = null
       closePoint()
+      if (id && !$('add-view').hidden) showPoint()
     } })
 
-    function updatePoint() {
-      openPoint.disabled = publishing || !pointCity
-      removePoint.disabled = publishing
-      openPoint.setAttribute('aria-expanded', String(!pointPanel.hidden))
-      openPoint.textContent = !pointPanel.hidden ? copy.closePoint : selectedPoint ? copy.pointSet : copy.point
-      removePoint.hidden = !selectedPoint || !pointPanel.hidden
-      $('workspace-point-hint').hidden = !selectedPoint
-      publish.disabled = publishing || !pointPanel.hidden
+    function syncPoint() {
+      pointPin.classList.toggle('is-selected', Boolean(selectedPoint))
+      removePoint.hidden = !selectedPoint
+      feedback(pointStatus, selectedPoint ? copy.pointSet : pointMap?.getZoom() < 13 ? copy.zoomIn : copy.noPoint)
     }
 
     function closePoint() {
@@ -266,24 +262,25 @@
       pointMap?.remove()
       pointMap = null
       pointPanel.hidden = true
-      updatePoint()
     }
 
     async function showPoint() {
-      if (!pointCity || !loadMapLibrary) return
+      if (!pointCity || pointMap || !pointPanel.hidden || !loadMapLibrary) return
       const attempt = ++mapAttempt
       const cityID = pointCity
       pointPanel.hidden = false
       retryPoint.hidden = true
-      confirmPoint.disabled = true
-      updatePoint()
+      pointPin.setAttribute('hidden', '')
+      removePoint.hidden = true
       const fail = () => {
         if (attempt !== mapAttempt) return
         mapAttempt++
         clearTimeout(mapTimer)
         pointMap?.remove()
         pointMap = null
-        confirmPoint.disabled = true
+        selectedPoint = null
+        pointPin.setAttribute('hidden', '')
+        removePoint.hidden = true
         retryPoint.hidden = false
         feedback(pointStatus, copy.pointError, 'error')
       }
@@ -299,7 +296,7 @@
         for (const p of places || []) {
           if (Number.isFinite(p.lat) && Number.isFinite(p.lon)) bounds.extend([p.lon, p.lat])
         }
-        pointMap = new gl.Map({
+        const map = new gl.Map({
           container: pointMapNode,
           style: mapStyle(),
           ...(selectedPoint ? { center: [selectedPoint.lon, selectedPoint.lat], zoom: 16 }
@@ -311,50 +308,56 @@
           scrollZoom: false,
           attributionControl: false,
         })
-        pointMap.touchZoomRotate.disableRotation()
-        pointMap.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right')
-        pointMap.addControl(new gl.AttributionControl({ compact: true }), 'bottom-left')
+        pointMap = map
+        map.touchZoomRotate.disableRotation()
+        map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right')
+        map.addControl(new gl.AttributionControl({ compact: false }), 'bottom-left')
+        const canvas = map.getCanvas()
+        canvas.setAttribute('aria-label', copy.point)
         let ready = false
-        const syncZoom = () => {
-          if (attempt !== mapAttempt || !ready) return
-          const zoomIn = pointMap.getZoom() < 13
-          confirmPoint.disabled = zoomIn
-          feedback(pointStatus, zoomIn ? copy.zoomIn : '')
+        let choosing = false
+        const selectCenter = () => {
+          if (!ready || attempt !== mapAttempt) return
+          if (publishing) { choosing = false; return }
+          if (map.getZoom() >= 13 && (choosing || selectedPoint)) {
+            const { lat, lng } = map.getCenter().wrap()
+            selectedPoint = { lat, lon: lng }
+          } else if (map.getZoom() < 13) {
+            selectedPoint = null
+          }
+          choosing = false
+          syncPoint()
         }
-        pointMap.on('webglcontextlost', fail)
-        pointMap.once('load', () => {
+        map.on('webglcontextlost', fail)
+        map.once('load', () => {
           if (attempt !== mapAttempt) return
           ready = true
           clearTimeout(mapTimer)
-          syncZoom()
+          pointPin.removeAttribute('hidden')
+          syncPoint()
         })
-        pointMap.on('zoomend', syncZoom)
+        map.on('dragstart', () => { choosing = true })
+        map.on('moveend', selectCenter)
+        map.on('click', event => {
+          if (!ready || map.getZoom() < 13 || publishing) return
+          choosing = true
+          map.jumpTo({ center: event.lngLat })
+          selectCenter()
+        })
+        canvas.addEventListener('keydown', event => {
+          if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.startsWith('Arrow')) choosing = true
+        }, { capture: true })
       } catch {
         fail()
       }
     }
 
-    openPoint.addEventListener('click', () => { if (pointPanel.hidden) showPoint(); else closePoint() })
-    retryPoint.addEventListener('click', showPoint)
-    pointPanel.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      closePoint()
-      openPoint.focus()
-    })
+    retryPoint.addEventListener('click', () => { closePoint(); showPoint() })
     removePoint.addEventListener('click', () => {
+      pointMap?.stop()
       selectedPoint = null
-      updatePoint()
-      openPoint.focus()
-    })
-    confirmPoint.addEventListener('click', () => {
-      if (!pointMap || confirmPoint.disabled) return
-      const { lat, lng } = pointMap.getCenter().wrap()
-      selectedPoint = { lat, lon: lng }
-      closePoint()
-      openPoint.focus()
-      haptic('selection')
+      syncPoint()
+      pointMap?.getCanvas().focus()
     })
 
     addForm.addEventListener('submit', async event => {
@@ -362,25 +365,32 @@
       if (publish.disabled) return
       const cityID = addCity.value()
       const name = $('workspace-add-name').value.trim()
-      if (!cityID || !name) return
-      const body = { city_id: cityID, name, address: $('workspace-add-address').value.trim() }
+      if (!cityID) {
+        feedback(addStatus, copy.chooseCity, 'error')
+        const cityControl = $('workspace-add-cities-trigger') || $('workspace-add-cities').querySelector('select')
+        cityControl?.focus()
+        return
+      }
+      if (!name) return
+      pointMap?.stop()
+      const body = { city_id: cityID, name }
       if (selectedPoint) Object.assign(body, selectedPoint, { confirmed_point: true })
       publishing = true
-      updatePoint()
+      publish.disabled = true
       feedback(addStatus, text.loading)
       $('workspace-open-added').hidden = true
       try {
         const result = await api('./api/places', { method: 'POST', body })
         addedID = Number(result.id)
-        for (const id of ['workspace-add-name', 'workspace-add-address']) $(id).value = ''
+        $('workspace-add-name').value = ''
         selectedPoint = null
-        closePoint()
+        if (pointMap) syncPoint()
         $('workspace-open-added').hidden = !addedID
         profileLoaded = false
         haptic('notification', 'success')
         feedback(addStatus, copy.addedPlace, 'ok')
       } catch (cause) { feedback(addStatus, error(cause, text.unavailable), 'error') }
-      finally { publishing = false; updatePoint() }
+      finally { publishing = false; publish.disabled = false }
     })
     $('workspace-open-added').addEventListener('click', () => openPlace(addedID))
 
@@ -595,7 +605,10 @@
         mark()
         if (view === 'profile' && !profileLoaded) loadProfile()
         if (view !== 'add' && !pointPanel.hidden) closePoint()
-        if (view === 'add' && !addOpened) { addOpened = true; addCity.load() }
+        if (view === 'add') {
+          if (!addOpened) { addOpened = true; addCity.load() }
+          else showPoint()
+        }
       },
     }
   }
