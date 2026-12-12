@@ -466,6 +466,8 @@ test('подсказку Мэтча выключает только успешн
   const hint = app => app.getElement('discover-deck').querySelector('.discover-card')?.querySelector('.discover-swipe-hint')
   const buttonApp = loadApp('?view=discover&t=fixture', deck)
   await settle()
+  const firstCard = buttonApp.getElement('discover-deck').querySelector('.discover-card')
+  assert.deepEqual(firstCard.children.slice(0, 2).map(node => node.className), ['discover-place', 'discover-swipe-hint'])
   assert.equal(hint(buttonApp).hidden, false)
   assert.equal(buttonApp.getElement('discover-deck').children[1].querySelector('.discover-swipe-hint'), null)
   buttonApp.getElement('discover-like').click()

@@ -3241,8 +3241,10 @@
     caption.textContent = text.swipeCaption
     const directions = document.createElement('div')
     directions.className = 'swipe-directions'
-    for (const label of [text.swipeLeft, text.swipeRight]) {
+    for (const [label, description] of [[text.discoverPass, text.swipeLeft], [text.discoverLike, text.swipeRight]]) {
       const direction = document.createElement('span')
+      direction.setAttribute('role', 'img')
+      direction.setAttribute('aria-label', description)
       const icon = svgEl('svg', { viewBox: '0 0 28 24', 'aria-hidden': 'true' })
       icon.append(svgEl('path', { d: 'M25 18C23 10 15 7 4 10m5-6-5 6 7 4' }))
       const name = document.createElement('span')
@@ -3268,14 +3270,18 @@
     const addr = document.createElement('p')
     addr.className = 'discover-addr'
     addr.textContent = place.address || ''
+    const details = document.createElement('div')
+    details.className = 'discover-place'
+    details.append(title, stats, addr)
     const likeStamp = document.createElement('span')
     likeStamp.className = 'discover-stamp discover-stamp-like'
     likeStamp.textContent = '❤️ ' + text.discoverLike
     const nopeStamp = document.createElement('span')
     nopeStamp.className = 'discover-stamp discover-stamp-nope'
     nopeStamp.textContent = '✖️ ' + text.discoverPass
+    card.append(details)
     if (level === 0 && !discoverSwipeLearned) card.append(renderDiscoverSwipeHint())
-    card.append(title, stats, addr, likeStamp, nopeStamp)
+    card.append(likeStamp, nopeStamp)
     return card
   }
 
@@ -3379,7 +3385,6 @@
       if (!dragging) return
       const dx = event.clientX - startX
       const dy = event.clientY - startY
-      card.dataset.dragging = String(dx !== 0)
       const rot = Math.max(-18, Math.min(18, dx / 12))
       card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg)'
       const progress = Math.min(1, Math.abs(dx) / threshold())
@@ -3396,7 +3401,6 @@
     card.addEventListener('pointerup', event => {
       if (!dragging) return
       dragging = false
-      delete card.dataset.dragging
       const dx = event.clientX - startX
       const elapsed = Math.max(1, Date.now() - startTime)
       const velocity = Math.abs(dx) / elapsed
@@ -3415,7 +3419,6 @@
     })
     card.addEventListener('pointercancel', () => {
       dragging = false
-      delete card.dataset.dragging
       card.style.transition = 'transform 300ms ease, background 200ms ease'
       card.style.transform = 'scale(1) translateY(0)'
       card.style.background = ''

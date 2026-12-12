@@ -1273,9 +1273,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   position: absolute;
   inset: 0;
   margin: auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-rows: minmax(2.75rem, 1fr) auto 1fr;
   padding: 1.2rem;
   overflow-wrap: anywhere;
   touch-action: pan-y;
@@ -1283,9 +1282,11 @@ ul { margin: 0; padding: 0; list-style: none; }
   transform-origin: 50% 100%;
 }
 .discover-card:first-child { position: relative; min-height: 16rem; }
+.discover-place { grid-row: 2; text-align: center; }
 .discover-card h3 { margin: 0 0 0.35rem; font-size: 1.2rem; line-height: 1.25; }
 .discover-stats { font-weight: 700; font-size: 0.95rem; }
 .discover-addr { color: var(--muted); font-size: 0.86rem; margin-top: 0.2rem; }
+.discover-addr:empty { display: none; }
 .discover-stamp { position: absolute; top: 1rem; font-size: 2rem; opacity: 0; pointer-events: none; }
 .discover-stamp-like { right: 1rem; color: #2e7d32; }
 .discover-stamp-nope { left: 1rem; color: #b42318; }
@@ -1321,11 +1322,11 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .discover-like svg { fill: currentColor; }
 .discover-swipe-hint {
-  margin-bottom: auto;
-  padding-bottom: 1.1rem;
+  grid-row: 3;
+  align-self: end;
+  padding-top: .65rem;
   color: var(--muted);
 }
-.discover-card:is([data-dragging="true"], [data-advancing]) .discover-swipe-hint { visibility: hidden; }
 .swipe-caption {
   margin: 0 0 .35rem;
   text-align: center;
