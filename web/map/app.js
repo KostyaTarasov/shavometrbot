@@ -484,11 +484,13 @@
   function syncTelegramBackButton() {
     const app = telegram()
     if (!app?.BackButton) return
-    const needBack = workspaceView !== 'nearby'
+    const needBack = workspaceView !== null && workspaceView !== 'discover' && (
+      workspaceView !== 'nearby'
       || (!$('selected').hidden && (!singlePlaceID || !$('dish-subview').hidden))
       || ($('places').hidden && !status.hidden)
       || Boolean(singlePlaceID)
       || Array.from(document.querySelectorAll('.inline-form:not([hidden]), .review-form:not([hidden])')).some(node => node.getClientRects().length > 0)
+    )
     if (needBack === backButtonShown) return
     backButtonShown = needBack
     try {

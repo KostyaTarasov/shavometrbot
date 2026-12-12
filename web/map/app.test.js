@@ -83,7 +83,7 @@ function element(id = '') {
 function loadApp(search = '?view=discover', {
   placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [],
   saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(),
-  initData = '', geolocation, nearbyPlaces = [], workspaceFactory,
+  initData = '', geolocation, nearbyPlaces = [], workspaceFactory, backTrace,
 } = {}) {
   const elements = new Map()
   const requests = []
@@ -117,7 +117,7 @@ function loadApp(search = '?view=discover', {
     offEvent() {},
     sendData() {},
     close() {},
-    BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
+    BackButton: { show() { backTrace?.push(true) }, hide() { backTrace?.push(false) }, onClick() {}, offClick() {} },
     HapticFeedback: { impactOccurred() {}, selectionChanged() {} },
   }
   const context = {
@@ -188,6 +188,22 @@ function loadApp(search = '?view=discover', {
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+test('док начинается с Добавить, но главный вход открывает Рядом, а Мэтч не показывает Назад', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
+  assert.deepEqual([...html.matchAll(/<button type="button" data-view="([^"]+)"/g)].map(match => match[1]), [
+    'add', 'nearby', 'discover', 'profile',
+  ])
+  const selected = []
+  const workspaceFactory = () => ({ show(view) { selected.push(view) } })
+  loadApp('', { initData: 'signed', workspaceFactory })
+  loadApp('?mode=nearby', { initData: 'signed', workspaceFactory })
+  const backTrace = []
+  loadApp('?view=discover', { initData: 'signed', workspaceFactory, backTrace })
+  assert.deepEqual(selected, ['nearby', 'nearby', 'discover'])
+  assert.deepEqual(backTrace, [false])
+})
+
 
 test('переход из Мэтча в Рядом запрашивает геопозицию один раз и не перезапускает колоду', async () => {
   let tab
