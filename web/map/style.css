@@ -83,6 +83,10 @@ button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--location); outline-offset: 2px; }
 
+#overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+body[data-workspace="nearby"] main:has(#overview:not([hidden]) .stage.ready):has(#list:not([hidden])) {
+  padding-top: max(.5rem, env(safe-area-inset-top));
+}
 .stage {
   height: clamp(16rem, 52vh, 34rem);
   height: clamp(16rem, 52lvh, 34rem);
@@ -117,8 +121,7 @@ button { cursor: pointer; }
   display: flex;
   align-items: stretch;
   flex-wrap: nowrap;
-  gap: 0.45rem;
-  margin-top: 0.75rem;
+  gap: .5rem;
 }
 .search-wrap {
   position: relative;
@@ -968,7 +971,6 @@ button.row-rated { border-left: 3px solid var(--danger); }
 .action-pin-google { color: var(--pin-google); }
 .action-pin-yandex { color: var(--pin-yandex); }
 
-#list { margin-top: 0.9rem; }
 #pinned-list, .unpinned-list {
   margin-top: 0;
   background: var(--surface);
@@ -982,7 +984,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 #list li button {
   width: 100%;
   min-height: 2.75rem;
-  padding: 0.68rem 0.85rem;
+  padding: .45rem .75rem;
   display: flex;
   gap: 0.35rem 0.6rem;
   align-items: center;
@@ -994,46 +996,42 @@ ul { margin: 0; padding: 0; list-style: none; }
   border: 0;
   transition: transform 100ms ease-out, background-color 120ms ease;
 }
+#list li button:focus-visible { outline-offset: -2px; }
 #list li button:active {
   background: color-mix(in srgb, var(--border) 35%, transparent);
   transform: scale(0.992);
 }
 #list li button[aria-pressed="true"] .list-name { text-decoration: underline; text-underline-offset: 0.2em; }
 .list-main { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
-.list-name { font-weight: 650; }
-.list-sub { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+.list-name { font-size: .9375rem; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
+.list-sub { color: var(--muted); font-size: .8rem; line-height: 1.25; overflow-wrap: anywhere; }
 .range {
-  display: grid;
-  grid-template-columns: 4.5ch 9ch 7ch 1.5ch;
+  display: flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: .4rem;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   font-size: 0.65rem;
   color: var(--muted);
 }
+.range > :empty { display: none; }
 .list-rating {
   display: inline-flex;
   align-items: center;
   gap: 0.05rem;
   font-weight: 650;
   color: var(--text);
-  min-width: 3.5ch;
   justify-content: flex-end;
 }
 .list-star { color: var(--star-gold); font-size: 0.92em; }
-.list-dist { color: var(--muted); font-size: 0.65rem; }
+.list-dist { color: var(--muted); font-size: .6875rem; }
 .list-col {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  padding-left: 0.1rem;
-  border-left: 1px solid var(--border);
   text-align: right;
   white-space: nowrap;
 }
-.list-match { min-width: 4ch; text-align: right; }
-.list-distance { min-width: 4ch; text-align: right; }
 .list-chevron { min-width: 1ch; color: var(--muted); font-size: 1.05rem; line-height: 1; opacity: 0.7; }
 .unpinned { margin-top: 0.85rem; }
 .unpinned-title { padding: 0 0.15rem 0.45rem; color: var(--muted); font-size: 0.84rem; font-weight: 600; }
@@ -1066,7 +1064,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   }
 }
 
-.filter-chips { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.filter-chips { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; }
 .map-legend {
   position: absolute;
   left: 0.15rem;
@@ -1183,7 +1181,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   cursor: pointer;
 }
 #sort-by-distance, #filter, #retry-location, #search-reset { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; }
-#sort-by-distance { width: 10rem; min-width: 10rem; justify-content: flex-start; gap: 0.35rem; }
+#sort-by-distance { width: min(10rem, 44%); min-width: 0; min-height: 2.75rem; justify-content: flex-start; gap: .35rem; }
+#sort-label { overflow: hidden; text-overflow: ellipsis; }
 .list-rating { padding-left: 0.2rem; }
 #filter[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: #76440f; }
 
