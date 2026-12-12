@@ -3605,59 +3605,32 @@
   }
 
   function setupKeyboardViewport() {
-    let focusScrollTimer = 0
-    let kbClearTimer = 0
-    let scrollForm = null
-    const isTextField = el => Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))
-    const updateOffset = () => {
-      const vv = window.visualViewport
-      if (!vv) return
-      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
-      document.body.classList.toggle('workspace-keyboard', kb > 100)
-      document.documentElement.style.setProperty('--kb-offset', (kb > 100 ? kb : 0) + 'px')
+    const viewport = window.visualViewport
+    const height = () => viewport?.height || window.innerHeight
+    let restingHeight = height()
+    let open = false
+    let width = window.innerWidth
+    const isTextField = el => el?.matches?.('textarea, input:not([type]), input:is([type=text], [type=search], [type=url], [type=email], [type=tel], [type=password], [type=number])')
+    const update = () => {
+      const visibleHeight = height()
+      const editing = isTextField(document.activeElement)
+      if (window.innerWidth !== width) {
+        width = window.innerWidth
+        restingHeight = Math.max(window.innerHeight, visibleHeight)
+        open = false
+      }
+      if (!open && !editing || visibleHeight > restingHeight) restingHeight = visibleHeight
+      const resized = restingHeight - visibleHeight > 100
+      const covered = Math.max(0, Math.round(window.innerHeight - visibleHeight - (viewport?.offsetTop || 0)))
+      open = (!viewport || viewport.scale === 1) && (editing || open) && (resized || covered > 100)
+      document.body.classList.toggle('workspace-keyboard', open)
+      document.documentElement.style.setProperty('--kb-offset', (open ? covered : 0) + 'px')
     }
-    const scheduleFocusScroll = () => {
-      clearTimeout(focusScrollTimer)
-      focusScrollTimer = setTimeout(() => {
-        focusScrollTimer = 0
-        updateOffset()
-        const scope = scrollForm
-        if (!scope) return
-        const rect = scope.getBoundingClientRect?.()
-        if (!rect) return
-        const visibleHeight = window.visualViewport?.height || window.innerHeight
-        const bottomLimit = visibleHeight - 24
-        const delta = rect.bottom > bottomLimit ? Math.min(rect.bottom - bottomLimit, rect.top - 16) : 0
-        if (delta > 0) window.scrollBy?.({ top: delta, behavior: 'smooth' })
-      }, 140)
-    }
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', () => {
-        updateOffset()
-        if (scrollForm && isTextField(document.activeElement)) scheduleFocusScroll()
-      })
-      window.visualViewport.addEventListener('scroll', updateOffset)
-    }
-    document.addEventListener('focusin', event => {
-      clearTimeout(kbClearTimer)
-      kbClearTimer = 0
-      const target = event.target
-      if (!isTextField(target)) return
-      const form = target.closest?.('.inline-form, .review-form')
-      scrollForm = form || target
-      scheduleFocusScroll()
-    })
-    document.addEventListener('focusout', () => {
-      clearTimeout(kbClearTimer)
-      kbClearTimer = setTimeout(() => {
-        kbClearTimer = 0
-        if (!isTextField(document.activeElement)) {
-          scrollForm = null
-          document.body.classList.remove('workspace-keyboard')
-          document.documentElement.style.setProperty('--kb-offset', '0px')
-        }
-      }, 50)
-    })
+    viewport?.addEventListener('resize', update)
+    viewport?.addEventListener('scroll', update)
+    window.addEventListener('resize', update)
+    document.addEventListener('focusin', update)
+    document.addEventListener('focusout', () => requestAnimationFrame(update))
   }
 
   function reportClientVersion() {

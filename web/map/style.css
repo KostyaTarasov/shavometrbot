@@ -1423,7 +1423,10 @@ body[data-workspace="add"] #status, body[data-workspace="profile"] #status { dis
 .workspace-dock[data-dragging="true"] .workspace-glass-indicator { opacity: 0; }
 .workspace-dock[data-dragging="true"] .workspace-glass-bubble { opacity: 1; }
 .workspace-dock[data-dragging="true"] button[data-active="true"] svg { transform: translateY(-2px) scale(1.14); }
-body.workspace-keyboard .workspace-dock { visibility: hidden; }
+body.workspace-keyboard .workspace-dock { display: none; }
+body.has-workspace-dock.workspace-keyboard main {
+  padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--kb-offset, 0px));
+}
 .workspace-profile-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .workspace-language-menu { position: relative; z-index: 25; flex: none; }
 .workspace-language-trigger {
