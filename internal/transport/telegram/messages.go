@@ -368,7 +368,8 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Город для поиска и добавления — <b>%s</b>.",
 		welcomeText: "👋 Привет! Я <b>Шавометр</b> 🌯\n" +
 			"Покажу, где шаурма вкуснее\n\n" +
-			"📍 Нажми <b>«Найти рядом»</b> — откроется карта с заведениями и оценками",
+			"📍 Нажми <b>«Найти рядом»</b>\n" +
+			"Откроется карта с оценками",
 		deepLinkMenuHint: "Ищи шаурму рядом через /nearby или напиши название заведения 🌯",
 		helpText:         "Выбери действие в меню снизу, напиши название заведения или отправь геопозицию 📍",
 		commandHelpText: "🌯 <b>Справка по Шавометру</b>\n\n" +
@@ -645,7 +646,8 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Your city for search and new places is <b>%s</b>.",
 		welcomeText: "👋 Hi! I'm <b>Shavometr</b> 🌯\n" +
 			"I'll show you where shawarma is best\n\n" +
-			"📍 Tap <b>Find nearby</b> to open the map with places and ratings",
+			"📍 Tap <b>Find nearby</b>\n" +
+			"You'll see ratings on the map",
 		deepLinkMenuHint: "Send /nearby or type a place name to keep searching 🌯",
 		helpText:         "Choose an action below, type a place name, or send your location 📍",
 		commandHelpText: "🌯 <b>Shavometr Help</b>\n\n" +
@@ -923,7 +925,8 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "ძიებისა და დამატებისთვის არჩეული ქალაქია <b>%s</b>.",
 		welcomeText: "👋 გამარჯობა! მე ვარ <b>შავომეტრი</b> 🌯\n" +
 			"გაჩვენებ, სად არის უკეთესი შაურმა\n\n" +
-			"📍 დააჭირე <b>„იპოვე ახლოს“</b> — რუკაზე ობიექტებსა და შეფასებებს ნახავ",
+			"📍 დააჭირე <b>„იპოვე ახლოს“</b>\n" +
+			"რუკაზე შეფასებებს ნახავ",
 		deepLinkMenuHint: "ძებნის გასაგრძელებლად გაგზავნე /nearby ან მომწერე ობიექტის სახელი 🌯",
 		helpText:         "აირჩიე მოქმედება ქვედა მენიუში, მომწერე სახელი ან გააგზავნე მდებარეობა 📍",
 		commandHelpText: "🌯 <b>შავომეტრის დახმარება</b>\n\n" +
