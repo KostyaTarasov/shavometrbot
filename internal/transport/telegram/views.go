@@ -139,15 +139,15 @@ func formatRatioPercent(part, whole int64) string {
 	return fmt.Sprintf(statsRatioPctFmt, part, whole, pct)
 }
 
-func mainMenu(lang domain.Lang) *models.ReplyKeyboardMarkup {
-	return mainMenuFor(lang)
-}
-
-func mainMenuFor(lang domain.Lang) *models.ReplyKeyboardMarkup {
+func mainMenuFor(lang domain.Lang, addURL, profileURL string) *models.ReplyKeyboardMarkup {
 	t := tr(lang)
-	rows := [][]models.KeyboardButton{
-		{{Text: t.btnNearby, RequestLocation: true}},
-		{{Text: t.btnAdd}, {Text: t.btnProfile}},
+	actions := []models.KeyboardButton{{Text: t.btnAdd}, {Text: t.btnProfile}}
+	rows := [][]models.KeyboardButton{actions}
+	if addURL != "" && profileURL != "" {
+		actions[0].WebApp = &models.WebAppInfo{URL: addURL}
+		actions[1].WebApp = &models.WebAppInfo{URL: profileURL}
+	} else {
+		rows = [][]models.KeyboardButton{{{Text: t.btnNearby, RequestLocation: true}}, actions}
 	}
 	return &models.ReplyKeyboardMarkup{
 		Keyboard:              rows,
@@ -550,14 +550,6 @@ func savedSectionsView(lang domain.Lang, items []domain.UserRating, places []dom
 		rows = append(rows, k.InlineKeyboard...)
 	}
 	return view{text: ratings.text + "\n\n" + marks.text, markup: inline(rows...)}
-}
-
-func panelButton(caption, panelURL string) models.InlineKeyboardButton {
-	return models.InlineKeyboardButton{Text: caption, WebApp: &models.WebAppInfo{URL: panelURL}, Style: btnStylePrimary}
-}
-
-func chatPanelView(text string, buttons ...models.InlineKeyboardButton) view {
-	return view{text: text, markup: inline(buttons)}
 }
 
 func savedPanelView(lang domain.Lang, panelURL string) view {

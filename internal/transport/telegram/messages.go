@@ -159,7 +159,6 @@ type texts struct {
 	btnAdd                 string
 	btnAddMenu             string
 	panelRefreshText       string
-	panelActionsText       string
 	btnLang                string
 	btnMyCity              string
 	pickMyCityText         string
@@ -369,9 +368,9 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Город для поиска и добавления — <b>%s</b>.",
 		welcomeText: "👋 Привет! Я <b>Шавометр</b> 🌯\n" +
 			"Покажу, где шаурма вкуснее\n\n" +
-			"🔍 Открой <b>«Найти рядом»</b> или отправь /nearby, чтобы найти места по геопозиции\n" +
+			"📍 Нажми <b>«Найти рядом»</b> или отправь /nearby\n" +
 			"✍️ Или напиши название заведения",
-		deepLinkMenuHint: "Меню снизу — поиск рядом или по названию 🌯",
+		deepLinkMenuHint: "Ищи шаурму рядом через /nearby или напиши название заведения 🌯",
 		helpText:         "Выбери действие в меню снизу, напиши название заведения или отправь геопозицию 📍",
 		commandHelpText: "🌯 <b>Справка по Шавометру</b>\n\n" +
 			"• <b>Поиск по названию</b> — просто напиши название заведения или блюда в чат\n" +
@@ -421,8 +420,7 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "Ищу заведения рядом…",
 		btnAdd:                 "🌯 Добавить",
 		btnAddMenu:             "Добавить",
-		panelRefreshText:       "Чтобы убрать старую клавиатуру, нажми /start",
-		panelActionsText:       "Разделы Шавометра",
+		panelRefreshText:       "Выбери раздел на клавиатуре снизу",
 		btnLang:                "🌐 Язык",
 		btnMyCity:              "🏙 Город",
 		pickMyCityText:         "🏙 <b>Мой город</b>\n\nБот ищет и добавляет заведения в этом городе. Выбери его из списка.",
@@ -648,9 +646,9 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "Your city for search and new places is <b>%s</b>.",
 		welcomeText: "👋 Hi! I'm <b>Shavometr</b> 🌯\n" +
 			"I'll show you where shawarma is best\n\n" +
-			"🔍 Open <b>Find nearby</b> or send /nearby to search by location\n" +
+			"📍 Tap <b>Find nearby</b> or send /nearby\n" +
 			"✍️ Or type a place name",
-		deepLinkMenuHint: "Menu below — search nearby or by name 🌯",
+		deepLinkMenuHint: "Send /nearby or type a place name to keep searching 🌯",
 		helpText:         "Choose an action below, type a place name, or send your location 📍",
 		commandHelpText: "🌯 <b>Shavometr Help</b>\n\n" +
 			"• <b>Search by name</b> — type any place or dish name directly in chat\n" +
@@ -701,8 +699,7 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "Looking for places nearby…",
 		btnAdd:                 "🌯 Add",
 		btnAddMenu:             "Add",
-		panelRefreshText:       "To remove the old keyboard, tap /start",
-		panelActionsText:       "Shavometr sections",
+		panelRefreshText:       "Choose a section on the keyboard below",
 		btnLang:                "🌐 Language",
 		btnMyCity:              "🏙 City",
 		pickMyCityText:         "🏙 <b>My city</b>\n\nThe bot searches and adds places in this city. Choose it from the list.",
@@ -928,9 +925,9 @@ var locales = map[domain.Lang]texts{
 		preferredCitySavedText: "ძიებისა და დამატებისთვის არჩეული ქალაქია <b>%s</b>.",
 		welcomeText: "👋 გამარჯობა! მე ვარ <b>შავომეტრი</b> 🌯\n" +
 			"გაჩვენებ, სად არის უკეთესი შაურმა\n\n" +
-			"🔍 გახსენი <b>„იპოვე ახლოს“</b> ან გაგზავნე /nearby მდებარეობით ძებნისთვის\n" +
+			"📍 დააჭირე <b>„იპოვე ახლოს“</b> ან გაგზავნე /nearby\n" +
 			"✍️ ან მომწერე ობიექტის სახელი",
-		deepLinkMenuHint: "ქვედა მენიუ — ძებნა ახლოს ან სახელით 🌯",
+		deepLinkMenuHint: "ძებნის გასაგრძელებლად გაგზავნე /nearby ან მომწერე ობიექტის სახელი 🌯",
 		helpText:         "აირჩიე მოქმედება ქვედა მენიუში, მომწერე სახელი ან გააგზავნე მდებარეობა 📍",
 		commandHelpText: "🌯 <b>შავომეტრის დახმარება</b>\n\n" +
 			"• <b>ძებნა სახელით</b> — უბრალოდ მომწერე ობიექტის ან კერძის სახელი ჩატში\n" +
@@ -981,8 +978,7 @@ var locales = map[domain.Lang]texts{
 		nearbyLoadingText:      "ვეძებ ობიექტებს ახლომახლო…",
 		btnAdd:                 "🌯 დამატება",
 		btnAddMenu:             "დამატება",
-		panelRefreshText:       "ძველი კლავიატურის მოსაშორებლად დააჭირე /start",
-		panelActionsText:       "შავომეტრის სექციები",
+		panelRefreshText:       "აირჩიე სექცია ქვედა კლავიატურაზე",
 		btnLang:                "🌐 ენა",
 		btnMyCity:              "🏙 ქალაქი",
 		pickMyCityText:         "🏙 <b>ჩემი ქალაქი</b>\n\nბოტი ამ ქალაქში ეძებს და ამატებს ობიექტებს. აირჩიე სიიდან.",

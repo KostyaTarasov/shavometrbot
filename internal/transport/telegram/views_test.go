@@ -210,7 +210,7 @@ func TestLangViewAndMenu(t *testing.T) {
 	if len(pRows) != 1 || pRows[0][0].CallbackData != "lang:ru:p" {
 		t.Fatalf("ожидалась пометка профиля в выборе языка: %+v", pRows)
 	}
-	menu := mainMenu(domain.LangEN)
+	menu := mainMenuFor(domain.LangEN, "", "")
 	msg := tr(domain.LangEN)
 	pmenu := profileView(domain.LangEN, domain.AuthorProfile{}).markup.(*models.ReplyKeyboardMarkup)
 	if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 1 || !isNearbyButton(menu.Keyboard[0][0].Text) || !menu.Keyboard[0][0].RequestLocation ||
@@ -223,7 +223,7 @@ func TestLangViewAndMenu(t *testing.T) {
 func TestMainMenuFor(t *testing.T) {
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
 		msg := tr(lang)
-		menu := mainMenuFor(lang)
+		menu := mainMenuFor(lang, "", "")
 		if len(menu.Keyboard) != 2 || len(menu.Keyboard[0]) != 1 ||
 			menu.Keyboard[0][0].Text != msg.btnNearby || !menu.Keyboard[0][0].RequestLocation ||
 			len(menu.Keyboard[1]) != 2 || menu.Keyboard[1][0].Text != msg.btnAdd || menu.Keyboard[1][1].Text != msg.btnProfile ||

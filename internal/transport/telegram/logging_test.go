@@ -55,6 +55,12 @@ func TestErrorKindAndTelegramError(t *testing.T) {
 			wantDesc: "sendWidget, 502 Bad Gateway https://api.telegram.org/bot***/sendWidget",
 		},
 		{
+			name:     "подпись запуска панели скрывается в логе",
+			err:      fmt.Errorf("%w, Bad Request: https://example.com/?lang=ru&t=42.1780000000.%s&view=profile", bot.ErrorBadRequest, strings.Repeat("a", 64)),
+			wantKind: "telegram_bad_request",
+			wantDesc: "Bad Request: https://example.com/?lang=ru&t=***&view=profile",
+		},
+		{
 			name:     "адрес в URL не попадает в описание",
 			err:      &url.Error{Op: "GET", URL: "https://example.com/?q=address", Err: errors.New("соединение")},
 			wantKind: "network",

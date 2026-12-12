@@ -3598,7 +3598,8 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 	fb := newFakeBotServer(t)
 	users := &stubUsers{lang: domain.LangRU, useWidget: true, admin: true}
 	cat := &stubCatalog{places: []domain.Place{{ID: 5, Name: "Шаурма №1", Distance: 150, Point: &domain.Point{Lat: 41.71, Lon: 44.82}}}}
-	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/")
+	h := New(users, cat, slog.New(slog.NewTextHandler(io.Discard, nil))).WithMapURL("https://map.example.test/").
+		WithMapToken(func(int64) string { return "signed-panel" })
 
 	sendBack := func() []apiCall {
 		before := len(fb.listCalls())
@@ -3618,7 +3619,7 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		!strings.Contains(fmt.Sprint(widgetCalls[0].body["menu_button"]), `"type":"default"`) ||
 		widgetCalls[1].method != "sendMessage" ||
 		strings.Contains(widgetMarkup, "mode=nearby") || strings.Contains(widgetMarkup, tr(domain.LangRU).btnNearby) ||
-		strings.Contains(widgetMarkup, `"request_location":true`) || !strings.Contains(widgetMarkup, `"remove_keyboard":true`) {
+		strings.Contains(widgetMarkup, `"request_location":true`) || !strings.Contains(widgetMarkup, `"is_persistent":true`) {
 		t.Fatalf("сохраняется основная кнопка Telegram, дублирующего поиска снизу нет: %+v", widgetCalls)
 	}
 
@@ -3630,8 +3631,8 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		strings.Contains(oldMarkup, ruMsg.btnNearby) ||
 		strings.Contains(oldMarkup, "mode=nearby") ||
 		strings.Contains(oldMarkup, `"request_location":true`) ||
-		strings.Contains(oldMarkup, ruMsg.btnRandomPlace) || !strings.Contains(oldMarkup, `"remove_keyboard":true`) {
-		t.Fatalf("клиент без виджетов также не получает старую нижнюю клавиатуру: %+v", oldCalls)
+		strings.Contains(oldMarkup, ruMsg.btnRandomPlace) || !strings.Contains(oldMarkup, `"is_persistent":true`) {
+		t.Fatalf("клиент без виджетов получает закреплённый ряд действий без поиска: %+v", oldCalls)
 	}
 
 	repeatCalls := sendBack()
@@ -3670,13 +3671,14 @@ func TestHandlerMenuButtonAndCleanNearbyPanelOnly(t *testing.T) {
 		}
 		if c.method == "sendMessage" {
 			markup := fmt.Sprint(c.body["reply_markup"])
-			if !strings.Contains(markup, enMsg.btnNearby) && strings.Contains(markup, `"remove_keyboard":true`) {
+			if !strings.Contains(markup, enMsg.btnNearby) && strings.Contains(markup, enMsg.btnAdd) && strings.Contains(markup, enMsg.btnProfile) &&
+				strings.Contains(markup, `"is_persistent":true`) {
 				hasEnReplyWithoutNearby = true
 			}
 		}
 	}
 	if hasMenuCall || !hasEnReplyWithoutNearby {
-		t.Fatalf("смена языка не должна возвращать прежнюю нижнюю клавиатуру: %+v", langCalls)
+		t.Fatalf("смена языка должна обновить закреплённый ряд: %+v", langCalls)
 	}
 
 	h.Handle(t.Context(), fb.bot, &models.Update{
@@ -4040,7 +4042,7 @@ func TestHandlerSavedMergedButtonRoutes(t *testing.T) {
 	}
 
 	for _, lang := range []domain.Lang{domain.LangRU, domain.LangEN, domain.LangKA} {
-		menu := mainMenuFor(lang)
+		menu := mainMenuFor(lang, "", "")
 		for _, row := range menu.Keyboard {
 			for _, btn := range row {
 				if isSavedButton(btn.Text) {
@@ -4145,33 +4147,88 @@ func TestHandlerRandomPlacePanelForTextClient(t *testing.T) {
 	}
 }
 
-func TestHandlerAddButtonOpensPanelWithChatFallback(t *testing.T) {
+func TestHandlerPanelKeyboard(t *testing.T) {
 	const mapURL = "https://map.example.test/map/"
+	const token = "signed-panel"
 	for _, tc := range []struct {
-		name, url, text string
-		chatType        models.ChatType
-		lang            domain.Lang
-		panel           bool
+		name, input, wantText string
+		lang                  domain.Lang
 	}{
-		{"menu", mapURL, tr(domain.LangRU).btnAddMenu, models.ChatTypePrivate, domain.LangRU, true},
-		{"old menu", mapURL, tr(domain.LangEN).btnAdd, models.ChatTypePrivate, domain.LangEN, true},
-		{"georgian menu", mapURL, tr(domain.LangKA).btnAddMenu, models.ChatTypePrivate, domain.LangKA, true},
-		{"start", mapURL, "/start", models.ChatTypePrivate, domain.LangRU, true},
-		{"profile", mapURL, "/me", models.ChatTypePrivate, domain.LangRU, true},
-		{"old profile", mapURL, tr(domain.LangRU).btnProfile, models.ChatTypePrivate, domain.LangRU, true},
-		{"old profile settings", mapURL, tr(domain.LangRU).btnMyCity, models.ChatTypePrivate, domain.LangRU, true},
-		{"command", mapURL, "/add", models.ChatTypePrivate, domain.LangRU, false},
-		{"unconfigured", "", tr(domain.LangRU).btnAddMenu, models.ChatTypePrivate, domain.LangRU, false},
-		{"insecure URL", "http://map.example.test/map/", tr(domain.LangRU).btnAddMenu, models.ChatTypePrivate, domain.LangRU, false},
-		{"group", mapURL, tr(domain.LangRU).btnAddMenu, models.ChatTypeGroup, domain.LangRU, false},
+		{"start ru", "/start", tr(domain.LangRU).welcomeText, domain.LangRU},
+		{"start en", "/start", tr(domain.LangEN).welcomeText, domain.LangEN},
+		{"start ka", "/start", tr(domain.LangKA).welcomeText, domain.LangKA},
+		{"old add", tr(domain.LangRU).btnAddMenu, tr(domain.LangRU).panelRefreshText, domain.LangRU},
+		{"old profile", tr(domain.LangEN).btnProfile, tr(domain.LangEN).panelRefreshText, domain.LangEN},
+		{"old profile settings", tr(domain.LangKA).btnMyCity, tr(domain.LangKA).panelRefreshText, domain.LangKA},
+		{"profile command", "/me", tr(domain.LangRU).panelRefreshText, domain.LangRU},
+		{"cancel", "/cancel", tr(domain.LangRU).cancelledText, domain.LangRU},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fb := newFakeBotServer(t)
-			users := &stubUsers{lang: tc.lang}
+			users := &stubUsers{lang: tc.lang, dialog: domain.Dialog{Step: domain.StepNearby}}
 			h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).
-				WithMapURL(tc.url)
+				WithMapURL(mapURL).WithMapToken(func(userID int64) string {
+				if userID != 10 {
+					t.Fatalf("подпись должна принадлежать пользователю 10, получен %d", userID)
+				}
+				return token
+			})
 			h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
-				Chat: models.Chat{ID: 10, Type: tc.chatType}, From: &models.User{ID: 10}, Text: tc.text,
+				Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate}, From: &models.User{ID: 10}, Text: tc.input,
+			}})
+			var messages []apiCall
+			for _, call := range fb.listCalls() {
+				if call.method == "sendMessage" {
+					messages = append(messages, call)
+				}
+			}
+			if len(messages) != 1 || messages[0].body["text"] != tc.wantText || users.dialog.Step != domain.StepNone {
+				t.Fatalf("ожидалось единственное сообщение и завершение диалога: %+v, %+v", messages, users.dialog)
+			}
+			markup := fmt.Sprint(messages[0].body["reply_markup"])
+			var keyboard models.ReplyKeyboardMarkup
+			if err := json.Unmarshal([]byte(markup), &keyboard); err != nil {
+				t.Fatalf("некорректная клавиатура: %v", err)
+			}
+			if !keyboard.IsPersistent || !keyboard.ResizeKeyboard || keyboard.OneTimeKeyboard ||
+				len(keyboard.Keyboard) != 1 || len(keyboard.Keyboard[0]) != 2 ||
+				strings.Contains(markup, "inline_keyboard") || strings.Contains(markup, "remove_keyboard") {
+				t.Fatalf("ожидался один закреплённый ряд из двух кнопок: %s", markup)
+			}
+			msg := tr(tc.lang)
+			labels := [2]string{msg.btnAdd, msg.btnProfile}
+			for i, section := range []string{"add", "profile"} {
+				want := mapURL + "?lang=" + string(tc.lang) + "&t=" + token + "&view=" + section
+				btn := keyboard.Keyboard[0][i]
+				if btn.WebApp == nil || btn.WebApp.URL != want || btn.Text != labels[i] {
+					t.Fatalf("неверная кнопка %s: %s", section, markup)
+				}
+			}
+		})
+	}
+}
+
+func TestHandlerPanelKeyboardFallbacks(t *testing.T) {
+	const mapURL = "https://map.example.test/map/"
+	msg := tr(domain.LangRU)
+	for _, tc := range []struct {
+		name, url, input, token string
+		chatType                models.ChatType
+		wantStep                domain.Step
+	}{
+		{"add command", mapURL, "/add", "signed-panel", models.ChatTypePrivate, domain.StepPlaceCity},
+		{"unconfigured", "", msg.btnAddMenu, "signed-panel", models.ChatTypePrivate, domain.StepPlaceCity},
+		{"unsigned", mapURL, msg.btnAdd, "", models.ChatTypePrivate, domain.StepPlaceCity},
+		{"insecure URL", "http://map.example.test/map/", msg.btnAddMenu, "signed-panel", models.ChatTypePrivate, domain.StepPlaceCity},
+		{"group", mapURL, "/start", "signed-panel", models.ChatTypeGroup, domain.StepNone},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fb := newFakeBotServer(t)
+			users := &stubUsers{lang: domain.LangRU}
+			h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).
+				WithMapURL(tc.url).WithMapToken(func(int64) string { return tc.token })
+			h.Handle(t.Context(), fb.bot, &models.Update{Message: &models.Message{
+				Chat: models.Chat{ID: 10, Type: tc.chatType}, From: &models.User{ID: 10}, Text: tc.input,
 			}})
 			calls := fb.listCalls()
 			if tc.chatType != models.ChatTypePrivate {
@@ -4180,52 +4237,10 @@ func TestHandlerAddButtonOpensPanelWithChatFallback(t *testing.T) {
 				}
 				return
 			}
-			if len(calls) == 0 || calls[len(calls)-1].method != "sendMessage" {
-				t.Fatalf("не отправлено сообщение: %+v", calls)
-			}
-			last := calls[len(calls)-1]
-			markup, _ := last.body["reply_markup"].(string)
-			if !tc.panel {
-				if strings.Contains(markup, "web_app") || users.dialog.Step != domain.StepPlaceCity {
-					t.Fatalf("не запущен чатовый сценарий: %+v, %s", users.dialog, markup)
-				}
-				return
-			}
-			var keyboard models.InlineKeyboardMarkup
-			if err := json.Unmarshal([]byte(markup), &keyboard); err != nil {
-				t.Fatalf("некорректная клавиатура: %v", err)
-			}
-			if len(keyboard.InlineKeyboard) != 1 {
-				t.Fatalf("ожидался один ряд: %s", markup)
-			}
-			wantSections := []string{"add", "profile"}
-			switch tc.name {
-			case "start":
-				previous := calls[len(calls)-2]
-				if previous.body["text"] != tr(tc.lang).welcomeText ||
-					!strings.Contains(fmt.Sprint(previous.body["reply_markup"]), `"remove_keyboard":true`) {
-					t.Fatalf("приветствие должно скрывать старую клавиатуру: %+v", calls)
-				}
-			case "profile":
-				wantSections = []string{"profile"}
-			default:
-				if !strings.Contains(fmt.Sprint(last.body["text"]), "/start") {
-					t.Fatalf("старая клавиатура должна получить подсказку /start: %+v", calls)
-				}
-			}
-			row := keyboard.InlineKeyboard[0]
-			if len(row) != len(wantSections) || users.dialog.Step != domain.StepNone {
-				t.Fatalf("неожиданные кнопки/диалог: %+v, %s", users.dialog, markup)
-			}
-			for i, section := range wantSections {
-				want := mapURL + "?lang=" + string(tc.lang) + "&view=" + section
-				caption := tr(tc.lang).btnAdd
-				if section == "profile" {
-					caption = tr(tc.lang).btnProfile
-				}
-				if btn := row[i]; btn.WebApp == nil || btn.WebApp.URL != want || btn.Text != caption {
-					t.Fatalf("ожидалась авторизованная кнопка %s: %s", section, markup)
-				}
+			if len(calls) == 0 || calls[len(calls)-1].method != "sendMessage" ||
+				strings.Contains(fmt.Sprint(calls[len(calls)-1].body["reply_markup"]), "web_app") ||
+				users.dialog.Step != tc.wantStep {
+				t.Fatalf("ожидалось добавление через чат: %+v, %+v", users.dialog, calls)
 			}
 		})
 	}

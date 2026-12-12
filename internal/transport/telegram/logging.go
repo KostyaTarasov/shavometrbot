@@ -18,6 +18,7 @@ const (
 )
 
 var botTokenPattern = regexp.MustCompile(`bot\d+:[A-Za-z0-9_-]+`)
+var panelTokenPattern = regexp.MustCompile(`([?&]t=)\d+\.\d+\.[0-9a-f]{64}`)
 
 var telegramSentinels = []error{
 	bot.ErrorUnauthorized,
@@ -144,7 +145,8 @@ func findInErrorTree(err error, match func(error) string) string {
 }
 
 func sanitizeTelegramDesc(s string) string {
-	s = strings.TrimSpace(botTokenPattern.ReplaceAllString(s, "bot***"))
+	s = botTokenPattern.ReplaceAllString(s, "bot***")
+	s = strings.TrimSpace(panelTokenPattern.ReplaceAllString(s, "$1***"))
 	for utf8.RuneCountInString(s) > maxTelegramErrorRunes {
 		_, size := utf8.DecodeLastRuneInString(s)
 		s = s[:len(s)-size]
