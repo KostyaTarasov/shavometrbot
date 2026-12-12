@@ -85,8 +85,11 @@ function element(id = '') {
       return this.parentElement?.closest(selector) ?? null
     },
     querySelector(selector) {
-      if (id === 'discover-deck') {
-        return this.children.find(node => node.className === selector.slice(1)) ?? null
+      if (!selector.startsWith('.')) return null
+      for (const child of this.children) {
+        if (child.className?.split(' ').includes(selector.slice(1))) return child
+        const match = child.querySelector(selector)
+        if (match) return match
       }
       return null
     },
@@ -460,12 +463,14 @@ test('подсказку Мэтча выключает только успешн
   const state = new Map()
   const swipeStorage = { getItem: key => state.get(key), setItem: (key, value) => state.set(key, value) }
   const deck = { discoverPlaces: [{ id: 11, name: 'Шаурма' }, { id: 12, name: 'Вторая' }], reducedMotion: true, swipeStorage, userID: 42 }
+  const hint = app => app.getElement('discover-deck').querySelector('.discover-card')?.querySelector('.discover-swipe-hint')
   const buttonApp = loadApp('?view=discover&t=fixture', deck)
   await settle()
-  assert.equal(buttonApp.getElement('discover-swipe-hint').hidden, false)
+  assert.equal(hint(buttonApp).hidden, false)
+  assert.equal(buttonApp.getElement('discover-deck').children[1].querySelector('.discover-swipe-hint'), null)
   buttonApp.getElement('discover-like').click()
   await settle()
-  assert.equal(buttonApp.getElement('discover-swipe-hint').hidden, false)
+  assert.equal(hint(buttonApp).hidden, false)
   assert.equal(state.size, 0)
 
   const gestureApp = loadApp('?view=discover&t=fixture', deck)
@@ -481,13 +486,13 @@ test('подсказку Мэтча выключает только успешн
   assert.equal(gestureApp.calls.some(call => call.url.endsWith('/place-like')), false)
   swipe(135, 10)
   await settle()
-  assert.equal(gestureApp.getElement('discover-swipe-hint').hidden, true)
+  assert.equal(hint(gestureApp).hidden, true)
   assert.equal(state.get('shavometr:discover-swipe:v1:42'), '1')
   const reopened = loadApp('?view=discover&t=fixture', deck)
   const other = loadApp('?view=discover&t=fixture', { ...deck, userID: 43 })
   await settle()
-  assert.equal(reopened.getElement('discover-swipe-hint').hidden, true)
-  assert.equal(other.getElement('discover-swipe-hint').hidden, false)
+  assert.equal(hint(reopened), null)
+  assert.equal(hint(other).hidden, false)
 })
 
 test('при уменьшенном движении Мэтч показывает стоп-кадр', async () => {

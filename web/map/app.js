@@ -3233,6 +3233,27 @@
     node.setAttribute('aria-label', text.rankLikes + ': ' + discoverLikes + ', ' + text.rankPasses + ': ' + discoverDislikes)
   }
 
+  function renderDiscoverSwipeHint() {
+    const hint = document.createElement('div')
+    hint.className = 'discover-swipe-hint'
+    const caption = document.createElement('p')
+    caption.className = 'swipe-caption'
+    caption.textContent = text.swipeCaption
+    const directions = document.createElement('div')
+    directions.className = 'swipe-directions'
+    for (const label of [text.swipeLeft, text.swipeRight]) {
+      const direction = document.createElement('span')
+      const icon = svgEl('svg', { viewBox: '0 0 28 24', 'aria-hidden': 'true' })
+      icon.append(svgEl('path', { d: 'M25 18C23 10 15 7 4 10m5-6-5 6 7 4' }))
+      const name = document.createElement('span')
+      name.textContent = label
+      direction.append(icon, name)
+      directions.append(direction)
+    }
+    hint.append(caption, directions)
+    return hint
+  }
+
   function renderDiscoverCard(place, level) {
     const card = document.createElement('div')
     card.className = 'discover-card'
@@ -3253,6 +3274,7 @@
     const nopeStamp = document.createElement('span')
     nopeStamp.className = 'discover-stamp discover-stamp-nope'
     nopeStamp.textContent = '✖️ ' + text.discoverPass
+    if (level === 0 && !discoverSwipeLearned) card.append(renderDiscoverSwipeHint())
     card.append(title, stats, addr, likeStamp, nopeStamp)
     return card
   }
@@ -3279,14 +3301,11 @@
 
   document.addEventListener('visibilitychange', syncDiscoverAnimation)
 
-  function updateDiscoverSwipeHint(show) {
-    $('discover-swipe-hint').hidden = !show || discoverSwipeLearned
-  }
-
   function markDiscoverSwipeLearned() {
     if (discoverSwipeLearned) return
     discoverSwipeLearned = true
-    updateDiscoverSwipeHint(false)
+    const hint = $('discover-deck').querySelector('.discover-swipe-hint')
+    if (hint) hint.hidden = true
     try { window.localStorage.setItem(swipeHintKey, '1') } catch {}
   }
 
@@ -3294,7 +3313,6 @@
     const deck = $('discover-deck')
     if (!deck) return
     deck.textContent = ''
-    updateDiscoverSwipeHint(!discoverError && discoverIndex < discoverPlaces.length)
     if (discoverError) {
       const error = document.createElement('p')
       error.className = 'muted-note'
@@ -3361,6 +3379,7 @@
       if (!dragging) return
       const dx = event.clientX - startX
       const dy = event.clientY - startY
+      card.dataset.dragging = String(dx !== 0)
       const rot = Math.max(-18, Math.min(18, dx / 12))
       card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg)'
       const progress = Math.min(1, Math.abs(dx) / threshold())
@@ -3377,6 +3396,7 @@
     card.addEventListener('pointerup', event => {
       if (!dragging) return
       dragging = false
+      delete card.dataset.dragging
       const dx = event.clientX - startX
       const elapsed = Math.max(1, Date.now() - startTime)
       const velocity = Math.abs(dx) / elapsed
@@ -3395,6 +3415,7 @@
     })
     card.addEventListener('pointercancel', () => {
       dragging = false
+      delete card.dataset.dragging
       card.style.transition = 'transform 300ms ease, background 200ms ease'
       card.style.transform = 'scale(1) translateY(0)'
       card.style.background = ''
@@ -3470,10 +3491,6 @@
     $('discover-rank').setAttribute('aria-label', text.rankFilterAria)
     $('discover-city').setAttribute('aria-label', text.rankCityAria)
     $('discover-hint').textContent = text.discoverHint
-    $('discover-swipe-caption').textContent = text.swipeCaption
-    $('discover-swipe-left').textContent = text.swipeLeft
-    $('discover-swipe-right').textContent = text.swipeRight
-    updateDiscoverSwipeHint(false)
     $('discover-nope').setAttribute('aria-label', text.discoverPass)
     $('discover-like').setAttribute('aria-label', text.discoverLike)
     $('discover-undo').setAttribute('aria-label', text.discoverUndo)

@@ -1239,6 +1239,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 .discover-hint { margin-top: 0.65rem; }
 .discover-deck { position: relative; height: 16rem; margin: 1rem 0; }
+.discover-deck:has(> .discover-card) { height: auto; }
 .discover-deck:has(.discover-cat) {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -1276,10 +1277,12 @@ ul { margin: 0; padding: 0; list-style: none; }
   flex-direction: column;
   justify-content: flex-end;
   padding: 1.2rem;
+  overflow-wrap: anywhere;
   touch-action: pan-y;
   user-select: none;
   transform-origin: 50% 100%;
 }
+.discover-card:first-child { position: relative; min-height: 16rem; }
 .discover-card h3 { margin: 0 0 0.35rem; font-size: 1.2rem; line-height: 1.25; }
 .discover-stats { font-weight: 700; font-size: 0.95rem; }
 .discover-addr { color: var(--muted); font-size: 0.86rem; margin-top: 0.2rem; }
@@ -1318,24 +1321,38 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .discover-like svg { fill: currentColor; }
 .discover-swipe-hint {
-  margin: .65rem auto 0;
-  max-width: 24rem;
-  padding: .5rem .7rem;
-  border: 1px solid var(--border);
-  border-radius: .75rem;
-  background: var(--surface);
+  margin-bottom: auto;
+  padding-bottom: 1.1rem;
   color: var(--muted);
-  font-size: .8rem;
+}
+.discover-card:is([data-dragging="true"], [data-advancing]) .discover-swipe-hint { visibility: hidden; }
+.swipe-caption {
+  margin: 0 0 .35rem;
   text-align: center;
+  font-size: .82rem;
+  font-weight: 650;
+  color: var(--text);
 }
-.discover-swipe-hint p { font-weight: 650; color: var(--text); }
-.discover-swipe-directions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: .2rem .7rem;
-  margin-top: .15rem;
+.swipe-directions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+  font-size: .78rem;
+  line-height: 1.3;
 }
+.swipe-directions > span { display: flex; align-items: center; gap: .3rem; }
+.swipe-directions > span:last-child { flex-direction: row-reverse; text-align: right; }
+.swipe-directions svg {
+  flex: none;
+  width: 1.75rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.swipe-directions > span:last-child svg { transform: scaleX(-1); }
 .discover-counts { margin-top: .4rem; text-align: center; }
 .discover-rank-title { margin-top: .8rem; font-size: 1rem; }
 .discover-rank-actions { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: .5rem; margin-top: .4rem; }
