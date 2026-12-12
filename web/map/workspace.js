@@ -1,0 +1,368 @@
+(() => {
+  'use strict'
+
+  const labels = {
+    ru: {
+      nav: 'Основные разделы', nearby: 'Рядом', discover: 'Мэтч', add: 'Добавить', profile: 'Профиль',
+      addTitle: 'Добавить заведение', name: 'Название', address: 'Публичный адрес', point: 'Точка на карте (необязательно)',
+      lat: 'Широта', lon: 'Долгота', confirmPoint: 'Это публичная точка заведения', publish: 'Опубликовать',
+      invalidPoint: 'Укажи обе координаты и подтверди, что это точка заведения.', addedPlace: 'Заведение добавлено', openPlace: 'Открыть заведение',
+      retry: 'Повторить', settings: 'Настройки', publicName: 'Показывать моё имя в отзывах', language: 'Язык интерфейса',
+      myRatings: 'Мои оценки', saved: 'Мои сохранённые', toBot: 'Открыть чат с ботом', ratings: 'Оценок', added: 'Мест добавлено',
+      pioneer: 'Первым оценено', city: 'Город', chooseCity: 'Выбери город', searchCity: 'Название города', search: 'Найти',
+      previous: 'Предыдущая страница', next: 'Следующая страница', noCities: 'Города не найдены', empty: 'Пока ничего нет',
+      savedSettings: 'Сохранено', nextRank: 'Следующий уровень с {n} оценок',
+      ranks: ['Новичок', 'Дегустатор', 'Знаток', 'Гуру шаурмы'],
+      badges: ['Первооткрыватель', 'Фотоохотник', 'Автор отзывов', 'Знаток меню', 'Путешественник', 'Картограф'],
+    },
+    en: {
+      nav: 'Main sections', nearby: 'Nearby', discover: 'Match', add: 'Add', profile: 'Profile',
+      addTitle: 'Add a place', name: 'Name', address: 'Public address', point: 'Map point (optional)',
+      lat: 'Latitude', lon: 'Longitude', confirmPoint: 'This is the public location of the place', publish: 'Publish',
+      invalidPoint: 'Enter both coordinates and confirm the public location.', addedPlace: 'Place added', openPlace: 'Open place',
+      retry: 'Try again', settings: 'Settings', publicName: 'Show my name in reviews', language: 'Interface language',
+      myRatings: 'My ratings', saved: 'Saved places', toBot: 'Open the bot chat', ratings: 'Ratings', added: 'Places added',
+      pioneer: 'First ratings', city: 'City', chooseCity: 'Choose a city', searchCity: 'City name', search: 'Find',
+      previous: 'Previous page', next: 'Next page', noCities: 'No cities found', empty: 'Nothing here yet',
+      savedSettings: 'Saved', nextRank: 'Next rank at {n} ratings',
+      ranks: ['Newcomer', 'Taster', 'Connoisseur', 'Shawarma guru'],
+      badges: ['Pioneer', 'Photo hunter', 'Reviewer', 'Menu critic', 'Traveler', 'Mapper'],
+    },
+    ka: {
+      nav: 'მთავარი სექციები', nearby: 'ახლოს', discover: 'სვაიპი', add: 'დამატება', profile: 'პროფილი',
+      addTitle: 'ადგილის დამატება', name: 'სახელი', address: 'საჯარო მისამართი', point: 'წერტილი რუკაზე (არასავალდებულო)',
+      lat: 'განედი', lon: 'გრძედი', confirmPoint: 'ეს ადგილის საჯარო მდებარეობაა', publish: 'გამოქვეყნება',
+      invalidPoint: 'მიუთითე ორივე კოორდინატი და დაადასტურე საჯარო მდებარეობა.', addedPlace: 'ადგილი დაემატა', openPlace: 'ადგილის გახსნა',
+      retry: 'სცადე ხელახლა', settings: 'პარამეტრები', publicName: 'აჩვენე ჩემი სახელი მიმოხილვებში', language: 'ინტერფეისის ენა',
+      myRatings: 'ჩემი შეფასებები', saved: 'შენახული ადგილები', toBot: 'ბოტის ჩატის გახსნა', ratings: 'შეფასებები', added: 'დამატებული ადგილები',
+      pioneer: 'პირველი შეფასება', city: 'ქალაქი', chooseCity: 'აირჩიე ქალაქი', searchCity: 'ქალაქის სახელი', search: 'ძიება',
+      previous: 'წინა გვერდი', next: 'შემდეგი გვერდი', noCities: 'ქალაქები არ მოიძებნა', empty: 'ჯერ ცარიელია',
+      savedSettings: 'შენახულია', nextRank: 'შემდეგი დონე: {n} შეფასება',
+      ranks: ['დამწყები', 'დეგუსტატორი', 'მცოდნე', 'შაურმის გურუ'],
+      badges: ['პირველაღმომჩენი', 'ფოტომონადირე', 'მიმომხილველი', 'მენიუს მცოდნე', 'მოგზაური', 'კარტოგრაფი'],
+    },
+  }
+
+  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, botLink }) => {
+    const copy = labels[lang]
+    const nav = $('workspace-dock')
+    const buttons = [...nav.querySelectorAll('button[data-view]')]
+    document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy[node.dataset.copy] })
+    nav.setAttribute('aria-label', copy.nav)
+    $('workspace-chat-link').href = botLink
+    const element = (tag, value, className) => {
+      const node = document.createElement(tag)
+      if (value !== undefined) node.textContent = value
+      if (className) node.className = className
+      return node
+    }
+    const button = (name, action) => {
+      const node = element('button', name, 'chip-action')
+      node.type = 'button'
+      node.addEventListener('click', action)
+      return node
+    }
+    const subscribers = new Set()
+    let preferred = null
+    const setPreferred = value => {
+      preferred = value
+      for (const refresh of subscribers) refresh()
+    }
+
+    function cityPicker(root, { saveOnChange = false } = {}) {
+      let selected = null
+      let firstLoad = true
+      let requestID = 0
+      let data = { cities: [], page: 1, pages: 1 }
+      let filter = ''
+      const title = element('label', copy.city)
+      const select = element('select')
+      select.required = !saveOnChange
+      title.append(select)
+      const input = element('input')
+      input.type = 'search'
+      input.placeholder = copy.searchCity
+      input.setAttribute('aria-label', copy.searchCity)
+      const searchRow = element('div', undefined, 'workspace-city-search')
+      const submitSearch = () => { filter = input.value.trim(); return load(1) }
+      searchRow.append(input, button(copy.search, submitSearch))
+      input.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return
+        event.preventDefault()
+        submitSearch()
+      })
+      const pages = element('div', undefined, 'workspace-city-pages')
+      const previous = button('‹', () => load(data.page - 1))
+      previous.setAttribute('aria-label', copy.previous)
+      const next = button('›', () => load(data.page + 1))
+      next.setAttribute('aria-label', copy.next)
+      const page = element('span', '', 'muted-note')
+      pages.append(previous, page, next)
+      const status = element('p', '', 'form-feedback')
+      status.setAttribute('role', 'status')
+      root.append(title, searchRow, pages, status)
+      const draw = () => {
+        const available = new Map()
+        if (preferred?.id && preferred.name) available.set(preferred.id, preferred)
+        if (selected?.id) available.set(selected.id, selected)
+        for (const entry of data.cities) available.set(entry.id, entry)
+        const placeholder = element('option', copy.chooseCity)
+        placeholder.value = ''
+        select.replaceChildren(placeholder)
+        for (const city of available.values()) {
+          const option = element('option', city.name)
+          option.value = String(city.id)
+          select.append(option)
+        }
+        select.value = selected?.id ? String(selected.id) : ''
+        pages.hidden = data.pages < 2
+        page.textContent = data.page + ' / ' + data.pages
+        previous.disabled = data.page <= 1
+        next.disabled = data.page >= data.pages
+      }
+      draw()
+      subscribers.add(draw)
+      async function load(pageNumber = 1) {
+        const id = ++requestID
+        try {
+          feedback(status, text.loading)
+          const search = { page: String(pageNumber) }
+          if (filter) search.q = filter
+          data = await api('./api/cities', { search }).then(result => id === requestID ? result : data)
+          if (id !== requestID) return
+          if (firstLoad) {
+            firstLoad = false
+            if (!preferred && data.preferred) setPreferred(data.preferred)
+            if (!selected) selected = preferred
+          }
+          draw()
+          feedback(status, data.cities.length ? '' : copy.noCities)
+        } catch (cause) {
+          if (id === requestID) feedback(status, error(cause, text.unavailable), 'error')
+        }
+      }
+      select.addEventListener('change', async () => {
+        const option = select.selectedOptions[0]
+        const city = option?.value ? { id: Number(option.value), name: option.textContent } : null
+        if (!saveOnChange) {
+          selected = city
+          return
+        }
+        if (!city) { draw(); return }
+        const old = selected
+        selected = city
+        select.disabled = true
+        try {
+          await api('./api/city', { method: 'POST', body: { city_id: city.id } })
+          setPreferred(city)
+          feedback(status, copy.savedSettings, 'ok')
+        } catch (cause) {
+          selected = old
+          draw()
+          feedback(status, error(cause, text.unavailable), 'error')
+        } finally { select.disabled = false }
+      })
+      return {
+        load,
+        value: () => Number(select.value),
+        sync: city => { selected = city || null; draw() },
+      }
+    }
+
+    const addCity = cityPicker($('workspace-add-cities'))
+    const profileCity = cityPicker($('workspace-profile-cities'), { saveOnChange: true })
+    let addOpened = false
+    let profileLoaded = false
+    let profileRequest
+    let addedID = 0
+    const addForm = $('workspace-add-form')
+    const addStatus = $('workspace-add-status')
+    const publish = addForm.querySelector('[type="submit"]')
+    addForm.addEventListener('submit', async event => {
+      event.preventDefault()
+      if (publish.disabled) return
+      const cityID = addCity.value()
+      const name = $('workspace-add-name').value.trim()
+      if (!cityID || !name) return
+      const body = { city_id: cityID, name, address: $('workspace-add-address').value.trim() }
+      const lat = $('workspace-add-lat').value
+      const lon = $('workspace-add-lon').value
+      if (lat !== '' || lon !== '') {
+        if (!lat || !lon || !$('workspace-confirm-point').checked) {
+          feedback(addStatus, copy.invalidPoint, 'error')
+          return
+        }
+        Object.assign(body, { lat: Number(lat), lon: Number(lon), confirmed_point: true })
+      }
+      publish.disabled = true
+      feedback(addStatus, text.loading)
+      $('workspace-open-added').hidden = true
+      try {
+        const result = await api('./api/places', { method: 'POST', body })
+        addedID = Number(result.id)
+        for (const id of ['workspace-add-name', 'workspace-add-address', 'workspace-add-lat', 'workspace-add-lon']) $(id).value = ''
+        $('workspace-confirm-point').checked = false
+        $('workspace-open-added').hidden = !addedID
+        profileLoaded = false
+        haptic('notification', 'success')
+        feedback(addStatus, copy.addedPlace, 'ok')
+      } catch (cause) { feedback(addStatus, error(cause, text.unavailable), 'error') }
+      finally { publish.disabled = false }
+    })
+    $('workspace-open-added').addEventListener('click', () => openPlace(addedID))
+
+    function renderList(node, items, action, detail) {
+      node.replaceChildren()
+      if (!items?.length) {
+        node.append(element('li', copy.empty, 'muted-note'))
+        return
+      }
+      for (const item of items) {
+        const control = button('', () => action(item))
+        control.append(element('span', item.name))
+        const description = detail(item)
+        if (description) control.append(element('span', description, 'muted-note'))
+        const li = element('li')
+        li.append(control)
+        node.append(li)
+      }
+    }
+    const profileStatus = $('workspace-profile-status')
+    const profileRetry = $('workspace-profile-retry')
+    const publicName = $('workspace-public-name')
+    const language = $('workspace-language')
+    let oldLanguage = lang
+    function loadProfile() {
+      if (profileRequest) return profileRequest
+      profileRetry.hidden = true
+      feedback(profileStatus, text.loading)
+      profileRequest = api('./api/profile').then(p => {
+        $('workspace-profile-rank').textContent = copy.ranks[p.rank] || copy.ranks[0]
+        $('workspace-profile-next').textContent = p.next_rank ? copy.nextRank.replace('{n}', p.next_rank) : ''
+        $('workspace-rating-count').textContent = p.ratings_count ?? 0
+        $('workspace-added-count').textContent = p.places_added ?? 0
+        $('workspace-pioneer-count').textContent = p.pioneered_count ?? 0
+        const badges = Array.isArray(p.badges) ? p.badges.map(id => copy.badges[id]).filter(Boolean) : []
+        $('workspace-profile-badges').textContent = badges.join(' · ')
+        publicName.checked = p.public_name === true
+        oldLanguage = labels[p.language] ? p.language : lang
+        language.value = oldLanguage
+        if (p.preferred) setPreferred(p.preferred)
+        profileCity.sync(p.preferred || preferred)
+        profileCity.load()
+        renderList($('workspace-profile-ratings'), p.ratings, item => openPlace(item.place_id || item.id, item.kind === 'dish' ? item.id : 0),
+          item => [item.context, Number.isFinite(item.score) ? '★ ' + (item.score / 10).toLocaleString(lang) : ''].filter(Boolean).join(' · '))
+        renderList($('workspace-profile-saved'), p.saved, item => openPlace(item.id), item => item.address)
+        $('workspace-profile-content').hidden = false
+        feedback(profileStatus, '')
+        profileLoaded = true
+      }).catch(cause => {
+        feedback(profileStatus, error(cause, text.unavailable), 'error')
+        profileRetry.hidden = false
+      }).finally(() => { profileRequest = null })
+      return profileRequest
+    }
+    profileRetry.addEventListener('click', loadProfile)
+    async function saveProfile(control, body, revert, saved) {
+      const status = $('workspace-profile-save-status')
+      control.disabled = true
+      feedback(status, text.loading)
+      try {
+        await api('./api/profile', { method: 'POST', body })
+        feedback(status, copy.savedSettings, 'ok')
+        haptic('selection')
+        saved?.()
+      } catch (cause) {
+        revert()
+        feedback(status, error(cause, text.unavailable), 'error')
+      } finally { control.disabled = false }
+    }
+    publicName.addEventListener('change', () => {
+      const value = publicName.checked
+      saveProfile(publicName, { public_name: value }, () => { publicName.checked = !value })
+    })
+    language.addEventListener('change', () => {
+      const value = language.value
+      saveProfile(language, { language: value }, () => { language.value = oldLanguage }, () => reloadLanguage(value))
+    })
+
+    let current = 0
+    let pointer = null
+    let ignoreClickUntil = 0
+    let preview = -1
+    const mark = (index, visual = index) => {
+      nav.style.setProperty('--dock-index', String(index))
+      buttons.forEach((node, i) => {
+        if (i === index) node.setAttribute('aria-current', 'page')
+        else node.removeAttribute('aria-current')
+        node.dataset.active = String(i === visual)
+      })
+    }
+    const choose = i => {
+      if (i === current || !buttons[i]) return
+      haptic('selection')
+      selectView(buttons[i].dataset.view)
+    }
+    buttons.forEach((node, i) => node.addEventListener('click', event => {
+      if (event.detail && performance.now() < ignoreClickUntil) return
+      choose(i)
+    }))
+    nav.addEventListener('keydown', event => {
+      const index = buttons.indexOf(document.activeElement)
+      if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+      event.preventDefault()
+      event.stopPropagation()
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? 3 : (index + (event.key === 'ArrowRight' ? 1 : 3)) % 4
+      buttons[next].focus()
+      choose(next)
+    })
+    nav.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return
+      ignoreClickUntil = 0
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    })
+    nav.addEventListener('pointermove', event => {
+      if (pointer?.id !== event.pointerId) return
+      const dx = Math.abs(event.clientX - pointer.x)
+      const dy = Math.abs(event.clientY - pointer.y)
+      if (preview === -1) {
+        if (dy > 12 && dy > dx) { pointer = null; return }
+        if (dx < 9 || dx <= dy) return
+        nav.setPointerCapture(event.pointerId)
+        nav.dataset.dragging = 'true'
+      }
+      const bounds = nav.getBoundingClientRect()
+      const x = Math.max(0, Math.min(bounds.width - 1, event.clientX - bounds.left))
+      const next = Math.min(3, Math.floor(4 * x / bounds.width))
+      if (next !== preview) {
+        if (preview !== -1) haptic('selection')
+        preview = next
+        mark(current, preview)
+      }
+      nav.style.setProperty('--dock-x', x + 'px')
+    })
+    function endPointer(event, save) {
+      if (pointer?.id !== event.pointerId) return
+      pointer = null
+      if (preview < 0) return
+      const target = preview
+      preview = -1
+      ignoreClickUntil = performance.now() + 300
+      nav.dataset.dragging = 'false'
+      mark(current)
+      if (save) choose(target)
+    }
+    nav.addEventListener('pointerup', event => endPointer(event, true))
+    nav.addEventListener('pointercancel', event => endPointer(event, false))
+    nav.addEventListener('lostpointercapture', event => endPointer(event, false))
+    nav.addEventListener('contextmenu', event => event.preventDefault())
+    return {
+      show(view) {
+        current = Math.max(0, buttons.findIndex(node => node.dataset.view === view))
+        mark(current)
+        if (view === 'profile' && !profileLoaded) loadProfile()
+        if (view === 'add' && !addOpened) { addOpened = true; addCity.load() }
+      },
+    }
+  }
+})()

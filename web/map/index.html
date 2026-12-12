@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./style.css">
   <script src="https://telegram.org/js/telegram-web-app.js?65" defer></script>
   <script src="./telegram-expand.js" defer></script>
+  <script src="./workspace.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -166,6 +167,62 @@
       </article>
 
     </section>
+    <section id="add-view" class="workspace-view" hidden>
+      <h1 tabindex="-1" data-copy="addTitle"></h1>
+      <form id="workspace-add-form" class="workspace-card">
+        <div class="workspace-cities" id="workspace-add-cities"></div>
+        <label><span data-copy="name"></span><input id="workspace-add-name" required maxlength="100"></label>
+        <label><span data-copy="address"></span><input id="workspace-add-address" maxlength="200"></label>
+        <details class="workspace-point">
+          <summary data-copy="point"></summary>
+          <div class="workspace-coordinates">
+            <label><span data-copy="lat"></span><input id="workspace-add-lat" type="number" min="-90" max="90" step="any" inputmode="decimal"></label>
+            <label><span data-copy="lon"></span><input id="workspace-add-lon" type="number" min="-180" max="180" step="any" inputmode="decimal"></label>
+          </div>
+          <label class="workspace-check"><input id="workspace-confirm-point" type="checkbox"><span data-copy="confirmPoint"></span></label>
+        </details>
+        <button type="submit" class="btn-save workspace-publish" data-copy="publish"></button>
+        <p id="workspace-add-status" class="form-feedback" role="status"></p>
+        <button id="workspace-open-added" type="button" class="chip-action" data-copy="openPlace" hidden></button>
+      </form>
+    </section>
+    <section id="profile-view" class="workspace-view" hidden>
+      <h1 tabindex="-1" data-copy="profile"></h1>
+      <p id="workspace-profile-status" class="form-feedback" role="status"></p>
+      <button id="workspace-profile-retry" type="button" class="chip-action" data-copy="retry" hidden></button>
+      <div id="workspace-profile-content" hidden>
+        <div class="workspace-card">
+          <h2 id="workspace-profile-rank"></h2>
+          <p id="workspace-profile-next" class="muted-note"></p>
+          <dl class="workspace-metrics">
+            <div><dt data-copy="ratings"></dt><dd id="workspace-rating-count"></dd></div>
+            <div><dt data-copy="added"></dt><dd id="workspace-added-count"></dd></div>
+            <div><dt data-copy="pioneer"></dt><dd id="workspace-pioneer-count"></dd></div>
+          </dl>
+          <p id="workspace-profile-badges" class="muted-note"></p>
+        </div>
+        <div class="workspace-card">
+          <h2 data-copy="settings"></h2>
+          <label class="workspace-check"><input id="workspace-public-name" type="checkbox"><span data-copy="publicName"></span></label>
+          <label><span data-copy="language"></span><select id="workspace-language"><option value="ru">Русский</option><option value="en">English</option><option value="ka">ქართული</option></select></label>
+          <div class="workspace-cities" id="workspace-profile-cities"></div>
+          <p id="workspace-profile-save-status" class="form-feedback" role="status"></p>
+        </div>
+        <div class="workspace-card">
+          <details><summary data-copy="myRatings"></summary><ul id="workspace-profile-ratings" class="workspace-link-list"></ul></details>
+          <details><summary data-copy="saved"></summary><ul id="workspace-profile-saved" class="workspace-link-list"></ul></details>
+          <a id="workspace-chat-link" class="workspace-chat-link" href="https://t.me/shavometrbot" data-copy="toBot"></a>
+        </div>
+      </div>
+    </section>
   </main>
+  <nav id="workspace-dock" class="workspace-dock" data-dragging="false" hidden>
+    <span class="workspace-glass-indicator" aria-hidden="true"></span>
+    <span class="workspace-glass-bubble" aria-hidden="true"></span>
+    <button type="button" data-view="nearby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9.7c0 5-7 10.3-7 10.3S5 14.7 5 9.7a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/></svg><span data-copy="nearby"></span></button>
+    <button type="button" data-view="discover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.1 5.4a4.7 4.7 0 0 0-6.6 0L12 6.9l-1.5-1.5a4.7 4.7 0 0 0-6.6 6.6l1.5 1.5L12 20l6.6-6.5 1.5-1.5a4.7 4.7 0 0 0 0-6.6Z"/></svg><span data-copy="discover"></span></button>
+    <button type="button" data-view="add"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M8.5 12h7m-3.5-3.5v7"/></svg><span data-copy="add"></span></button>
+    <button type="button" data-view="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20v-1.3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V20"/></svg><span data-copy="profile"></span></button>
+  </nav>
 </body>
 </html>

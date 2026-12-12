@@ -5,9 +5,9 @@
   const telegram = () => window.Telegram?.WebApp
   const query = new URLSearchParams(location.search)
   const nearby = query.get('nearby')
-  const nearbyMode = query.get('mode') === 'nearby'
+  let nearbyMode = query.get('mode') === 'nearby'
     || ['mode', 'city', 'nearby', 'place', 'dish', 'view'].every(key => !query.has(key))
-  const isNearbyView = Boolean(nearby) || nearbyMode
+  let isNearbyView = Boolean(nearby) || nearbyMode
   const nearbyZoom = 12
   const city = query.get('city')
   const cityName = query.get('cityName') || ''
@@ -384,6 +384,12 @@
   let unpinnedPlaces = []
   let hideUncertain = false
   const viewParam = query.get('view')
+  let workspaceView = null
+  let workspaceDock = null
+  let mapStarted = false
+  let discoverStarted = false
+  const workspaceScroll = new Map()
+  const workspaceStatus = new Map()
   const panelFilter = query.get('filter')
   let filterMode = panelFilter === 'want' || panelFilter === 'fav' || panelFilter === 'rated' || panelFilter === 'saved' ? panelFilter : 'all'
   if (viewParam === 'saved') filterMode = 'saved'
@@ -478,11 +484,11 @@
   function syncTelegramBackButton() {
     const app = telegram()
     if (!app?.BackButton) return
-    const needBack = !$('discover-view').hidden
+    const needBack = workspaceView !== 'nearby'
       || (!$('selected').hidden && (!singlePlaceID || !$('dish-subview').hidden))
-      || ($('places').hidden && !$('status').hidden && $('discover-view').hidden)
+      || ($('places').hidden && !status.hidden)
       || Boolean(singlePlaceID)
-      || Boolean(document.querySelector('.inline-form:not([hidden]), .review-form:not([hidden])'))
+      || Array.from(document.querySelectorAll('.inline-form:not([hidden]), .review-form:not([hidden])')).some(node => node.getClientRects().length > 0)
     if (needBack === backButtonShown) return
     backButtonShown = needBack
     try {
@@ -550,20 +556,13 @@
   }
 
   function handleTelegramBack() {
-    const form = document.querySelector('.inline-form:not([hidden]), .review-form:not([hidden])')
+    const form = Array.from(document.querySelectorAll('.inline-form:not([hidden]), .review-form:not([hidden])')).find(node => node.getClientRects().length)
     if (form) {
       form.querySelector('.btn-ghost')?.click()
       return
     }
-    const rankPanel = document.querySelector('#discover-personal-panel:not([hidden]), #discover-global-panel:not([hidden])')
-    if (rankPanel) {
-      $('discover-personal-panel').hidden = true
-      $('discover-global-panel').hidden = true
-      backFromDiscover()
-      return
-    }
-    if (!$('discover-view').hidden) {
-      backFromDiscover()
+    if (workspaceView !== 'nearby') {
+      showWorkspace('nearby')
     } else if (!$('dish-subview').hidden) {
       dishFeedbackFlash = { dishID: 0, msg: '', state: '' }
       activeDishID = 0
@@ -581,24 +580,57 @@
     }
   }
 
-  function openDiscover() {
-    $('places').hidden = true
-    $('discover-view').hidden = false
-    document.title = text.discoverTitle
-    syncTelegramBackButton()
-    loadDiscover()
-  }
-
-  function backFromDiscover() {
-    document.removeEventListener('keydown', discoverKeyHandler)
-    $('discover-view').hidden = true
+  function showWorkspace(next) {
+    if (next === workspaceView) return
+    const previous = workspaceView
+    if (previous) workspaceScroll.set(previous, window.scrollY)
+    workspaceView = next
+    document.body.dataset.workspace = next
+    $('discover-view').hidden = next !== 'discover'
+    if ($('add-view')) $('add-view').hidden = next !== 'add'
+    if ($('profile-view')) $('profile-view').hidden = next !== 'profile'
+    updateStatus()
+    if (previous === 'discover') document.removeEventListener('keydown', discoverKeyHandler)
+    if (next === 'discover') {
+      document.title = text.discoverTitle
+      if (!discoverStarted) {
+        discoverStarted = true
+        loadDiscover()
+      } else document.addEventListener('keydown', discoverKeyHandler)
+    }
+    if (next === 'nearby') {
+      document.title = singlePlaceID ? text.placeTitle : text.title
+      if (!mapStarted) {
+        mapStarted = true
+        if (previous && !singlePlaceID && !nearby && viewParam !== 'saved') {
+          nearbyMode = true
+          isNearbyView = true
+          sortModes = ['distance', 'matches', 'reviews']
+          sortIndex = 0
+        }
+        loadPlaces()
+      } else {
+        map?.resize()
+      }
+    }
+    workspaceDock?.show(next)
+    if (next === 'add' || next === 'profile') {
+      const heading = $(next + '-view')?.querySelector('h1')
+      if (heading) document.title = heading.textContent
+    }
+    if (typeof window.scrollTo === 'function') window.scrollTo(0, workspaceScroll.get(next) || 0)
     syncDiscoverAnimation()
-    $('places').hidden = false
-    document.title = text.title
     syncTelegramBackButton()
-    loadPlaces()
   }
 
+  function workspaceURL(view, changes) {
+    const url = new URL(location.href)
+    for (const key of ['mode', 'view', 'place', 'dish', 'nearby', 'city', 'cityName', 'filter', 'sort']) url.searchParams.delete(key)
+    if (view) url.searchParams.set('view', view)
+    for (const [key, value] of Object.entries(changes)) if (value) url.searchParams.set(key, String(value))
+    if (panelToken) url.searchParams.set('t', panelToken)
+    return url
+  }
 
   function connectTelegram() {
     const app = telegram()
@@ -620,7 +652,7 @@
   }
 
   if (telegram()) connectTelegram()
-  else document.querySelector('script[src^="https://telegram.org/"]').addEventListener('load', connectTelegram, { once: true })
+  else document.querySelector('script[src^="https://telegram.org/"]')?.addEventListener('load', connectTelegram, { once: true })
 
   function haptic(kind = 'selection', style = 'light') {
     const hf = telegram()?.HapticFeedback
@@ -645,7 +677,13 @@
     try { telegram()?.enableVerticalSwipes?.() } catch {}
   }
 
-  function setStatus(value) {
+  function setStatus(value, scope = 'nearby') {
+    workspaceStatus.set(scope, value)
+    if (!workspaceView || workspaceView === scope) updateStatus()
+  }
+
+  function updateStatus() {
+    const value = workspaceStatus.get(workspaceView || 'nearby') || ''
     status.textContent = value
     status.hidden = !value
   }
@@ -3141,7 +3179,7 @@
     let saveRequest = Promise.resolve()
     if (place) {
       saveRequest = apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: like ? 1 : -1 } })
-        .catch(err => setStatus(errorMessage(err, text.discoverSaveError)))
+        .catch(err => setStatus(errorMessage(err, text.discoverSaveError), 'discover'))
       discoverLast = { place, like }
     }
     if (like) discoverLikes++
@@ -3183,7 +3221,7 @@
   }
 
   function discoverKeyHandler(event) {
-    if ($('discover-view')?.hidden) return
+    if ($('discover-view')?.hidden || event.defaultPrevented || event.target?.closest?.('#workspace-dock, input, textarea, select')) return
     if (event.key === 'ArrowLeft') { event.preventDefault(); discoverAdvance(false) }
     else if (event.key === 'ArrowRight') { event.preventDefault(); discoverAdvance(true) }
     else if (event.key === 'Backspace') { event.preventDefault(); const u = $('discover-undo'); if (u && !u.hidden) u.click() }
@@ -3349,12 +3387,12 @@
     $('discover-like').onclick = () => discoverAdvance(true)
     document.addEventListener('keydown', discoverKeyHandler)
     try {
-      setStatus(text.loading)
+      setStatus(text.loading, 'discover')
       await fetchDiscoverBatch()
-      setStatus('')
+      setStatus('', 'discover')
     } catch (err) {
       discoverError = errorMessage(err, text.discoverUnavailable)
-      setStatus('')
+      setStatus('', 'discover')
     }
     renderDiscoverDeck()
     const undoBtn = $('discover-undo')
@@ -3370,7 +3408,7 @@
         discoverLast = null
         undoBtn.hidden = true
         apiRequest('./api/place-like', { method: 'POST', body: { place_id: place.id, value: 0 } })
-          .catch(err => setStatus(errorMessage(err, text.discoverSaveError)))
+          .catch(err => setStatus(errorMessage(err, text.discoverSaveError), 'discover'))
         renderDiscoverDeck()
         updateDiscoverCounts()
         const personalPanel = $('discover-personal-panel')
@@ -3454,6 +3492,7 @@
       const vv = window.visualViewport
       if (!vv) return
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+      document.body.classList.toggle('workspace-keyboard', kb > 100)
       document.documentElement.style.setProperty('--kb-offset', (kb > 100 ? kb : 0) + 'px')
     }
     const scheduleFocusScroll = () => {
@@ -3493,6 +3532,7 @@
         kbClearTimer = 0
         if (!isTextField(document.activeElement)) {
           scrollForm = null
+          document.body.classList.remove('workspace-keyboard')
           document.documentElement.style.setProperty('--kb-offset', '0px')
         }
       }, 50)
@@ -3507,6 +3547,17 @@
 
   setupKeyboardViewport()
   reportClientVersion()
-  if (viewParam === 'discover') openDiscover()
-  else loadPlaces()
+  if (canInteract && $('workspace-dock') && typeof window.createShavWorkspace === 'function') {
+    workspaceDock = window.createShavWorkspace({
+      $, lang, text, api: apiRequest, haptic, feedback: setFeedback, error: errorMessage,
+      selectView: showWorkspace,
+      openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
+      reloadLanguage: language => location.assign(workspaceURL('profile', { lang: language })),
+      botLink: 'https://t.me/shavometrbot',
+    })
+    $('workspace-dock').hidden = false
+    document.body.classList.add('has-workspace-dock')
+  }
+  showWorkspace(viewParam === 'discover' ? 'discover'
+    : workspaceDock && (viewParam === 'profile' || viewParam === 'add') ? viewParam : 'nearby')
 })()

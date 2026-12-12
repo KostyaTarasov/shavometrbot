@@ -11,7 +11,7 @@ const expandScript = fs.readFileSync(path.join(__dirname, 'telegram-expand.js'),
 test('map requests Telegram expansion before loading its main script', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
   assert.deepEqual([...html.matchAll(/<script src="([^"]+)" defer><\/script>/g)].map(match => match[1]), [
-    'https://telegram.org/js/telegram-web-app.js?65', './telegram-expand.js', './app.js',
+    'https://telegram.org/js/telegram-web-app.js?65', './telegram-expand.js', './workspace.js', './app.js',
   ])
 
   let expands = 0
@@ -83,7 +83,7 @@ function element(id = '') {
 function loadApp(search = '?view=discover', {
   placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [],
   saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(),
-  initData = '', geolocation, nearbyPlaces = [],
+  initData = '', geolocation, nearbyPlaces = [], workspaceFactory,
 } = {}) {
   const elements = new Map()
   const requests = []
@@ -147,6 +147,7 @@ function loadApp(search = '?view=discover', {
     navigator: { language: 'ru', geolocation },
     window: {
       Telegram: { WebApp: app },
+      createShavWorkspace: workspaceFactory,
       addEventListener() {},
       removeEventListener() {},
       scrollTo() {},
@@ -187,6 +188,32 @@ function loadApp(search = '?view=discover', {
 }
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+test('переход из Мэтча в Рядом запрашивает геопозицию один раз и не перезапускает колоду', async () => {
+  let tab
+  let geoCalls = 0
+  const { document, calls } = loadApp('?view=discover&city=1', {
+    initData: 'signed-by-telegram',
+    nearbyPlaces: [{ id: 2, name: 'Шаурма рядом' }],
+    geolocation: { getCurrentPosition(ok) { geoCalls++; ok({ coords: { latitude: 41, longitude: 44 } }) } },
+    workspaceFactory: ({ selectView }) => {
+      tab = selectView
+      return { show() {} }
+    },
+  })
+  await settle()
+  assert.equal(document.body.dataset.workspace, 'discover')
+  assert.equal(geoCalls, 0)
+  tab('nearby')
+  for (let i = 0; i < 5 && !geoCalls; i++) await settle()
+  assert.equal(geoCalls, 1)
+  tab('discover')
+  tab('nearby')
+  await settle()
+  assert.equal(geoCalls, 1)
+  assert.equal(calls.filter(call => call.url.includes('/api/discover?')).length, 1)
+})
+
 
 test('основная кнопка объясняет цель запроса и запускает геопоиск без промежуточного нажатия', async () => {
   let prompted = 0
