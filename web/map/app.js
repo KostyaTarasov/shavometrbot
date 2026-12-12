@@ -2834,15 +2834,47 @@
       button?.removeAttribute('aria-busy')
     }
   }
+  function addMapAttribution(gl, activeMap) {
+    activeMap.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
+    const mapEl = activeMap.getContainer()
+    let attribExpanded = false
+    const syncAttribution = () => {
+      const attrib = mapEl.querySelector('.maplibregl-ctrl-attrib')
+      if (!attrib) return
+      attrib.classList.toggle('maplibregl-compact-show', attribExpanded)
+      attrib.querySelector('.maplibregl-ctrl-attrib-button')?.setAttribute('aria-expanded', String(attribExpanded))
+      mapEl.classList.toggle('attrib-collapsed', !attribExpanded)
+    }
+    const toggle = event => {
+      if (!event.target.closest('.maplibregl-ctrl-attrib-button')) return
+      attribExpanded = !attribExpanded
+      syncAttribution()
+    }
+    const onKey = event => {
+      if ((event.key !== 'Enter' && event.key !== ' ') || !event.target.closest('.maplibregl-ctrl-attrib-button')) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) toggle(event)
+    }
+    const events = ['styledata', 'sourcedata', 'resize']
+    for (const event of events) activeMap.on(event, syncAttribution)
+    mapEl.addEventListener('click', toggle)
+    mapEl.addEventListener('keydown', onKey, true)
+    activeMap.once('remove', () => {
+      for (const event of events) activeMap.off(event, syncAttribution)
+      mapEl.removeEventListener('click', toggle)
+      mapEl.removeEventListener('keydown', onKey, true)
+      mapEl.classList.remove('attrib-collapsed')
+    })
+    syncAttribution()
+  }
+
   async function loadMap(places) {
     let stopped = false
     let timer
-    let mapEl
-    let onAttributionClick
     const stop = () => {
       stopped = true
       clearTimeout(timer)
-      if (onAttributionClick) mapEl.removeEventListener('click', onAttributionClick)
     }
     cancelMap = stop
     const failMap = () => {
@@ -2884,25 +2916,7 @@
       for (const zoomBtn of map.getContainer().querySelectorAll('.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out')) {
         zoomBtn.addEventListener('click', () => haptic('selection'))
       }
-      map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
-      mapEl = map.getContainer()
-      let attribExpanded = false
-      const syncAttribution = () => {
-        const attrib = mapEl.querySelector('.maplibregl-ctrl-attrib')
-        if (!attrib) return
-        attrib.classList.toggle('maplibregl-compact-show', attribExpanded)
-        mapEl.classList.toggle('attrib-collapsed', !attribExpanded)
-      }
-      syncAttribution()
-      map.on('styledata', syncAttribution)
-      map.on('sourcedata', syncAttribution)
-      map.on('resize', syncAttribution)
-      onAttributionClick = event => {
-        if (!event.target.closest('.maplibregl-ctrl-attrib-button')) return
-        attribExpanded = !attribExpanded
-        syncAttribution()
-      }
-      mapEl.addEventListener('click', onAttributionClick)
+      addMapAttribution(gl, map)
       map.on('webglcontextlost', failMap)
 
       for (const place of places) {
@@ -3762,7 +3776,7 @@
   if (canInteract && $('workspace-dock') && typeof window.createShavWorkspace === 'function') {
     workspaceDock = window.createShavWorkspace({
       $, lang, text, api: apiRequest, haptic, feedback: setFeedback, error: errorMessage,
-      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle, cityMapFrame, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity,
+      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle, cityMapFrame, addMapAttribution, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity,
       openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
       reloadLanguage: changeWorkspaceLanguage,
     })

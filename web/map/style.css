@@ -1691,6 +1691,21 @@ body.has-workspace-dock.workspace-keyboard main {
 #workspace-point-city { z-index: 2; max-width: 65%; text-align: right; }
 #workspace-point-map .maplibregl-ctrl-attrib { color: var(--text); background: color-mix(in srgb, var(--surface) 88%, transparent) !important; padding: 0 .35rem !important; border-radius: .3rem !important; font-size: .68rem; }
 #workspace-point-map .maplibregl-ctrl-attrib a { color: inherit; }
+.workspace-map-credit {
+  display: none;
+  position: absolute;
+  inset-inline-start: .4rem;
+  inset-block-end: .4rem;
+  z-index: 1;
+  align-items: center;
+  min-height: 24px;
+  padding-inline: .35rem;
+  border-radius: .3rem;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--text);
+  font-size: .68rem;
+}
+.workspace-point-stage:has(.attrib-collapsed) .workspace-map-credit { display: inline-flex; }
 .workspace-point-pin { position: absolute; z-index: 1; top: 50%; left: 50%; width: 28px; height: 36px; transform: translate(-50%, -100%); pointer-events: none; fill: var(--accent); stroke: white; stroke-width: 2; filter: drop-shadow(0 2px 4px #0006); }
 .workspace-point-pin:not(.is-selected) { fill: var(--surface); stroke: var(--muted); stroke-dasharray: 2 2; }
 .workspace-point-pin:not(.is-selected) circle { fill: var(--muted); }

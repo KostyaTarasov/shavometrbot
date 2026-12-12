@@ -46,7 +46,7 @@
     },
   }
 
-  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, cityMapFrame, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity, onCitySaved = () => {} }) => {
+  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, cityMapFrame, addMapAttribution, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity, onCitySaved = () => {} }) => {
     const copy = labels[lang]
     const nav = $('workspace-dock')
     const buttons = [...nav.querySelectorAll('button[data-view]')]
@@ -372,7 +372,7 @@
           }
         }), 'bottom-right')
         map.addControl(new gl.NavigationControl({ showCompass: false }), 'bottom-right')
-        map.addControl(new gl.AttributionControl({ compact: true }), 'top-left')
+        addMapAttribution(gl, map)
         const canvas = map.getCanvas()
         canvas.setAttribute('aria-label', copy.point)
         let ready = false
