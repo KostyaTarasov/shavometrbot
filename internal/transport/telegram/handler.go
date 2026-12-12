@@ -26,6 +26,7 @@ import (
 
 const (
 	updateTimeout        = 15 * time.Second
+	profilePhotoTimeout  = 1500 * time.Millisecond
 	reminderPollInterval = time.Minute
 )
 
@@ -346,11 +347,16 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 		h.clearReviewAlbum(userID)
 	}
 	t := tr(lang)
-	d := h.dialog(ctx, userID)
 	location := msg.Location
 	if msg.Venue != nil {
 		location = &msg.Venue.Location
 	}
+	if location == nil && (command == "/me" || isProfileButton(text)) {
+		h.reset(ctx, userID)
+		h.showProfile(ctx, b, userID, lang)
+		return
+	}
+	d := h.dialog(ctx, userID)
 	if location != nil {
 		h.syncChatMenuButton(ctx, b, userID, lang)
 		p := domain.Point{Lat: location.Latitude, Lon: location.Longitude}
@@ -453,10 +459,6 @@ func (h *Handler) onMessage(ctx context.Context, b *bot.Bot, msg *models.Message
 	case command == "/saved" || isSavedButton(text):
 		h.reset(ctx, userID)
 		h.savedPlaces(ctx, b, userID, lang)
-		return
-	case command == "/me" || isProfileButton(text):
-		h.reset(ctx, userID)
-		h.showProfile(ctx, b, userID, lang)
 		return
 	case isRandomPlaceButton(text):
 		h.reset(ctx, userID)
@@ -2455,12 +2457,17 @@ func (h *Handler) sendPhotoView(ctx context.Context, b *bot.Bot, chatID int64, v
 	if len(v.photoBytes) == 0 {
 		return false
 	}
+	ctx, cancel := context.WithTimeout(ctx, profilePhotoTimeout)
+	defer cancel()
 	if cachedID := h.cachedProfilePhotoID(); cachedID != "" {
 		if _, err := h.sendPhotoWithInput(ctx, b, chatID, func() models.InputFile {
 			return &models.InputFileString{Data: cachedID}
 		}, v); err == nil {
 			return true
 		} else {
+			if ctx.Err() != nil {
+				return false
+			}
 			h.logger.WarnContext(ctx, "не удалось отправить кэшированное фото профиля", ErrorAttrs(err, "event", "profile_photo_cache_miss", "user_id", chatID)...)
 			h.clearProfilePhotoID(cachedID)
 		}

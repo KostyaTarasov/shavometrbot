@@ -99,7 +99,7 @@ func run(logger *slog.Logger) error {
 
 	cat := catalog.New(store).WithGeocoder(nominatim.New(nominatim.DefaultBaseURL))
 	users := user.New(store, adminIDs)
-	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL).WithProfilePhoto(assets.Logo).WithWidgetsDisabled(widgetsDisabled)
+	handler := telegram.New(users, cat, logger).WithUsername(botUsername).WithPrivacyURL(privacyURL).WithProfilePhoto(assets.ProfilePhoto).WithWidgetsDisabled(widgetsDisabled)
 	handler.WithBadgeAnimation(badgeAnimationID)
 	if mapURL != nil {
 		mapKey := mapweb.NewSigningKey(token)

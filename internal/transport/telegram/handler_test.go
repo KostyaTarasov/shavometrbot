@@ -43,6 +43,7 @@ type fakeBotServer struct {
 	editCaptionStatus  int
 	editCaptionErrDesc string
 	sendPhotoFileID    string
+	sendPhotoWait      bool
 	sendPhotoErrFn     func(map[string]any) string
 	myNames            map[string]string // имена, которые отдаёт getMyName, по коду языка
 	bot                *bot.Bot
@@ -84,10 +85,15 @@ func newFakeBotServer(t *testing.T) *fakeBotServer {
 			editCapStatus := fb.editCaptionStatus
 			editCapErr := fb.editCaptionErrDesc
 			photoFileID := fb.sendPhotoFileID
+			photoWait := fb.sendPhotoWait
 			photoErrFn := fb.sendPhotoErrFn
 			langCode, _ := body["language_code"].(string)
 			myName := fb.myNames[langCode]
 			fb.mu.Unlock()
+			if method == "sendPhoto" && photoWait {
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			}
 			if method == "sendPhoto" && photoErrFn != nil {
 				if desc := photoErrFn(body); desc != "" {
 					return &http.Response{
@@ -3469,6 +3475,33 @@ func TestHandlerCardInlineStars(t *testing.T) {
 	errCalls := tap(textPlaceMsg, "spc:999:3")
 	if len(errCalls) != 2 || errCalls[0].method != "answerCallbackQuery" || errCalls[0].body["text"] != nil || errCalls[1].method != "sendMessage" {
 		t.Fatalf("ошибка каталога должна отвечать пустым answerCallbackQuery и отправлять ошибку: %+v", errCalls)
+	}
+}
+
+func TestColdProfileUsesTextWhenPhotoRequestIsSlow(t *testing.T) {
+	fb := newFakeBotServer(t)
+	fb.sendPhotoWait = true
+	users := &stubUsers{lang: domain.LangRU, dialog: domain.Dialog{Step: domain.StepPlaceName}}
+	h := New(users, &stubCatalog{}, slog.New(slog.NewTextHandler(io.Discard, nil))).
+		WithMapURL("https://map.example.test/").WithProfilePhoto([]byte("jpeg"))
+	h.cacheProfilePhotoID("cached_photo")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	h.Handle(ctx, fb.bot, &models.Update{Message: &models.Message{
+		Chat: models.Chat{ID: 10, Type: models.ChatTypePrivate},
+		From: &models.User{ID: 10},
+		Text: tr(domain.LangRU).btnProfile,
+	}})
+
+	calls := fb.listCalls()
+	if len(calls) != 2 || calls[0].method != "sendPhoto" || calls[0].body["photo"] != "cached_photo" ||
+		calls[1].method != "sendMessage" || !strings.Contains(fmt.Sprint(calls[1].body["text"]), "Твой профиль") ||
+		!strings.Contains(fmt.Sprint(calls[1].body["reply_markup"]), tr(domain.LangRU).btnBackMain) {
+		t.Fatalf("slow optional photo should not delay profile text or send a menu API request: %+v", calls)
+	}
+	if ctx.Err() != nil || users.dialog.Step != domain.StepNone || h.cachedProfilePhotoID() != "cached_photo" {
+		t.Fatalf("expected usable request, cleared dialog, unchanged cache: %v, %+v, %q", ctx.Err(), users.dialog, h.cachedProfilePhotoID())
 	}
 }
 
