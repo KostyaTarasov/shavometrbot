@@ -967,6 +967,54 @@ button.row-rated { border-left: 3px solid var(--danger); }
   min-height: 2.75rem;
   color: var(--danger);
 }
+#selected #place-name {
+  font-size: clamp(1.18rem, 5vw, 1.5rem);
+  line-height: 1.22;
+}
+#selected #save-place { min-height: 44px; }
+#selected .place-stats {
+  margin-top: .4rem;
+  font-size: .92rem;
+  font-weight: 700;
+}
+#selected .segmented-tab { min-height: 44px; }
+#selected .segmented-tab[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+}
+#selected .rate-head { min-height: 44px; }
+#selected .rate-label { font-size: 1rem; }
+#selected .rate-slot {
+  margin-top: .55rem;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid var(--border);
+}
+#selected .subpanel-head :is(h3, button) { min-width: 0; overflow-wrap: anywhere; }
+#selected .subpanel-head h3 { font-size: 1rem; }
+#selected :is(.subpanel-head button, .dish-price-bar button, .dish-subview-head .back-btn, .btn-ghost) { min-height: 44px; }
+#selected .dish-subview-title {
+  font-size: 1.2rem;
+  line-height: 1.25;
+  letter-spacing: -.015em;
+}
+#selected .dish-price-bar {
+  padding-bottom: .55rem;
+  border-bottom: 1px solid var(--border);
+}
+#selected .dish-price-text { color: var(--muted); }
+#add-dish-form {
+  margin: .65rem 0 .75rem;
+  padding: .65rem;
+  gap: .65rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--background);
+}
+.dish-form-field { display: grid; gap: .22rem; min-width: 0; font-size: .83rem; font-weight: 650; }
+#add-dish-form input { min-height: 44px; background: var(--surface); }
+#selected .inline-form-actions { justify-content: flex-start; }
+#selected .inline-form .form-feedback:empty, #selected .review-form .form-feedback:empty { display: none; }
+#selected .review-meta > :first-child, #selected .review-text { overflow-wrap: anywhere; }
+#selected .dish-row:focus-visible { outline-offset: -3px; }
 .action-pin { flex-shrink: 0; }
 .action-pin-google { color: var(--pin-google); }
 .action-pin-yandex { color: var(--pin-yandex); }

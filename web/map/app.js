@@ -68,8 +68,8 @@
       editReview: 'Редактировать', deleteReview: 'Удалить отзыв', deleteDish: 'Удалить блюдо', dishDeleted: '✓ Блюдо удалено', writeReview: '+ Написать отзыв',
       reviewNeedScore: 'Поставь оценку выше, чтобы добавить текстовый отзыв.',
       dishesTitle: 'Блюда', dishesEmpty: 'Блюд пока нет — добавь первое.',
-      addDishBtn: '+ Добавить блюдо', dishNamePh: 'Название блюда (напр. Классическая)',
-      dishPricePh: 'Цена (необязательно, напр. 14)', dishAddSubmit: 'Добавить', cancel: 'Отмена',
+      addDishBtn: '+ Добавить блюдо', dishNameLabel: 'Название блюда', dishNamePh: 'Например, классическая',
+      dishPriceLabel: 'Цена (необязательно)', dishPricePh: 'Например, 14', dishAddSubmit: 'Добавить', cancel: 'Отмена',
       dishAdded: '✓ Блюдо добавлено', priceLabel: 'Цена: {price}', noPrice: 'Цена не указана',
       editPrice: 'Изменить цену', setPrice: 'Указать цену', priceSaved: '✓ Цена обновлена',
       priceEditPh: 'Новая цена (или - чтобы очистить)', priceSaveBtn: 'Сохранить цену',
@@ -131,8 +131,8 @@
       editReview: 'Edit', deleteReview: 'Delete review', deleteDish: 'Delete dish', dishDeleted: '✓ Dish deleted', writeReview: '+ Write review',
       reviewNeedScore: 'Save a score above to write a text review.',
       dishesTitle: 'Dishes', dishesEmpty: 'No dishes yet — add the first one.',
-      addDishBtn: '+ Add dish', dishNamePh: 'Dish name (e.g. Classic)',
-      dishPricePh: 'Price (optional, e.g. 14)', dishAddSubmit: 'Add dish', cancel: 'Cancel',
+      addDishBtn: '+ Add dish', dishNameLabel: 'Dish name', dishNamePh: 'For example, Classic',
+      dishPriceLabel: 'Price (optional)', dishPricePh: 'For example, 14', dishAddSubmit: 'Add dish', cancel: 'Cancel',
       dishAdded: '✓ Dish added', priceLabel: 'Price: {price}', noPrice: 'No price set',
       editPrice: 'Update price', setPrice: 'Set price', priceSaved: '✓ Price updated',
       priceEditPh: 'New price (or - to clear)', priceSaveBtn: 'Save price',
@@ -194,8 +194,8 @@
       editReview: 'რედაქტირება', deleteReview: 'მიმოხილვის წაშლა', deleteDish: 'კერძის წაშლა', dishDeleted: '✓ კერძი წაიშალა', writeReview: '+ მიმოხილვის დაწერა',
       reviewNeedScore: 'ჯერ დააყენე შეფასება, რომ დაწერო მიმოხილვა.',
       dishesTitle: 'კერძები', dishesEmpty: 'კერძები ჯერ არ არის — დაამატე პირველი.',
-      addDishBtn: '+ კერძის დამატება', dishNamePh: 'კერძის სახელი',
-      dishPricePh: 'ფასი (არასავალდებულო)', dishAddSubmit: 'დამატება', cancel: 'გაუქმება',
+      addDishBtn: '+ კერძის დამატება', dishNameLabel: 'კერძის სახელი', dishNamePh: 'მაგალითად, კლასიკური',
+      dishPriceLabel: 'ფასი (არასავალდებულო)', dishPricePh: 'მაგალითად, 14', dishAddSubmit: 'დამატება', cancel: 'გაუქმება',
       dishAdded: '✓ კერძი დაემატა', priceLabel: 'ფასი: {price}', noPrice: 'ფასი არ არის მითითებული',
       editPrice: 'ფასის შეცვლა', setPrice: 'ფასის მითითება', priceSaved: '✓ ფასი განახლდა',
       priceEditPh: 'ახალი ფასი (ან - გასასუფთავებლად)', priceSaveBtn: 'ფასის შენახვა',
@@ -451,6 +451,8 @@
   }
   $('dishes-title').textContent = text.dishesTitle
   $('toggle-add-dish').textContent = text.addDishBtn
+  $('dish-name-label').textContent = text.dishNameLabel
+  $('dish-price-label').textContent = text.dishPriceLabel
   $('dish-name-input').placeholder = text.dishNamePh
   $('dish-price-input').placeholder = text.dishPricePh
   $('dish-add-submit').textContent = text.dishAddSubmit
@@ -1529,6 +1531,7 @@
       area.className = 'review-textarea'
       area.maxLength = 300
       area.placeholder = text.reviewPlaceholder
+      area.setAttribute('aria-label', text.reviewPlaceholder)
       area.value = initialText
       const foot = document.createElement('div')
       foot.className = 'review-form-foot'
@@ -1902,6 +1905,7 @@
       priceInput.maxLength = 32
       priceInput.inputMode = 'decimal'
       priceInput.placeholder = text.priceEditPh
+      priceInput.setAttribute('aria-label', text.dishPriceLabel)
       const pfActions = document.createElement('div')
       pfActions.className = 'inline-form-actions'
       const pfSubmit = document.createElement('button')

@@ -149,8 +149,14 @@
               <button id="toggle-add-dish" class="chip-action" type="button"></button>
             </div>
             <form id="add-dish-form" class="inline-form" hidden>
-              <input id="dish-name-input" type="text" maxlength="80" autocomplete="off" required>
-              <input id="dish-price-input" type="text" maxlength="32" inputmode="decimal" autocomplete="off">
+              <label class="dish-form-field" for="dish-name-input">
+                <span id="dish-name-label"></span>
+                <input id="dish-name-input" type="text" maxlength="80" autocomplete="off" required>
+              </label>
+              <label class="dish-form-field" for="dish-price-input">
+                <span id="dish-price-label"></span>
+                <input id="dish-price-input" type="text" maxlength="32" inputmode="decimal" autocomplete="off">
+              </label>
               <div class="inline-form-actions">
                 <button id="dish-add-submit" class="btn-save" type="submit"></button>
                 <button id="dish-add-cancel" class="btn-ghost" type="button"></button>
