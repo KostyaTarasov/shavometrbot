@@ -101,7 +101,7 @@ function element(id = '') {
 function loadApp(search = '?view=discover', {
   placeDetail = null, dishStatus = 200, reducedMotion = false, discoverPlaces = [],
   saveDiscoverVote = Promise.resolve(), decodeDiscoverAnimation = Promise.resolve(),
-  initData = '', geolocation, nearbyPlaces = [], cityPlaces = {}, workspaceFactory, backTrace,
+  initData = '', geolocation, nearbyPlaces = [], cityPlaces = {}, preferred, workspaceFactory, backTrace,
 } = {}) {
   const elements = new Map()
   const requests = []
@@ -187,6 +187,8 @@ function loadApp(search = '?view=discover', {
         payload = placeDetail
       } else if (url.endsWith('/api/nearby')) {
         payload = { places: nearbyPlaces }
+      } else if (url.endsWith('/api/cities')) {
+        payload = { preferred }
       } else if (url.includes('/api/places?city=')) {
         payload = { places: cityPlaces[new URL(url).searchParams.get('city')] || [] }
       } else if (url.endsWith('/api/dishes')) {
@@ -253,6 +255,35 @@ test('переход из Мэтча в Рядом запрашивает гео
 })
 
 
+test('Рядом при открытии и переходе из другой вкладки отдаёт приоритет сохранённому городу', async () => {
+  for (const entry of ['', '?mode=nearby', '?view=add']) {
+    let choose
+    let geolocationCalls = 0
+    const { calls, getElement } = loadApp(entry, {
+      initData: 'signed',
+      preferred: { id: 10, name: 'Батуми' },
+      cityPlaces: { 10: [{ id: 2, name: 'Шаурма в Батуми' }] },
+      geolocation: { getCurrentPosition() { geolocationCalls++ } },
+      workspaceFactory: ({ selectView }) => {
+        choose = selectView
+        return { show() {} }
+      },
+    })
+    if (entry === '?view=add') choose('nearby')
+    await settle()
+    await settle()
+    assert.equal(geolocationCalls, 0)
+    assert(calls.some(call => call.url.endsWith('/api/cities')))
+    assert(calls.some(call => call.url.includes('/api/places?city=10')))
+    assert.equal(calls.some(call => call.url.endsWith('/api/nearby')), false)
+    assert.equal(getElement('retry-location').textContent, 'Моё местоположение')
+    choose('discover')
+    choose('nearby')
+    await settle()
+    assert.equal(geolocationCalls, 0)
+  }
+})
+
 test('после смены города Рядом показывает его без GPS, а кнопка геопоиска возвращает местную выдачу', async () => {
   let workspace
   let geoCalls = 0
@@ -306,10 +337,9 @@ test('основная кнопка объясняет цель запроса �
     nearbyPlaces: [{ id: 10, name: 'Тестовая шаурма', lat: null, lon: null }] })
   assert.equal(prompted, 0)
   assert.equal(getElement('nearby-actions').hidden, true)
-  assert.match(getElement('status').textContent, /Геопозиция нужна.*не сохраняем/)
+  assert.match(getElement('status').textContent, /Загружаю/)
   assert.ok(!calls.some(x => x.url.endsWith('/api/nearby')))
-  await settle()
-  await settle()
+  for (let i = 0; i < 6 && !prompted; i++) await settle()
   assert.equal(prompted, 1)
   const search = calls.find(x => x.url.endsWith('/api/nearby'))
   assert.equal(search.method, 'POST')
@@ -327,8 +357,7 @@ test('без разрешения или без сессии можно выбр
   assert.match(outside.getElement('status').textContent, /Открой панель из Telegram/)
   assert.equal(prompted, 0)
   const oldLink = loadApp('?mode=nearby&t=fixture', { geolocation })
-  await settle()
-  await settle()
+  for (let i = 0; i < 6 && !prompted; i++) await settle()
   assert.equal(prompted, 1)
   assert.equal(oldLink.getElement('retry-location').textContent, 'Повторить')
   await oldLink.getElement('retry-location').click()

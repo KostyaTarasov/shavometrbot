@@ -46,7 +46,7 @@
     },
   }
 
-  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, createLocateControl, requestUserLocation, onCitySaved = () => {} }) => {
+  window.createShavWorkspace = ({ $, lang, text, api, haptic, feedback, error, openPlace, reloadLanguage, selectView, loadMapLibrary, mapStyle, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity, onCitySaved = () => {} }) => {
     const copy = labels[lang]
     const nav = $('workspace-dock')
     const buttons = [...nav.querySelectorAll('button[data-view]')]
@@ -311,9 +311,10 @@
       pointFeedback(text.loading)
       mapTimer = setTimeout(fail, 12000)
       try {
-        const [gl, { places }] = await Promise.all([
+        const [gl, { places }, known] = await Promise.all([
           loadMapLibrary(),
           selectedPoint || !cityID ? { places: [] } : api('./api/places', { search: { city: String(cityID) } }).catch(() => ({ places: [] })),
+          !selectedPoint && cityID && cityID === preferred?.id ? knownLocationForCity(formCity) : null,
         ])
         if (attempt !== mapAttempt) return
         const bounds = new gl.LngLatBounds()
@@ -324,8 +325,9 @@
           container: pointMapNode,
           style: mapStyle(),
           ...(selectedPoint ? { center: [selectedPoint.lon, selectedPoint.lat], zoom: 16 }
-            : !bounds.isEmpty() ? { bounds, fitBoundsOptions: { padding: 44, maxZoom: 13 } }
-              : { center: [10, 40], zoom: 2 }),
+            : known ? { center: [known.longitude, known.latitude], zoom: nearbyZoom }
+              : !bounds.isEmpty() ? { bounds, fitBoundsOptions: { padding: 44, maxZoom: 13 } }
+                : { center: [10, 40], zoom: 2 }),
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,
@@ -359,7 +361,7 @@
             map.stop()
             choosing = false
             selectedPoint = null
-            map.jumpTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 15) })
+            map.jumpTo({ center: [lon, lat], zoom: nearbyZoom })
             syncPoint()
           } catch (cause) {
             if (current()) pointFeedback(error(cause, text.unavailable), 'error')

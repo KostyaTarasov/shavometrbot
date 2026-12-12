@@ -9,6 +9,7 @@
     || ['mode', 'city', 'nearby', 'place', 'dish', 'view'].every(key => !query.has(key))
   let isNearbyView = Boolean(nearby) || nearbyMode
   const nearbyZoom = 12
+  const knownLocationTTL = 10 * 60 * 1000
   const city = query.get('city')
   const cityName = query.get('cityName') || ''
   const sortParam = query.get('sort') || ''
@@ -363,10 +364,13 @@
   let position
   let userCoords = null
   let locationPromise = null
+  let knownNearbyLocation = null
+  let knownLocationTimer
   let locateBusy = false
   let cancelMap
   let catalogRequest = 0
   let workspaceCity = null
+  let workspaceCityChecked = false
   let cityRefreshPending = false
   let keepCityOnNearby = false
   let nearbyBoundsFitted = false
@@ -459,8 +463,7 @@
     app.openTelegramLink(nearbyCityLink.href)
   })
   retryLocationBtn.addEventListener('click', () => {
-    if (workspaceCity && !isNearbyView) return switchToCurrentLocation()
-    locationPromise = null
+    if (isNearbyView || workspaceCity) return switchToCurrentLocation()
     return loadPlaces()
   })
   searchInput.placeholder = text.searchPh
@@ -672,6 +675,7 @@
   function onCitySaved(selected) {
     if (!selected?.id || !selected.name) return
     workspaceCity = selected
+    workspaceCityChecked = true
     cityRefreshPending = true
     if (workspaceView === 'nearby') showSelectedCity()
   }
@@ -2907,6 +2911,7 @@
       const finish = value => {
         if (settled) return
         settled = true
+        cacheNearbyLocation(null)
         if (value && coordinate(value.latitude, value.longitude)) {
           resolve({ latitude: value.latitude, longitude: value.longitude })
           return
@@ -2975,6 +2980,29 @@
   function requestUserLocationOnce() {
     if (!locationPromise) locationPromise = requestUserLocation()
     return locationPromise
+  }
+
+  function cacheNearbyLocation(location) {
+    clearTimeout(knownLocationTimer)
+    knownNearbyLocation = location
+    if (location) knownLocationTimer = setTimeout(() => { knownNearbyLocation = null }, knownLocationTTL)
+  }
+
+  async function knownLocationForCity(city) {
+    const known = knownNearbyLocation
+    if (!known || !city?.id || city.name !== known.city || Date.now() - known.at >= knownLocationTTL) return null
+    const manager = telegram()?.LocationManager
+    if (manager?.isAccessRequested && !manager.isAccessGranted) return null
+    try {
+      if (manager?.isAccessGranted !== true) {
+        const permission = await navigator.permissions?.query({ name: 'geolocation' })
+        if (permission?.state !== 'granted') return null
+      }
+      const detail = await apiRequest('./api/place', { search: { id: String(known.nearestID) } })
+      if (known !== knownNearbyLocation || Date.now() - known.at >= knownLocationTTL || detail.city_id !== city.id) return null
+      if (manager?.isAccessRequested && !manager.isAccessGranted) return null
+      return known.coords
+    } catch { return null }
   }
 
   function showPosition() {
@@ -3536,6 +3564,20 @@
       await bootSinglePlace(request)
       return
     }
+    if (canInteract && isNearbyView && !keepCityOnNearby && !workspaceCityChecked) {
+      setStatus(text.loading)
+      try {
+        const { preferred } = await apiRequest('./api/cities')
+        if (request !== catalogRequest || cityRefreshPending) return
+        workspaceCityChecked = true
+        if (preferred?.id && preferred.name) workspaceCity = preferred
+        if (workspaceView !== 'nearby') { mapStarted = false; return }
+        if (workspaceCity) { await showSelectedCity(); return }
+      } catch (err) {
+        if (request === catalogRequest) showNearbyActions(errorMessage(err, text.unavailable))
+        return
+      }
+    }
     if (workspaceCity && !nearbyMode) {
       const selected = workspaceCity
       setStatus(text.loading)
@@ -3557,6 +3599,7 @@
       setStatus(text.locationIntro + ' ' + text.locating)
       await new Promise(resolve => nextFrame(() => nextFrame(resolve)))
       if (request !== catalogRequest) return
+      if (workspaceView !== 'nearby') { mapStarted = false; return }
       const coords = await requestUserLocationOnce()
       if (request !== catalogRequest) return
       if (!coords) {
@@ -3571,6 +3614,8 @@
           body: { lat: coords.latitude, lon: coords.longitude, ...(keepCityOnNearby ? { keep_city: true } : {}) },
         })
         if (request !== catalogRequest) return
+        const nearest = Array.isArray(data.places) && data.places.find(place => Number.isFinite(place.distance_m) && place.distance_m <= 3000)
+        cacheNearbyLocation(data.city && nearest ? { city: data.city, nearestID: nearest.id, coords, at: Date.now() } : null)
         if (!Array.isArray(data.places) || !data.places.length) showNearbyActions(text.empty)
         else renderPlacesData(data)
       } catch (err) {
@@ -3644,7 +3689,7 @@
   if (canInteract && $('workspace-dock') && typeof window.createShavWorkspace === 'function') {
     workspaceDock = window.createShavWorkspace({
       $, lang, text, api: apiRequest, haptic, feedback: setFeedback, error: errorMessage,
-      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle, createLocateControl, requestUserLocation,
+      selectView: showWorkspace, onCitySaved, loadMapLibrary, mapStyle, createLocateControl, requestUserLocation, nearbyZoom, knownLocationForCity,
       openPlace: (id, dish) => { if (Number.isSafeInteger(id) && id > 0) location.assign(workspaceURL('', { place: id, dish })) },
       reloadLanguage: changeWorkspaceLanguage,
     })
